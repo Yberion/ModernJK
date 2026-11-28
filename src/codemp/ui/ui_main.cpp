@@ -567,14 +567,6 @@ void AssetCache(void)
     // }
     // Q_Println("Menu Size: {} bytes", sizeof(Menus));
     uiInfo.uiDC.Assets.gradientBar = trap->R_RegisterShaderNoMip(ASSET_GRADIENTBAR);
-    uiInfo.uiDC.Assets.fxBasePic = trap->R_RegisterShaderNoMip(ART_FX_BASE);
-    uiInfo.uiDC.Assets.fxPic[0] = trap->R_RegisterShaderNoMip(ART_FX_RED);
-    uiInfo.uiDC.Assets.fxPic[1] = trap->R_RegisterShaderNoMip(ART_FX_ORANGE); // trap->R_RegisterShaderNoMip( ART_FX_YELLOW );
-    uiInfo.uiDC.Assets.fxPic[2] = trap->R_RegisterShaderNoMip(ART_FX_YELLOW); // trap->R_RegisterShaderNoMip( ART_FX_GREEN );
-    uiInfo.uiDC.Assets.fxPic[3] = trap->R_RegisterShaderNoMip(ART_FX_GREEN);  // trap->R_RegisterShaderNoMip( ART_FX_TEAL );
-    uiInfo.uiDC.Assets.fxPic[4] = trap->R_RegisterShaderNoMip(ART_FX_BLUE);
-    uiInfo.uiDC.Assets.fxPic[5] = trap->R_RegisterShaderNoMip(ART_FX_PURPLE); // trap->R_RegisterShaderNoMip( ART_FX_CYAN );
-    uiInfo.uiDC.Assets.fxPic[6] = trap->R_RegisterShaderNoMip(ART_FX_WHITE);
     uiInfo.uiDC.Assets.scrollBar = trap->R_RegisterShaderNoMip(ASSET_SCROLLBAR);
     uiInfo.uiDC.Assets.scrollBarArrowDown = trap->R_RegisterShaderNoMip(ASSET_SCROLLBAR_ARROWDOWN);
     uiInfo.uiDC.Assets.scrollBarArrowUp = trap->R_RegisterShaderNoMip(ASSET_SCROLLBAR_ARROWUP);
@@ -700,30 +692,10 @@ void Text_Paint(float x, float y, float scale, vec4_t color, const char* text, f
     );
 }
 
-void Text_PaintWithCursor(float x, float y, float scale, vec4_t color, const char* text, int cursorPos, char cursor, int limit, int style, menuFont_t iMenuFont)
+// the menus' text (the display context's): cut at a width in pixels, 0 for none
+static void UI_DrawText(float x, float y, float scale, vec4_t color, const char* text, int maxPixelWidth, int style, menuFont_t font)
 {
-    Text_Paint(x, y, scale, color, text, 0, limit, style, iMenuFont);
-
-    // now print the cursor as well...  (excuse the braces, it's for porting C++ to C)
-    //
-    {
-        char sTemp[1024];
-        int iCopyCount = limit > 0 ? Q_min((int)strlen(text), limit) : (int)strlen(text);
-        iCopyCount = Q_min(iCopyCount, cursorPos);
-        iCopyCount = Q_min(iCopyCount, (int)sizeof(sTemp) - 1);
-
-        // copy text into temp buffer for pixel measure...
-        //
-        strncpy(sTemp, text, iCopyCount);
-        sTemp[iCopyCount] = '\0';
-
-        {
-            int iFontIndex = MenuFontToHandle(iMenuFont);
-            int iNextXpos = trap->R_Font_StrLenPixels(sTemp, iFontIndex, scale);
-
-            Text_Paint(x + iNextXpos, y, scale, color, Q_Format("{}", cursor).c_str(), 0, limit, style | ITEM_TEXTSTYLE_BLINK, iMenuFont);
-        }
-    }
+    Text_Paint(x, y, scale, color, text, 0, maxPixelWidth, style, font);
 }
 
 // maxX param is initially an X limit, but is also used as feedback. 0 = text was clipped to fit within, else maxX = next pos
@@ -1121,7 +1093,7 @@ bool Asset_Parse()
             if (!PC_ParseString(&token)) {
                 return false;
             }
-            uiInfo.uiDC.Assets.menuEnterSound = trap->sound->Register(token);
+            // read, not registered: no menu plays it
             continue;
         }
 
@@ -1130,7 +1102,7 @@ bool Asset_Parse()
             if (!PC_ParseString(&token)) {
                 return false;
             }
-            uiInfo.uiDC.Assets.menuExitSound = trap->sound->Register(token);
+            // read, not registered: no menu plays it
             continue;
         }
 
@@ -1148,7 +1120,7 @@ bool Asset_Parse()
             if (!PC_ParseString(&token)) {
                 return false;
             }
-            uiInfo.uiDC.Assets.menuBuzzSound = trap->sound->Register(token);
+            // read, not registered: no menu plays it
             continue;
         }
 
@@ -1191,7 +1163,6 @@ bool Asset_Parse()
             if (!PC_ParseColor(&uiInfo.uiDC.Assets.shadowColor)) {
                 return false;
             }
-            uiInfo.uiDC.Assets.shadowFadeClamp = uiInfo.uiDC.Assets.shadowColor[3];
             continue;
         }
 
@@ -2872,7 +2843,7 @@ static void UI_Version(rectDef_t* rect, float scale, vec4_t color, menuFont_t iM
 
     width = uiInfo.uiDC.textWidth(JK_VERSION, scale, iMenuFont);
 
-    uiInfo.uiDC.drawText(rect->x - width, rect->y, scale, color, JK_VERSION, 0, 0, 0, iMenuFont);
+    uiInfo.uiDC.drawText(rect->x - width, rect->y, scale, color, JK_VERSION, 0, 0, iMenuFont);
 }
 
 /*
@@ -9453,11 +9424,11 @@ void UI_Init(bool inGameLoad)
     uiInfo.uiDC.registerShaderNoMip = UI_RegisterShaderNoMip;
     uiInfo.uiDC.setColor = &UI_SetColor;
     uiInfo.uiDC.drawHandlePic = &UI_DrawHandlePic;
-    uiInfo.uiDC.drawStretchPic = trap->R_DrawStretchPic;
-    uiInfo.uiDC.drawText = &Text_Paint;
+    uiInfo.uiDC.drawText = &UI_DrawText;
     uiInfo.uiDC.textWidth = &Text_Width;
     uiInfo.uiDC.textHeight = &Text_Height;
     uiInfo.uiDC.registerModel = trap->R_RegisterModel;
+    uiInfo.uiDC.registerSkin = trap->R_RegisterSkin;
     uiInfo.uiDC.modelBounds = trap->R_ModelBounds;
     uiInfo.uiDC.fillRect = &UI_FillRect;
     uiInfo.uiDC.drawRect = &_UI_DrawRect;
@@ -9467,6 +9438,7 @@ void UI_Init(bool inGameLoad)
     uiInfo.uiDC.drawSides = &_UI_DrawSides;
     uiInfo.uiDC.addRefEntityToScene = trap->R_AddRefEntityToScene;
     uiInfo.uiDC.renderScene = trap->R_RenderScene;
+    uiInfo.uiDC.addLightToScene = trap->R_AddLightToScene;
     uiInfo.uiDC.RegisterFont = trap->R_RegisterFont;
     uiInfo.uiDC.Font_StrLenPixels = trap->R_Font_StrLenPixels;
     uiInfo.uiDC.Font_StrLenChars = trap->R_Font_StrLenChars;
@@ -9484,7 +9456,6 @@ void UI_Init(bool inGameLoad)
     uiInfo.uiDC.setCVar = trap->Cvar_Set;
     uiInfo.uiDC.getCVarString = trap->Cvar_VariableStringBuffer;
     uiInfo.uiDC.getCVarValue = trap->Cvar_VariableValue;
-    uiInfo.uiDC.drawTextWithCursor = &Text_PaintWithCursor;
     uiInfo.uiDC.setOverstrikeMode = trap->Key_SetOverstrikeMode;
     uiInfo.uiDC.getOverstrikeMode = trap->Key_GetOverstrikeMode;
     uiInfo.uiDC.ownerDrawHandleKey = &UI_OwnerDrawHandleKey;

@@ -2673,7 +2673,6 @@ void CG_LoadHudMenu(void)
         cgDC.setCVar = trap_Cvar_Set;
         cgDC.getCVarString = trap_Cvar_VariableStringBuffer;
         cgDC.getCVarValue = CG_Cvar_Get;
-        cgDC.drawTextWithCursor = &CG_Text_PaintWithCursor;
         cgDC.startLocalSound = &trap_S_StartLocalSound;
         cgDC.ownerDrawHandleKey = &CG_OwnerDrawHandleKey;
         cgDC.feederCount = &CG_FeederCount;

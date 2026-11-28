@@ -24,15 +24,17 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // ui_shared.h -- the menus' types, the same in the three games: a menu and its items, their window, the parsed data of
 // each kind of item, the display context through which the menus draw and reach their module. Each tree's
-// ui/ui_shared.h gives its game's values (the sliders' size, the type of an item's Ghoul2 instance, uiGhoul2_t, the
-// display context's own functions, displayContextGame_t) and includes this one; each tree's ui_shared.cpp is compiled
-// against it.
+// ui/ui_shared.h gives its game's values (the sizes its menus are drawn for, the type of an item's Ghoul2 instance,
+// uiGhoul2_t, the display context's own functions, displayContextGame_t, the controls' commands) and includes this one;
+// the menus' code (src/shared/ui/ui_shared.cpp) and each tree's own part (its ui/ui_shared.cpp) are compiled against it.
 #pragma once
 
 #include <shared/qcommon/q_clientflags.h>
 #include <shared/qcommon/q_keycodes.h>
 #include <shared/sound/sound.h>
 
+#include <optional>
+#include <span>
 #include <string>
 
 inline constexpr int MAX_MENUDEFFILE = 8192; // 4096
@@ -75,6 +77,7 @@ enum class windowFlags_t {
     // JLF
     WINDOW_INTRANSITIONMODEL = 0x04000000, // delayed script waiting to run
     WINDOW_IGNORE_ESCAPE = 0x08000000,     // ignore normal closeall menus escape functionality (the single player's)
+    WINDOW_MOUSEOVERDISABLED = 0x10000000, // the pointer is over an item a cvar disables: its description shown, nothing else
 };
 template <> inline constexpr bool enableEnumFlags<windowFlags_t> = true;
 
@@ -83,19 +86,7 @@ enum class cursorType_t { CURSOR_ARROW = 0x00000002, CURSOR_SIZER = 0x00000004 }
 
 inline constexpr int STRING_POOL_SIZE = 2 * 1024 * 1024;
 
-inline constexpr int MAX_SCRIPT_ARGS = 12;
 inline constexpr int MAX_EDITFIELD = 256;
-
-#define ART_FX_BASE "menu/art/fx_base"
-#define ART_FX_BLUE "menu/art/fx_blue"
-#define ART_FX_CYAN "menu/art/fx_cyan"
-#define ART_FX_GREEN "menu/art/fx_grn"
-#define ART_FX_RED "menu/art/fx_red"
-#define ART_FX_TEAL "menu/art/fx_teal"
-#define ART_FX_WHITE "menu/art/fx_white"
-#define ART_FX_YELLOW "menu/art/fx_yel"
-#define ART_FX_ORANGE "menu/art/fx_orange"
-#define ART_FX_PURPLE "menu/art/fx_purple"
 
 #define ASSET_GRADIENTBAR "ui/assets/gradientbar2.tga"
 #define ASSET_SCROLLBAR "gfx/menus/scrollbar.tga"
@@ -304,9 +295,7 @@ typedef struct itemDef_s {
     const char* descText; //	Description text
     int appearanceSlot;   // order of appearance
     int value;            // used by ITEM_TYPE_MULTI that aren't linked to a particular cvar (the single player's)
-    menuFont_t iMenuFont; // FONT_SMALL,FONT_MEDIUM,FONT_LARGE	// changed from 'font' so I could see what didn't compile, and differentiate between font
-                          // handles returned from RegisterFont -ste (the multiplayer's, turned into a font handle when drawn)
-    int font;             // the registered font's handle, from the menu's font when the item is read (the single player's)
+    menuFont_t font;      // the number of one of the menus' fonts, turned into the font when drawn by each module (none: its medium font)
     bool disabled;        // Does this item ignore mouse and keyboard focus
     int invertYesNo;
     int xoffset;
@@ -319,7 +308,6 @@ typedef struct menuDef_s {
     const char* font;     // font
     bool fullScreen;      // covers entire screen
     int itemCount;        // number of items;
-    int fontIndex;        //
     int cursorItem;       // which item as the cursor
     int fadeCycle;        //
     float fadeClamp;      //
@@ -340,16 +328,15 @@ typedef struct menuDef_s {
     vec4_t descColor;                // description text color for items
     int descAlignment;               // Description of alignment
     float descScale;                 // Description scale
-    int descTextStyle;               // ( optional ) style, normal and shadowed are it for now (the single player's)
+    int descTextStyle;               // ( optional ) style, normal and shadowed are it for now
+    bool hasDescTextStyle;           // the menu writes descTextStyle, else the item's style draws its description
     float appearanceTime;            //	when next item should appear
     int appearanceCnt;               //	current item displayed
     float appearanceIncrement;       //
 } menuDef_t;
 
 typedef struct cachedAssets_s {
-    const char* fontStr;
     const char* cursorStr;
-    const char* gradientStr;
     qhandle_t qhSmallFont;
     qhandle_t qhSmall2Font;
     qhandle_t qhMediumFont;
@@ -362,14 +349,8 @@ typedef struct cachedAssets_s {
     qhandle_t scrollBarArrowRight;
     qhandle_t scrollBar;
     qhandle_t scrollBarThumb;
-    qhandle_t buttonMiddle;
-    qhandle_t buttonInside;
-    qhandle_t solidBox;
     qhandle_t sliderBar;
     qhandle_t sliderThumb;
-    sfxHandle_t menuEnterSound;
-    sfxHandle_t menuExitSound;
-    sfxHandle_t menuBuzzSound;
     sfxHandle_t itemFocusSound;
     float fadeClamp;
     int fadeCycle;
@@ -377,7 +358,6 @@ typedef struct cachedAssets_s {
     float shadowX;
     float shadowY;
     vec4_t shadowColor;
-    float shadowFadeClamp;
     bool fontRegistered;
 
     // the multiplayer's
@@ -387,7 +367,7 @@ typedef struct cachedAssets_s {
     qhandle_t saberOnly;
     qhandle_t trueJedi;
 
-    sfxHandle_t moveRollSound;
+    sfxHandle_t moveRollSound; // the datapad's moves: the multiplayer's moveRollSound, the single player's datapadmoveRollSound
     sfxHandle_t moveJumpSound;
     sfxHandle_t datapadmoveSaberSound1;
     sfxHandle_t datapadmoveSaberSound2;
@@ -399,13 +379,8 @@ typedef struct cachedAssets_s {
     // the single player's
     sfxHandle_t forceChosenSound;
     sfxHandle_t forceUnchosenSound;
-    sfxHandle_t datapadmoveRollSound;
-    sfxHandle_t datapadmoveJumpSound;
     sfxHandle_t nullSound;
 
-    // player settings
-    qhandle_t fxBasePic;
-    qhandle_t fxPic[7];
     qhandle_t crosshairShader[NUM_CROSSHAIRS];
 } cachedAssets_t;
 
@@ -414,17 +389,12 @@ typedef struct displayContextDef_s : displayContextGame_t {
     qhandle_t (*registerShaderNoMip)(const char* p);
     void (*setColor)(const vec4_t v);
     void (*drawHandlePic)(float x, float y, float w, float h, qhandle_t asset);
-    void (*drawStretchPic)(float x, float y, float w, float h, float s1, float t1, float s2, float t2, qhandle_t hShader);
-    // a text limited to a count of characters (the multiplayer's)
-    void (*drawText)(float x, float y, float scale, vec4_t color, const char* text, float adjust, int limit, int style, menuFont_t iMenuFont);
-    // a text limited to a width in pixels, in a font given by its handle (the single player's)
-    void (*drawTextWidth)(float x, float y, float scale, vec4_t color, const char* text, int iMaxPixelWidth, int style, int iFontIndex);
-    int (*textWidth)(const char* text, float scale, menuFont_t iMenuFont);
-    int (*textHeight)(const char* text, float scale, menuFont_t iMenuFont);
-    // a text's width and height in a font given by its handle (the single player's)
-    int (*textWidthHandle)(const char* text, float scale, int iFontIndex);
-    int (*textHeightHandle)(const char* text, float scale, int iFontIndex);
+    // a text in one of the menus' fonts, cut at a width in pixels (0: not cut)
+    void (*drawText)(float x, float y, float scale, vec4_t color, const char* text, int maxPixelWidth, int style, menuFont_t font);
+    int (*textWidth)(const char* text, float scale, menuFont_t font);
+    int (*textHeight)(const char* text, float scale, menuFont_t font);
     qhandle_t (*registerModel)(const char* p);
+    qhandle_t (*registerSkin)(const char* name);
     void (*modelBounds)(qhandle_t model, vec3_t min, vec3_t max);
     void (*fillRect)(float x, float y, float w, float h, const vec4_t color);
     void (*drawRect)(float x, float y, float w, float h, float size, const vec4_t color);
@@ -433,8 +403,8 @@ typedef struct displayContextDef_s : displayContextGame_t {
     void (*clearScene)(void);
     void (*addRefEntityToScene)(const refEntity_t* re);
     void (*renderScene)(const refdef_t* fd);
+    void (*addLightToScene)(const vec3_t org, float intensity, float r, float g, float b);
     qhandle_t (*RegisterFont)(const char* fontName);
-    int (*registerFont)(const char* pFontname); // the single player's
     int (*Font_StrLenPixels)(const char* text, const int iFontIndex, const float scale);
     int (*Font_StrLenChars)(const char* text);
     int (*Font_HeightPixels)(const int iFontIndex, const float scale);
@@ -443,10 +413,7 @@ typedef struct displayContextDef_s : displayContextGame_t {
     bool (*Language_UsesSpaces)(void);
     unsigned int (*AnyLanguage_ReadCharFromString)(const char* psText, int* piAdvanceCount, bool* pbIsTrailingPunctuation);
     void (*ownerDrawItem)(float x, float y, float w, float h, float text_x, float text_y, int ownerDraw, int ownerDrawFlags, int align, float special,
-                          float scale, vec4_t color, qhandle_t shader, int textStyle, menuFont_t iMenuFont);
-    // an owner-drawn item in a font given by its handle (the single player's)
-    void (*ownerDrawItemHandle)(float x, float y, float w, float h, float text_x, float text_y, int ownerDraw, int ownerDrawFlags, int align, float special,
-                                float scale, vec4_t color, qhandle_t shader, int textStyle, int iFontIndex);
+                          float scale, vec4_t color, qhandle_t shader, int textStyle, menuFont_t font);
     float (*getValue)(int ownerDraw);
     bool (*ownerDrawVisible)(int flags);
     // a menu's script run, the single player's telling whether it ran
@@ -456,12 +423,6 @@ typedef struct displayContextDef_s : displayContextGame_t {
     void (*getCVarString)(const char* cvar, char* buffer, int bufsize);
     float (*getCVarValue)(const char* cvar);
     void (*setCVar)(const char* cvar, const char* value);
-    // a text with a cursor, limited to a count of characters (the multiplayer's)
-    void (*drawTextWithCursor)(float x, float y, float scale, vec4_t color, const char* text, int cursorPos, char cursor, int limit, int style,
-                               menuFont_t iFontIndex);
-    // a text with a cursor, limited to a width in pixels, in a font given by its handle (the single player's)
-    void (*drawTextWithCursorWidth)(float x, float y, float scale, vec4_t color, const char* text, int cursorPos, char cursor, int iMaxPixelWidth, int style,
-                                    int iFontIndex);
     void (*setOverstrikeMode)(bool b);
     bool (*getOverstrikeMode)(void);
     bool (*ownerDrawHandleKey)(int ownerDraw, int flags, float* special, fakeAscii_t key);
@@ -486,7 +447,6 @@ typedef struct displayContextDef_s : displayContextGame_t {
     float bias;
     int realTime;
     int frameTime;
-    bool cursorShow; // the single player's
     int cursorx;
     int cursory;
     bool debug;
@@ -495,7 +455,6 @@ typedef struct displayContextDef_s : displayContextGame_t {
 
     glconfig_t glconfig;
     qhandle_t whiteShader;
-    qhandle_t gradientImage;
     qhandle_t cursor;
     float FPS;
     screenshotFormat_t screenshotFormat;
@@ -505,12 +464,11 @@ typedef struct displayContextDef_s : displayContextGame_t {
     } ext;
 } displayContextDef_t;
 
-// the functions of each tree's ui_shared.cpp: those of both games, each defining its own until they are one code
+// the menus' code's functions (src/shared/ui/ui_shared.cpp)
 const char* String_Alloc(const char* p);
 void String_Init();
 void String_Report();
 void Init_Display(displayContextDef_t* dc);
-void Display_ExpandMacros(char* buff);
 void Menu_Init(menuDef_t* menu);
 void Item_Init(itemDef_t* item);
 void Menu_PostParse(menuDef_t* menu);
@@ -519,13 +477,11 @@ void Menu_HandleKey(menuDef_t* menu, int key, bool down);
 void Menu_HandleChar(int ch);
 bool Menu_TakesEscape(void);
 void Menu_HandleMouseMove(menuDef_t* menu, float x, float y);
-void Menu_ScrollFeeder(menuDef_t* menu, int feeder, bool down);
 bool Float_Parse(const char** p, float* f);
 bool Color_Parse(const char** p, vec4_t* c);
 bool Int_Parse(const char** p, int* i);
 bool Rect_Parse(const char** p, rectDef_t* r);
 bool String_Parse(const char** p, const char** out);
-bool Script_Parse(const char** p, const char** out);
 int Menu_Count();
 // a menu of the menu file being read (PC_StartParseSession), from its menuDef's keywords
 void Menu_New();
@@ -540,7 +496,6 @@ void Menu_ItemDisable(menuDef_t* menu, const char* name, bool disableFlag);
 int Menu_ItemsMatchingGroup(menuDef_t* menu, const char* name);
 itemDef_t* Menu_GetMatchingItemByNumber(menuDef_t* menu, int index, const char* name);
 
-displayContextDef_t* Display_GetContext();
 void* Display_CaptureItem(int x, int y);
 bool Display_MouseMove(void* p, int x, int y);
 cursorType_t Display_CursorType(int x, int y);
@@ -548,7 +503,6 @@ bool Display_KeyBindPending();
 int Display_VisibleMenuCount(void);
 void Menus_OpenByName(const char* p);
 menuDef_t* Menus_FindByName(const char* p);
-void Menus_ShowByName(const char* p);
 void Menus_CloseByName(const char* p);
 void Display_HandleKey(int key, bool down, int x, int y);
 void LerpColor(vec4_t a, vec4_t b, vec4_t c, float t);
@@ -585,10 +539,45 @@ void UI_ParseMenuList(const char* listFile, const char* text);
 
 // each tree's: a file read whole
 [[nodiscard]] bool UI_ReadMenuFile(const char* fileName, std::string& text);
+// each tree's: the item whose script runs (the single player's weapons' buttons keep it)
+void UI_SetScriptItem(itemDef_t* item);
+// each tree's: a menu asked for that the game loads then (the single player's mission selection): true when it did
+[[nodiscard]] bool UI_LoadMissingMenu(const char* name);
+// each tree's: what the game opens with a menu (the single player's help menus)
+void UI_MenuActivated(const char* name);
+// each tree's: the menu the openGoToMenu script opens (the single player's saved one)
+void UI_OpenGoToMenu();
+// each tree's: the row a feeder shows now, for the scripts that step through it; -1 for none
+int UI_FeederIndex(itemDef_t* item);
+// each tree's: the graphics card's largest anisotropic filter
+float UI_MaxAnisotropy();
+// each tree's: the rows of a list of texts that the game gives (cvarStrList feeder): true when the item's feeder is one
+[[nodiscard]] bool UI_FeederStrList(itemDef_t* item, multiDef_t* multiPtr);
+// each tree's: a text of the string package, by its reference without the @, copied into text
+void UI_GetString(const char* reference, std::span<char> text);
+// each tree's: how many times the language changed, for the string package's texts to be measured again; none where the
+// module does not follow the language (the multiplayer's cgame)
+[[nodiscard]] std::optional<int> UI_LanguageCount();
+// each tree's: the item's Ghoul2 model loaded in place of the one it held: true when it loaded
+[[nodiscard]] bool UI_LoadModel(itemDef_t* item, const char* name);
+// each tree's: the item's model playing an animation, its length in milliseconds returned; frozen on its last frame
+// when it does not loop (the datapad's moves)
+int UI_SetModelAnim(itemDef_t* item, animNumber_t anim, bool freeze);
+// each tree's: the item's model's skin, 0 for its own
+void UI_SetModelSkin(itemDef_t* item, qhandle_t skin);
+// each tree's: the item's Ghoul2 instance given to the entity drawn
+void UI_SetEntityGhoul2(refEntity_t* ent, itemDef_t* item);
+// each tree's: a character's face moved by the voice it speaks
+void UI_TalkingHead(itemDef_t* item);
+// each tree's: whether a key is held
+[[nodiscard]] bool UI_KeyIsDown(fakeAscii_t key);
+// each tree's: the system's clipboard's text, in the game's characters, copied into text (empty where the module has
+// no text field)
+void UI_GetClipboardData(std::span<char> text);
+// each tree's: the Ghoul2 models of a menu's items freed
+void Menu_FreeGhoulItems(menuDef_t* menu);
 // each module's: a menu file's assetGlobalDef block
 bool Asset_Parse();
-
-void UI_Cursor_Show(bool flag);
 
 void* UI_Alloc(int size);
 void UI_InitMemory(void);

@@ -1505,7 +1505,6 @@ e_status CIN_RunCinematic(int handle)
 }
 
 void Menus_CloseAll(void);
-void UI_Cursor_Show(bool flag);
 
 /*
 ==================
@@ -1575,7 +1574,6 @@ int CIN_PlayCinematic(const char* arg, int x, int y, int w, int h, cinematicFlag
         // close the menu
         Con_Close();
         if (cls.uiStarted) {
-            UI_Cursor_Show(false);
             Menus_CloseAll();
         }
     }

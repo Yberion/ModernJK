@@ -19,7 +19,7 @@ END = '// TMPDBG END menu dump\n'
 
 def dump_code(sp):
     td = 'i->typeData' if (sp and sp_old) else 'i->typeData.data'
-    font = 'i->font' if sp else 'i->iMenuFont'
+    font = 'i->font'
     edit_types = ('ITEM_TYPE_EDITFIELD', 'ITEM_TYPE_NUMERICFIELD', 'ITEM_TYPE_YESNO', 'ITEM_TYPE_BIND', 'ITEM_TYPE_SLIDER') + (() if sp else ('ITEM_TYPE_TEXT',))
     edit_test = ' || '.join(f'i->type == {t}' for t in edit_types)
     sp_win_fmt = ' delay={} dscript={}' if sp else ''
@@ -45,8 +45,8 @@ void UI_DumpMenus_TMPDBG(const char* where)
     for (int mi = 0; mi < menuCount; mi++) {{
         const menuDef_t* m = &Menus[mi];
         DumpWindow_TMPDBG("menu", m->window);
-        Q_Println("TMPDBG menu font={{}} full={{}} items={{}} fontIndex={{}} cursor={{}} fade=({{}} {{}} {{}}) open={{}} close={{}} accept={{}} esc={{}} sound={{}} focus=({{}} {{}} {{}} {{}}) disable=({{}} {{}} {{}} {{}}) desc=({{}} {{}} {{}} {{}}) dc=({{}} {{}} {{}} {{}}) appear=({{}} {{}} {{}}){sp_menu_fmt}", S(m->font),
-                  m->fullScreen, m->itemCount, m->fontIndex, m->cursorItem, m->fadeCycle, m->fadeClamp, m->fadeAmount, S(m->onOpen), S(m->onClose), S(m->onAccept), S(m->onESC),
+        Q_Println("TMPDBG menu font={{}} full={{}} items={{}} cursor={{}} fade=({{}} {{}} {{}}) open={{}} close={{}} accept={{}} esc={{}} sound={{}} focus=({{}} {{}} {{}} {{}}) disable=({{}} {{}} {{}} {{}}) desc=({{}} {{}} {{}} {{}}) dc=({{}} {{}} {{}} {{}}) appear=({{}} {{}} {{}}){sp_menu_fmt}", S(m->font),
+                  m->fullScreen, m->itemCount, m->cursorItem, m->fadeCycle, m->fadeClamp, m->fadeAmount, S(m->onOpen), S(m->onClose), S(m->onAccept), S(m->onESC),
                   S(m->soundName), m->focusColor[0], m->focusColor[1], m->focusColor[2], m->focusColor[3], m->disableColor[0], m->disableColor[1], m->disableColor[2],
                   m->disableColor[3], m->descX, m->descY, m->descAlignment, m->descScale, m->descColor[0], m->descColor[1], m->descColor[2], m->descColor[3],
                   m->appearanceTime, m->appearanceCnt, m->appearanceIncrement{sp_menu});
@@ -122,11 +122,35 @@ calls = [
 ]
 DECL = 'void UI_DumpMenus_TMPDBG(const char* where); // TMPDBG\n'
 
+
+def shared_code():
+    """Both trees' traces in the menus' shared file (since part 3), each module printing its tree's lines: the
+    multiplayer's items hold their Ghoul2 instance as a handle (void*)."""
+    def variant(sp, suffix):
+        code = dump_code(sp)[len(BEGIN):-len(END)]
+        for name in ('S', 'DumpWindow_TMPDBG', 'UI_DumpMenus_TMPDBG'):
+            code = re.sub(rf'\b{name}\(', f'{name}{suffix}(', code)
+        return code
+    return (BEGIN + variant(False, '_MP') + variant(True, '_SP') + '''void UI_DumpMenus_TMPDBG(const char* where)
+{
+    if constexpr (std::is_same_v<uiGhoul2_t, void*>) {
+        UI_DumpMenus_TMPDBG_MP(where);
+    }
+    else {
+        UI_DumpMenus_TMPDBG_SP(where);
+    }
+}
+''' + END)
+
+
+if (root / 'src/shared/ui/ui_shared.cpp').exists():
+    targets = [('src/shared/ui/ui_shared.cpp', None)]
+
 for path, sp in targets:
     p = root / path
     text = strip(p.read_text(encoding='utf-8')).rstrip('\n') + '\n'
     if not remove:
-        text = text + '\n' + dump_code(sp)
+        text = text + '\n' + (shared_code() if sp is None else dump_code(sp))
     p.write_text(text, encoding='utf-8', newline='\n')
     print(('removed from ' if remove else 'added to ') + path)
 

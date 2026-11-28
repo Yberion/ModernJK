@@ -1686,7 +1686,7 @@ bool Asset_Parse()
             if (!PC_ParseString(&token)) {
                 return false;
             }
-            cgDC.Assets.menuEnterSound = trap->sound->Register(token);
+            // read, not registered: no menu plays it
             continue;
         }
 
@@ -1695,7 +1695,7 @@ bool Asset_Parse()
             if (!PC_ParseString(&token)) {
                 return false;
             }
-            cgDC.Assets.menuExitSound = trap->sound->Register(token);
+            // read, not registered: no menu plays it
             continue;
         }
 
@@ -1713,7 +1713,7 @@ bool Asset_Parse()
             if (!PC_ParseString(&token)) {
                 return false;
             }
-            cgDC.Assets.menuBuzzSound = trap->sound->Register(token);
+            // read, not registered: no menu plays it
             continue;
         }
 
@@ -1764,7 +1764,6 @@ bool Asset_Parse()
             if (!PC_ParseColor(&cgDC.Assets.shadowColor)) {
                 return false;
             }
-            cgDC.Assets.shadowFadeClamp = cgDC.Assets.shadowColor[3];
             continue;
         }
     }
@@ -1988,10 +1987,10 @@ static float CG_Cvar_Get(const char* cvar)
     return Q_atof(buff);
 }
 
-void CG_Text_PaintWithCursor(float x, float y, float scale, vec4_t color, const char* text, int cursorPos, char cursor, int limit, int style,
-                             menuFont_t iMenuFont)
+// the menus' text (the display context's): cut at a width in pixels, 0 for none
+static void CG_DrawText(float x, float y, float scale, vec4_t color, const char* text, int maxPixelWidth, int style, menuFont_t font)
 {
-    CG_Text_Paint(x, y, scale, color, text, 0, limit, style, iMenuFont);
+    CG_Text_Paint(x, y, scale, color, text, 0, maxPixelWidth, style, font);
 }
 
 static int CG_OwnerDrawWidth(int ownerDraw, float scale)
@@ -2076,11 +2075,11 @@ void CG_LoadHudMenu()
     cgDC.registerShaderNoMip = trap->R_RegisterShaderNoMip;
     cgDC.setColor = trap->R_SetColor;
     cgDC.drawHandlePic = &CG_DrawPic;
-    cgDC.drawStretchPic = trap->R_DrawStretchPic;
-    cgDC.drawText = &CG_Text_Paint;
+    cgDC.drawText = &CG_DrawText;
     cgDC.textWidth = &CG_Text_Width;
     cgDC.textHeight = &CG_Text_Height;
     cgDC.registerModel = trap->R_RegisterModel;
+    cgDC.registerSkin = trap->R_RegisterSkin;
     cgDC.modelBounds = trap->R_ModelBounds;
     cgDC.fillRect = &CG_FillRect;
     cgDC.drawRect = &CG_DrawRect;
@@ -2089,6 +2088,7 @@ void CG_LoadHudMenu()
     cgDC.clearScene = trap->R_ClearScene;
     cgDC.addRefEntityToScene = trap->R_AddRefEntityToScene;
     cgDC.renderScene = trap->R_RenderScene;
+    cgDC.addLightToScene = trap->R_AddLightToScene;
     cgDC.RegisterFont = trap->R_RegisterFont;
     cgDC.Font_StrLenPixels = trap->R_Font_StrLenPixels;
     cgDC.Font_StrLenChars = trap->R_Font_StrLenChars;
@@ -2106,7 +2106,6 @@ void CG_LoadHudMenu()
     cgDC.setCVar = trap->Cvar_Set;
     cgDC.getCVarString = trap->Cvar_VariableStringBuffer;
     cgDC.getCVarValue = CG_Cvar_Get;
-    cgDC.drawTextWithCursor = &CG_Text_PaintWithCursor;
     // cgDC.setOverstrikeMode			= &trap->Key_SetOverstrikeMode;
     // cgDC.getOverstrikeMode			= &trap->Key_GetOverstrikeMode;
     cgDC.ownerDrawHandleKey = &CG_OwnerDrawHandleKey;
@@ -2146,14 +2145,6 @@ void CG_AssetCache()
     // }
     // Q_Println("Menu Size: {} bytes", sizeof(Menus));
     cgDC.Assets.gradientBar = trap->R_RegisterShaderNoMip(ASSET_GRADIENTBAR);
-    cgDC.Assets.fxBasePic = trap->R_RegisterShaderNoMip(ART_FX_BASE);
-    cgDC.Assets.fxPic[0] = trap->R_RegisterShaderNoMip(ART_FX_RED);
-    cgDC.Assets.fxPic[1] = trap->R_RegisterShaderNoMip(ART_FX_YELLOW);
-    cgDC.Assets.fxPic[2] = trap->R_RegisterShaderNoMip(ART_FX_GREEN);
-    cgDC.Assets.fxPic[3] = trap->R_RegisterShaderNoMip(ART_FX_TEAL);
-    cgDC.Assets.fxPic[4] = trap->R_RegisterShaderNoMip(ART_FX_BLUE);
-    cgDC.Assets.fxPic[5] = trap->R_RegisterShaderNoMip(ART_FX_CYAN);
-    cgDC.Assets.fxPic[6] = trap->R_RegisterShaderNoMip(ART_FX_WHITE);
     cgDC.Assets.scrollBar = trap->R_RegisterShaderNoMip(ASSET_SCROLLBAR);
     cgDC.Assets.scrollBarArrowDown = trap->R_RegisterShaderNoMip(ASSET_SCROLLBAR_ARROWDOWN);
     cgDC.Assets.scrollBarArrowUp = trap->R_RegisterShaderNoMip(ASSET_SCROLLBAR_ARROWUP);

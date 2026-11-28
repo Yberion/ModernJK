@@ -471,18 +471,10 @@ saberType_t TranslateSaberType(const char* name)
     return saberType_t::SABER_SINGLE;
 }
 
-void UI_SaberDrawBlade(itemDef_t* item, char* saberName, int saberModel, saberType_t saberType, vec3_t origin, float curYaw, int bladeNum)
+// a blade of the saber the item's model holds, at the model's angles
+void UI_SaberDrawBlade(itemDef_t* item, char* saberName, int saberModel, saberType_t saberType, vec3_t origin, vec3_t angles, int bladeNum)
 {
     char bladeColorString[MAX_QPATH];
-    vec3_t angles = {0};
-
-    if (Any(item->flags & (itemModelFlags_t::ITF_ISANYSABER)) && Any(item->flags & (itemModelFlags_t::ITF_ISCHARACTER))) { // it's bolted to a dude!
-        angles[YAW] = curYaw;
-    }
-    else {
-        angles[PITCH] = curYaw;
-        angles[ROLL] = 90;
-    }
 
     if (saberModel >= item->ghoul2.size()) { // uhh... invalid index!
         return;
@@ -679,7 +671,7 @@ void UI_SaberDrawBlade(itemDef_t* item, char* saberName, int saberModel, saberTy
     UI_DoSaber(bladeOrigin, axis[0], bladeLength, bladeLength, bladeRadius, bladeColor);
 }
 
-extern bool ItemParse_asset_model_go(itemDef_t* item, const char* name);
+extern bool ItemParse_asset_model_go(itemDef_t* item, const char* name, int* runTimeLength);
 extern bool ItemParse_model_g2skin_go(itemDef_t* item, const char* skinName);
 void UI_GetSaberForMenu(char* saber, int saberNum)
 {
@@ -723,7 +715,7 @@ void UI_GetSaberForMenu(char* saber, int saberNum)
     }
 }
 
-void UI_SaberDrawBlades(itemDef_t* item, vec3_t origin, float curYaw)
+void UI_SaberDrawBlades(itemDef_t* item, vec3_t origin, vec3_t angles)
 {
     // NOTE: only allows one saber type in view at a time
     char saber[MAX_QPATH];
@@ -761,7 +753,7 @@ void UI_SaberDrawBlades(itemDef_t* item, vec3_t origin, float curYaw)
                 saberType_t saberType = TranslateSaberType(saberTypeString);
                 for (int curBlade = 0; curBlade < numBlades; curBlade++) {
                     if (UI_SaberShouldDrawBlade(saber, curBlade)) {
-                        UI_SaberDrawBlade(item, saber, saberModel, saberType, origin, curYaw, curBlade);
+                        UI_SaberDrawBlade(item, saber, saberModel, saberType, origin, angles, curBlade);
                     }
                 }
             }

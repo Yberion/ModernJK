@@ -42,6 +42,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 extern refexport_t re;
 
 static fileHandle_t logfile;
+// the console's log closed for good by Com_Shutdown: a line printed after it never opens the log again
+static bool logfileClosed = false;
 static fileHandle_t speedslog;
 static fileHandle_t camerafile;
 
@@ -211,7 +213,7 @@ void Q_VPrint(printLevel_t level, lineEnd_t end, fmt::string_view fmt, fmt::form
 
         // logfile
         if (com_logfile && com_logfile->integer) {
-            if (!logfile && FS_Initialized()) {
+            if (!logfile && !logfileClosed && FS_Initialized()) {
                 logfile = FS_FOpenFileWrite("qconsole.log");
                 if (com_logfile->integer > 1) {
                     // force it to not buffer so we get valid
@@ -1558,11 +1560,6 @@ void Com_Shutdown(void)
 {
     CM_ClearMap();
 
-    if (logfile) {
-        FS_FCloseFile(logfile);
-        logfile = 0;
-    }
-
     if (speedslog) {
         FS_Write("\n};", strlen("\n};"), speedslog);
         FS_FCloseFile(speedslog);
@@ -1582,6 +1579,14 @@ void Com_Shutdown(void)
 
     extern void Netchan_Shutdown();
     Netchan_Shutdown();
+
+    // the console's log closed last, after the lines the shutdown prints: what is printed after it (the zone's blocks
+    // freed at the exit) goes to the console alone, never into a file the file system no longer knows
+    if (logfile) {
+        FS_FCloseFile(logfile);
+        logfile = 0;
+    }
+    logfileClosed = true;
 }
 
 /*

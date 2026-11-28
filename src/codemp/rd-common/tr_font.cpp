@@ -1429,6 +1429,22 @@ int RE_Font_HeightPixels(const int iFontHandle, const float fScaleIn)
     return (0);
 }
 
+// a letter's advance on the screen, narrowed by r_aspectCorrectFonts as RE_Font_StrLenPixelsNew measures it, so that a
+// text drawn ends where its measure says
+static float RE_Font_AspectAdvance(float fAdvancePixels)
+{
+    const float fAspect = (float)(SCREEN_WIDTH * glConfig.vidHeight) / (float)(SCREEN_HEIGHT * glConfig.vidWidth);
+
+    switch (r_aspectCorrectFonts->integer) {
+    case 1:
+        return fAdvancePixels * fAspect;
+    case 2:
+        return Q_ceilf(fAdvancePixels * fAspect);
+    default:
+        return fAdvancePixels;
+    }
+}
+
 // iMaxPixelWidth is -1 for "all of string", else pixel display count...
 //
 void RE_Font_DrawString(int ox, int oy, const char* psText, const float* rgba, const int iFontHandleIn, int iMaxPixelWidth, const float fScaleIn)
@@ -1548,7 +1564,7 @@ void RE_Font_DrawString(int ox, int oy, const char* psText, const float* rgba, c
             break;
         case 32: // Space
             pLetter = curfont->GetLetter(' ');
-            fx += curfont->mbRoundCalcs ? Round(pLetter->horizAdvance * fScale) : pLetter->horizAdvance * fScale;
+            fx += RE_Font_AspectAdvance(curfont->mbRoundCalcs ? Round(pLetter->horizAdvance * fScale) : pLetter->horizAdvance * fScale);
             bNextTextWouldOverflow = (iMaxPixelWidth != -1 && ((fx - fox) > (float)iMaxPixelWidth)) ? true : false; // yeuch
             break;
         case '_': // has a special word-break usage if in Thai (and followed by a thai char), and should not be displayed, else treat as normal
@@ -1585,7 +1601,8 @@ void RE_Font_DrawString(int ox, int oy, const char* psText, const float* rgba, c
                 fx -= curfont->mbRoundCalcs ? Round(7.0f * fThisScale) : 7.0f * fThisScale;
             }
 
-            float fAdvancePixels = curfont->mbRoundCalcs ? Round(pLetter->horizAdvance * fThisScale) : pLetter->horizAdvance * fThisScale;
+            float fAdvancePixels =
+                RE_Font_AspectAdvance(curfont->mbRoundCalcs ? Round(pLetter->horizAdvance * fThisScale) : pLetter->horizAdvance * fThisScale);
             bNextTextWouldOverflow = (iMaxPixelWidth != -1 && (((fx + fAdvancePixels) - fox) > (float)iMaxPixelWidth)) ? true : false; // yeuch
             if (!bNextTextWouldOverflow) {
                 // this 'mbRoundCalcs' stuff is crap, but the only way to make the font code work. Sigh...
@@ -1609,15 +1626,7 @@ void RE_Font_DrawString(int ox, int oy, const char* psText, const float* rgba, c
                               // lastcolour.c,
                               hShader // qhandle_t hShader
                 );
-                if (r_aspectCorrectFonts->integer == 1) {
-                    fx += fAdvancePixels * ((float)(SCREEN_WIDTH * glConfig.vidHeight) / (float)(SCREEN_HEIGHT * glConfig.vidWidth));
-                }
-                else if (r_aspectCorrectFonts->integer == 2) {
-                    fx += Q_ceilf(fAdvancePixels * ((float)(SCREEN_WIDTH * glConfig.vidHeight) / (float)(SCREEN_HEIGHT * glConfig.vidWidth)));
-                }
-                else {
-                    fx += fAdvancePixels;
-                }
+                fx += fAdvancePixels;
             }
             break;
         }

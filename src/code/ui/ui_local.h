@@ -35,8 +35,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "ui_public.h"
 #include "ui_shared.h"
 
-inline constexpr int MAX_DEFERRED_SCRIPT = 1024;
-
 //
 // ui_qmenu.c
 //
@@ -88,7 +86,6 @@ typedef struct {
     int cursory;
 
     glconfig_t glconfig;
-    bool debugMode;
     qhandle_t whiteShader;
     qhandle_t menuBackShader;
     qhandle_t cursor;
@@ -165,9 +162,6 @@ typedef struct {
     int playerSpeciesCount;
     playerSpeciesInfo_t* playerSpecies;
     int playerSpeciesIndex;
-
-    char deferredScript[MAX_DEFERRED_SCRIPT];
-    itemDef_t* deferredScriptItem;
 
     itemDef_t* runScriptItem;
 

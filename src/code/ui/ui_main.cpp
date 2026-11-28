@@ -58,7 +58,7 @@ USER INTERFACE MAIN
 #include <shared/rd-common/output/samples.h>
 
 extern bool ItemParse_model_g2anim_go(itemDef_t* item, const char* animName);
-extern bool ItemParse_asset_model_go(itemDef_t* item, const char* name);
+extern bool ItemParse_asset_model_go(itemDef_t* item, const char* name, int* runTimeLength);
 extern bool ItemParse_model_g2skin_go(itemDef_t* item, const char* skinName);
 extern bool UI_SaberModelForSaber(const char* saberName, char* saberModel);
 extern bool UI_SaberSkinForSaber(const char* saberName, char* saberSkin);
@@ -102,7 +102,6 @@ bool Item_SetFocus(itemDef_t* item, float x, float y);
 
 bool Asset_Parse(char** buffer);
 menuDef_t* Menus_FindByName(const char* p);
-void Menus_HideItems(const char* menuName);
 int Text_Height(const char* text, float scale, int iFontIndex);
 int Text_Width(const char* text, float scale, int iFontIndex);
 void _UI_DrawTopBottom(float x, float y, float w, float h, float size);
@@ -608,37 +607,9 @@ void Text_Paint(float x, float y, float scale, vec4_t color, const char* text, i
     );
 }
 
-/*
-================
-Text_PaintWithCursor
-================
-*/
-// iMaxPixelWidth is 0 here for no-limit
-void Text_PaintWithCursor(float x, float y, float scale, vec4_t color, const char* text, int cursorPos, char cursor, int iMaxPixelWidth, int style,
-                          int iFontIndex)
-{
-    Text_Paint(x, y, scale, color, text, iMaxPixelWidth, style, iFontIndex);
-
-    // now print the cursor as well...
-    //
-    char sTemp[1024];
-    int iCopyCount = iMaxPixelWidth > 0 ? Q_min((int)strlen(text), iMaxPixelWidth) : (int)strlen(text);
-    iCopyCount = Q_min(iCopyCount, cursorPos);
-    iCopyCount = Q_min(iCopyCount, (int)sizeof(sTemp));
-
-    // copy text into temp buffer for pixel measure...
-    //
-    strncpy(sTemp, text, iCopyCount);
-    sTemp[iCopyCount] = '\0';
-
-    int iNextXpos = ui.R_Font_StrLenPixels(sTemp, iFontIndex, scale);
-
-    Text_Paint(x + iNextXpos, y, scale, color, Q_Format("{}", cursor).c_str(), iMaxPixelWidth, style | ITEM_TEXTSTYLE_BLINK, iFontIndex);
-}
-
 const char* UI_FeederItemText(float feederID, int index, int column, qhandle_t* handle, qhandle_t* handle2, qhandle_t* handle3)
 {
-    *handle = -1;
+    *handle = *handle2 = *handle3 = -1;
 
     if (feederID == FEEDER_SAVEGAMES) {
         if (column == 0) {
@@ -1697,10 +1668,10 @@ static bool UI_FeederSelection(float feederID, int index, itemDef_t* item)
 
                         // Play sound for anim
                         if (datapadMoveData[uiInfo.movesTitleIndex][index].sound == datapadMoveSound_t::MDS_FORCE_JUMP) {
-                            Menu_PlaySound(uiInfo.uiDC.Assets.datapadmoveJumpSound, sound::Slot::Menu, 0.75f);
+                            Menu_PlaySound(uiInfo.uiDC.Assets.moveJumpSound, sound::Slot::Menu, 0.75f);
                         }
                         else if (datapadMoveData[uiInfo.movesTitleIndex][index].sound == datapadMoveSound_t::MDS_ROLL) {
-                            Menu_PlaySound(uiInfo.uiDC.Assets.datapadmoveRollSound, sound::Slot::Menu, 0.75f);
+                            Menu_PlaySound(uiInfo.uiDC.Assets.moveRollSound, sound::Slot::Menu, 0.75f);
                         }
                         else if (datapadMoveData[uiInfo.movesTitleIndex][index].sound == datapadMoveSound_t::MDS_SABER) {
                             // Randomly choose one sound
@@ -2468,6 +2439,61 @@ void _UI_DisplayChanged(void)
     }
 }
 
+// a menu's font number as a font's handle: the n-th font the menus' assetGlobalDef registered, the medium font for none
+static int UI_MenuFontHandle(menuFont_t font)
+{
+    const int index = std::to_underlying(font) - 1; // the menus count their fonts from 1
+    if (index < 0 || index >= registeredFontsCount) {
+        return uiInfo.uiDC.Assets.qhMediumFont;
+    }
+    return registeredFonts[index];
+}
+
+// the menus' text functions (the display context's), in one of the menus' fonts
+static void UI_DrawText(float x, float y, float scale, vec4_t color, const char* text, int maxPixelWidth, int style, menuFont_t font)
+{
+    Text_Paint(x, y, scale, color, text, maxPixelWidth, style, UI_MenuFontHandle(font));
+}
+
+static int UI_TextWidth(const char* text, float scale, menuFont_t font)
+{
+    return Text_Width(text, scale, UI_MenuFontHandle(font));
+}
+
+static int UI_TextHeight(const char* text, float scale, menuFont_t font)
+{
+    return Text_Height(text, scale, UI_MenuFontHandle(font));
+}
+
+static void UI_OwnerDrawItem(float x, float y, float w, float h, float text_x, float text_y, int ownerDraw, int ownerDrawFlags, int align, float special,
+                             float scale, vec4_t color, qhandle_t shader, int textStyle, menuFont_t font)
+{
+    UI_OwnerDraw(x, y, w, h, text_x, text_y, ownerDraw, ownerDrawFlags, align, special, scale, color, shader, textStyle, UI_MenuFontHandle(font));
+}
+
+// the renderer's reader takes a text it does not change as a char*
+static unsigned int UI_AnyLanguage_ReadCharFromString(const char* text, int* advanceCount, bool* isTrailingPunctuation)
+{
+    return ui.AnyLanguage_ReadCharFromString(const_cast<char*>(text), advanceCount, isTrailingPunctuation);
+}
+
+// a video in a menu's window: looping and silent
+static int UI_PlayCinematic(const char* name, float x, float y, float w, float h)
+{
+    return trap_CIN_PlayCinematic(name, x, y, w, h, (cinematicFlags_t::CIN_loop | cinematicFlags_t::CIN_silent), nullptr);
+}
+
+static void UI_DrawCinematic(int handle, float x, float y, float w, float h)
+{
+    CIN_SetExtents(handle, x, y, w, h);
+    CIN_DrawCinematic(handle);
+}
+
+static void UI_RunCinematicFrame(int handle)
+{
+    CIN_RunCinematic(handle);
+}
+
 /*
 =================
 UI_Init
@@ -2498,11 +2524,10 @@ void _UI_Init(bool inGameLoad)
 
     Init_Display(&uiInfo.uiDC);
 
-    uiInfo.uiDC.drawTextWidth = &Text_Paint;
+    uiInfo.uiDC.drawText = &UI_DrawText;
     uiInfo.uiDC.drawHandlePic = &UI_DrawHandlePic;
     uiInfo.uiDC.drawRect = &_UI_DrawRect;
     uiInfo.uiDC.drawSides = &_UI_DrawSides;
-    uiInfo.uiDC.drawTextWithCursorWidth = &Text_PaintWithCursor;
     uiInfo.uiDC.executeText = &Cbuf_ExecuteText;
     uiInfo.uiDC.drawTopBottom = &_UI_DrawTopBottom;
     uiInfo.uiDC.feederCount = &UI_FeederCount;
@@ -2517,21 +2542,30 @@ void _UI_Init(bool inGameLoad)
     uiInfo.uiDC.modelBounds = &trap_R_ModelBounds;
     uiInfo.uiDC.ownerDrawVisible = &UI_OwnerDrawVisible;
     uiInfo.uiDC.ownerDrawWidth = &UI_OwnerDrawWidth;
-    uiInfo.uiDC.ownerDrawItemHandle = &UI_OwnerDraw;
+    uiInfo.uiDC.ownerDrawItem = &UI_OwnerDrawItem;
     uiInfo.uiDC.sound = &SND_Api();
     uiInfo.uiDC.registerModel = ui.R_RegisterModel;
+    uiInfo.uiDC.registerShaderNoMip = ui.R_RegisterShaderNoMip;
+    uiInfo.uiDC.RegisterFont = UI_RegisterFont;
     uiInfo.uiDC.clearScene = &trap_R_ClearScene;
     uiInfo.uiDC.addRefEntityToScene = &trap_R_AddRefEntityToScene;
     uiInfo.uiDC.renderScene = &trap_R_RenderScene;
+    uiInfo.uiDC.addLightToScene = ui.R_AddLightToScene;
     uiInfo.uiDC.runScript = &UI_RunMenuScript;
     uiInfo.uiDC.deferScript = &UI_DeferMenuScript;
     uiInfo.uiDC.setBinding = &trap_Key_SetBinding;
     uiInfo.uiDC.setColor = &UI_SetColor;
     uiInfo.uiDC.setCVar = Cvar_Set;
     uiInfo.uiDC.setOverstrikeMode = &trap_Key_SetOverstrikeMode;
+    uiInfo.uiDC.playCinematic = &UI_PlayCinematic;
     uiInfo.uiDC.stopCinematic = &UI_StopCinematic;
-    uiInfo.uiDC.textHeightHandle = &Text_Height;
-    uiInfo.uiDC.textWidthHandle = &Text_Width;
+    uiInfo.uiDC.drawCinematic = &UI_DrawCinematic;
+    uiInfo.uiDC.runCinematicFrame = &UI_RunCinematicFrame;
+    uiInfo.uiDC.textHeight = &UI_TextHeight;
+    uiInfo.uiDC.textWidth = &UI_TextWidth;
+    uiInfo.uiDC.Language_IsAsian = ui.Language_IsAsian;
+    uiInfo.uiDC.Language_UsesSpaces = ui.Language_UsesSpaces;
+    uiInfo.uiDC.AnyLanguage_ReadCharFromString = &UI_AnyLanguage_ReadCharFromString;
     uiInfo.uiDC.feederItemImage = &UI_FeederItemImage;
     uiInfo.uiDC.feederItemText = &UI_FeederItemText;
     uiInfo.uiDC.ownerDrawHandleKey = &UI_OwnerDrawHandleKey;
@@ -2539,10 +2573,8 @@ void _UI_Init(bool inGameLoad)
     uiInfo.uiDC.registerSkin = re.RegisterSkin;
 
     uiInfo.uiDC.g2_SetSkin = re.G2API_SetSkin;
-    uiInfo.uiDC.g2_SetBoneAnim = re.G2API_SetBoneAnim;
     uiInfo.uiDC.g2_RemoveGhoul2Model = re.G2API_RemoveGhoul2Model;
     uiInfo.uiDC.g2_InitGhoul2Model = re.G2API_InitGhoul2Model;
-    uiInfo.uiDC.g2_CleanGhoul2Models = re.G2API_CleanGhoul2Models;
     uiInfo.uiDC.g2_AddBolt = re.G2API_AddBolt;
     uiInfo.uiDC.g2_GetBoltMatrix = re.G2API_GetBoltMatrix;
     uiInfo.uiDC.g2_GiveMeVectorFromMatrix = re.G2API_GiveMeVectorFromMatrix;
@@ -2574,8 +2606,6 @@ void _UI_Init(bool inGameLoad)
     uiInfo.uiDC.whiteShader = ui.R_RegisterShaderNoMip("white");
 
     AssetCache();
-
-    uis.debugMode = false;
 
     // sets defaults for ui temp cvars
     uiInfo.effectsColor = (int)trap_Cvar_VariableValue("color") - 1;
@@ -2818,7 +2848,7 @@ bool Asset_Parse()
                 return false;
             }
 
-            uiInfo.uiDC.Assets.menuEnterSound = DC->sound->Register(tempStr);
+            // read, not registered: no menu plays it
             continue;
         }
 
@@ -2828,7 +2858,7 @@ bool Asset_Parse()
                 PC_ParseWarning("Bad 1st parameter for keyword 'menuExitSound'");
                 return false;
             }
-            uiInfo.uiDC.Assets.menuExitSound = DC->sound->Register(tempStr);
+            // read, not registered: no menu plays it
             continue;
         }
 
@@ -2848,7 +2878,7 @@ bool Asset_Parse()
                 PC_ParseWarning("Bad 1st parameter for keyword 'menuBuzzSound'");
                 return false;
             }
-            uiInfo.uiDC.Assets.menuBuzzSound = DC->sound->Register(tempStr);
+            // read, not registered: no menu plays it
             continue;
         }
 
@@ -2880,7 +2910,7 @@ bool Asset_Parse()
                 return false;
             }
 
-            uiInfo.uiDC.Assets.datapadmoveRollSound = DC->sound->Register(tempStr);
+            uiInfo.uiDC.Assets.moveRollSound = DC->sound->Register(tempStr);
             continue;
         }
 
@@ -2890,7 +2920,7 @@ bool Asset_Parse()
                 return false;
             }
 
-            uiInfo.uiDC.Assets.datapadmoveJumpSound = DC->sound->Register(tempStr);
+            uiInfo.uiDC.Assets.moveJumpSound = DC->sound->Register(tempStr);
             continue;
         }
 
@@ -3008,7 +3038,6 @@ bool Asset_Parse()
                 PC_ParseWarning("Bad 1st parameter for keyword 'shadowColor'");
                 return false;
             }
-            uiInfo.uiDC.Assets.shadowFadeClamp = uiInfo.uiDC.Assets.shadowColor[3];
             continue;
         }
 
@@ -3243,9 +3272,9 @@ static void UI_Version(rectDef_t* rect, float scale, vec4_t color, int iFontInde
 {
     int width;
 
-    width = DC->textWidthHandle(JK_VERSION, scale, 0);
+    width = Text_Width(JK_VERSION, scale, 0);
 
-    DC->drawTextWidth(rect->x - width, rect->y, scale, color, JK_VERSION, 0, ITEM_TEXTSTYLE_SHADOWED, iFontIndex);
+    Text_Paint(rect->x - width, rect->y, scale, color, JK_VERSION, 0, ITEM_TEXTSTYLE_SHADOWED, iFontIndex);
 }
 
 /*
@@ -5621,7 +5650,7 @@ static void UI_ResetSaberCvars(void)
     Cvar_Set("ui_saber2", "");
 }
 
-extern bool ItemParse_asset_model_go(itemDef_t* item, const char* name);
+extern bool ItemParse_asset_model_go(itemDef_t* item, const char* name, int* runTimeLength);
 extern bool ItemParse_model_g2skin_go(itemDef_t* item, const char* skinName);
 static void UI_UpdateCharacterSkin(void)
 {
@@ -5668,7 +5697,8 @@ static void UI_UpdateCharacter(bool changedModel)
     ItemParse_model_g2anim_go(item, ui_char_anim.string);
 
     Q_FormatTo(modelPath, "models/players/{}/model.glm", Cvar_VariableString("ui_char_model"));
-    ItemParse_asset_model_go(item, modelPath);
+    int animRunLength;
+    ItemParse_asset_model_go(item, modelPath, &animRunLength);
 
     if (changedModel) { // set all skins to first skin since we don't know you always have all skins
         // FIXME: could try to keep the same spot in each list as you swtich models
@@ -5721,7 +5751,8 @@ static void UI_UpdateSaberHilt(bool secondSaber)
     DC->getCVarString(saberCvarName, model, sizeof(model));
     // read this from the sabers.cfg
     if (UI_SaberModelForSaber(model, modelPath)) { // successfully found a model
-        ItemParse_asset_model_go(item, modelPath); // set the model
+        int animRunLength;
+        ItemParse_asset_model_go(item, modelPath, &animRunLength); // set the model
         // get the customSkin, if any
         // COM_StripExtension( modelPath, skinPath, sizeof(skinPath) );
         // COM_DefaultExtension( skinPath, sizeof( skinPath ), ".skin" );
@@ -5786,7 +5817,6 @@ void UI_CheckVid1Data(const char* menuTo, const char* warningMenuName)
     if (Any(applyChanges->window.flags & windowFlags_t::WINDOW_VISIBLE)) // Is the APPLY CHANGES button active?
     {
         //		Menus_SaveGoToMenu(menuTo);							// Save menu you're going to
-        //		Menus_HideItems(menu->window.name);					// HIDE videMenu in case you have to come back
         Menus_OpenByName(warningMenuName); // Give warning
     }
     else {
