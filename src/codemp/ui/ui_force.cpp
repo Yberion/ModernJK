@@ -691,10 +691,10 @@ extern team_t uiHoldSkinColor;
 
 bool UI_SkinColor_HandleKey(int flags, float* special, fakeAscii_t key, team_t num, team_t min, team_t max, int type)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         team_t i = num;
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             i--;
         }
         else {
@@ -739,14 +739,14 @@ bool UI_ForceSide_HandleKey(int flags, float* special, fakeAscii_t key, int num,
         }
     }
 
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         int i = num;
         forcePowers_t x = forcePowers_t::FP_FIRST;
 
         // update the feeder item selection, it might be different depending on side
         Menu_SetFeederSelection(nullptr, FEEDER_FORCECFG, 0, nullptr);
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             i--;
         }
         else {
@@ -791,11 +791,11 @@ bool UI_JediNonJedi_HandleKey(int flags, float* special, fakeAscii_t key, int nu
         return false;
     }
 
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         int i = num;
         forcePowers_t x = forcePowers_t::FP_FIRST;
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             i--;
         }
         else {
@@ -846,10 +846,10 @@ bool UI_JediNonJedi_HandleKey(int flags, float* special, fakeAscii_t key, int nu
 
 bool UI_ForceMaxRank_HandleKey(int flags, float* special, fakeAscii_t key, forceMasteries_t num, forceMasteries_t min, forceMasteries_t max, int type)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         forceMasteries_t i = num;
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             i--;
         }
         else {
@@ -890,8 +890,7 @@ bool UI_ForcePowerRank_HandleKey(int flags, float* special, fakeAscii_t key, for
 {
     bool raising;
 
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER ||
-        key == fakeAscii_t::A_BACKSPACE) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key) || key == fakeAscii_t::A_BACKSPACE) {
         forcePowers_t forcepower;
         forcePowerLevels_t rank;
 
@@ -924,7 +923,7 @@ bool UI_ForcePowerRank_HandleKey(int flags, float* special, fakeAscii_t key, for
             min += 1;
         }
 
-        if (key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_BACKSPACE) { // Lower a point.
+        if (UI_KeyPreviousValue(key) || key == fakeAscii_t::A_BACKSPACE) { // Lower a point.
             if (uiForcePowersRank[forcepower] <= min) {
                 return true;
             }

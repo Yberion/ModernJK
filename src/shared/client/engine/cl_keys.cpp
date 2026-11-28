@@ -30,6 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <client/client.h>
 #include <shared/platform/engine/engine.h>
 
+#include <algorithm>
 #include <array>
 /*
 
@@ -86,11 +87,26 @@ x, y, amd width are in pixels
 ===================
 */
 extern console_t con;
+// where the console's line was last drawn, in the window's pixels, for a click on it
+static struct {
+    bool drawn;
+    int x;
+    int y;
+    int size;
+} g_consoleFieldPlace;
+
+// the pointer's place while the console takes it, in the window's pixels
+static float g_consolePointerX;
+static float g_consolePointerY;
+
 void Field_VariableSizeDraw(field_t* edit, int x, int y, int size, bool showCursor, bool noColorEscape)
 {
     const client_input::FieldView view = client_input::VisibleField(*edit);
     char str[MAX_EDIT_LINE];
-    int cursorChar;
+
+    if (edit == &g_consoleField && size == con.charWidth) {
+        g_consoleFieldPlace = {.drawn = true, .x = x, .y = y, .size = size};
+    }
 
     // extract the characters shown
     Com_Memcpy(str, edit->buffer + view.start, view.length);
@@ -108,28 +124,63 @@ void Field_VariableSizeDraw(field_t* edit, int x, int y, int size, bool showCurs
         SCR_DrawBigString(x, y, str, 1.0, noColorEscape);
     }
 
-    // draw the cursor
+    // the cursor, blinking, as the menus' fields draw theirs: a thin bar on the boundary between the characters around
+    // it, as tall as a character and a twelfth of that wide (at least a pixel), or in overstrike mode an underscore under
+    // the character after it
     if (showCursor) {
         if ((int)(cls.realtime >> 8) & 1) {
             return; // off blink
         }
 
-        if (kg.key_overstrikeMode) {
-            cursorChar = 11;
-        }
-        else {
-            cursorChar = 10;
-        }
-
+        const int cursorX = x + view.cursorColumn * size;
         if (size == con.charWidth) {
-            SCR_DrawSmallChar(x + view.cursorColumn * size, y, cursorChar);
+            // the console's characters, in the window's pixels
+            if (kg.key_overstrikeMode) {
+                SCR_DrawSmallChar(cursorX, y, '_');
+            }
+            else {
+                // its width and its left edge whole pixels, so that it is drawn as wide as it is
+                const float widthPixels = std::max(1.0f, Q_roundf(con.charHeight / 12.0f));
+                const float leftPixel = Q_roundf(cursorX - widthPixels / 2);
+                SCR_FillRect(leftPixel * con.xadjust, y * con.yadjust, widthPixels * con.xadjust, con.charHeight * con.yadjust, colorWhite);
+            }
+        }
+        else if (kg.key_overstrikeMode) {
+            SCR_DrawBigString(cursorX, y, "_", 1.0, false);
         }
         else {
-            str[0] = cursorChar;
-            str[1] = 0;
-            SCR_DrawBigString(x + view.cursorColumn * size, y, str, 1.0, false);
+            // the big characters, in the 640 by 480; the bar on whole pixels
+            const float widthPixels = std::max(1.0f, Q_roundf(BIGCHAR_HEIGHT / con.yadjust / 12.0f));
+            const float leftPixel = Q_roundf(cursorX / con.xadjust - widthPixels / 2);
+            SCR_FillRect(leftPixel * con.xadjust, y, widthPixels * con.xadjust, BIGCHAR_HEIGHT, colorWhite);
         }
     }
+}
+
+/*
+====================
+Console_PointerMoved
+
+The pointer's place while the console takes it, in the window's pixels
+====================
+*/
+void Console_PointerMoved(float x, float y)
+{
+    g_consolePointerX = x;
+    g_consolePointerY = y;
+}
+
+// a click on the console's line: its cursor between the two characters nearest the pointer
+static void Console_ClickField()
+{
+    const auto& place = g_consoleFieldPlace;
+    if (!place.drawn || place.size <= 0 || g_consolePointerY < place.y || g_consolePointerY >= place.y + con.charHeight) {
+        return;
+    }
+
+    const client_input::FieldView view = client_input::VisibleField(g_consoleField);
+    const int column = static_cast<int>((g_consolePointerX - place.x) / place.size + 0.5f);
+    g_consoleField.cursor = view.start + std::clamp(column, 0, view.length);
 }
 
 void Field_Draw(field_t* edit, int x, int y, bool showCursor, bool noColorEscape)
@@ -215,6 +266,12 @@ Handles history and console scrollback
 */
 void Console_Key(fakeAscii_t key)
 {
+    // a click on the line places its cursor
+    if (key == fakeAscii_t::A_MOUSE1) {
+        Console_ClickField();
+        return;
+    }
+
     // ctrl-L clears screen
     if (keynames[key].lower == 'l' && Key_CtrlDown()) {
         Cbuf_AddText("clear\n");

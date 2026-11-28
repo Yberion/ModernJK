@@ -1784,8 +1784,8 @@ void Key_GetBindingBuf(fakeAscii_t keynum, char* buf, int buflen);
 
 static bool UI_Crosshair_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
-        if (key == fakeAscii_t::A_MOUSE2) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
+        if (UI_KeyPreviousValue(key)) {
             uiInfo.currentCrosshair--;
         }
         else {
@@ -1835,9 +1835,9 @@ static void UI_SetDisplayChoice(const platform::WindowSettings& settings)
 // before with the right button or the left arrow; false when nothing changes, so that "Apply" is not shown for it
 static bool UI_DisplayRow_HandleKey(int ownerDraw, fakeAscii_t key)
 {
-    const bool back = key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_CURSOR_LEFT;
+    const bool back = UI_KeyPreviousValue(key);
 
-    if (!back && key != fakeAscii_t::A_MOUSE1 && key != fakeAscii_t::A_ENTER && key != fakeAscii_t::A_KP_ENTER && key != fakeAscii_t::A_CURSOR_RIGHT) {
+    if (!back && !UI_KeyNextValue(key)) {
         return false;
     }
 
@@ -1867,9 +1867,9 @@ static bool UI_DisplayRow_HandleKey(int ownerDraw, fakeAscii_t key)
 // order the system's default then each output the system lists
 static bool UI_SoundDevice_HandleKey(fakeAscii_t key)
 {
-    const bool back = key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_CURSOR_LEFT;
+    const bool back = UI_KeyPreviousValue(key);
 
-    if (!back && key != fakeAscii_t::A_MOUSE1 && key != fakeAscii_t::A_ENTER && key != fakeAscii_t::A_KP_ENTER && key != fakeAscii_t::A_CURSOR_RIGHT) {
+    if (!back && !UI_KeyNextValue(key)) {
         return false;
     }
 
@@ -1887,9 +1887,9 @@ static bool UI_SoundDevice_HandleKey(fakeAscii_t key)
 // arrow, the one before with the right button or the left arrow; applied at once by the renderer
 static bool UI_Multisample_HandleKey(fakeAscii_t key)
 {
-    const bool back = key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_CURSOR_LEFT;
+    const bool back = UI_KeyPreviousValue(key);
 
-    if (!back && key != fakeAscii_t::A_MOUSE1 && key != fakeAscii_t::A_ENTER && key != fakeAscii_t::A_KP_ENTER && key != fakeAscii_t::A_CURSOR_RIGHT) {
+    if (!back && !UI_KeyNextValue(key)) {
         return false;
     }
 
@@ -3645,11 +3645,11 @@ int Text_Height(const char* text, float scale, int iFontIndex)
 UI_MouseEvent
 =================
 */
-void _UI_MouseEvent(int x, int y)
+void _UI_MouseEvent(float x, float y)
 {
     // the place is in the window's pixels, the menus count in their 640 by 480
-    uiInfo.uiDC.cursorx = Com_Clampi(0, SCREEN_WIDTH, static_cast<int>(x / uiInfo.uiDC.xscale));
-    uiInfo.uiDC.cursory = Com_Clampi(0, SCREEN_HEIGHT, static_cast<int>(y / uiInfo.uiDC.yscale));
+    uiInfo.uiDC.cursorx = Com_Clamp(0.0f, SCREEN_WIDTH, x / uiInfo.uiDC.xscale);
+    uiInfo.uiDC.cursory = Com_Clamp(0.0f, SCREEN_HEIGHT, y / uiInfo.uiDC.yscale);
 
     if (Menu_Count() > 0) {
         // menuDef_t *menu = Menu_GetFocused();

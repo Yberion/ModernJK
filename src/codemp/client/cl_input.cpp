@@ -508,14 +508,17 @@ The system's pointer moved over the window while a menu takes it: the client's o
 void CL_PointerEvent(float x, float y)
 {
     if (cls.cursorActive) {
-        cls.cursorX = Com_Clampi(0, SCREEN_WIDTH, static_cast<int>(x * SCREEN_WIDTH / cls.glconfig.vidWidth));
-        cls.cursorY = Com_Clampi(0, SCREEN_HEIGHT, static_cast<int>(y * SCREEN_HEIGHT / cls.glconfig.vidHeight));
+        cls.cursorX = Com_Clamp(0.0f, SCREEN_WIDTH, x * SCREEN_WIDTH / cls.glconfig.vidWidth);
+        cls.cursorY = Com_Clamp(0.0f, SCREEN_HEIGHT, y * SCREEN_HEIGHT / cls.glconfig.vidHeight);
+    }
+    else if (Any(Key_GetCatcher() & keyCatchFlags_t::KEYCATCH_CONSOLE)) {
+        Console_PointerMoved(x, y);
     }
     else if (Any(Key_GetCatcher() & keyCatchFlags_t::KEYCATCH_UI)) {
-        UIVM_MouseEvent(static_cast<int>(x), static_cast<int>(y));
+        UIVM_MouseEvent(x, y);
     }
     else if (Any(Key_GetCatcher() & keyCatchFlags_t::KEYCATCH_CGAME)) {
-        CGVM_MouseEvent(static_cast<int>(x), static_cast<int>(y));
+        CGVM_MouseEvent(x, y);
     }
 }
 

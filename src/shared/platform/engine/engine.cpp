@@ -399,13 +399,15 @@ std::string UnlistedKeyName(const platform::KeyEvent& event)
     return name;
 }
 
-// Whether a key of the keypad types its digit: with num lock, in the console, the chat and the menus; in game, and
+// Whether a key of the keypad types its character: its digits and its period with num lock, in the console, the chat
+// and the menus, where they come as the keys of their characters (the period otherwise Delete in a field); in game, and
 // while the UI waits for a key to bind, the keypad's keys stay keys, so that their binds work.
 bool KeypadTypesDigits(const platform::KeyEvent& event)
 {
     static const cvar_t* const com_waitingForKey = Cvar_Get("com_waitingForKey", "0", cvarFlags_t::CVAR_TEMP);
-    const bool digit = event.named >= platform::NamedKey::Keypad0 && event.named <= platform::NamedKey::Keypad9;
-    return digit && event.numLock && Any(Key_GetCatcher()) && com_waitingForKey->integer == 0;
+    const bool typed =
+        (event.named >= platform::NamedKey::Keypad0 && event.named <= platform::NamedKey::Keypad9) || event.named == platform::NamedKey::KeypadPeriod;
+    return typed && event.numLock && Any(Key_GetCatcher()) && com_waitingForKey->integer == 0;
 }
 
 // The engine's key of a key event; A_NULL for a key the engine has no code for.
@@ -429,7 +431,9 @@ fakeAscii_t KeyCode(const platform::KeyEvent& event)
     }
 
     if (KeypadTypesDigits(event)) {
-        return fakeAscii_t::A_0 + (std::to_underlying(event.named) - std::to_underlying(platform::NamedKey::Keypad0));
+        return event.named == platform::NamedKey::KeypadPeriod
+                   ? fakeAscii_t::A_PERIOD
+                   : fakeAscii_t::A_0 + (std::to_underlying(event.named) - std::to_underlying(platform::NamedKey::Keypad0));
     }
 
     return NamedKeyCode(event.named);

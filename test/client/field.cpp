@@ -20,8 +20,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // The tests of a text field (src/shared/client/field.h): characters typed, inserted and put in place, the line's room;
 // the control characters (Ctrl-H, Ctrl-C, Ctrl-V, Ctrl-A, Ctrl-E); the keys (Delete, the arrows, Home, End, Insert,
-// Shift with Insert or the keypad's 0); the cursor kept in view on a line longer than the field, Ctrl-E as End, a line
-// shortened from its end; what a field shows whatever it holds.
+// Shift with Insert or the keypad's 0, the keypad's 0, 4, 6, 7 and 1); a field's own limits (its count of characters,
+// its digits alone); the cursor kept in view on a line longer than the field, Ctrl-E as End, a line shortened from its
+// end; what a field shows whatever it holds.
 #include "client.h"
 
 #include <check.h>
@@ -168,8 +169,50 @@ void TestKeys()
     CHECK(client_input::PressKey(field, fakeAscii_t::A_INSERT, false) == FieldRequest::SwitchOverstrike);
     CHECK(client_input::PressKey(field, fakeAscii_t::A_INSERT, true) == FieldRequest::Paste);
     CHECK(client_input::PressKey(field, fakeAscii_t::A_KP_0, true) == FieldRequest::Paste);
-    Press(field, fakeAscii_t::A_KP_0);
+    CHECK(client_input::PressKey(field, fakeAscii_t::A_KP_0, false) == FieldRequest::SwitchOverstrike);
     CHECK_EQUAL(Text(field), "ac");
+
+    // the keypad without num lock: the period as Delete, 6 and 4 as the arrows, 1 as End, 7 as Home
+    field_t keypad = Field("abc", 1, 20);
+    Press(keypad, fakeAscii_t::A_KP_PERIOD);
+    CHECK_EQUAL(Text(keypad), "ac");
+    Press(field, fakeAscii_t::A_KP_6);
+    CHECK_EQUAL(field.cursor, 1);
+    Press(field, fakeAscii_t::A_KP_4);
+    CHECK_EQUAL(field.cursor, 0);
+    Press(field, fakeAscii_t::A_KP_1);
+    CHECK_EQUAL(field.cursor, 2);
+    Press(field, fakeAscii_t::A_KP_7);
+    CHECK_EQUAL(field.cursor, 0);
+    CHECK_EQUAL(Text(field), "ac");
+}
+
+// a field's own limits: its count of characters, inserted or put in place in overstrike, a Paste asked whatever it
+// holds; its digits alone, every other character left out
+void TestLimits()
+{
+    const client_input::FieldLimits name{.maxLength = 4, .digitsOnly = false};
+    field_t field = Field("ab", 2, 20);
+    for (const char character : std::string_view("cdef")) {
+        CHECK(client_input::TypeCharacter(field, character, false, name) == FieldRequest::None);
+    }
+    CHECK_EQUAL(Text(field), "abcd");
+    CHECK_EQUAL(field.cursor, 4);
+    CHECK(client_input::TypeCharacter(field, 'g', true, name) == FieldRequest::None);
+    CHECK_EQUAL(Text(field), "abcd");
+    field.cursor = 3;
+    CHECK(client_input::TypeCharacter(field, 'x', true, name) == FieldRequest::None);
+    CHECK_EQUAL(Text(field), "abcx");
+    CHECK(client_input::TypeCharacter(field, 'v' - 'a' + 1, false, name) == FieldRequest::Paste);
+
+    const client_input::FieldLimits port{.maxLength = 5, .digitsOnly = true};
+    field_t number = Field("29", 2, 20);
+    for (const char character : std::string_view("0a7-0")) {
+        CHECK(client_input::TypeCharacter(number, character, false, port) == FieldRequest::None);
+    }
+    CHECK_EQUAL(Text(number), "29070");
+    CHECK(client_input::TypeCharacter(number, 'h' - 'a' + 1, false, port) == FieldRequest::None);
+    CHECK_EQUAL(Text(number), "2907");
 }
 
 // a line longer than the field: typed to its end, edited in its middle, Home, End and Ctrl-E, shortened from its end
@@ -262,6 +305,7 @@ void RunFieldTests()
     TestTyping();
     TestControlCharacters();
     TestKeys();
+    TestLimits();
     TestScroll();
     TestView();
 }

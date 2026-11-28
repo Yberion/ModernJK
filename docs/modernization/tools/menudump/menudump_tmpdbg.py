@@ -68,15 +68,15 @@ void UI_DumpMenus_TMPDBG(const char* where)
             }}
             if (i->type == ITEM_TYPE_LISTBOX) {{
                 const auto* l = static_cast<const listBoxDef_t*>(data);
-                Q_Println("TMPDBG listbox start={{}} end={{}} pad={{}} cursor={{}} ew={{}} eh={{}} estyle={{}} cols={{}} dclick={{}} nosel={{}} hidden={{}}", l->startPos, l->endPos, l->drawPadding, l->cursorPos,
-                          l->elementWidth, l->elementHeight, l->elementStyle, l->numColumns, S(l->doubleClick), l->notselectable, l->scrollhidden);
+                Q_Println("TMPDBG listbox start={{}} end={{}} pad={{}} cursor={{}} ew={{}} eh={{}} estyle={{}} cols={{}} dclick={{}} hidden={{}}", l->startPos, l->endPos, l->drawPadding, l->cursorPos,
+                          l->elementWidth, l->elementHeight, l->elementStyle, l->numColumns, S(l->doubleClick), l->scrollhidden);
                 for (int c = 0; c < l->numColumns && c < MAX_LB_COLUMNS; c++) {{
                     Q_Println("TMPDBG column {{}} {{}} {{}}", l->columnInfo[c].pos, l->columnInfo[c].width, l->columnInfo[c].maxChars);
                 }}
             }}
             else if ({edit_test}) {{
                 const auto* e = static_cast<const editFieldDef_t*>(data);
-                Q_Println("TMPDBG edit min={{}} max={{}} def={{}} range={{}} chars={{}} paint={{}} offset={{}}", e->minVal, e->maxVal, e->defVal, e->range, e->maxChars, e->maxPaintChars, e->paintOffset);
+                Q_Println("TMPDBG edit min={{}} max={{}} def={{}} range={{}} chars={{}} offset={{}}", e->minVal, e->maxVal, e->defVal, e->range, e->maxChars, e->paintOffset);
             }}
             else if (i->type == ITEM_TYPE_MULTI) {{
                 const auto* u = static_cast<const multiDef_t*>(data);

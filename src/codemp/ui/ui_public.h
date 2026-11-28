@@ -31,7 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <span>
 
-inline constexpr int UI_API_VERSION = 10;
+inline constexpr int UI_API_VERSION = 11;
 
 enum class fakeAscii_t; // shared/qcommon/q_keycodes.h
 
@@ -232,7 +232,7 @@ typedef struct uiExport_s {
     // a typed character, in the engine's one-byte set
     void (*CharEvent)(int character);
     // the pointer's place in the window, in pixels from its top left corner
-    void (*MouseEvent)(int x, int y);
+    void (*MouseEvent)(float x, float y);
     // the picture's size changed: read again with GetGlconfig
     void (*DisplayChanged)(void);
     void (*Refresh)(int realtime);

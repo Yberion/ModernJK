@@ -40,7 +40,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <game/anims.h>
 #include <ghoul2/G2.h>
 
+#include <shared/client/field.h>
+#include <shared/ui/navigation/navigation.h>
+
 #include <algorithm>
+#include <array>
+#include <string>
 
 constexpr int SCROLL_TIME_START = 500;
 constexpr int SCROLL_TIME_ADJUST = 150;
@@ -105,6 +110,7 @@ int BindingIDFromName(const char* name);
 bool Item_Bind_HandleKey(itemDef_t* item, std::optional<fakeAscii_t> key, bool down);
 itemDef_t* Menu_SetPrevCursorItem(menuDef_t* menu);
 itemDef_t* Menu_SetNextCursorItem(menuDef_t* menu);
+static void Menu_Navigate(menuDef_t* menu, menu_navigation::Direction direction);
 static bool Menu_OverActiveItem(menuDef_t* menu, float x, float y);
 static void Item_TextScroll_BuildLines(itemDef_t* item);
 void Menu_SetItemText(const menuDef_t* menu, const char* itemName, const char* text);
@@ -707,6 +713,30 @@ bool Rect_ContainsPoint(rectDef_t* rect, float x, float y)
             return true;
     }
     return false;
+}
+
+// a mouse's button or its wheel, which acts on the item under the pointer
+static bool Key_IsPointer(fakeAscii_t key)
+{
+    switch (key) {
+    case fakeAscii_t::A_MOUSE1:
+    case fakeAscii_t::A_MOUSE2:
+    case fakeAscii_t::A_MOUSE3:
+    case fakeAscii_t::A_MOUSE4:
+    case fakeAscii_t::A_MOUSE5:
+    case fakeAscii_t::A_MWHEELUP:
+    case fakeAscii_t::A_MWHEELDOWN:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// whether the item that has the focus takes a key: the keyboard's wherever the pointer is, the mouse's only under it
+static bool Item_TakesKey(itemDef_t* item, fakeAscii_t key)
+{
+    return Any(item->window.flags & windowFlags_t::WINDOW_HASFOCUS) &&
+           (!Key_IsPointer(key) || Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory));
 }
 
 int Menu_ItemsMatchingGroup(menuDef_t* menu, const char* name)
@@ -2140,6 +2170,31 @@ bool Item_EnableShowViaCvar(itemDef_t* item, itemCvarFlags_t flag)
 }
 
 // will optionaly set focus to this item
+// whether an item takes the focus: not a decoration, shown, active and enabled
+static bool Item_CanTakeFocus(itemDef_t* item)
+{
+    if (Any(item->window.flags & (windowFlags_t::WINDOW_DECORATION | windowFlags_t::WINDOW_INACTIVE)) ||
+        !Any(item->window.flags & windowFlags_t::WINDOW_VISIBLE) || item->disabled) {
+        return false;
+    }
+
+    if (Any(item->cvarFlags & (itemCvarFlags_t::CVAR_ENABLE | itemCvarFlags_t::CVAR_DISABLE)) && !Item_EnableShowViaCvar(item, itemCvarFlags_t::CVAR_ENABLE)) {
+        return false;
+    }
+
+    if (Any(item->cvarFlags & (itemCvarFlags_t::CVAR_SHOW | itemCvarFlags_t::CVAR_HIDE)) && !Item_EnableShowViaCvar(item, itemCvarFlags_t::CVAR_SHOW)) {
+        return false;
+    }
+
+    return true;
+}
+
+// whether an item takes the focus at a place: a text only under its text
+static bool Item_TakesFocus(itemDef_t* item, float x, float y)
+{
+    return Item_CanTakeFocus(item) && (item->type != ITEM_TYPE_TEXT || Rect_ContainsPoint(&item->textRect, x, y));
+}
+
 bool Item_SetFocus(itemDef_t* item, float x, float y)
 {
     int i;
@@ -2251,7 +2306,7 @@ int Item_TextScroll_ThumbPosition(itemDef_t* item)
     return item->window.rect.y + 1 + SCROLLBAR_SIZE + pos;
 }
 
-int Item_TextScroll_ThumbDrawPosition(itemDef_t* item)
+float Item_TextScroll_ThumbDrawPosition(itemDef_t* item)
 {
     int min, max;
 
@@ -2328,7 +2383,7 @@ bool Item_TextScroll_HandleKey(itemDef_t* item, fakeAscii_t key, bool down, bool
     int max;
     int viewmax;
 
-    if (force || (Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory) && Any(item->window.flags & windowFlags_t::WINDOW_HASFOCUS))) {
+    if (force || Item_TakesKey(item, key)) {
         max = Item_TextScroll_MaxScroll(item);
 
         viewmax = (item->window.rect.h / scrollPtr->lineHeight);
@@ -2472,7 +2527,7 @@ int Item_ListBox_ThumbPosition(itemDef_t* item)
     }
 }
 
-int Item_ListBox_ThumbDrawPosition(itemDef_t* item)
+float Item_ListBox_ThumbDrawPosition(itemDef_t* item)
 {
     int min, max;
 
@@ -2552,6 +2607,16 @@ windowFlags_t Item_Slider_OverSlider(itemDef_t* item, float x, float y)
         return windowFlags_t::WINDOW_LB_THUMB;
     }
     return windowFlags_t::WINDOW_NONE;
+}
+
+// the place where a mouse's button takes a slider's value: its bar, from half a thumb before its start to its end, as
+// tall as the item
+static rectDef_t Item_Slider_BarRect(itemDef_t* item)
+{
+    rectDef_t r = item->window.rect;
+    r.x = (item->text ? item->textRect.x + item->textRect.w + 8 : item->window.rect.x) - SLIDER_THUMB_WIDTH / 2;
+    r.w = SLIDER_WIDTH + SLIDER_THUMB_WIDTH / 2;
+    return r;
 }
 
 windowFlags_t Item_ListBox_OverLB(itemDef_t* item, float x, float y)
@@ -2841,56 +2906,42 @@ bool Item_ListBox_HandleKey(itemDef_t* item, fakeAscii_t key, bool down, bool fo
     listBoxDef_t* listPtr = item->typeData.listbox;
     int count = DC->feederCount(item->special);
     int max, viewmax;
-    if (force || (Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory) && Any(item->window.flags & windowFlags_t::WINDOW_HASFOCUS))) {
+    if (force || Item_TakesKey(item, key)) {
         max = Item_ListBox_MaxScroll(item);
         if (Any(item->window.flags & windowFlags_t::WINDOW_HORIZONTAL)) {
             viewmax = (item->window.rect.w / listPtr->elementWidth);
             if (key == fakeAscii_t::A_CURSOR_LEFT || key == fakeAscii_t::A_KP_4) {
-                if (!listPtr->notselectable) {
-                    // the keys move the chosen row, whatever row the pointer is over
-                    listPtr->cursorPos = item->cursorPos - 1;
-                    if (listPtr->cursorPos < 0) {
-                        listPtr->cursorPos = 0;
-                        return false;
-                    }
-                    if (listPtr->cursorPos < listPtr->startPos) {
-                        listPtr->startPos = listPtr->cursorPos;
-                    }
-                    if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
-                        listPtr->startPos = listPtr->cursorPos - viewmax + 1;
-                    }
-                    item->cursorPos = listPtr->cursorPos;
-                    DC->feederSelection(item->special, item->cursorPos, item);
+                // the keys move the chosen row, whatever row the pointer is over
+                listPtr->cursorPos = item->cursorPos - 1;
+                if (listPtr->cursorPos < 0) {
+                    listPtr->cursorPos = 0;
+                    return false;
                 }
-                else {
-                    listPtr->startPos--;
-                    if (listPtr->startPos < 0)
-                        listPtr->startPos = 0;
+                if (listPtr->cursorPos < listPtr->startPos) {
+                    listPtr->startPos = listPtr->cursorPos;
                 }
+                if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
+                    listPtr->startPos = listPtr->cursorPos - viewmax + 1;
+                }
+                item->cursorPos = listPtr->cursorPos;
+                DC->feederSelection(item->special, item->cursorPos, item);
                 return true;
             }
             if (key == fakeAscii_t::A_CURSOR_RIGHT || key == fakeAscii_t::A_KP_6) {
-                if (!listPtr->notselectable) {
-                    // the keys move the chosen row, whatever row the pointer is over
-                    listPtr->cursorPos = item->cursorPos + 1;
-                    if (listPtr->cursorPos >= count) {
-                        listPtr->cursorPos = count - 1;
-                        return false;
-                    }
-                    if (listPtr->cursorPos < listPtr->startPos) {
-                        listPtr->startPos = listPtr->cursorPos;
-                    }
-                    if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
-                        listPtr->startPos = listPtr->cursorPos - viewmax + 1;
-                    }
-                    item->cursorPos = listPtr->cursorPos;
-                    DC->feederSelection(item->special, item->cursorPos, item);
+                // the keys move the chosen row, whatever row the pointer is over
+                listPtr->cursorPos = item->cursorPos + 1;
+                if (listPtr->cursorPos >= count) {
+                    listPtr->cursorPos = count - 1;
+                    return false;
                 }
-                else {
-                    listPtr->startPos++;
-                    if (listPtr->startPos >= count)
-                        listPtr->startPos = count - 1;
+                if (listPtr->cursorPos < listPtr->startPos) {
+                    listPtr->startPos = listPtr->cursorPos;
                 }
+                if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
+                    listPtr->startPos = listPtr->cursorPos - viewmax + 1;
+                }
+                item->cursorPos = listPtr->cursorPos;
+                DC->feederSelection(item->special, item->cursorPos, item);
                 return true;
             }
         }
@@ -2906,51 +2957,37 @@ bool Item_ListBox_HandleKey(itemDef_t* item, fakeAscii_t key, bool down, bool fo
             }
 
             if (key == fakeAscii_t::A_CURSOR_UP || key == fakeAscii_t::A_KP_8) {
-                if (!listPtr->notselectable) {
-                    // the keys move the chosen row, whatever row the pointer is over
-                    listPtr->cursorPos = item->cursorPos - 1;
-                    if (listPtr->cursorPos < 0) {
-                        listPtr->cursorPos = 0;
-                        return false;
-                    }
-                    if (listPtr->cursorPos < listPtr->startPos) {
-                        listPtr->startPos = listPtr->cursorPos;
-                    }
-                    if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
-                        listPtr->startPos = listPtr->cursorPos - viewmax + 1;
-                    }
-                    item->cursorPos = listPtr->cursorPos;
-                    DC->feederSelection(item->special, item->cursorPos, item);
+                // the keys move the chosen row, whatever row the pointer is over
+                listPtr->cursorPos = item->cursorPos - 1;
+                if (listPtr->cursorPos < 0) {
+                    listPtr->cursorPos = 0;
+                    return false;
                 }
-                else {
-                    listPtr->startPos--;
-                    if (listPtr->startPos < 0)
-                        listPtr->startPos = 0;
+                if (listPtr->cursorPos < listPtr->startPos) {
+                    listPtr->startPos = listPtr->cursorPos;
                 }
+                if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
+                    listPtr->startPos = listPtr->cursorPos - viewmax + 1;
+                }
+                item->cursorPos = listPtr->cursorPos;
+                DC->feederSelection(item->special, item->cursorPos, item);
                 return true;
             }
             if (key == fakeAscii_t::A_CURSOR_DOWN || key == fakeAscii_t::A_KP_2) {
-                if (!listPtr->notselectable) {
-                    // the keys move the chosen row, whatever row the pointer is over
-                    listPtr->cursorPos = item->cursorPos + 1;
-                    if (listPtr->cursorPos >= count) {
-                        listPtr->cursorPos = count - 1;
-                        return false;
-                    }
-                    if (listPtr->cursorPos < listPtr->startPos) {
-                        listPtr->startPos = listPtr->cursorPos;
-                    }
-                    if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
-                        listPtr->startPos = listPtr->cursorPos - viewmax + 1;
-                    }
-                    item->cursorPos = listPtr->cursorPos;
-                    DC->feederSelection(item->special, item->cursorPos, item);
+                // the keys move the chosen row, whatever row the pointer is over
+                listPtr->cursorPos = item->cursorPos + 1;
+                if (listPtr->cursorPos >= count) {
+                    listPtr->cursorPos = count - 1;
+                    return false;
                 }
-                else {
-                    listPtr->startPos++;
-                    if (listPtr->startPos > max)
-                        listPtr->startPos = max;
+                if (listPtr->cursorPos < listPtr->startPos) {
+                    listPtr->startPos = listPtr->cursorPos;
                 }
+                if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
+                    listPtr->startPos = listPtr->cursorPos - viewmax + 1;
+                }
+                item->cursorPos = listPtr->cursorPos;
+                DC->feederSelection(item->special, item->cursorPos, item);
                 return true;
             }
 
@@ -3040,50 +3077,34 @@ bool Item_ListBox_HandleKey(itemDef_t* item, fakeAscii_t key, bool down, bool fo
         }
         if (key == fakeAscii_t::A_PAGE_UP || key == fakeAscii_t::A_KP_9) {
             // page up
-            if (!listPtr->notselectable) {
-                listPtr->cursorPos = item->cursorPos - viewmax;
-                if (listPtr->cursorPos < 0) {
-                    listPtr->cursorPos = 0;
-                }
-                if (listPtr->cursorPos < listPtr->startPos) {
-                    listPtr->startPos = listPtr->cursorPos;
-                }
-                if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
-                    listPtr->startPos = listPtr->cursorPos - viewmax + 1;
-                }
-                item->cursorPos = listPtr->cursorPos;
-                DC->feederSelection(item->special, item->cursorPos, item);
+            listPtr->cursorPos = item->cursorPos - viewmax;
+            if (listPtr->cursorPos < 0) {
+                listPtr->cursorPos = 0;
             }
-            else {
-                listPtr->startPos -= viewmax;
-                if (listPtr->startPos < 0) {
-                    listPtr->startPos = 0;
-                }
+            if (listPtr->cursorPos < listPtr->startPos) {
+                listPtr->startPos = listPtr->cursorPos;
             }
+            if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
+                listPtr->startPos = listPtr->cursorPos - viewmax + 1;
+            }
+            item->cursorPos = listPtr->cursorPos;
+            DC->feederSelection(item->special, item->cursorPos, item);
             return true;
         }
         if (key == fakeAscii_t::A_PAGE_DOWN || key == fakeAscii_t::A_KP_3) {
             // page down
-            if (!listPtr->notselectable) {
-                listPtr->cursorPos = item->cursorPos + viewmax;
-                if (listPtr->cursorPos < listPtr->startPos) {
-                    listPtr->startPos = listPtr->cursorPos;
-                }
-                if (listPtr->cursorPos >= count) {
-                    listPtr->cursorPos = count - 1;
-                }
-                if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
-                    listPtr->startPos = listPtr->cursorPos - viewmax + 1;
-                }
-                item->cursorPos = listPtr->cursorPos;
-                DC->feederSelection(item->special, item->cursorPos, item);
+            listPtr->cursorPos = item->cursorPos + viewmax;
+            if (listPtr->cursorPos < listPtr->startPos) {
+                listPtr->startPos = listPtr->cursorPos;
             }
-            else {
-                listPtr->startPos += viewmax;
-                if (listPtr->startPos > max) {
-                    listPtr->startPos = max;
-                }
+            if (listPtr->cursorPos >= count) {
+                listPtr->cursorPos = count - 1;
             }
+            if (listPtr->cursorPos >= listPtr->startPos + viewmax) {
+                listPtr->startPos = listPtr->cursorPos - viewmax + 1;
+            }
+            item->cursorPos = listPtr->cursorPos;
+            DC->feederSelection(item->special, item->cursorPos, item);
             return true;
         }
     }
@@ -3092,8 +3113,8 @@ bool Item_ListBox_HandleKey(itemDef_t* item, fakeAscii_t key, bool down, bool fo
 
 bool Item_YesNo_HandleKey(itemDef_t* item, fakeAscii_t key)
 {
-    if (Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory) && Any(item->window.flags & windowFlags_t::WINDOW_HASFOCUS) && item->cvar) {
-        if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_MOUSE3) {
+    if (Item_TakesKey(item, key) && item->cvar) {
+        if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key) || key == fakeAscii_t::A_MOUSE3) {
             DC->setCVar(item->cvar, Q_Format("{:d}", !DC->getCVarValue(item->cvar)).c_str());
             return true;
         }
@@ -3186,17 +3207,18 @@ bool Item_Multi_HandleKey(itemDef_t* item, fakeAscii_t key)
 {
     multiDef_t* multiPtr = item->typeData.multi;
     if (multiPtr) {
-        if (Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory) && Any(item->window.flags & windowFlags_t::WINDOW_HASFOCUS)) {
-            // Raz: Scroll on multi buttons!
-            if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_MOUSE3 ||
-                key == fakeAscii_t::A_MWHEELDOWN || key == fakeAscii_t::A_MWHEELUP)
+        if (Item_TakesKey(item, key)) {
+            // the previous value by the right button, left or the wheel down; the next by the left and the middle buttons,
+            // Enter, right or the wheel up
+            const bool back = UI_KeyPreviousValue(key) || key == fakeAscii_t::A_MWHEELDOWN;
+            if (back || UI_KeyNextValue(key) || key == fakeAscii_t::A_MOUSE3 || key == fakeAscii_t::A_MWHEELUP)
             // if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_MOUSE3)
             {
                 if (item->cvar) {
                     int current = Item_Multi_FindCvarByValue(item);
                     int max = Item_Multi_CountSettings(item);
 
-                    if (key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_MWHEELDOWN) {
+                    if (back) {
                         current--;
                         if (current < 0) {
                             current = max - 1;
@@ -3228,7 +3250,7 @@ bool Item_Multi_HandleKey(itemDef_t* item, fakeAscii_t key)
                 else {
                     int max = Item_Multi_CountSettings(item);
 
-                    if (key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_MWHEELDOWN) {
+                    if (back) {
                         item->value--;
                         if (item->value < 0) {
                             item->value = max - 1;
@@ -3264,193 +3286,184 @@ void Leaving_EditField(itemDef_t* item)
     }
 }
 
-bool Item_TextField_HandleChar(itemDef_t* item, int ch);
+// the field being edited, edited by the clients' text field as the console's line: its item's cvar copied in when the
+// editing starts, written back after each key and character; the part shown kept in pixels by the menus
+static field_t g_editField;
+
+// a field's limits: the count of characters its menu writes (maxChars, none: the buffer's), its digits alone for a
+// field of numbers
+static client_input::FieldLimits Item_TextField_Limits(const itemDef_t* item)
+{
+    const editFieldDef_t* editPtr = item->typeData.edit;
+    const int maxLength = (editPtr && editPtr->maxChars > 0) ? std::min(editPtr->maxChars, MAX_EDIT_LINE - 1) : MAX_EDIT_LINE - 1;
+    return {.maxLength = maxLength, .digitsOnly = item->type == ITEM_TYPE_NUMERICFIELD};
+}
+
+// where an edit field's text starts, after its label, and how wide it is drawn, to the field's right edge
+static float Item_TextField_TextX(const itemDef_t* item)
+{
+    return item->textRect.x + item->textRect.w + ((item->text && *item->text) ? 8 : 0);
+}
+
+static float Item_TextField_Width(const itemDef_t* item)
+{
+    return std::max(0.0f, item->window.rect.x + item->window.rect.w - Item_TextField_TextX(item));
+}
+
+// the width of the field's characters from one place to another
+static float Item_TextField_Measure(const itemDef_t* item, const char* text, int from, int to)
+{
+    const std::string part(text + from, text + to);
+    return static_cast<float>(DC->textWidth(part.c_str(), item->textscale, item->font));
+}
+
+// the first character shown: the cursor inside the field's width, the line scrolled no further than it needs
+static void Item_TextField_KeepCursorInView(itemDef_t* item)
+{
+    editFieldDef_t* editPtr = item->typeData.edit;
+    const char* text = g_editField.buffer;
+    const int length = static_cast<int>(strlen(text));
+    const int cursor = std::clamp(g_editField.cursor, 0, length);
+    const float width = Item_TextField_Width(item);
+    int start = std::clamp(editPtr->paintOffset, 0, length);
+
+    if (cursor < start) {
+        start = cursor;
+    }
+    while (start < cursor && Item_TextField_Measure(item, text, start, cursor) > width) {
+        start++;
+    }
+    while (start > 0 && Item_TextField_Measure(item, text, start - 1, length) <= width) {
+        start--;
+    }
+    editPtr->paintOffset = start;
+}
+
+// the field's text written back into its cvar, the cursor's place given to the item
+static void Item_TextField_Store(itemDef_t* item)
+{
+    DC->setCVar(item->cvar, g_editField.buffer);
+    item->cursorPos = g_editField.cursor;
+    Item_TextField_KeepCursorInView(item);
+}
+
+// the place between two characters nearest a point of the screen, in the part of the field shown
+static int Item_TextField_PlaceAt(const itemDef_t* item, float x)
+{
+    const char* text = g_editField.buffer;
+    const int length = static_cast<int>(strlen(text));
+    const int start = std::clamp(item->typeData.edit->paintOffset, 0, length);
+    const float textX = Item_TextField_TextX(item);
+    int place = start;
+    float best = Q_fabsf(textX - x);
+
+    for (int i = start + 1; i <= length; i++) {
+        const float distance = Q_fabsf(textX + Item_TextField_Measure(item, text, start, i) - x);
+        if (distance < best) {
+            best = distance;
+            place = i;
+        }
+    }
+    return place;
+}
+
+// the editing of a field starts: its cvar's text in the field, the cursor at its end, or by a click at the place
+// between the two characters nearest the pointer
+static void Item_TextField_StartEditing(itemDef_t* item, bool byPointer)
+{
+    char buff[MAX_EDIT_LINE] = {};
+    if (item->cvar) {
+        DC->getCVarString(item->cvar, buff, sizeof(buff));
+    }
+
+    client_input::ClearField(g_editField);
+    // the menus keep the part shown themselves, in pixels
+    g_editField.widthInChars = MAX_EDIT_LINE;
+    Q_strncpyz(g_editField.buffer, buff, std::min(Item_TextField_Limits(item).maxLength + 1, MAX_EDIT_LINE));
+    g_editField.cursor = byPointer ? Item_TextField_PlaceAt(item, DC->cursorx) : static_cast<int>(strlen(g_editField.buffer));
+
+    item->cursorPos = g_editField.cursor;
+    Item_TextField_KeepCursorInView(item);
+    g_editingField = true;
+    g_editItem = item;
+}
+
+// the clipboard's printable characters typed in turn, so that the overstrike mode and the field's limits apply
 void Item_TextField_Paste(itemDef_t* item)
 {
-    int pasteLen, i;
     char buff[2048] = {0};
 
     UI_GetClipboardData(buff);
 
-    if (!*buff) {
-        return;
-    }
-
-    // send as if typed, so insert / overstrike works properly
-    pasteLen = strlen(buff);
-    for (i = 0; i < pasteLen; i++) {
-        Item_TextField_HandleChar(item, buff[i]);
+    const client_input::FieldLimits limits = Item_TextField_Limits(item);
+    for (const char* p = buff; *p; p++) {
+        const unsigned char character = static_cast<unsigned char>(*p);
+        if (character >= ' ') {
+            (void)client_input::TypeCharacter(g_editField, character, DC->getOverstrikeMode(), limits);
+        }
     }
 }
 
-// A character typed into the field being edited. False when the field refuses it and the editing ends (a letter in a
-// field of digits).
+// A character typed into the field being edited: as in the console's line (Ctrl-V pastes, Ctrl-C empties the field,
+// Ctrl-H deletes, Ctrl-A and Ctrl-E go to its start and end), within the field's limits.
 bool Item_TextField_HandleChar(itemDef_t* item, int ch)
 {
-    char buff[2048];
-    int len;
-    editFieldDef_t* editPtr = item->typeData.edit;
-
-    if (item->cvar) {
-
-        buff[0] = 0;
-        DC->getCVarString(item->cvar, buff, sizeof(buff));
-        len = strlen(buff);
-        if (editPtr->maxChars && len > editPtr->maxChars) {
-            len = editPtr->maxChars;
-        }
-
-        if (ch == 'v' - 'a' + 1) { // ctrl-v is paste
-            Item_TextField_Paste(item);
-            return true;
-        }
-
-        if (ch == 'h' - 'a' + 1) { // ctrl-h is backspace
-            if (item->cursorPos > 0) {
-                memmove(&buff[item->cursorPos - 1], &buff[item->cursorPos], len + 1 - item->cursorPos);
-                item->cursorPos--;
-                if (item->cursorPos < editPtr->paintOffset) {
-                    editPtr->paintOffset--;
-                }
-            }
-            DC->setCVar(item->cvar, buff);
-            return true;
-        }
-
-        //
-        // ignore any non printable chars
-        //
-        if (ch < 32 || !item->cvar) {
-            return true;
-        }
-
-        if (item->type == ITEM_TYPE_NUMERICFIELD) {
-            if (ch < '0' || ch > '9') {
-                return false;
-            }
-        }
-
-        if (!DC->getOverstrikeMode()) {
-            if ((len == MAX_EDITFIELD - 1) || (editPtr->maxChars && len >= editPtr->maxChars)) {
-                return true;
-            }
-            memmove(&buff[item->cursorPos + 1], &buff[item->cursorPos], len + 1 - item->cursorPos);
-        }
-        else {
-            if (editPtr->maxChars && item->cursorPos >= editPtr->maxChars) {
-                return true;
-            }
-        }
-
-        buff[item->cursorPos] = ch;
-
-        // rww - nul-terminate!
-        if (item->cursorPos + 1 < 2048) {
-            buff[item->cursorPos + 1] = 0;
-        }
-        else {
-            buff[item->cursorPos] = 0;
-        }
-
-        DC->setCVar(item->cvar, buff);
-
-        if (item->cursorPos < len + 1) {
-            item->cursorPos++;
-            if (editPtr->maxPaintChars && item->cursorPos > editPtr->maxPaintChars) {
-                editPtr->paintOffset++;
-            }
-        }
-
-        return true;
+    if (!item->cvar) {
+        return false;
     }
-    return false;
+
+    if (client_input::TypeCharacter(g_editField, ch, DC->getOverstrikeMode(), Item_TextField_Limits(item)) == client_input::FieldRequest::Paste) {
+        Item_TextField_Paste(item);
+    }
+    Item_TextField_Store(item);
+    return true;
 }
 
 bool Item_TextField_HandleKey(itemDef_t* item, fakeAscii_t key)
 {
-    char buff[2048];
-    int len;
     itemDef_t* newItem = nullptr;
-    editFieldDef_t* editPtr = item->typeData.edit;
 
     if (item->cvar) {
-
-        buff[0] = 0;
-        DC->getCVarString(item->cvar, buff, sizeof(buff));
-        len = strlen(buff);
-        if (editPtr->maxChars && len > editPtr->maxChars) {
-            len = editPtr->maxChars;
-        }
-
-        if (key == fakeAscii_t::A_DELETE || key == fakeAscii_t::A_KP_PERIOD) {
-            if (item->cursorPos < len) {
-                memmove(buff + item->cursorPos, buff + item->cursorPos + 1, len - item->cursorPos);
-                DC->setCVar(item->cvar, buff);
-            }
-            return true;
-        }
-
-        if (key == fakeAscii_t::A_CURSOR_RIGHT || key == fakeAscii_t::A_KP_6) {
-            if (editPtr->maxPaintChars && item->cursorPos >= editPtr->maxPaintChars && item->cursorPos < len) {
-                item->cursorPos++;
-                editPtr->paintOffset++;
-                return true;
-            }
-            if (item->cursorPos < len) {
-                item->cursorPos++;
-            }
-            return true;
-        }
-
-        if (key == fakeAscii_t::A_CURSOR_LEFT || key == fakeAscii_t::A_KP_4) {
-            if (item->cursorPos > 0) {
-                item->cursorPos--;
-            }
-            if (item->cursorPos < editPtr->paintOffset) {
-                editPtr->paintOffset--;
-            }
-            return true;
-        }
-
-        if (key == fakeAscii_t::A_HOME || key == fakeAscii_t::A_KP_7) { // || ( tolower(key) == 'a' && trap->Key_IsDown( K_CTRL ) ) ) {
-            item->cursorPos = 0;
-            editPtr->paintOffset = 0;
-            return true;
-        }
-
-        if (key == fakeAscii_t::A_END || key == fakeAscii_t::A_KP_1) { // ( tolower(key) == 'e' && trap->Key_IsDown( K_CTRL ) ) ) {
-            item->cursorPos = len;
-            if (item->cursorPos > editPtr->maxPaintChars) {
-                editPtr->paintOffset = len - editPtr->maxPaintChars;
-            }
-            return true;
-        }
-
-        if (key == fakeAscii_t::A_INSERT || key == fakeAscii_t::A_KP_0) {
+        // a key of the console's line: Delete, the arrows, Home and End (the keypad's too), Insert, Shift with Insert
+        const bool shift = UI_KeyIsDown(fakeAscii_t::A_SHIFT) || UI_KeyIsDown(fakeAscii_t::A_SHIFT2);
+        switch (client_input::PressKey(g_editField, key, shift)) {
+        case client_input::FieldRequest::Paste:
+            Item_TextField_Paste(item);
+            break;
+        case client_input::FieldRequest::SwitchOverstrike:
             DC->setOverstrikeMode(!DC->getOverstrikeMode());
-            return true;
+            break;
+        case client_input::FieldRequest::None:
+            break;
         }
+        Item_TextField_Store(item);
 
-        if (key == fakeAscii_t::A_TAB || key == fakeAscii_t::A_CURSOR_DOWN || key == fakeAscii_t::A_KP_2) {
+        // Tab and Shift+Tab, up and down leave the field for the next item, as in the menu; another field is edited at once
+        if (key == fakeAscii_t::A_TAB || key == fakeAscii_t::A_CURSOR_DOWN || key == fakeAscii_t::A_KP_2 || key == fakeAscii_t::A_CURSOR_UP ||
+            key == fakeAscii_t::A_KP_8) {
+            menuDef_t* menu = (menuDef_t*)item->parent;
             // switching fields so reset printed text of edit field
             Leaving_EditField(item);
             g_editingField = false;
-            newItem = Menu_SetNextCursorItem((menuDef_t*)item->parent);
-            if (newItem && (newItem->type == ITEM_TYPE_EDITFIELD || newItem->type == ITEM_TYPE_NUMERICFIELD)) {
-                g_editItem = newItem;
-                g_editingField = true;
+            if (key == fakeAscii_t::A_TAB) {
+                if (shift) {
+                    Menu_SetPrevCursorItem(menu);
+                }
+                else {
+                    Menu_SetNextCursorItem(menu);
+                }
             }
-        }
-
-        if (key == fakeAscii_t::A_CURSOR_UP || key == fakeAscii_t::A_KP_8) {
-            // switching fields so reset printed text of edit field
-            Leaving_EditField(item);
-
-            g_editingField = false;
-            newItem = Menu_SetPrevCursorItem((menuDef_t*)item->parent);
+            else {
+                const bool up = key == fakeAscii_t::A_CURSOR_UP || key == fakeAscii_t::A_KP_8;
+                Menu_Navigate(menu, up ? menu_navigation::Direction::Up : menu_navigation::Direction::Down);
+            }
+            for (int i = 0; i < menu->itemCount; i++) {
+                if (Any(menu->items[i]->window.flags & windowFlags_t::WINDOW_HASFOCUS)) {
+                    newItem = menu->items[i];
+                }
+            }
             if (newItem && (newItem->type == ITEM_TYPE_EDITFIELD || newItem->type == ITEM_TYPE_NUMERICFIELD)) {
-                g_editItem = newItem;
-                g_editingField = true;
+                Item_TextField_StartEditing(newItem, false);
             }
         }
 
@@ -3722,7 +3735,10 @@ void Item_StartCapture(itemDef_t* item, fakeAscii_t key)
 
     case ITEM_TYPE_SLIDER: {
         flags = Item_Slider_OverSlider(item, DC->cursorx, DC->cursory);
-        if (Any(flags & windowFlags_t::WINDOW_LB_THUMB)) {
+        rectDef_t bar = Item_Slider_BarRect(item);
+        // a press on the thumb, or on the bar beside it (the item's key then puts the value under the pointer), drags the
+        // thumb while the button is held
+        if (Any(flags & windowFlags_t::WINDOW_LB_THUMB) || Rect_ContainsPoint(&bar, DC->cursorx, DC->cursory)) {
             scrollInfo.scrollKey = key;
             scrollInfo.item = item;
             scrollInfo.xStart = DC->cursorx;
@@ -3741,39 +3757,65 @@ void Item_StopCapture(itemDef_t* item) {}
 bool Item_Slider_HandleKey(itemDef_t* item, fakeAscii_t key, bool down)
 {
     float x, value, width, work;
+    editFieldDef_t* editDef = item->typeData.edit;
 
     // Q_Println("slider handle key");
-    if (Any(item->window.flags & windowFlags_t::WINDOW_HASFOCUS) && item->cvar && Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory)) {
-        if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_MOUSE3) {
-            editFieldDef_t* editDef = item->typeData.edit;
-            if (editDef) {
-                rectDef_t testRect;
-                width = SLIDER_WIDTH;
-                if (item->text) {
-                    x = item->textRect.x + item->textRect.w + 8;
-                }
-                else {
-                    x = item->window.rect.x;
-                }
+    if (!Item_TakesKey(item, key) || !item->cvar || !editDef) {
+        return false;
+    }
 
-                testRect = item->window.rect;
-                testRect.x = x;
-                value = (float)SLIDER_THUMB_WIDTH / 2;
-                testRect.x -= value;
-                // Q_Println("slider x: {:f}", testRect.x);
-                testRect.w = (SLIDER_WIDTH + (float)SLIDER_THUMB_WIDTH / 2);
-                // Q_Println("slider w: {:f}", testRect.w);
-                if (Rect_ContainsPoint(&testRect, DC->cursorx, DC->cursory)) {
-                    work = DC->cursorx - x;
-                    value = work / width;
-                    value *= (editDef->maxVal - editDef->minVal);
-                    // vm fuckage
-                    // value = (((float)(DC->cursorx - x)/ SLIDER_WIDTH) * (editDef->maxVal - editDef->minVal));
-                    value += editDef->minVal;
-                    DC->setCVar(item->cvar, Q_Format("{:f}", value).c_str());
-                    return true;
-                }
-            }
+    // the keyboard, as WAI-ARIA's slider has it: the arrows by a hundredth of the range, Page Up and Page Down by a
+    // tenth, Home and End to its ends; a value outside the range moved from the end the thumb is drawn at
+    const float range = editDef->maxVal - editDef->minVal;
+    const float current = Com_Clamp(editDef->minVal, editDef->maxVal, DC->getCVarValue(item->cvar));
+    std::optional<float> keyed;
+    switch (key) {
+    case fakeAscii_t::A_CURSOR_LEFT:
+    case fakeAscii_t::A_KP_4:
+        keyed = current - range / 100;
+        break;
+    case fakeAscii_t::A_CURSOR_RIGHT:
+    case fakeAscii_t::A_KP_6:
+        keyed = current + range / 100;
+        break;
+    case fakeAscii_t::A_PAGE_DOWN:
+    case fakeAscii_t::A_KP_3:
+        keyed = current - range / 10;
+        break;
+    case fakeAscii_t::A_PAGE_UP:
+    case fakeAscii_t::A_KP_9:
+        keyed = current + range / 10;
+        break;
+    case fakeAscii_t::A_HOME:
+    case fakeAscii_t::A_KP_7:
+        keyed = editDef->minVal;
+        break;
+    case fakeAscii_t::A_END:
+    case fakeAscii_t::A_KP_1:
+        keyed = editDef->maxVal;
+        break;
+    default:
+        break;
+    }
+    if (keyed) {
+        DC->setCVar(item->cvar, Q_Format("{:f}", Com_Clamp(editDef->minVal, editDef->maxVal, *keyed)).c_str());
+        return true;
+    }
+
+    // a mouse's button: the value under the pointer
+    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_MOUSE3) {
+        rectDef_t testRect = Item_Slider_BarRect(item);
+        width = SLIDER_WIDTH;
+        x = testRect.x + SLIDER_THUMB_WIDTH / 2;
+        if (Rect_ContainsPoint(&testRect, DC->cursorx, DC->cursory)) {
+            work = DC->cursorx - x;
+            value = work / width;
+            value *= (editDef->maxVal - editDef->minVal);
+            // vm fuckage
+            // value = (((float)(DC->cursorx - x)/ SLIDER_WIDTH) * (editDef->maxVal - editDef->minVal));
+            value += editDef->minVal;
+            DC->setCVar(item->cvar, Q_Format("{:f}", value).c_str());
+            return true;
         }
     }
     // Q_Println("slider handle key exit");
@@ -3782,10 +3824,11 @@ bool Item_Slider_HandleKey(itemDef_t* item, fakeAscii_t key, bool down)
 
 bool Item_Text_HandleKey(itemDef_t* item, fakeAscii_t key)
 {
-    if (Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory) && Any(item->window.flags & windowFlags_t::WINDOW_AUTOWRAPPED))
+    if (Item_TakesKey(item, key) && Any(item->window.flags & windowFlags_t::WINDOW_AUTOWRAPPED))
 
     {
-        if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_MOUSE3) {
+        if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER || key == fakeAscii_t::A_MOUSE2 ||
+            key == fakeAscii_t::A_MOUSE3) {
             if (key == fakeAscii_t::A_MOUSE2) {
                 item->cursorPos--;
                 if (item->cursorPos < 0) {
@@ -3911,60 +3954,152 @@ void Item_Action(itemDef_t* item)
     }
 }
 
+// whether the keyboard gives an item the focus: an item that takes it, drawn somewhere; a text only when a click on it
+// does something
+static bool Item_TakesKeyboardFocus(itemDef_t* item)
+{
+    if (item->window.rect.w <= 0 || item->window.rect.h <= 0 || !Item_CanTakeFocus(item)) {
+        return false;
+    }
+    return item->type != ITEM_TYPE_TEXT || item->action;
+}
+
+static menu_navigation::Rect Item_NavigationRect(const itemDef_t* item)
+{
+    return {item->window.rect.x, item->window.rect.y, item->window.rect.w, item->window.rect.h};
+}
+
+// the focus given by the keyboard, as the pointer gives it: the item the pointer was over left, the item entered (its
+// mouseEnter script, a button's glow) and focused (its onFocus script, its sound)
+static void Menu_FocusByKey(menuDef_t* menu, itemDef_t* item)
+{
+    for (int i = 0; i < menu->itemCount; i++) {
+        itemDef_t* other = menu->items[i];
+        if (other != item && Any(other->window.flags & windowFlags_t::WINDOW_MOUSEOVER)) {
+            Item_MouseLeave(other);
+            Item_SetMouseOver(other, false);
+        }
+        if (other == item) {
+            menu->cursorItem = i;
+        }
+    }
+
+    if (!Any(item->window.flags & windowFlags_t::WINDOW_MOUSEOVER)) {
+        Item_RunScript(item, item->mouseEnter);
+        Item_SetMouseOver(item, true);
+    }
+
+    if (!Any(item->window.flags & windowFlags_t::WINDOW_HASFOCUS)) {
+        Menu_ClearFocus(menu);
+        item->window.flags |= windowFlags_t::WINDOW_HASFOCUS;
+        if (item->onFocus) {
+            Item_RunScript(item, item->onFocus);
+        }
+        Menu_PlaySound(item->focusSound ? item->focusSound : DC->Assets.itemFocusSound);
+    }
+}
+
+// an arrow: the focus to the closest item in its direction (src/shared/ui/navigation/navigation.h), from the item that
+// has it, or to the first item in reading order when none has it; it stays when no item lies in the direction
+static void Menu_Navigate(menuDef_t* menu, menu_navigation::Direction direction)
+{
+    std::array<menu_navigation::Rect, MAX_MENUITEMS> rects{};
+    std::array<int, MAX_MENUITEMS> indices{};
+    std::size_t count = 0;
+    const itemDef_t* focused = nullptr;
+
+    for (int i = 0; i < menu->itemCount; i++) {
+        itemDef_t* item = menu->items[i];
+        if (Any(item->window.flags & windowFlags_t::WINDOW_HASFOCUS)) {
+            focused = item;
+        }
+        else if (Item_TakesKeyboardFocus(item)) {
+            rects[count] = Item_NavigationRect(item);
+            indices[count] = i;
+            count++;
+        }
+    }
+
+    const std::span<const menu_navigation::Rect> candidates(rects.data(), count);
+    const std::optional<std::size_t> next =
+        focused ? menu_navigation::Neighbour(Item_NavigationRect(focused), direction, candidates) : menu_navigation::FirstInReadingOrder(candidates);
+    if (next) {
+        Menu_FocusByKey(menu, menu->items[indices[*next]]);
+    }
+}
+
+// Enter on a button that shows rows (a category's, such as Display): the focus to the first row it showed, in reading
+// order, and Escape back to the button; shown holds which items were visible before its action
+static void Menu_FocusShownRows(menuDef_t* menu, itemDef_t* button, const std::array<bool, MAX_MENUITEMS>& shown)
+{
+    if (!Any(menu->window.flags & windowFlags_t::WINDOW_VISIBLE)) {
+        return;
+    }
+
+    std::array<menu_navigation::Rect, MAX_MENUITEMS> rects{};
+    std::array<int, MAX_MENUITEMS> indices{};
+    std::size_t count = 0;
+    for (int i = 0; i < menu->itemCount; i++) {
+        itemDef_t* item = menu->items[i];
+        if (!shown[i] && Any(item->window.flags & windowFlags_t::WINDOW_VISIBLE) && Item_TakesKeyboardFocus(item)) {
+            rects[count] = Item_NavigationRect(item);
+            indices[count] = i;
+            count++;
+        }
+    }
+
+    const std::optional<std::size_t> first = menu_navigation::FirstInReadingOrder(std::span<const menu_navigation::Rect>(rects.data(), count));
+    if (first) {
+        Menu_FocusByKey(menu, menu->items[indices[*first]]);
+        menu->keyOrigin = button;
+    }
+}
+
+// whether Escape takes the focus back to the category's button whose Enter gave it to its rows
+static bool Menu_KeyOriginWaits(const menuDef_t* menu)
+{
+    return menu && menu->keyOrigin && IsVisible(menu->keyOrigin->window.flags) && !Any(menu->keyOrigin->window.flags & windowFlags_t::WINDOW_HASFOCUS);
+}
+
+// Shift+Tab: the previous item the keyboard reaches, in the file's order, wrapping
 itemDef_t* Menu_SetPrevCursorItem(menuDef_t* menu)
 {
-    bool wrapped = false;
-    int oldCursor = menu->cursorItem;
-
-    if (menu->cursorItem < 0) {
-        menu->cursorItem = menu->itemCount - 1;
-        wrapped = true;
-    }
-
-    while (menu->cursorItem > -1) {
-        menu->cursorItem--;
-        if (menu->cursorItem < 0) {
-            if (wrapped) {
-                break;
-            }
-            wrapped = true;
-            menu->cursorItem = menu->itemCount - 1;
-        }
-
-        if (Item_SetFocus(menu->items[menu->cursorItem], DC->cursorx, DC->cursory)) {
-            Menu_HandleMouseMove(menu, menu->items[menu->cursorItem]->window.rect.x + 1, menu->items[menu->cursorItem]->window.rect.y + 1);
-            return menu->items[menu->cursorItem];
+    int start = menu->itemCount;
+    for (int i = 0; i < menu->itemCount; i++) {
+        if (Any(menu->items[i]->window.flags & windowFlags_t::WINDOW_HASFOCUS)) {
+            start = i;
+            break;
         }
     }
-    menu->cursorItem = oldCursor;
+
+    for (int step = 1; step <= menu->itemCount; step++) {
+        itemDef_t* item = menu->items[((start - step) % menu->itemCount + menu->itemCount) % menu->itemCount];
+        if (Item_TakesKeyboardFocus(item)) {
+            Menu_FocusByKey(menu, item);
+            return item;
+        }
+    }
     return nullptr;
 }
 
+// Tab: the next item the keyboard reaches, in the file's order, wrapping
 itemDef_t* Menu_SetNextCursorItem(menuDef_t* menu)
 {
-
-    bool wrapped = false;
-    int oldCursor = menu->cursorItem;
-
-    if (menu->cursorItem == -1) {
-        menu->cursorItem = 0;
-        wrapped = true;
-    }
-
-    while (menu->cursorItem < menu->itemCount) {
-
-        menu->cursorItem++;
-        if (menu->cursorItem >= menu->itemCount && !wrapped) {
-            wrapped = true;
-            menu->cursorItem = 0;
-        }
-        if (Item_SetFocus(menu->items[menu->cursorItem], DC->cursorx, DC->cursory)) {
-            Menu_HandleMouseMove(menu, menu->items[menu->cursorItem]->window.rect.x + 1, menu->items[menu->cursorItem]->window.rect.y + 1);
-            return menu->items[menu->cursorItem];
+    int start = -1;
+    for (int i = 0; i < menu->itemCount; i++) {
+        if (Any(menu->items[i]->window.flags & windowFlags_t::WINDOW_HASFOCUS)) {
+            start = i;
+            break;
         }
     }
 
-    menu->cursorItem = oldCursor;
+    for (int step = 1; step <= menu->itemCount; step++) {
+        itemDef_t* item = menu->items[(start + step) % menu->itemCount];
+        if (Item_TakesKeyboardFocus(item)) {
+            Menu_FocusByKey(menu, item);
+            return item;
+        }
+    }
     return nullptr;
 }
 
@@ -4001,6 +4136,7 @@ static void Display_CloseCinematics()
 void Menus_Activate(menuDef_t* menu)
 {
     menu->window.flags |= (windowFlags_t::WINDOW_HASFOCUS | windowFlags_t::WINDOW_VISIBLE);
+    menu->keyOrigin = nullptr;
     if (menu->onOpen) {
         itemDef_t item;
         item.parent = menu;
@@ -4070,7 +4206,7 @@ void Menus_HandleOOBClick(menuDef_t* menu, int key, bool down)
 // Whether a row waits for the key to bind or a field is being edited: Escape then ends that, and closes no menu.
 bool Menu_TakesEscape(void)
 {
-    return g_waitingForKey || g_editingField;
+    return g_waitingForKey || g_editingField || Menu_KeyOriginWaits(Menu_GetFocused());
 }
 
 // A typed character, for the field being edited.
@@ -4106,7 +4242,9 @@ void Menu_HandleKey(menuDef_t* menu, int event, bool down)
             g_editItem = nullptr;
             Display_MouseMove(nullptr, DC->cursorx, DC->cursory);
         }
-        else if (key == fakeAscii_t::A_TAB || key == fakeAscii_t::A_CURSOR_UP || key == fakeAscii_t::A_CURSOR_DOWN) {
+        else {
+            // the field took the key (left and right move its cursor, Tab, up and down the focus): the menu does not act on
+            // it too
             return;
         }
     }
@@ -4196,10 +4334,31 @@ void Menu_HandleKey(menuDef_t* menu, int event, bool down)
         break;
     case fakeAscii_t::A_KP_8:
     case fakeAscii_t::A_CURSOR_UP:
-        Menu_SetPrevCursorItem(menu);
+        Menu_Navigate(menu, menu_navigation::Direction::Up);
+        break;
+
+    case fakeAscii_t::A_KP_2:
+    case fakeAscii_t::A_CURSOR_DOWN:
+        Menu_Navigate(menu, menu_navigation::Direction::Down);
+        break;
+
+    case fakeAscii_t::A_KP_4:
+    case fakeAscii_t::A_CURSOR_LEFT:
+        Menu_Navigate(menu, menu_navigation::Direction::Left);
+        break;
+
+    case fakeAscii_t::A_KP_6:
+    case fakeAscii_t::A_CURSOR_RIGHT:
+        Menu_Navigate(menu, menu_navigation::Direction::Right);
         break;
 
     case fakeAscii_t::A_ESCAPE:
+        // the focus Enter gave to a category's rows goes back to its button
+        if (Menu_KeyOriginWaits(menu)) {
+            Menu_FocusByKey(menu, menu->keyOrigin);
+            menu->keyOrigin = nullptr;
+            break;
+        }
         if (!g_waitingForKey && menu->onESC) {
             itemDef_t it;
             it.parent = menu;
@@ -4209,9 +4368,12 @@ void Menu_HandleKey(menuDef_t* menu, int event, bool down)
         DC->setCVar("com_waitingForKey", "0");
         break;
     case fakeAscii_t::A_TAB:
-    case fakeAscii_t::A_KP_2:
-    case fakeAscii_t::A_CURSOR_DOWN:
-        Menu_SetNextCursorItem(menu);
+        if (UI_KeyIsDown(fakeAscii_t::A_SHIFT) || UI_KeyIsDown(fakeAscii_t::A_SHIFT2)) {
+            Menu_SetPrevCursorItem(menu);
+        }
+        else {
+            Menu_SetNextCursorItem(menu);
+        }
         break;
 
     case fakeAscii_t::A_MOUSE1:
@@ -4233,9 +4395,7 @@ void Menu_HandleKey(menuDef_t* menu, int event, bool down)
             else if (item->type == ITEM_TYPE_EDITFIELD || item->type == ITEM_TYPE_NUMERICFIELD) {
                 if (Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory)) {
                     Item_Action(item);
-                    item->cursorPos = 0;
-                    g_editingField = true;
-                    g_editItem = item;
+                    Item_TextField_StartEditing(item, true);
                     // DC->setOverstrikeMode(true);
                 }
             }
@@ -4302,13 +4462,16 @@ void Menu_HandleKey(menuDef_t* menu, int event, bool down)
     case fakeAscii_t::A_ENTER:
         if (item) {
             if (item->type == ITEM_TYPE_EDITFIELD || item->type == ITEM_TYPE_NUMERICFIELD) {
-                item->cursorPos = 0;
-                g_editingField = true;
-                g_editItem = item;
+                Item_TextField_StartEditing(item, false);
                 // DC->setOverstrikeMode(true);
             }
             else {
+                std::array<bool, MAX_MENUITEMS> shown{};
+                for (i = 0; i < menu->itemCount; i++) {
+                    shown[i] = Any(menu->items[i]->window.flags & windowFlags_t::WINDOW_VISIBLE);
+                }
                 Item_Action(item);
+                Menu_FocusShownRows(menu, item, shown);
             }
         }
         break;
@@ -4655,7 +4818,6 @@ void Item_TextField_Paint(itemDef_t* item)
 {
     char buff[1024];
     vec4_t newColor, lowLight;
-    int offset;
     menuDef_t* parent = (menuDef_t*)item->parent;
     editFieldDef_t* editPtr = item->typeData.edit;
 
@@ -4682,15 +4844,15 @@ void Item_TextField_Paint(itemDef_t* item)
         memcpy(&newColor, &item->window.foreColor, sizeof(vec4_t));
     }
 
-    offset = (item->text && *item->text) ? 8 : 0;
-    const float textX = item->textRect.x + item->textRect.w + offset;
-    const char* text = buff + editPtr->paintOffset;
-    DC->drawText(textX, item->textRect.y, item->textscale, newColor, text, item->window.rect.w, item->textStyle, item->font);
+    const float textX = Item_TextField_TextX(item);
+    const char* text = buff + std::clamp(editPtr->paintOffset, 0, static_cast<int>(strlen(buff)));
+    DC->drawText(textX, item->textRect.y, item->textscale, newColor, text, static_cast<int>(Item_TextField_Width(item)), item->textStyle, item->font);
 
-    // the editing cursor, blinking four times a second: a thin bar on the boundary between the characters around it, as
-    // tall as the font and centred on its letters (the menus' fonts draw their letters' middle about three quarters of
-    // their height below the text's place), or in overstrike mode an underscore under the character after it
-    if (Any(item->window.flags & windowFlags_t::WINDOW_HASFOCUS) && g_editingField && !((DC->realTime >> 7) & 1)) {
+    // the editing cursor, blinking twice a second as the console's: a thin bar on the boundary between the characters
+    // around it, as tall as the font and a twelfth of that wide on the screen (at least a pixel), centred on its letters
+    // (the menus' fonts draw their letters' middle about three quarters of their height below the text's place), or in
+    // overstrike mode an underscore under the character after it
+    if (Any(item->window.flags & windowFlags_t::WINDOW_HASFOCUS) && g_editingField && !((DC->realTime >> 8) & 1)) {
         char before[1024];
         Q_strncpyz(before, text, std::clamp(item->cursorPos - editPtr->paintOffset, 0, (int)sizeof(before) - 1) + 1);
         const float cursorX = textX + DC->textWidth(before, item->textscale, item->font);
@@ -4699,8 +4861,11 @@ void Item_TextField_Paint(itemDef_t* item)
             DC->drawText(cursorX, item->textRect.y, item->textscale, newColor, "_", 0, item->textStyle, item->font);
         }
         else {
+            // its width and its left edge whole pixels of the screen, so that it is drawn as wide as it is
             const float height = DC->textHeight("", item->textscale, item->font);
-            DC->fillRect(cursorX - 0.5f, item->textRect.y + 0.25f * height, 1.0f, height, newColor);
+            const float widthPixels = std::max(1.0f, Q_roundf(height * DC->yscale / 12));
+            const float leftPixel = Q_roundf(cursorX * DC->xscale - widthPixels / 2);
+            DC->fillRect(leftPixel / DC->xscale, item->textRect.y + 0.25f * height, widthPixels / DC->xscale, height, newColor);
         }
     }
 }
@@ -6374,7 +6539,6 @@ void Item_Init(itemDef_t* item)
 void Menu_HandleMouseMove(menuDef_t* menu, float x, float y)
 {
     int i, pass;
-    bool focusSet = false;
 
     itemDef_t* overItem;
     if (menu == nullptr) {
@@ -6392,6 +6556,16 @@ void Menu_HandleMouseMove(menuDef_t* menu, float x, float y)
 
     if (g_waitingForKey || g_editingField) {
         return;
+    }
+
+    // among the items that take the focus, the pointer is over one only, the first under it in the file's order: the
+    // others under it are left (their glow, their white text), whatever the items' overlap
+    itemDef_t* target = nullptr;
+    for (i = 0; i < menu->itemCount; i++) {
+        if (Rect_ContainsPoint(&menu->items[i]->window.rect, x, y) && Item_TakesFocus(menu->items[i], x, y)) {
+            target = menu->items[i];
+            break;
+        }
     }
 
     // FIXME: this is the whole issue of focus vs. mouse over..
@@ -6434,7 +6608,13 @@ void Menu_HandleMouseMove(menuDef_t* menu, float x, float y)
                 continue;
             }
 
-            if (Rect_ContainsPoint(&menu->items[i]->window.rect, x, y)) {
+            if (Rect_ContainsPoint(&menu->items[i]->window.rect, x, y) && menu->items[i] != target && Item_TakesFocus(menu->items[i], x, y)) {
+                if (Any(menu->items[i]->window.flags & windowFlags_t::WINDOW_MOUSEOVER)) {
+                    Item_MouseLeave(menu->items[i]);
+                    Item_SetMouseOver(menu->items[i], false);
+                }
+            }
+            else if (Rect_ContainsPoint(&menu->items[i]->window.rect, x, y)) {
                 if (pass == 1) {
                     overItem = menu->items[i];
                     if (overItem->type == ITEM_TYPE_TEXT && overItem->text) {
@@ -6449,9 +6629,9 @@ void Menu_HandleMouseMove(menuDef_t* menu, float x, float y)
                         Item_MouseEnter(overItem, x, y);
                         // Item_SetMouseOver(overItem, true);
 
-                        // if item is not a decoration see if it can take focus
-                        if (!focusSet) {
-                            focusSet = Item_SetFocus(overItem, x, y);
+                        // the item the pointer is over takes the focus
+                        if (overItem == target) {
+                            Item_SetFocus(overItem, x, y);
                         }
                     }
                 }
@@ -6575,9 +6755,6 @@ void Item_ValidateTypeData(itemDef_t* item)
     case ITEM_TYPE_SLIDER: {
         item->typeData.edit = (editFieldDef_t*)UI_Alloc(sizeof(editFieldDef_t));
         memset(item->typeData.edit, 0, sizeof(editFieldDef_t));
-
-        if (item->type == ITEM_TYPE_EDITFIELD || item->type == ITEM_TYPE_NUMERICFIELD)
-            item->typeData.edit->maxPaintChars = MAX_EDITFIELD;
         break;
     }
     case ITEM_TYPE_MULTI: {
@@ -7120,15 +7297,10 @@ bool ItemParse_decoration(itemDef_t* item)
     return true;
 }
 
-// notselectable
+// notselectable: read and left; the keys choose a row in every list, as the mouse does
 bool ItemParse_notselectable(itemDef_t* item)
 {
-    listBoxDef_t* listPtr;
     Item_ValidateTypeData(item);
-    listPtr = item->typeData.listbox;
-    if (item->type == ITEM_TYPE_LISTBOX && listPtr) {
-        listPtr->notselectable = true;
-    }
     return true;
 }
 
@@ -7622,17 +7794,13 @@ bool ItemParse_maxChars(itemDef_t* item)
     return true;
 }
 
+// read and left: an edit field shows its text to its right edge, scrolled in pixels so that its cursor stays in view
 bool ItemParse_maxPaintChars(itemDef_t* item)
 {
-    editFieldDef_t* editPtr;
+    int count;
 
     Item_ValidateTypeData(item);
-    editPtr = (editFieldDef_t*)item->typeData.edit;
-
-    if (!editPtr || !PC_ParseInt(&editPtr->maxPaintChars)) {
-        return false;
-    }
-    return true;
+    return item->typeData.edit && PC_ParseInt(&count);
 }
 
 bool ItemParse_maxLineChars(itemDef_t* item)
@@ -8145,10 +8313,6 @@ static void Item_ApplyHacks(itemDef_t* item)
 
         // enough to hold a full player name
         if (editField->maxChars < MAX_NAME_LENGTH) {
-            if (editField->maxPaintChars > editField->maxChars) {
-                editField->maxPaintChars = editField->maxChars;
-            }
-
             Q_Println("Extended player name field using cvar {} to {} characters", item->cvar, MAX_NAME_LENGTH);
             editField->maxChars = MAX_NAME_LENGTH;
         }
@@ -9022,7 +9186,7 @@ void Menu_Reset(void)
     menuCount = 0;
 }
 
-void* Display_CaptureItem(int x, int y)
+void* Display_CaptureItem(float x, float y)
 {
     int i;
 
@@ -9037,7 +9201,7 @@ void* Display_CaptureItem(int x, int y)
 }
 
 // FIXME:
-bool Display_MouseMove(void* p, int x, int y)
+bool Display_MouseMove(void* p, float x, float y)
 {
     int i;
     menuDef_t* menu = (menuDef_t*)p;
@@ -9062,7 +9226,7 @@ bool Display_MouseMove(void* p, int x, int y)
     return true;
 }
 
-cursorType_t Display_CursorType(int x, int y)
+cursorType_t Display_CursorType(float x, float y)
 {
     int i;
     for (i = 0; i < menuCount; i++) {
@@ -9077,7 +9241,7 @@ cursorType_t Display_CursorType(int x, int y)
     return cursorType_t::CURSOR_ARROW;
 }
 
-void Display_HandleKey(int key, bool down, int x, int y)
+void Display_HandleKey(int key, bool down, float x, float y)
 {
     menuDef_t* menu = (menuDef_t*)Display_CaptureItem(x, y);
     if (menu == nullptr) {

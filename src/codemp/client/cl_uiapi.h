@@ -26,7 +26,7 @@ void UIVM_Shutdown(void);
 void UIVM_CharEvent(int character);
 enum class fakeAscii_t; // shared/qcommon/q_keycodes.h
 void UIVM_KeyEvent(fakeAscii_t key, bool down);
-void UIVM_MouseEvent(int dx, int dy);
+void UIVM_MouseEvent(float x, float y);
 // the picture's size changed
 void UIVM_DisplayChanged(void);
 void UIVM_Refresh(int realtime);

@@ -378,8 +378,8 @@ typedef struct clientStatic_s {
 
     // Cursor
     bool cursorActive;
-    int cursorX;
-    int cursorY;
+    float cursorX; // the download menu's pointer, in the 640 by 480
+    float cursorY;
 
     // Engine menu
     int menuFont;

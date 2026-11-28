@@ -130,8 +130,11 @@ The system's pointer moved over the window while the menus take it
 */
 void CL_PointerEvent(float x, float y)
 {
-    if (Any(Key_GetCatcher() & keyCatchFlags_t::KEYCATCH_UI)) {
-        _UI_MouseEvent(static_cast<int>(x), static_cast<int>(y));
+    if (Any(Key_GetCatcher() & keyCatchFlags_t::KEYCATCH_CONSOLE)) {
+        Console_PointerMoved(x, y);
+    }
+    else if (Any(Key_GetCatcher() & keyCatchFlags_t::KEYCATCH_UI)) {
+        _UI_MouseEvent(x, y);
     }
 }
 

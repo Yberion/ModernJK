@@ -176,19 +176,17 @@ typedef struct listBoxDef_s {
     int numColumns;
     columnInfo_t columnInfo[MAX_LB_COLUMNS];
     const char* doubleClick;
-    bool notselectable;
     // JLF MPMOVED
     bool scrollhidden;
 } listBoxDef_t;
 
 typedef struct editFieldDef_s {
-    float minVal;      //	edit field limits
-    float maxVal;      //
-    float defVal;      //
-    float range;       //
-    int maxChars;      // for edit fields
-    int maxPaintChars; // for edit fields
-    int paintOffset;   //
+    float minVal;    //	edit field limits
+    float maxVal;    //
+    float defVal;    //
+    float range;     //
+    int maxChars;    // for edit fields
+    int paintOffset; //
 } editFieldDef_t;
 
 inline constexpr int MAX_MULTI_CVARS = 64; // 32
@@ -333,6 +331,8 @@ typedef struct menuDef_s {
     float appearanceTime;            //	when next item should appear
     int appearanceCnt;               //	current item displayed
     float appearanceIncrement;       //
+    itemDef_t* keyOrigin;            // the category's button whose Enter gave the focus to the rows it showed: Escape
+                                     // takes the focus back to it
 } menuDef_t;
 
 typedef struct cachedAssets_s {
@@ -447,8 +447,8 @@ typedef struct displayContextDef_s : displayContextGame_t {
     float bias;
     int realTime;
     int frameTime;
-    int cursorx;
-    int cursory;
+    float cursorx; // the pointer's place in the menus' 640 by 480, to the pixel
+    float cursory;
     bool debug;
 
     cachedAssets_t Assets;
@@ -475,6 +475,20 @@ void Menu_PostParse(menuDef_t* menu);
 menuDef_t* Menu_GetFocused();
 void Menu_HandleKey(menuDef_t* menu, int key, bool down);
 void Menu_HandleChar(int ch);
+
+// A row with values (a row of choices, a yes or no, a row a module draws) turned by a key: the right mouse button and
+// left, the keypad's 4 too, take it to its previous value; the left mouse button, Enter and right, the keypad's 6 too, to
+// its next value.
+inline bool UI_KeyPreviousValue(fakeAscii_t key)
+{
+    return key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_CURSOR_LEFT || key == fakeAscii_t::A_KP_4;
+}
+
+inline bool UI_KeyNextValue(fakeAscii_t key)
+{
+    return key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER || key == fakeAscii_t::A_CURSOR_RIGHT ||
+           key == fakeAscii_t::A_KP_6;
+}
 bool Menu_TakesEscape(void);
 void Menu_HandleMouseMove(menuDef_t* menu, float x, float y);
 bool Float_Parse(const char** p, float* f);
@@ -496,15 +510,15 @@ void Menu_ItemDisable(menuDef_t* menu, const char* name, bool disableFlag);
 int Menu_ItemsMatchingGroup(menuDef_t* menu, const char* name);
 itemDef_t* Menu_GetMatchingItemByNumber(menuDef_t* menu, int index, const char* name);
 
-void* Display_CaptureItem(int x, int y);
-bool Display_MouseMove(void* p, int x, int y);
-cursorType_t Display_CursorType(int x, int y);
+void* Display_CaptureItem(float x, float y);
+bool Display_MouseMove(void* p, float x, float y);
+cursorType_t Display_CursorType(float x, float y);
 bool Display_KeyBindPending();
 int Display_VisibleMenuCount(void);
 void Menus_OpenByName(const char* p);
 menuDef_t* Menus_FindByName(const char* p);
 void Menus_CloseByName(const char* p);
-void Display_HandleKey(int key, bool down, int x, int y);
+void Display_HandleKey(int key, bool down, float x, float y);
 void LerpColor(vec4_t a, vec4_t b, vec4_t c, float t);
 void Menus_CloseAll();
 void Menu_Paint(menuDef_t* menu, bool forcePaint);

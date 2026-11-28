@@ -52,16 +52,25 @@ enum class FieldRequest {
     SwitchOverstrike, // the overstrike mode on if it was off, off if it was on
 };
 
+// What a field holds beyond its buffer: at most maxLength characters (the console's line keeps room for a leading slash
+// and its ending zero; a menu's field has its own limit), its digits alone for a field of numbers.
+struct FieldLimits {
+    int maxLength = MAX_EDIT_LINE - 2;
+    bool digitsOnly = false;
+};
+
 // A key pressed in a field: Delete deletes the character under the cursor, the arrows move the cursor by one, Home and
-// End take it to the line's start and end; Shift with Insert, or with the keypad's 0 (Insert without num lock), asks
-// for the clipboard; Insert alone asks to switch the overstrike mode. Another key does nothing.
+// End take it to the line's start and end, and so do the keypad's period, 4, 6, 7 and 1 (without num lock: with it they
+// type their characters); Shift with Insert, or with the keypad's 0, asks for the clipboard; Insert alone, or the keypad's 0,
+// asks to switch the overstrike mode. Another key does nothing.
 [[nodiscard]] FieldRequest PressKey(field_t& field, fakeAscii_t key, bool shift) noexcept;
 
 // A character typed in a field, in the engine's one-byte set: Ctrl-V asks for the clipboard, Ctrl-C empties the line,
 // Ctrl-H deletes the character before the cursor, Ctrl-A and Ctrl-E take the cursor to the line's start and end as Home
 // and End do; another character below 32 does nothing. A printable character goes in at the cursor, or in place of the
-// character under it in overstrike, while the line keeps room for a leading slash and its ending zero.
-[[nodiscard]] FieldRequest TypeCharacter(field_t& field, int character, bool overstrike) noexcept;
+// character under it in overstrike, while the line holds fewer than its limits' characters; a field of digits leaves
+// out every other character.
+[[nodiscard]] FieldRequest TypeCharacter(field_t& field, int character, bool overstrike, const FieldLimits& limits = {}) noexcept;
 
 // An empty line, its width kept.
 void ClearField(field_t& field) noexcept;

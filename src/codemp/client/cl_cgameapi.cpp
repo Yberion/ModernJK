@@ -96,7 +96,7 @@ void CGVM_CharEvent(int character)
     cge->CharEvent(character);
 }
 
-void CGVM_MouseEvent(int x, int y)
+void CGVM_MouseEvent(float x, float y)
 {
     VMSwap v(cgvm);
 

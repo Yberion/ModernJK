@@ -85,14 +85,15 @@ void DeleteAtCursor(field_t& field, int length) noexcept
     }
 }
 
-// a printable character at the cursor, in place of the one under it in overstrike, while the line keeps room for a
-// leading slash and its ending zero
-void PutCharacter(field_t& field, char character, bool overstrike, int length) noexcept
+// a printable character at the cursor, in place of the one under it in overstrike, while the line holds fewer than
+// maxLength characters (kept within the buffer and its ending zero)
+void PutCharacter(field_t& field, char character, bool overstrike, int length, int maxLength) noexcept
 {
     const std::span<char, MAX_EDIT_LINE> characters = Characters(field);
+    const int limit = std::clamp(maxLength, 0, MAX_EDIT_LINE - 1);
 
     if (overstrike) {
-        if (field.cursor >= MAX_EDIT_LINE - 2) {
+        if (field.cursor >= limit) {
             return;
         }
         At(characters, field.cursor) = character;
@@ -104,7 +105,7 @@ void PutCharacter(field_t& field, char character, bool overstrike, int length) n
         return;
     }
 
-    if (length >= MAX_EDIT_LINE - 2) {
+    if (length >= limit) {
         return;
     }
     std::copy_backward(characters.begin() + field.cursor, characters.begin() + length + 1, characters.begin() + length + 2);
@@ -126,21 +127,27 @@ FieldRequest PressKey(field_t& field, fakeAscii_t key, bool shift) noexcept
 
     switch (key) {
     case fakeAscii_t::A_DELETE:
+    case fakeAscii_t::A_KP_PERIOD:
         DeleteAtCursor(field, length);
         break;
     case fakeAscii_t::A_CURSOR_RIGHT:
+    case fakeAscii_t::A_KP_6:
         field.cursor = std::min(field.cursor + 1, length);
         break;
     case fakeAscii_t::A_CURSOR_LEFT:
+    case fakeAscii_t::A_KP_4:
         field.cursor = std::max(field.cursor - 1, 0);
         break;
     case fakeAscii_t::A_HOME:
+    case fakeAscii_t::A_KP_7:
         field.cursor = 0;
         break;
     case fakeAscii_t::A_END:
+    case fakeAscii_t::A_KP_1:
         field.cursor = length;
         break;
     case fakeAscii_t::A_INSERT:
+    case fakeAscii_t::A_KP_0:
         request = FieldRequest::SwitchOverstrike;
         break;
     default:
@@ -151,7 +158,7 @@ FieldRequest PressKey(field_t& field, fakeAscii_t key, bool shift) noexcept
     return request;
 }
 
-FieldRequest TypeCharacter(field_t& field, int character, bool overstrike) noexcept
+FieldRequest TypeCharacter(field_t& field, int character, bool overstrike, const FieldLimits& limits) noexcept
 {
     if (character == Control('v')) {
         return FieldRequest::Paste;
@@ -177,8 +184,8 @@ FieldRequest TypeCharacter(field_t& field, int character, bool overstrike) noexc
     else if (character == Control('e')) {
         field.cursor = length;
     }
-    else if (character >= ' ') {
-        PutCharacter(field, static_cast<char>(character), overstrike, length);
+    else if (character >= ' ' && (!limits.digitsOnly || (character >= '0' && character <= '9'))) {
+        PutCharacter(field, static_cast<char>(character), overstrike, length, limits.maxLength);
     }
 
     KeepCursorInView(field);

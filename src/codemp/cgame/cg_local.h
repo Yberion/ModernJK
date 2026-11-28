@@ -1578,8 +1578,8 @@ typedef struct cgs_s {
 
     clientInfo_t clientinfo[MAX_CLIENTS];
 
-    int cursorX;
-    int cursorY;
+    float cursorX;
+    float cursorY;
     bool eventHandling;
     bool mouseCaptured;
     bool sizingHud;
@@ -1643,7 +1643,7 @@ int CG_LastAttacker(void);
 void CG_LoadMenus(const char* menuFile);
 void CG_KeyEvent(fakeAscii_t key, bool down);
 void CG_CharEvent(int character);
-void CG_MouseEvent(int x, int y);
+void CG_MouseEvent(float x, float y);
 void CG_EventHandling(cgameEvent_t type);
 void CG_RankRunFrame(void);
 void CG_SetScoreSelection(void* menu);

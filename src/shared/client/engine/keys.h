@@ -64,6 +64,8 @@ void Field_KeyDownEvent(field_t* edit, fakeAscii_t key);
 void Field_CharEvent(field_t* edit, int ch);
 void Field_Draw(field_t* edit, int x, int y, bool showCursor, bool noColorEscape);
 void Field_BigDraw(field_t* edit, int x, int y, bool showCursor, bool noColorEscape);
+// the pointer's place while the console takes it, in the window's pixels (each tree's CL_PointerEvent)
+void Console_PointerMoved(float x, float y);
 
 void Key_SetBinding(fakeAscii_t keynum, const char* binding);
 const char* Key_GetBinding(fakeAscii_t keynum);

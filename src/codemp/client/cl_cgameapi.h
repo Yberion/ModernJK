@@ -30,7 +30,7 @@ int CGVM_LastAttacker(void);
 void CGVM_CharEvent(int character);
 enum class fakeAscii_t; // shared/qcommon/q_keycodes.h
 void CGVM_KeyEvent(fakeAscii_t key, bool down);
-void CGVM_MouseEvent(int x, int y);
+void CGVM_MouseEvent(float x, float y);
 // the picture's size changed
 void CGVM_DisplayChanged(void);
 enum class cgameEvent_t; // cg_public.h

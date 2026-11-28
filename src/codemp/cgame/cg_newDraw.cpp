@@ -754,7 +754,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 #endif
 }
 
-void CG_MouseEvent(int x, int y)
+void CG_MouseEvent(float x, float y)
 {
     cursorType_t n;
 
@@ -767,8 +767,11 @@ void CG_MouseEvent(int x, int y)
     */
 
     // the place is in the window's pixels, the menus count in their 640 by 480
-    cgs.cursorX = Com_Clampi(0, 640, x * 640 / cgs.glconfig.vidWidth);
-    cgs.cursorY = Com_Clampi(0, 480, y * 480 / cgs.glconfig.vidHeight);
+    cgs.cursorX = Com_Clamp(0.0f, SCREEN_WIDTH, x * SCREEN_WIDTH / cgs.glconfig.vidWidth);
+    cgs.cursorY = Com_Clamp(0.0f, SCREEN_HEIGHT, y * SCREEN_HEIGHT / cgs.glconfig.vidHeight);
+    // the menus' code reads the place from its display context, before it handles the move
+    cgDC.cursorx = cgs.cursorX;
+    cgDC.cursory = cgs.cursorY;
 
     n = Display_CursorType(cgs.cursorX, cgs.cursorY);
     cgs.activeCursor = 0;

@@ -2671,10 +2671,8 @@ void CG_PrevInventory_f(void)
     }
 }
 
-static void _CG_MouseEvent(int x, int y)
+static void _CG_MouseEvent(float x, float y)
 {
-    cgDC.cursorx = cgs.cursorX;
-    cgDC.cursory = cgs.cursorY;
     CG_MouseEvent(x, y);
 }
 

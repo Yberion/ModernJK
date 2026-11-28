@@ -108,6 +108,13 @@ target_sources(modernjk_cgame_sound INTERFACE cgame/cg_sound.cpp)
 add_library(modernjk_ui_menus INTERFACE)
 target_sources(modernjk_ui_menus INTERFACE ui/ui_shared.cpp ui/ui_parse.cpp)
 
+# The menus' navigation, where an arrow takes the focus: what needs no engine, linked by the menus' code, with the
+# clients' text field (src/shared/client), which edits the menus' fields as the console's line
+if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_SP OR modernjk_BUILD_JK2 OR BUILD_TESTING)
+	add_subdirectory(ui/navigation)
+	target_link_libraries(modernjk_ui_menus INTERFACE modernjk_ui_navigation modernjk_client)
+endif()
+
 # The display's rows of the setup menus, the same in the three games, without SDL: compiled by each engine that opens
 # a window and by the multiplayer's UI module
 add_library(modernjk_platform_menus INTERFACE)

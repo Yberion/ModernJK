@@ -32,7 +32,7 @@ void _UI_KeyEvent(fakeAscii_t key, bool down);
 // a typed character, in the engine's one-byte set
 void _UI_CharEvent(int character);
 // the pointer's place in the window, in pixels from its top left corner
-void _UI_MouseEvent(int x, int y);
+void _UI_MouseEvent(float x, float y);
 void UI_SetActiveMenu(const char* menuname, const char* menuID);
 void UI_UpdateConnectionMessageString(char* string);
 bool UI_ConsoleCommand(void);

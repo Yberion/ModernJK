@@ -71,7 +71,7 @@ void UIVM_CharEvent(int character)
     uie->CharEvent(character);
 }
 
-void UIVM_MouseEvent(int x, int y)
+void UIVM_MouseEvent(float x, float y)
 {
     VMSwap v(uivm);
 

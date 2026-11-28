@@ -3220,10 +3220,10 @@ static bool UI_OwnerDrawVisible(int flags)
 
 static bool UI_Handicap_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         int h;
         h = Com_Clamp(5, 100, trap->Cvar_VariableValue("handicap"));
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             h -= 5;
         }
         else {
@@ -3245,9 +3245,9 @@ static bool UI_Handicap_HandleKey(int flags, float* special, fakeAscii_t key)
 // order the system's default then each output the system lists
 static bool UI_SoundDevice_HandleKey(fakeAscii_t key)
 {
-    const bool back = key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_CURSOR_LEFT;
+    const bool back = UI_KeyPreviousValue(key);
 
-    if (!back && key != fakeAscii_t::A_MOUSE1 && key != fakeAscii_t::A_ENTER && key != fakeAscii_t::A_KP_ENTER && key != fakeAscii_t::A_CURSOR_RIGHT) {
+    if (!back && !UI_KeyNextValue(key)) {
         return false;
     }
 
@@ -3265,9 +3265,9 @@ static bool UI_SoundDevice_HandleKey(fakeAscii_t key)
 // before with the right button or the left arrow; false when nothing changes, so that "Apply" is not shown for it
 static bool UI_DisplayRow_HandleKey(int ownerDraw, fakeAscii_t key)
 {
-    const bool back = key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_CURSOR_LEFT;
+    const bool back = UI_KeyPreviousValue(key);
 
-    if (!back && key != fakeAscii_t::A_MOUSE1 && key != fakeAscii_t::A_ENTER && key != fakeAscii_t::A_KP_ENTER && key != fakeAscii_t::A_CURSOR_RIGHT) {
+    if (!back && !UI_KeyNextValue(key)) {
         return false;
     }
 
@@ -3297,9 +3297,9 @@ static bool UI_DisplayRow_HandleKey(int ownerDraw, fakeAscii_t key)
 // arrow, the one before with the right button or the left arrow; applied at once by the renderer
 static bool UI_Multisample_HandleKey(fakeAscii_t key)
 {
-    const bool back = key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_CURSOR_LEFT;
+    const bool back = UI_KeyPreviousValue(key);
 
-    if (!back && key != fakeAscii_t::A_MOUSE1 && key != fakeAscii_t::A_ENTER && key != fakeAscii_t::A_KP_ENTER && key != fakeAscii_t::A_CURSOR_RIGHT) {
+    if (!back && !UI_KeyNextValue(key)) {
         return false;
     }
 
@@ -3578,12 +3578,12 @@ static bool UI_Chat_Tactical_HandleKey(fakeAscii_t key)
 
 static bool UI_GameType_HandleKey(int flags, float* special, fakeAscii_t key, bool resetMap)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         int oldCount = UI_MapCountByGameType(true);
         int value = ui_gametype.integer;
 
         // hard coded mess here
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             value--;
             if (value == 2) {
                 value = 1;
@@ -3638,10 +3638,10 @@ static bool UI_InSoloMenu(void)
 
 static bool UI_NetGameType_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         int value = ui_netGametype.integer;
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             value--;
             if (UI_InSoloMenu()) {
                 if (uiInfo.gameTypes[value].gtEnum == gametype_t::GT_SIEGE) {
@@ -3680,10 +3680,10 @@ static bool UI_NetGameType_HandleKey(int flags, float* special, fakeAscii_t key)
 
 static bool UI_AutoSwitch_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         int switchVal = trap->Cvar_VariableValue("cg_autoswitch");
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             switchVal--;
         }
         else {
@@ -3705,10 +3705,10 @@ static bool UI_AutoSwitch_HandleKey(int flags, float* special, fakeAscii_t key)
 
 static bool UI_JoinGameType_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         int value = ui_joinGametype.integer;
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             value--;
         }
         else {
@@ -3732,10 +3732,10 @@ static bool UI_JoinGameType_HandleKey(int flags, float* special, fakeAscii_t key
 
 static bool UI_Skill_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         int i = trap->Cvar_VariableValue("g_spSkill");
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             i--;
         }
         else {
@@ -3758,11 +3758,11 @@ static bool UI_Skill_HandleKey(int flags, float* special, fakeAscii_t key)
 
 static bool UI_TeamName_HandleKey(int flags, float* special, fakeAscii_t key, bool blue)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         int i;
         i = UI_TeamIndexFromName(UI_Cvar_VariableString((blue) ? "ui_blueTeam" : "ui_redTeam"));
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             i--;
         }
         else {
@@ -3785,7 +3785,7 @@ static bool UI_TeamName_HandleKey(int flags, float* special, fakeAscii_t key, bo
 
 static bool UI_TeamMember_HandleKey(int flags, float* special, fakeAscii_t key, bool blue, int num)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         // 0 - None
         // 1 - Human
         // 2..NumCharacters - Bot
@@ -3809,7 +3809,7 @@ static bool UI_TeamMember_HandleKey(int flags, float* special, fakeAscii_t key, 
             value = 1;
         }
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             value--;
         }
         else {
@@ -3839,10 +3839,10 @@ static bool UI_TeamMember_HandleKey(int flags, float* special, fakeAscii_t key, 
 
 static bool UI_NetSource_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         uiNetSource_t value = UI_NetSource();
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             value--;
         }
         else {
@@ -3858,7 +3858,7 @@ static bool UI_NetSource_HandleKey(int flags, float* special, fakeAscii_t key)
                 if (*masterstr)
                     break;
 
-                if (key == fakeAscii_t::A_MOUSE2) {
+                if (UI_KeyPreviousValue(key)) {
                     value--;
                 }
                 else {
@@ -3888,10 +3888,10 @@ static bool UI_NetSource_HandleKey(int flags, float* special, fakeAscii_t key)
 
 static bool UI_NetFilter_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         int value = ui_serverFilterType.integer;
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             value--;
         }
         else {
@@ -3916,8 +3916,8 @@ static bool UI_NetFilter_HandleKey(int flags, float* special, fakeAscii_t key)
 
 static bool UI_OpponentName_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
-        if (key == fakeAscii_t::A_MOUSE2) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
+        if (UI_KeyPreviousValue(key)) {
             UI_PriorOpponent();
         }
         else {
@@ -3930,11 +3930,11 @@ static bool UI_OpponentName_HandleKey(int flags, float* special, fakeAscii_t key
 
 static bool UI_BotName_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         //		int game = trap->Cvar_VariableValue("g_gametype");
         int value = uiInfo.botIndex;
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             value--;
         }
         else {
@@ -3965,8 +3965,8 @@ static bool UI_BotName_HandleKey(int flags, float* special, fakeAscii_t key)
 
 static bool UI_BotSkill_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
-        if (key == fakeAscii_t::A_MOUSE2) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
+        if (UI_KeyPreviousValue(key)) {
             uiInfo.skillIndex--;
         }
         else {
@@ -3985,7 +3985,7 @@ static bool UI_BotSkill_HandleKey(int flags, float* special, fakeAscii_t key)
 
 static bool UI_RedBlue_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         uiInfo.redBlue ^= 1;
         return true;
     }
@@ -3994,8 +3994,8 @@ static bool UI_RedBlue_HandleKey(int flags, float* special, fakeAscii_t key)
 
 static bool UI_Crosshair_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
-        if (key == fakeAscii_t::A_MOUSE2) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
+        if (UI_KeyPreviousValue(key)) {
             uiInfo.currentCrosshair--;
         }
         else {
@@ -4016,7 +4016,7 @@ static bool UI_Crosshair_HandleKey(int flags, float* special, fakeAscii_t key)
 
 static bool UI_SelectedPlayer_HandleKey(int flags, float* special, fakeAscii_t key)
 {
-    if (key == fakeAscii_t::A_MOUSE1 || key == fakeAscii_t::A_MOUSE2 || key == fakeAscii_t::A_ENTER || key == fakeAscii_t::A_KP_ENTER) {
+    if (UI_KeyPreviousValue(key) || UI_KeyNextValue(key)) {
         int selected;
 
         UI_BuildPlayerList();
@@ -4025,7 +4025,7 @@ static bool UI_SelectedPlayer_HandleKey(int flags, float* special, fakeAscii_t k
         }
         selected = trap->Cvar_VariableValue("cg_selectedPlayer");
 
-        if (key == fakeAscii_t::A_MOUSE2) {
+        if (UI_KeyPreviousValue(key)) {
             selected--;
         }
         else {
@@ -9733,11 +9733,11 @@ void UI_CharEvent(int character)
 UI_MouseEvent
 =================
 */
-void UI_MouseEvent(int x, int y)
+void UI_MouseEvent(float x, float y)
 {
     // the place is in the window's pixels, the menus count in their 640 by 480
-    uiInfo.uiDC.cursorx = Com_Clampi(0, SCREEN_WIDTH, static_cast<int>(x / uiInfo.uiDC.xscale));
-    uiInfo.uiDC.cursory = Com_Clampi(0, SCREEN_HEIGHT, static_cast<int>(y / uiInfo.uiDC.yscale));
+    uiInfo.uiDC.cursorx = Com_Clamp(0.0f, SCREEN_WIDTH, x / uiInfo.uiDC.xscale);
+    uiInfo.uiDC.cursory = Com_Clamp(0.0f, SCREEN_HEIGHT, y / uiInfo.uiDC.yscale);
 
     if (Menu_Count() > 0) {
         // menuDef_t *menu = Menu_GetFocused();
