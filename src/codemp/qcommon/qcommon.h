@@ -778,7 +778,8 @@ bool CL_MouseTurnsView(void);
 // the menus' pointer takes the new size when it changed, the UI and the cgame read the display again
 void CL_DisplayChanged(void);
 
-void CL_JoystickEvent(int axis, int value, int time);
+// a gamepad's two sticks as they are read, each axis from -1 to 1, to the right and down; they stay until changed
+void CL_GamepadSticks(float leftX, float leftY, float rightX, float rightY);
 
 void CL_PacketEvent(const netadr_t* from, msg_t* msg);
 

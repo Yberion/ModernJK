@@ -1945,3 +1945,27 @@ Costs, all of them CPU, since the wait spins over what the system's sleep cannot
 The work: [progress/step-15-platform.md](progress/step-15-platform.md) section 18.
 
 </details>
+
+## L. The gamepad
+
+### 46. The gamepad, in the three games
+
+**Before.** No gamepad was read since the platform layer replaced SDL 2's code, which polled one joystick chosen by number, once the player had turned a setting on, without a layout (button 3 was whatever the device called so) and without noticing a device plugged later. The menus still showed the joystick's rows, three of which no code read.
+
+**Now.** A gamepad works when it is plugged, with nothing to turn on, in the multiplayer and in both single-player games: every gamepad SDL 3 knows the layout of, the one used last when several are plugged. Its buttons are bound by their place (`bind PAD_SOUTH +moveup` is the bottom face button on an Xbox, a PlayStation and a Nintendo gamepad), and the menus show what the gamepad prints on it; the three games ship default binds. The left stick moves, at the speed of its push, and the right one looks, by a dead zone on the stick's length and a curve, with nothing that depends on time. The gamepad drives the menus (the cross or the stick, the bottom face button to accept, the right one to go back) and shakes with the game: the camera's shake, the damage taken, the player's shot, a clash of sabers on him. The controls menus have a "Gamepad" category of their own, beside "Mouse".
+
+**Why.** A feature the game had and lost with SDL 2, written again as recent games do it (the scaled radial dead zone, the buttons by their place, the prompts by the device, hot plug), and following Microsoft's Xbox Accessibility Guidelines 107 and 110 ([progress/step-15-platform.md](progress/step-15-platform.md) section 19).
+
+**Cost.** Measured on Windows on 29 November 2026: 2 ms at the start (SDL's gamepads, DirectInput left out; 54 ms with it, which is why it is a setting, off by default); without a gamepad, one look for a gamepad a second (0.04 µs) and nothing else; no byte on the wire but what the analog movement adds to a command while the stick moves (not measured).
+
+| fix | before | now |
+|---|---|---|
+| a gamepad plugged | nothing read | read at once, found within a second when plugged while playing |
+| the settings | `in_joystick` to turn on, `in_joystickNo`, `in_joystickUseAnalog`, `joy_threshold` | none needed; `in_gamepadDeadZone`, `in_gamepadYawSpeed`, `in_gamepadPitchSpeed`, `in_gamepadCurve`, `in_gamepadSwapSticks`, `in_gamepadInvertX`, `in_gamepadInvertY`, `in_gamepadRumble`, `in_gamepadDirectInput` to tune |
+| a button in a bind | `JOY3`, whatever the device called button 3 | `PAD_SOUTH`, `PAD_L1`, `PAD_L2`...: the same button on every gamepad |
+| the menus with a gamepad | not driven | driven, the pointer hidden meanwhile |
+| vibrations | none (`use_ff` was read by nothing) | four sources, one setting from off to full |
+| a row of the module's own drawing turned by the arrows (the servers' Source and Game, the crosshair...) | the value changed and the focus moved to another row | the value changes |
+| Enter on the servers' list | nothing | the server chosen is joined |
+| Enter on the button of the category already open | the focus stayed on the button | the focus goes to the category's first row |
+| Jedi Outcast's text language row | two rows drawn one over the other | one row |

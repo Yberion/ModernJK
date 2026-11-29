@@ -1884,3 +1884,102 @@ Checked on the final code: the presets Release and Debug of llvm-mingw's clang w
 - Which late sleeps the margin covers is one count by system (`kLateSleepsIgnored`, `sys_main.cpp`), with the measures that set it; a new system is measured with `tools/pacing/whatif.h` before its count is chosen.
 - The multiplayer's datagrams are read by the receive thread and handled by `NET_Receive` after the wait; a packet's time is `NET_PacketNanoseconds` (or `NET_PacketMilliseconds`), never the clock read while handling it. The thread is the engine's first: nothing but the queue is shared with it.
 - The benches of this part, with the temporary traces' code: `docs/modernization/tools/pacing/` (its README); the dedicated server built by llvm-mingw is started with a console of its own (`Start-Process`) or under lldb (plan step 31). A CPU figure of the Windows dedicated server is given over several starts, never one; a wake's lateness with its count of late spans, not its percentiles alone.
+
+## 19. Part 5: the gamepad (29 November 2026)
+
+Taken on 29 November 2026, first of the step's two points left, written, tried by hand, validated on the VMs and committed the same day. The sound's engine part read against the C++ Core Guidelines is what is left of the step.
+
+### 19.1 Read before the decisions
+
+- The code: no device was read since parts 1 and 2 (`src/shared/sdl/sdl_input.cpp`, which polled one joystick chosen by number, left with SDL 2). `in_joystick` and its menu row were left, with `CL_JoystickMove` and `CL_JoystickAngles` reading six integer axes nothing filled. The games' controls menus had five rows for it: `in_joystick`, `joy_threshold`, and three no code read (`joy_xbutton`, `joy_ybutton`, `use_ff`). No `default.cfg` bound a joystick's button.
+- SDL 3.4.20, checked call by call in `libs/SDL3/include/SDL3/SDL_gamepad.h`, `SDL_events.h` and `SDL_hints.h` (the survey had not): `SDL_INIT_GAMEPAD`; a gamepad's buttons by their place (`SDL_GAMEPAD_BUTTON_SOUTH`... 26 of them), six axes (the sticks from -32768 to 32767, the triggers from 0), `SDL_EVENT_GAMEPAD_ADDED` and `REMOVED`, the events sent only for a gamepad that is open, `SDL_GetGamepadButtonLabel`, `SDL_RumbleGamepad` (each call replaces the one before). The subsystem was already built (the build only leaves out the sensors and the haptic devices), so the executables' size does not change.
+- When SDL dates a gamepad's event: when it reads the device, which is when its events are pumped (`SDL_UpdateJoysticks`; `libs/SDL3/src/joystick/SDL_joystick.c`, `windows/SDL_xinputjoystick.c`), not when the button moved. A button is dated at the frame's read, unlike the keyboard's keys.
+- What recent games and engines do, from their own documents: the scaled radial dead zone (Josh Sutphin, "Doing Thumbstick Dead Zones Right"; Unity's Input System, 0.125 and 0.925 by default; Godot's `Input.get_vector`; Unreal's Enhanced Input dead zone modifier, radial or axial with two thresholds); Source's joystick code (`in_joystick.cpp`: a dead zone per axis of 0.15, response curves, a look acceleration); Lyra (gamepad sensitivity, dead zones and aim assist as input modifiers); Steam's rules (a gamepad and the mouse usable at once, the prompts and the pointer following the device used last, a gamepad unplugged pausing the game); Microsoft's Xbox Accessibility Guidelines 107 (input) and 110 (haptics); the GyroWiki for the gyroscope. The settings of Apex Legends, Call of Duty, Fortnite and Overwatch were found only in third parties' guides, and the default layout of Aspyr's console ports of the game in forum posts only: neither is a source here.
+
+### 19.2 The decisions (29 November 2026)
+
+| # | subject | decided |
+|---|---|---|
+| 1 | which gamepads | every gamepad SDL knows the layout of, opened when plugged and closed when unplugged, with no setting: `in_joystick` and its row removed; the gamepad used last (the last one a button was pressed on) is the one read; a joystick SDL has no layout for is not read |
+| 2 | a button's name | by its place in a bind (`PAD_SOUTH`, `PAD_L1`, `PAD_L2`...), the same on every gamepad; the menus show what the gamepad plugged prints on a face button (`PAD_A`, `PAD_CROSS`); the key codes `A_PAD_SOUTH` to `A_PAD_R2` take the place of `A_JOY0` to `A_JOY31` (28 codes: SDL's 26 buttons and the two triggers) |
+| 3 | the sticks | the left one moves and the right one looks; three settings: the sticks swapped, the look inverted on each axis |
+| 4 | dead zone and curve | the scaled radial dead zone on each stick, 0.15 to 0.95; the look's speed by a curve of the stick's length (linear, quadratic by default, cubic), 240 degrees a second across and 180 up and down at the stick's end; no smoothing and nothing that depends on time |
+| 5 | the movement | analog: the stick's length is the command's movement, up to the keys' full one, the walking flag under the walking speed |
+| 6 | aim assist | none, in the multiplayer and in the single player: the mouse and the gamepad play on the same servers |
+| 7 | the gyroscope | not in this part |
+| 8 | vibrations | yes, with a setting that turns them off (asked on 29 November 2026: what the code has or lacks is no reason for or against a feature) |
+| 9 | the menus | fixed, not bound: the cross and the left stick are the arrows, the bottom face button Enter, the right one and Start Escape, the shoulders Tab and Shift+Tab; the pointer hidden from the gamepad's first button until the mouse moves |
+| 10 | default binds | in the three games' default files (the table below) |
+| 11 | a button's time | as SDL gives it, the frame's read; a thread reading the gamepads every millisecond stays possible if a measure asks for it |
+| 12 | the test gamepad | a Razer Wolverine V3 Tournament Edition, wired, which SDL reads through XInput as "Xbox One Controller" |
+| 13 | what shakes the gamepad | four sources, the local player's only: the camera's shake the game computes (the heavy motor, by its strength and for its time), the damage taken (both motors, the strongest, by the damage), his own shot (the light motor, a short buzz, one strength for the main fire and one for the alternate), a clash of sabers within a saber's reach of him (the light motor) |
+| 14 | the triggers' own motors | no |
+| 15 | looking for a gamepad | once a second while none is plugged, at every poll while one is: nothing of a gamepad is computed without a gamepad (asked the same day, after the first try) |
+| 16 | the gamepads older than XInput | a setting, `in_gamepadDirectInput`, 0 by default: Windows' DirectInput driver costs 54 ms of every start; set to 1, in the menus or the console, it is started at once; its row is shown on Windows only |
+| 17 | the menus' category | "Mouse/Joystick" becomes two categories, "Mouse" and "Gamepad", in the six controls menus |
+
+The default binds, the same in the three games but for the last: `PAD_R2` `+attack`, `PAD_L2` `+altattack`, `PAD_R1` `+useforce`, `PAD_L1` `forcenext`, `PAD_SOUTH` `+moveup`, `PAD_EAST` `+movedown`, `PAD_WEST` `+use`, `PAD_NORTH` `saberAttackCycle`, `PAD_LEFT` `weapprev`, `PAD_RIGHT` `weapnext`, `PAD_UP` `cg_thirdperson !`, `PAD_DOWN` `forceprev`, `PAD_L3` `+speed`, `PAD_R3` `centerview`, `PAD_BACK` `+scores` in the multiplayer and `datapad` in the single player's two games. Start opens the menu and is not bound.
+
+### 19.3 The code
+
+- **The layer** (`src/shared/platform/gamepad/`, its README): `Gamepads` opens each gamepad as it is plugged and hands over three events through `Input::Poll` (`GamepadChangeEvent`, `GamepadButtonEvent`, `GamepadAxisEvent`), a button by its place, a stick from -1 to 1 without a dead zone; `Name`, `Label` (a face button's letter or sign), `Rumble`; `Update`, which reads the gamepads at every poll while one is open and looks for one once a second otherwise (`SDL_HINT_AUTO_UPDATE_JOYSTICKS` set to 0); `CloseAll` and `Restart` for the DirectInput driver (`SDL_HINT_JOYSTICK_DIRECTINPUT`, 0 unless asked), with `Input::SetOldGamepadsRead` and `HasOldGamepadDriver`; `Input::SetPointerShown`. `platform::Start` starts the gamepads with the video.
+- **The layer's engine part** (`src/shared/platform/engine/engine.cpp`): the gamepad read (`Pad`); its buttons, its triggers past half their course and the left stick's four directions as sources (`PadSource`), each sending the key chosen at its press (the button's own key in game, the menus' key while something takes the keys) and that same key up at its release; the menus' arrow held repeated after 400 ms, every 80 ms; the left stick one arrow at a time, of the axis pushed the most; the sticks to the client (`CL_GamepadSticks`), at rest in the menus and without the focus; the motors (`MotorsFrame`: the strongest of the shakes asked, times `in_gamepadRumble`, sent when it changes and again every 500 ms while a shake lasts); `Platform_Rumble`, `Platform_GamepadKeyLabel`; `in_gamepadDirectInput` applied at the frame it changes; the game's menu opened when the gamepad in use is unplugged in game. Without a gamepad none of it runs: the frame's work is skipped, `Platform_Rumble` returns at once.
+- **The clients' shared code** (`src/shared/client/`): `stick.h` (the dead zone, the curve, the stick taken onto an axis within 15 degrees of it, the stick made square, a command's value, an axis read as a key) and `rumble.h` (the shakes that last, of which each motor runs the strongest), both tested in `test/client`; `engine/cl_input.cpp`: `CL_GamepadSticks`, `CL_GamepadAngles` (a speed by the stick's place over the frame's own time, with the cgame's factors as the mouse takes them) and `CL_GamepadMove`, in place of the joystick's three functions; both return before any computation while the sticks are at rest. The square root is LLVM libc's, as in the sound's code: `q_libm.h` does not compile under the library's warnings.
+- **The keys** (`src/shared/qcommon/q_keycodes.h`, `src/shared/client/keynames.cpp`): `A_PAD_SOUTH` to `A_PAD_R2` and their names; `A_JOY28` to `A_JOY31` removed, the auxiliary keys four codes lower.
+- **The cgames** (`src/shared/cgame/cg_rumble.h`, one definition for the three): the four sources' strengths; `CG_Rumble` and `CG_SaberClashRumble` in each tree, called from the camera's shake, the damage's feedback, `CG_FireWeapon` and the saber's block; the multiplayer's module interface has one function more (`Rumble`, `CGAME_API_VERSION` 11), the single player's one call more (`CG_MODERNJK_RUMBLE`).
+- **The games' files** (`assets/`): the six controls menus, made from the games' own by a script kept outside the repository (the mouse's category less the joystick's and the force feedback's rows; a "Gamepad" category with its button and nine rows, each cloned from one of the menu's own; every script that hid the old category hides the new one too; Jedi Outcast's nine category buttons set 26 apart instead of 30 to hold one more, its gamepad rows' text at 0.65); their texts in four languages (`MODERNJK.str`, `MENUS4.sp`); the three default files with the gamepad's binds.
+- **Removed**: `in_joystick`, `in_joystickNo`, `in_joystickUseAnalog`, `joy_threshold`, the six joystick axes (`joystickAxis_t`, `cl.joystickAxis`, `CL_JoystickEvent`), the `joystick` key of the multiplayer's message of the day request.
+
+The settings: `in_gamepadDeadZone` (0.15), `in_gamepadYawSpeed` (240), `in_gamepadPitchSpeed` (180), `in_gamepadCurve` (1), `in_gamepadSwapSticks`, `in_gamepadInvertX`, `in_gamepadInvertY` (0), `in_gamepadRumble` (1, 0 turns the vibrations off), `in_gamepadDirectInput` (0); `in_gamepadDirectInputAvailable` is read only, for the menus.
+
+### 19.4 The measures
+
+On the Windows host, llvm-mingw Release, 29 November 2026, by a temporary trace in `platform::Start`, removed since:
+
+| what | measured |
+|---|---|
+| SDL's video start | 9 to 17 ms |
+| SDL's gamepads start, as SDL does it | 54 to 56 ms (116 ms at the first run after a build) |
+| the same with each driver off in turn | DirectInput off: 2.0 to 2.2 ms; HIDAPI, XInput, the joystick thread or RAWINPUT off: 54 to 56 ms, unchanged |
+| SDL's read of the gamepads without a gamepad | 0.04 µs a call, over 1,000 calls |
+
+So DirectInput is off unless the player asks, and the read without a gamepad is made once a second instead of at every poll.
+
+Not measured: a button's lateness against its real press (it is one frame at most by construction, and no instrument here dates the press itself); the bytes the analog movement adds to a command on the wire (a stick's value changes at every command where a key's does not: expected up to two bytes more a command while the stick moves, to measure with `netstats` in a game played with the stick); the gamepads' start on Linux.
+
+### 19.5 Fixed on the way
+
+| fix | before | now |
+|---|---|---|
+| a row of the module's own drawing turned by the arrows (the servers' Source and Game, the opponent's name, the teams' members, red or blue, the crosshair, the chosen player in the multiplayer; the crosshair in the single player) | left or right changed the row's value and moved the focus to another row too: the row's answer was dropped and the menu acted on the key again | the value changes and the focus stays |
+| Enter on a list (the servers' list) | nothing | what a double click does: the server chosen is joined |
+| Enter on a category's button whose category is the one open | the focus stayed on the button | the focus goes to the category's first row, as for another category |
+| the left stick as the menus' arrows | pushed to the side and not quite level, it sent two arrows: the value changed and the focus moved up or down | one arrow at a time, of the axis pushed the most |
+| the movement on a diagonal with a stick | the game takes a movement's speed from its longest axis: a stick pushed fully on a diagonal moved at 0.71 of the full speed | the full speed, as two keys held give |
+| a saber's level slash with a stick | the game asks for a movement to the side and none forward, which a thumb never gives | the stick is taken onto an axis within 15 degrees of it |
+| Jedi Outcast's text language row | two rows drawn one over the other ("Francais" under "Custom"): each was to be hidden by a setting, `ui_hidelang`, that nothing defines | one row; the row of another edition of the game (English, Taiwanese) removed |
+
+### 19.6 Checked
+
+- llvm-mingw Release and Debug without a warning, the 20 `ctest` tests passed, clang-tidy at zero on the layer, its engine part and the two new files of `src/shared/client`, clang-format twice on every file touched. The code read against the C++ Core Guidelines' text after it was written, six gaps found and closed: an underlying type given to four enumerations without need (Enum.7), the C library's square root (`GUIDELINES.md` section 7), an `int` for a source that is a button, a trigger or a direction (section 6), `A_NULL` for "up" and for "no repeat" (section 6), two `float` parameters side by side in three functions (I.24), a bare 6 (ES.45).
+- The tests added: `test/platform/gamepad.cpp` (a gamepad SDL makes in memory: plugged with its name, its labels, its motors, unplugged; buttons and axes at chosen times; its own state read at a poll; the gamepads started again), `test/client/stick.cpp`, `test/client/rumble.cpp`. The platform tests let SDL see their own gamepad only, so a gamepad plugged in the machine changes nothing.
+- The multiplayer's client launched on the host: it reads the six menus without an error, reads the default binds and writes them back by name; with the gamepad plugged its log shows `Gamepad plugged: Xbox One Controller`, and `Gamepad unplugged` then `Gamepad plugged` again at each change of `in_gamepadDirectInput`.
+- Tried by hand on 29 November 2026 on the MSVC build, with the gamepad of decision 12: the play in the multiplayer (the sticks, the buttons), the menus of the three games driven by the gamepad and the keyboard, the new category and its rows in each; reported good after the fixes of 19.5. Not reported one by one: the vibrations' strengths, a gamepad plugged while playing found within the second, the look's speed in a vehicle, a gamepad that speaks DirectInput only (none here).
+- The VM validations `ALL OK` on 29 November 2026 (Linux at 20:11, Windows at 20:08), without a warning.
+
+The Xbox Accessibility Guidelines, followed where the game has the matter (`GUIDELINES.md` section 11): 107, the menus driven by digital inputs alone, every button bound in the game, each stick's look inverted on each axis, the look's speed set apart across and up and down from a quarter to twice the default, the view turned by buttons too (`+left`, `+lookup`) so that one stick is enough; 110, the vibrations off or weaker by one setting, and nothing told by a vibration alone. Gaps: the sticks' roles are swapped, not assigned axis by axis; the movement's speed has no setting of its own.
+
+### 19.7 Where to resume (29 November 2026)
+
+**The state.** Part 5 is written, tried by hand, validated and committed. Left of plan step 15, on a word: the sound's engine part (`src/shared/sound/engine/engine.cpp`) read against the C++ Core Guidelines, as section 14.5 did for the rest.
+
+**What a next session needs to know:**
+
+- Nothing of a gamepad runs without a gamepad: a new piece of gamepad code goes behind `layer.pad.active` (the engine part) or returns while the sticks are at rest (the client), and a cost at the start is measured driver by driver before it is accepted.
+- A button reaches the engine as a key (`A_PAD_*`), chosen when it is pressed by what the game shows then; the menus' keys of the gamepad are fixed in `PadMenuKey`, not bound. A new source of the gamepad (a paddle read another way, a gesture) is an enumerator of `PadSource`.
+- The six controls menus are edited in `assets/` from now on; the script that made them from the games' own is not in the repository. A new row in the gamepad's category: a block cloned from a row beside it, with its own highlight bar (`padhighlightN`) where the menu uses bars (the multiplayer's two menus, Jedi Outcast's two).
+- A shake is asked by `CG_Rumble` with a `cg_rumble::Shake`; its strengths are in `src/shared/cgame/cg_rumble.h`, one definition for the three games.
+- Two measures were promised and not made (19.4): the bytes of the analog movement on the wire, and a button's lateness; the first needs a game played with the stick and `netstats`.
+- Possible later, each on a word: the gyroscope (decision 7), the triggers' motors (decision 14), a thread dating the buttons (decision 11), aim assist in the single player (decision 6), a table of vibrations by weapon.
+
+Sources: [SDL_gamepad.h](../../../libs/SDL3/include/SDL3/SDL_gamepad.h); [Doing Thumbstick Dead Zones Right](https://joshsutphin.com/blog/doing-thumbstick-dead-zones-right.html); [Unity Input System, InputSettings](https://docs.unity3d.com/Packages/com.unity.inputsystem@1.0/api/UnityEngine.InputSystem.InputSettings.html); [Godot, Controllers, gamepads, and joysticks](https://docs.godotengine.org/en/stable/tutorials/inputs/controllers_gamepads_joysticks.html); [Unreal Engine, Enhanced Input](https://dev.epicgames.com/documentation/en-us/unreal-engine/enhanced-input-in-unreal-engine); [Unreal Engine, Lyra Input Settings](https://dev.epicgames.com/documentation/en-us/unreal-engine/lyra-input-settings-in-unreal-engine); [Unreal Engine, Force Feedback](https://dev.epicgames.com/documentation/en-us/unreal-engine/force-feedback-in-unreal-engine); [Source SDK, in_joystick.cpp](https://github.com/pmrowla/hl2sdk-csgo/blob/master/game/client/in_joystick.cpp); [Xbox Accessibility Guideline 107](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/107); [Xbox Accessibility Guideline 110](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/110); [Steamworks, Getting Started for Developers](https://partner.steamgames.com/doc/features/steam_controller/getting_started_for_devs); [GyroWiki, The Gyro is a Mouse](https://gyrowiki.jibbsmart.com/blog:good-gyro-controls-part-1:the-gyro-is-a-mouse).

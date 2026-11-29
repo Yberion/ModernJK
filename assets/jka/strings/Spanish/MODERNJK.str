@@ -1,4 +1,4 @@
-// ModernJK's texts of the menus, beside the game's (strings/<Language>/MENUS.str): the reverb's setting (s_reverb) the mute without the focus (s_muteWhenUnfocused), the sound device (s_device), the display's rows (r_displayState, r_screen, the resolution and the refresh rate), the adaptive vertical sync (r_swapInterval -1) and the multisampling (r_ext_multisample).
+// ModernJK's texts of the menus, beside the game's (strings/<Language>/MENUS.str): the reverb's setting (s_reverb) the mute without the focus (s_muteWhenUnfocused), the sound device (s_device), the display's rows (r_displayState, r_screen, the resolution and the refresh rate), the adaptive vertical sync (r_swapInterval -1) the multisampling (r_ext_multisample) and the gamepad's rows (in_gamepadDeadZone, in_gamepadYawSpeed, in_gamepadPitchSpeed, in_gamepadCurve, in_gamepadInvertX, in_gamepadInvertY, in_gamepadSwapSticks, in_gamepadRumble, and in_gamepadDirectInput, shown on Windows only) with the two categories' buttons, the mouse's and the gamepad's.
 VERSION             "1"
 CONFIG              "W:\bin\stringed.cfg"
 FILENOTES           ""
@@ -90,6 +90,106 @@ LANG_SPANISH        "Antialiasing:"
 REFERENCE           MULTISAMPLE_DESC
 LANG_ENGLISH        "Smooths the edges by drawing each pixel with several samples; more is smoother and costs the graphics card more."
 LANG_SPANISH        "Suaviza los bordes calculando cada píxel con varias muestras; más muestras suavizan más y exigen más a la tarjeta gráfica."
+
+REFERENCE           GAMEPAD_DEADZONE
+LANG_ENGLISH        "Stick dead zone:"
+LANG_SPANISH        "Zona muerta de los sticks:"
+
+REFERENCE           GAMEPAD_DEADZONE_DESC
+LANG_ENGLISH        "How far a stick moves from its centre before it counts; raise it if the view or the player moves alone."
+LANG_SPANISH        "Cuánto se aleja un stick de su centro antes de contar; auméntala si la vista o el jugador se mueven solos."
+
+REFERENCE           GAMEPAD_LOOK_H
+LANG_ENGLISH        "Look speed, horizontal:"
+LANG_SPANISH        "Velocidad de la vista, horizontal:"
+
+REFERENCE           GAMEPAD_LOOK_H_DESC
+LANG_ENGLISH        "How fast the view turns left and right with the stick pushed fully."
+LANG_SPANISH        "Rapidez con la que la vista gira a izquierda y derecha con el stick a fondo."
+
+REFERENCE           GAMEPAD_LOOK_V
+LANG_ENGLISH        "Look speed, vertical:"
+LANG_SPANISH        "Velocidad de la vista, vertical:"
+
+REFERENCE           GAMEPAD_LOOK_V_DESC
+LANG_ENGLISH        "How fast the view turns up and down with the stick pushed fully."
+LANG_SPANISH        "Rapidez con la que la vista sube y baja con el stick a fondo."
+
+REFERENCE           GAMEPAD_CURVE
+LANG_ENGLISH        "Stick response:"
+LANG_SPANISH        "Respuesta del stick:"
+
+REFERENCE           GAMEPAD_CURVE_DESC
+LANG_ENGLISH        "How the view's speed grows with the stick: evenly, or slower near the centre for fine aiming."
+LANG_SPANISH        "Cómo crece la velocidad de la vista con el stick: de forma uniforme, o más lenta cerca del centro para apuntar con precisión."
+
+REFERENCE           GAMEPAD_LINEAR
+LANG_ENGLISH        "Linear"
+LANG_SPANISH        "Lineal"
+
+REFERENCE           GAMEPAD_QUADRATIC
+LANG_ENGLISH        "Quadratic"
+LANG_SPANISH        "Cuadrática"
+
+REFERENCE           GAMEPAD_CUBIC
+LANG_ENGLISH        "Cubic"
+LANG_SPANISH        "Cúbica"
+
+REFERENCE           GAMEPAD_INVERT_X
+LANG_ENGLISH        "Invert look, horizontal:"
+LANG_SPANISH        "Invertir la vista, horizontal:"
+
+REFERENCE           GAMEPAD_INVERT_X_DESC
+LANG_ENGLISH        "The view turns right when the stick is pushed left."
+LANG_SPANISH        "La vista gira a la derecha cuando el stick se empuja a la izquierda."
+
+REFERENCE           GAMEPAD_INVERT_Y
+LANG_ENGLISH        "Invert look, vertical:"
+LANG_SPANISH        "Invertir la vista, vertical:"
+
+REFERENCE           GAMEPAD_INVERT_Y_DESC
+LANG_ENGLISH        "The view looks up when the stick is pulled back."
+LANG_SPANISH        "La vista sube cuando el stick se tira hacia atrás."
+
+REFERENCE           GAMEPAD_SWAP
+LANG_ENGLISH        "Swap sticks:"
+LANG_SPANISH        "Intercambiar los sticks:"
+
+REFERENCE           GAMEPAD_SWAP_DESC
+LANG_ENGLISH        "The right stick moves the player and the left one turns the view."
+LANG_SPANISH        "El stick derecho mueve al jugador y el izquierdo gira la vista."
+
+REFERENCE           GAMEPAD_RUMBLE
+LANG_ENGLISH        "Vibration:"
+LANG_SPANISH        "Vibración:"
+
+REFERENCE           GAMEPAD_RUMBLE_DESC
+LANG_ENGLISH        "How strongly the gamepad shakes; fully to the left turns it off."
+LANG_SPANISH        "Fuerza con la que vibra el mando; del todo a la izquierda la desactiva."
+
+REFERENCE           GAMEPAD_OLD
+LANG_ENGLISH        "DirectInput gamepads:"
+LANG_SPANISH        "Mandos DirectInput:"
+
+REFERENCE           GAMEPAD_OLD_DESC
+LANG_ENGLISH        "Also read the gamepads that speak DirectInput only, older than XInput; the game then takes a little longer to start."
+LANG_SPANISH        "Leer también los mandos que solo usan DirectInput, anteriores a XInput; el juego tarda entonces un poco más en arrancar."
+
+REFERENCE           MOUSE_CATEGORY
+LANG_ENGLISH        "Mouse"
+LANG_SPANISH        "Ratón"
+
+REFERENCE           MOUSE_CATEGORY_DESC
+LANG_ENGLISH        "Configure the mouse."
+LANG_SPANISH        "Configurar el ratón."
+
+REFERENCE           GAMEPAD_CATEGORY
+LANG_ENGLISH        "Gamepad"
+LANG_SPANISH        "Mando"
+
+REFERENCE           GAMEPAD_CATEGORY_DESC
+LANG_ENGLISH        "Configure the gamepad."
+LANG_SPANISH        "Configurar el mando."
 
 
 ENDMARKER

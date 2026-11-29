@@ -1125,6 +1125,9 @@ void Menu_ShowGroup(menuDef_t* menu, const char* groupName, bool showFlag)
     }
 }
 
+// while Enter runs an item's action: the items of the menu its script shows, visible before or not; null otherwise
+static std::array<bool, MAX_MENUITEMS>* s_shownByAction = nullptr;
+
 void Menu_ShowItemByName(menuDef_t* menu, const char* p, bool bShow)
 {
     itemDef_t* item;
@@ -1142,6 +1145,13 @@ void Menu_ShowItemByName(menuDef_t* menu, const char* p, bool bShow)
         if (item != nullptr) {
             if (bShow) {
                 item->window.flags |= windowFlags_t::WINDOW_VISIBLE;
+                if (s_shownByAction) {
+                    for (int shown = 0; shown < menu->itemCount; shown++) {
+                        if (menu->items[shown] == item) {
+                            (*s_shownByAction)[shown] = true;
+                        }
+                    }
+                }
             }
             else {
                 item->window.flags &= ~(windowFlags_t::WINDOW_VISIBLE | windowFlags_t::WINDOW_HASFOCUS);
@@ -4029,8 +4039,11 @@ static void Menu_Navigate(menuDef_t* menu, menu_navigation::Direction direction)
 }
 
 // Enter on a button that shows rows (a category's, such as Display): the focus to the first row it showed, in reading
-// order, and Escape back to the button; shown holds which items were visible before its action
-static void Menu_FocusShownRows(menuDef_t* menu, itemDef_t* button, const std::array<bool, MAX_MENUITEMS>& shown)
+// order, and Escape back to the button; shown holds which items were visible before its action, byAction those its
+// script showed. The rows it made visible are taken first; when it made none visible (the category was the one
+// already open), the rows its script showed, which were visible already
+static void Menu_FocusShownRows(menuDef_t* menu, itemDef_t* button, const std::array<bool, MAX_MENUITEMS>& shown,
+                                const std::array<bool, MAX_MENUITEMS>& byAction)
 {
     if (!Any(menu->window.flags & windowFlags_t::WINDOW_VISIBLE)) {
         return;
@@ -4039,12 +4052,18 @@ static void Menu_FocusShownRows(menuDef_t* menu, itemDef_t* button, const std::a
     std::array<menu_navigation::Rect, MAX_MENUITEMS> rects{};
     std::array<int, MAX_MENUITEMS> indices{};
     std::size_t count = 0;
-    for (int i = 0; i < menu->itemCount; i++) {
-        itemDef_t* item = menu->items[i];
-        if (!shown[i] && Any(item->window.flags & windowFlags_t::WINDOW_VISIBLE) && Item_TakesKeyboardFocus(item)) {
-            rects[count] = Item_NavigationRect(item);
-            indices[count] = i;
-            count++;
+    for (const bool fresh : {true, false}) {
+        for (int i = 0; i < menu->itemCount && count < rects.size(); i++) {
+            itemDef_t* item = menu->items[i];
+            const bool wanted = fresh ? !shown[i] : byAction[i] && item != button;
+            if (wanted && Any(item->window.flags & windowFlags_t::WINDOW_VISIBLE) && Item_TakesKeyboardFocus(item)) {
+                rects[count] = Item_NavigationRect(item);
+                indices[count] = i;
+                count++;
+            }
+        }
+        if (count > 0) {
+            break;
         }
     }
 
@@ -4435,11 +4454,6 @@ void Menu_HandleKey(menuDef_t* menu, int event, bool down)
         }
         break;
 
-    case fakeAscii_t::A_JOY0:
-    case fakeAscii_t::A_JOY1:
-    case fakeAscii_t::A_JOY2:
-    case fakeAscii_t::A_JOY3:
-    case fakeAscii_t::A_JOY4:
     case fakeAscii_t::A_AUX0:
     case fakeAscii_t::A_AUX1:
     case fakeAscii_t::A_AUX2:
@@ -4465,13 +4479,20 @@ void Menu_HandleKey(menuDef_t* menu, int event, bool down)
                 Item_TextField_StartEditing(item, false);
                 // DC->setOverstrikeMode(true);
             }
+            else if (item->type == ITEM_TYPE_LISTBOX && item->typeData.listbox && item->typeData.listbox->doubleClick) {
+                // Enter on a list acts on its chosen row as a double click does: the servers' list joins the server
+                Item_RunScript(item, item->typeData.listbox->doubleClick);
+            }
             else {
                 std::array<bool, MAX_MENUITEMS> shown{};
                 for (i = 0; i < menu->itemCount; i++) {
                     shown[i] = Any(menu->items[i]->window.flags & windowFlags_t::WINDOW_VISIBLE);
                 }
+                std::array<bool, MAX_MENUITEMS> byAction{};
+                s_shownByAction = &byAction;
                 Item_Action(item);
-                Menu_FocusShownRows(menu, item, shown);
+                s_shownByAction = nullptr;
+                Menu_FocusShownRows(menu, item, shown, byAction);
             }
         }
         break;

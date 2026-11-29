@@ -16,6 +16,7 @@ A player who taps a strafe key for a few milliseconds between two frames moves f
 | `PointerMotion` | the pointer moved, in `MouseMode::Pointer`; and once when the mouse is given to the pointer, before it moves | its place in the window, in pixels |
 | `MouseButton` | a button pressed or released | its number: `kLeftButton`, `kMiddleButton`, `kRightButton`, `kBackButton`, `kForwardButton`, then the mouse's others |
 | `MouseWheel` | the wheel turned by at least a notch | whole notches, positive away from the player |
+| `GamepadChangeEvent`, `GamepadButtonEvent`, `GamepadAxisEvent` | a gamepad plugged or unplugged, one of its buttons, one of its sticks or triggers | [../gamepad/README.md](../gamepad/README.md) |
 | `WindowEvent` | the focus, minimized, restored, a new size in pixels, a screen plugged or unplugged or its desktop's mode or usable area changed, quit | the change, and the size for a new size |
 
 ## A key
@@ -40,6 +41,7 @@ On X11 and Wayland a layout can give a key that types nothing a symbol the layer
 - Another window's events are dropped. The quit comes once, for the window's close button and for the system's own requests.
 - The list `Poll` returns is valid until the next call.
 - `SetMouseMode` and `SetTextInput` return false when the system refuses, the state staying as it was; asked for the state they have, they do nothing, so a program can call them at every frame.
+- In `MouseMode::Pointer` the pointer can be hidden (`SetPointerShown(false)`) while the player drives the menus without the mouse, and shown again when the mouse moves.
 - The `Input` is made from the window and must not outlive it.
 
 ## Example

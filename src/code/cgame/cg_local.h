@@ -923,6 +923,9 @@ void cgi_R_SetRefractProp(float alpha, float stretch, bool prepost, bool negate)
 // a scene is built up by calls to R_ClearScene and the various R_Add functions.
 // Nothing is drawn until R_RenderScene is called.
 void cgi_R_ClearScene(void);
+// shakes the player's gamepad for a time in milliseconds: its heavy motor (low) and its light one (high), each from 0
+// to 1; a shake asked while another lasts does not cut it
+void cgi_Rumble(float low, float high, int milliseconds);
 void cgi_R_AddRefEntityToScene(const refEntity_t* re);
 void cgi_R_GetLighting(const vec3_t origin, vec3_t ambientLight, vec3_t directedLight, vec3_t ligthDir);
 

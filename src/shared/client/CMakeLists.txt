@@ -19,9 +19,9 @@
 # The clients' code that needs no engine (a button's share of a span, a text field's editing, the keys' names): one
 # static library, built with the strict warnings netcodec has, its headers included from src/ (<shared/client/field.h>);
 # position independent, since the multiplayer's UI and cgame modules, shared libraries, edit their menus' fields with it
-add_library(modernjk_client STATIC button.cpp field.cpp keynames.cpp)
+add_library(modernjk_client STATIC button.cpp field.cpp keynames.cpp rumble.cpp stick.cpp)
 target_include_directories(modernjk_client PUBLIC "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(modernjk_client PRIVATE modernjk_options netcodec_warnings)
+target_link_libraries(modernjk_client PRIVATE modernjk_options netcodec_warnings vendored::llvm_libc)
 set_target_properties(modernjk_client PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # clean under its own clang-tidy checks (.clang-tidy here), so their findings are errors in the clang-tidy preset
 modernjk_clang_tidy_as_errors(modernjk_client)

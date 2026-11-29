@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "client.h"
 #include "cl_uiapi.h"
 #include <botlib/botlib.h>
+#include <shared/platform/engine/engine.h>
 #include "FXExport.h"
 #include "FxUtil.h"
 
@@ -1041,6 +1042,7 @@ void CL_BindCGame(void)
         cgi.ROFF_UpdateEntities = CL_ROFF_UpdateEntities;
         cgi.ROFF_Cache = CL_ROFF_Cache;
         cgi.ROFF_Play = CL_ROFF_Play;
+        cgi.Rumble = Platform_Rumble;
         cgi.ROFF_Purge_Ent = CL_ROFF_Purge_Ent;
         cgi.G2_ListModelSurfaces = CL_G2API_ListModelSurfaces;
         cgi.G2_ListModelBones = CL_G2API_ListModelBones;

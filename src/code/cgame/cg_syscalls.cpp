@@ -577,3 +577,8 @@ void cgi_UI_Menu_Paint(void* menu, bool force)
 {
     Q_syscall(cgameImport_t::CG_MODERNJK_MENU_PAINT, menu, force);
 }
+
+void cgi_Rumble(float low, float high, int milliseconds)
+{
+    Q_syscall(cgameImport_t::CG_MODERNJK_RUMBLE, PASSFLOAT(low), PASSFLOAT(high), milliseconds);
+}

@@ -32,6 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "client.h"
 #include "vmachine.h"
 #include <qcommon/stringed_ingame.h>
+#include <shared/platform/engine/engine.h>
 #include <shared/sys/sys_loadlib.h>
 
 #include <optional>
@@ -757,6 +758,9 @@ std::optional<cgameImport_t> CL_ConvertJK2SysCall(cgameJK2Import_t import)
     case cgameJK2Import_t::CG_MODERNJK_GETMENU_BYNAME_JK2:
         return cgameImport_t::CG_MODERNJK_GETMENU_BYNAME;
         break;
+    case cgameJK2Import_t::CG_MODERNJK_RUMBLE_JK2:
+        return cgameImport_t::CG_MODERNJK_RUMBLE;
+        break;
     }
     return std::nullopt;
 }
@@ -1101,6 +1105,10 @@ intptr_t CL_CgameSystemCalls(intptr_t* args)
 
     case cgameImport_t::CG_MODERNJK_GETMENU_BYNAME:
         return (intptr_t)Menus_FindByName((const char*)VMA(1));
+
+    case cgameImport_t::CG_MODERNJK_RUMBLE:
+        Platform_Rumble(VMF(1), VMF(2), args[3]);
+        return 0;
 
     case cgameImport_t::CG_UI_STRING_INIT:
         String_Init();

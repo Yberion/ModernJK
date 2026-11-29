@@ -2598,8 +2598,6 @@
 			group				options
       		type				ITEM_TYPE_MULTI
 			text				@MENUS0_TEXT
-			cvarTest			ui_hidelang
-			hideCvar			{ 1 }
 			cvar				"sp_language"
 			cvarFloatList		
 			{ 
@@ -2632,44 +2630,7 @@
 				hide			highlight10
 			} 
 		}
-		itemDef 
-		{	
-			name				text
-			group				options
-      		type				ITEM_TYPE_MULTI
-			text				@MENUS0_TEXT
-			cvarTest			ui_hidelang
-			hideCvar			{ 0 }     
-			cvar				"sp_language"
-			cvarFloatList		
-			{ 
-				"English"	0  
-				"Taiwanese"	5
-			}
-			rect				305 351 300 20
-	   		textalign			ITEM_ALIGN_RIGHT
-			textalignx			165
-			textaligny			-2
-			font 				2
-			textscale 			0.8
-			forecolor			1 1 1 1
-			visible			0
-			// appearance_slot		1
-			descText			@MENUS2_CHOOSE_THE_LANGUAGE_FOR
 
-			action
-			{
-				play			"sound/interface/button1.wav"
-			}
-			mouseenter 
-			{ 
-				show			highlight10
-			}
-			mouseexit 
-			{ 
-				hide			highlight10
-			} 
-		}
 
 		itemDef 
 		{	

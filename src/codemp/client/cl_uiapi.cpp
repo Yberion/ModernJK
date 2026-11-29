@@ -203,6 +203,12 @@ static void Key_GetBindingBuf(fakeAscii_t keynum, char* buf, int buflen)
 
 static void Key_KeynumToStringBuf(fakeAscii_t keynum, char* buf, int buflen)
 {
+    // a face button of the gamepad is shown by what the gamepad prints on it
+    if (const std::optional<std::string_view> label = Platform_GamepadKeyLabel(keynum)) {
+        Q_strncpyz(buf, label->data(), buflen);
+        return;
+    }
+
     const char* psKeyName = Key_KeynumToString(keynum /*, true */);
 
     // see if there's a more friendly (or localised) name...

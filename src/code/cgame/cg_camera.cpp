@@ -1229,6 +1229,34 @@ void CGCam_Shake(float intensity, int duration)
     client_camera.shake_intensity = intensity;
     client_camera.shake_duration = duration;
     client_camera.shake_start = cg.time;
+
+    CG_Rumble(cg_rumble::OfCameraShake(intensity, duration));
+}
+
+/*
+-------------------------
+CG_Rumble
+
+The player's gamepad shaken
+-------------------------
+*/
+void CG_Rumble(const cg_rumble::Shake& shake)
+{
+    cgi_Rumble(shake.low, shake.high, shake.milliseconds);
+}
+
+/*
+-------------------------
+CG_SaberClashRumble
+
+A clash of sabers shakes the player's gamepad when it is within a saber's reach of him
+-------------------------
+*/
+void CG_SaberClashRumble(const vec3_t position)
+{
+    if (DistanceSquared(position, cg_entities[0].lerpOrigin) <= cg_rumble::kSaberClashReach * cg_rumble::kSaberClashReach) {
+        CG_Rumble(cg_rumble::kSaberClash);
+    }
 }
 
 /*

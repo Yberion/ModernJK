@@ -18,8 +18,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-// input.h -- the keyboard, the mouse and the window's own events, as a list of typed events, each with the time it
-// happened at on the layer's clock (platform::Now). Poll hands over everything since the call before, in order.
+// input.h -- the keyboard, the mouse, the gamepads and the window's own events, as a list of typed events, each with
+// the time it happened at on the layer's clock (platform::Now). Poll hands over everything since the call before, in
+// order. A gamepad's events and what a gamepad is asked are in gamepad/gamepad.h.
 // A key is the key of the player's layout: the key marked Z is Z on every layout. The console key alone is found by
 // its place, the key under Escape. Text comes apart from the keys, and only while it is asked for.
 // Example: an engine reads its input at a frame's start:
@@ -30,6 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //     }
 #pragma once
 
+#include <shared/platform/gamepad/gamepad.h>
 #include <shared/platform/platform.h>
 
 #include <cstdint>
@@ -190,7 +192,8 @@ struct WindowEvent {
     int height = 0;
 };
 
-using Event = std::variant<KeyEvent, TextEvent, MouseMotion, PointerMotion, MouseButton, MouseWheel, WindowEvent>;
+using Event = std::variant<KeyEvent, TextEvent, MouseMotion, PointerMotion, MouseButton, MouseWheel, WindowEvent, GamepadButtonEvent, GamepadAxisEvent,
+                           GamepadChangeEvent>;
 
 // What the mouse drives.
 enum class MouseMode {
@@ -231,15 +234,32 @@ public:
     // False when the system refused.
     [[nodiscard]] bool SetTextInput(bool on);
 
+    // Shows the system's pointer or hides it, in MouseMode::Pointer: hidden while the player drives the menus without
+    // the mouse; asked again for the state it has, it does nothing. False when the system refused.
+    [[nodiscard]] bool SetPointerShown(bool shown);
+
+    // Reads the gamepads older than today's too, or no longer, where the system has a driver of its own for them
+    // (HasOldGamepadDriver): the system's gamepads start again, which takes some 50 ms with that driver, every
+    // gamepad plugged is told unplugged at the next Poll and found again after it. False when the system's gamepads
+    // did not start again: none is read then.
+    [[nodiscard]] bool SetOldGamepadsRead(bool read);
+
+    // The gamepads plugged: their names, their buttons' labels, their motors.
+    [[nodiscard]] Gamepads& Pads() noexcept { return gamepads_; }
+
 private:
     // the window's, which owns it
     SDL_Window* window_;
     MouseMode mode_ = MouseMode::Pointer;
     bool textInput_ = false;
     bool confined_ = false;
+    bool pointerShown_ = true;
     // the pointer's place is still to hand over: the mouse was just given to the pointer
     bool pointerPending_ = true;
     std::vector<Event> events_;
+    // what the next Poll hands over first: the gamepads closed since the last one
+    std::vector<Event> pending_;
+    Gamepads gamepads_;
 };
 
 } // namespace platform

@@ -2125,6 +2125,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
         DEBUGNAME("EV_SABER_BLOCK");
         {
             if (es->eventParm) { // saber block
+                CG_SaberClashRumble(es->origin);
                 int blockFXID = cgs.effects.mSaberBlock;
                 qhandle_t blockSound = trap->sound->Register(Q_Format("sound/weapons/saber/saberblock{}.wav", Q_irand(1, 9)).c_str());
                 bool noFlare = false;

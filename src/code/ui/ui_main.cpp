@@ -1903,7 +1903,7 @@ static bool UI_OwnerDrawHandleKey(int ownerDraw, int flags, float* special, fake
 
     switch (ownerDraw) {
     case UI_CROSSHAIR:
-        UI_Crosshair_HandleKey(flags, special, key);
+        return UI_Crosshair_HandleKey(flags, special, key);
         break;
     case UI_SOUND_DEVICE:
         return UI_SoundDevice_HandleKey(key);

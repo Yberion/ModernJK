@@ -171,6 +171,7 @@ enum class cgameImport_t {
 
     CG_MODERNJK_MENU_PAINT,
     CG_MODERNJK_GETMENU_BYNAME,
+    CG_MODERNJK_RUMBLE,
 };
 
 //----------------------------------------------

@@ -25,9 +25,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // cl_input.cpp -- the clients' input, the same in the three games (input.h), compiled by each client against its own
 // headers: the buttons of the game's commands and the shares of a span they were held, the view turned at every frame
-// by the keys, the mouse and the joystick, and the movement of a command. Each tree's client/cl_input.cpp makes the
+// by the keys, the mouse and the gamepad, and the movement of a command. Each tree's client/cl_input.cpp makes the
 // commands and sends them. A button's arithmetic is src/shared/client's (button.h).
 #include <client/client.h>
+
+#include <shared/client/stick.h>
 
 #include <cstdlib>
 #include <optional>
@@ -496,98 +498,125 @@ void CL_MouseEvent(float dx, float dy)
 
 /*
 =================
-CL_JoystickEvent
+CL_GamepadSticks
 
-Joystick values stay set until changed
+The gamepad's two sticks as they are read; they stay until changed
 =================
 */
-void CL_JoystickEvent(int axis, int value, int time)
+// the left and the right stick, each axis from -1 to 1, to the right and down
+static client_input::Stick s_leftStick, s_rightStick;
+// where a stick's full length is reached: short of its end, which a worn stick no longer reaches
+constexpr float GAMEPAD_OUTER_ZONE = 0.95f;
+// the movement's stick is taken onto an axis within 15 degrees of it: a move to the side alone, which a saber's level
+// slash asks for, is then within a thumb's reach
+constexpr float GAMEPAD_AXIS_SNAP = 0.27f;
+// the mouse's default factors, which the cgame's own replace while it controls the view
+constexpr float GAMEPAD_MOUSE_TURN = 0.022f;
+constexpr float GAMEPAD_MOUSE_SENSITIVITY = 5.0f;
+// the gamepad's settings: the dead zone around a stick's centre, the view's speeds at the stick's end in degrees per
+// second, the curve (0 linear, 1 quadratic, 2 cubic), the sticks' roles swapped, the view's axes inverted
+static cvar_t* in_gamepadDeadZone;
+static cvar_t* in_gamepadYawSpeed;
+static cvar_t* in_gamepadPitchSpeed;
+static cvar_t* in_gamepadCurve;
+static cvar_t* in_gamepadSwapSticks;
+static cvar_t* in_gamepadInvertX;
+static cvar_t* in_gamepadInvertY;
+
+void CL_GamepadSticks(float leftX, float leftY, float rightX, float rightY)
 {
-    if (axis < 0 || axis >= std::to_underlying(joystickAxis_t::MAX_JOYSTICK_AXIS)) {
-        Q_Error(errorParm_t::ERR_DROP, "CL_JoystickEvent: bad axis {}", axis);
-    }
-    cl.joystickAxis[static_cast<joystickAxis_t>(axis)] = value;
+    s_leftStick = {.x = leftX, .y = leftY};
+    s_rightStick = {.x = rightX, .y = rightY};
 }
 
 /*
 =================
-CL_JoystickAngles
+CL_GamepadAtRest
 
-The view angles the joystick gives, every frame
+Whether both sticks are exactly at their centre, as they are without a gamepad: nothing is computed then
 =================
 */
-// the joystick's setting, kept with its menu's row: no device is read
-static cvar_t* in_joystick;
-static void CL_JoystickAngles(void)
+static bool CL_GamepadAtRest(void)
 {
-    float anglespeed;
+    return s_leftStick.x == 0.0f && s_leftStick.y == 0.0f && s_rightStick.x == 0.0f && s_rightStick.y == 0.0f;
+}
 
-    if (!in_joystick->integer) {
+/*
+=================
+CL_GamepadStick
+
+The stick that turns the view or the one that moves the player, without its dead zone
+=================
+*/
+static client_input::Stick CL_GamepadStick(bool view)
+{
+    const bool right = view != (in_gamepadSwapSticks->integer != 0);
+
+    return client_input::DeadZone(right ? s_rightStick : s_leftStick, {.inner = in_gamepadDeadZone->value, .outer = GAMEPAD_OUTER_ZONE});
+}
+
+/*
+=================
+CL_GamepadAngles
+
+The view angles the gamepad gives, every frame: a speed by the stick's place alone, over the frame's own time, so the
+same turn whatever the frame rate
+=================
+*/
+static void CL_GamepadAngles(void)
+{
+    if (CL_GamepadAtRest()) {
         return;
     }
 
-    if (in_speed.active) {
-        anglespeed = 0.001 * cls.frametime * cl_anglespeedkey->value;
+    const auto curve = static_cast<client_input::StickCurve>(Q_min(Q_max(in_gamepadCurve->integer, 0), 2));
+    const client_input::Stick look = client_input::Respond(CL_GamepadStick(true), curve);
+
+    if (look.x == 0.0f && look.y == 0.0f) {
+        return;
+    }
+
+    // the cgame's factors, as the mouse takes them: the zoom's, and while it controls the view (a vehicle) its own in
+    // place of the mouse's, of which the stick takes the share
+    const bool overridden = cl_mYawOverride || cl_mPitchOverride;
+    const float sensitivity = (overridden && cl_mSensitivityOverride) ? cl_mSensitivityOverride / GAMEPAD_MOUSE_SENSITIVITY : 1.0f;
+    const float yaw = cl_mYawOverride ? cl_mYawOverride / GAMEPAD_MOUSE_TURN : 1.0f;
+    const float pitch = cl_mPitchOverride ? cl_mPitchOverride / GAMEPAD_MOUSE_TURN : 1.0f;
+    const float seconds = static_cast<float>(s_frameNsec) * 1e-9f * cl.cgameSensitivity * sensitivity;
+
+    cl.viewangles[YAW] -= (in_gamepadInvertX->integer ? -look.x : look.x) * in_gamepadYawSpeed->value * yaw * seconds;
+    cl.viewangles[PITCH] += (in_gamepadInvertY->integer ? -look.y : look.y) * in_gamepadPitchSpeed->value * pitch * seconds;
+}
+
+/*
+=================
+CL_GamepadMove
+
+The movement the gamepad gives, per command: the stick's length is the speed, up to the keys' full one, and under the
+walking speed the player walks as with the walk key
+=================
+*/
+void CL_GamepadMove(usercmd_t* cmd)
+{
+    if (CL_GamepadAtRest()) {
+        return;
+    }
+
+    const client_input::Stick move = client_input::ToSquare(client_input::SnapToAxes(CL_GamepadStick(false), GAMEPAD_AXIS_SNAP));
+
+    if (move.x == 0.0f && move.y == 0.0f) {
+        return;
+    }
+
+    cmd->rightmove = ClampChar(cmd->rightmove + client_input::CommandMove(move.x));
+    cmd->forwardmove = ClampChar(cmd->forwardmove - client_input::CommandMove(move.y));
+
+    if (abs(cmd->forwardmove) > CL_WALK_MOVESPEED || abs(cmd->rightmove) > CL_WALK_MOVESPEED) {
+        cmd->buttons &= ~buttonFlags_t::BUTTON_WALKING;
     }
     else {
-        anglespeed = 0.001 * cls.frametime;
-    }
-
-    if (!in_strafe.active) {
-        if (cl_mYawOverride) {
-            if (cl_mSensitivityOverride) {
-                cl.viewangles[YAW] += cl_mYawOverride * cl_mSensitivityOverride * cl.joystickAxis[joystickAxis_t::AXIS_SIDE] / 2.0f;
-            }
-            else {
-                cl.viewangles[YAW] += cl_mYawOverride * CL_OVERRIDE_MOUSE_SENSITIVITY * cl.joystickAxis[joystickAxis_t::AXIS_SIDE] / 2.0f;
-            }
-        }
-        else {
-            cl.viewangles[YAW] += anglespeed * (cl_yawspeed->value / 100.0f) * cl.joystickAxis[joystickAxis_t::AXIS_SIDE];
-        }
-    }
-
-    if (in_mlooking || cl_freelook->integer) {
-        if (cl_mPitchOverride) {
-            if (cl_mSensitivityOverride) {
-                cl.viewangles[PITCH] += cl_mPitchOverride * cl_mSensitivityOverride * cl.joystickAxis[joystickAxis_t::AXIS_FORWARD] / 2.0f;
-            }
-            else {
-                cl.viewangles[PITCH] += cl_mPitchOverride * CL_OVERRIDE_MOUSE_SENSITIVITY * cl.joystickAxis[joystickAxis_t::AXIS_FORWARD] / 2.0f;
-            }
-        }
-        else {
-            cl.viewangles[PITCH] += anglespeed * (cl_pitchspeed->value / 100.0f) * cl.joystickAxis[joystickAxis_t::AXIS_FORWARD];
-        }
-    }
-}
-
-/*
-=================
-CL_JoystickMove
-
-The movement the joystick gives, per command
-=================
-*/
-void CL_JoystickMove(usercmd_t* cmd)
-{
-    if (!in_joystick->integer) {
-        return;
-    }
-
-    if (in_speed.active == (cl_run->integer != 0)) {
         cmd->buttons |= buttonFlags_t::BUTTON_WALKING;
     }
-
-    if (in_strafe.active) {
-        cmd->rightmove = ClampChar(cmd->rightmove + cl.joystickAxis[joystickAxis_t::AXIS_SIDE]);
-    }
-
-    if (!in_mlooking && !cl_freelook->integer) {
-        cmd->forwardmove = ClampChar(cmd->forwardmove + cl.joystickAxis[joystickAxis_t::AXIS_FORWARD]);
-    }
-
-    cmd->upmove = ClampChar(cmd->upmove + cl.joystickAxis[joystickAxis_t::AXIS_UP]);
 }
 
 /*
@@ -791,8 +820,8 @@ void CL_UpdateViewAngles(void)
     // the mouse
     CL_MouseMove();
 
-    // the joystick
-    CL_JoystickAngles();
+    // the gamepad
+    CL_GamepadAngles();
 
     // check to make sure the angles haven't wrapped
     if (cl.viewangles[PITCH] - oldAngles[PITCH] > 90) {
@@ -906,7 +935,13 @@ void CL_InitCommonInput(void)
         Cmd_AddCommand(command.name, command.function, command.description);
 
     cl_debugMove = Cvar_Get("cl_debugMove", "0", cvarFlags_t::CVAR_NONE);
-    in_joystick = Cvar_Get("in_joystick", "0", cvarFlags_t::CVAR_ARCHIVE_ND | cvarFlags_t::CVAR_LATCH);
+    in_gamepadDeadZone = Cvar_Get("in_gamepadDeadZone", "0.15", cvarFlags_t::CVAR_ARCHIVE);
+    in_gamepadYawSpeed = Cvar_Get("in_gamepadYawSpeed", "240", cvarFlags_t::CVAR_ARCHIVE);
+    in_gamepadPitchSpeed = Cvar_Get("in_gamepadPitchSpeed", "180", cvarFlags_t::CVAR_ARCHIVE);
+    in_gamepadCurve = Cvar_Get("in_gamepadCurve", "1", cvarFlags_t::CVAR_ARCHIVE);
+    in_gamepadSwapSticks = Cvar_Get("in_gamepadSwapSticks", "0", cvarFlags_t::CVAR_ARCHIVE);
+    in_gamepadInvertX = Cvar_Get("in_gamepadInvertX", "0", cvarFlags_t::CVAR_ARCHIVE);
+    in_gamepadInvertY = Cvar_Get("in_gamepadInvertY", "0", cvarFlags_t::CVAR_ARCHIVE);
 }
 
 /*

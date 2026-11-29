@@ -18,7 +18,7 @@
 
 # The platform layer of every engine that opens a window, on SDL 3: one static library independent of the engines,
 # built with the strict warnings netcodec has, its headers included from src/ (<shared/platform/platform.h>)
-add_library(modernjk_platform STATIC platform.cpp input/input.cpp window/window.cpp)
+add_library(modernjk_platform STATIC platform.cpp gamepad/gamepad.cpp input/input.cpp window/window.cpp)
 target_include_directories(modernjk_platform PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(modernjk_platform PUBLIC vendored::sdl vendored::fmt PRIVATE modernjk_options netcodec_warnings)
 # clean under its own clang-tidy checks (.clang-tidy here), so their findings are errors in the clang-tidy preset

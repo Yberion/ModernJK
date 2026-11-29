@@ -45,15 +45,23 @@ void SleepFor(Time duration) noexcept
     }
 }
 
-// Starts SDL's video (its events with it). On Windows the keyboard is read raw, on SDL's own thread, which dates each
-// key when it arrives instead of when the program reads its messages.
+// Starts SDL's video (its events with it) and its gamepads, which it then tells of as they are plugged. On Windows the keyboard is read raw, on SDL's own
+// thread, which dates each key when it arrives instead of when the program reads its messages.
 std::expected<void, std::string> Start(const std::string& name, const std::string& version)
 {
     SDL_SetAppMetadata(name.c_str(), version.c_str(), nullptr);
     SDL_SetHint(SDL_HINT_WINDOWS_RAW_KEYBOARD, "1");
+    // On Windows the gamepads are read through XInput and SDL's own HID drivers (the Xbox, PlayStation and Nintendo
+    // gamepads and those made after them); DirectInput, for the gamepads older than XInput, is left out: listing its
+    // devices takes 54 ms of every start, measured, against 2 ms without it. A program turns it on for the player
+    // who has such a gamepad (Input::SetOldGamepadsRead).
+    SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, "0");
+    // SDL reads the gamepads and looks for new ones at every poll of its events unless told not to: the layer does
+    // it itself, once a second while no gamepad is plugged (gamepad/gamepad.cpp)
+    SDL_SetHint(SDL_HINT_AUTO_UPDATE_JOYSTICKS, "0");
 
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        return std::unexpected(fmt::format("the system's video could not be started: {}", SDL_GetError()));
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
+        return std::unexpected(fmt::format("the system's video and gamepads could not be started: {}", SDL_GetError()));
     }
 
     return {};

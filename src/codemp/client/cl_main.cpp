@@ -851,7 +851,6 @@ void CL_RequestMotd(void)
 	Info_SetValueForKey( info, "mhz", "3000" );
 	Info_SetValueForKey( info, "memory", "4096" );
 #endif
-    Info_SetValueForKey(info, "joystick", Cvar_VariableString("in_joystick"));
     Info_SetValueForKey(info, "colorbits", Q_Format("{}", cls.glconfig.colorBits).c_str());
 
     NET_OutOfBandPrint(netsrc_t::NS_CLIENT, &cls.updateServer, "getmotd \"{}\"\n", info);

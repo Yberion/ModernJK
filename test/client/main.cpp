@@ -32,6 +32,8 @@ int main()
     RunButtonTests();
     RunFieldTests();
     RunKeyNamesTests();
+    RunRumbleTests();
+    RunStickTests();
 
     fmt::println("{} failed check(s)", ::test::failures);
     return ::test::failures;

@@ -4187,7 +4187,7 @@ static bool UI_OwnerDrawHandleKey(int ownerDraw, int flags, float* special, fake
             iUse = ownerDraw - 274; // unpleasent hack because I don't want to move up all the UI_BLAHTEAM# defines
         }
 
-        UI_TeamMember_HandleKey(flags, special, key, true, iUse);
+        return UI_TeamMember_HandleKey(flags, special, key, true, iUse);
         break;
     case UI_REDTEAM1:
     case UI_REDTEAM2:
@@ -4203,16 +4203,16 @@ static bool UI_OwnerDrawHandleKey(int ownerDraw, int flags, float* special, fake
         else {
             iUse = ownerDraw - 277; // unpleasent hack because I don't want to move up all the UI_BLAHTEAM# defines
         }
-        UI_TeamMember_HandleKey(flags, special, key, false, iUse);
+        return UI_TeamMember_HandleKey(flags, special, key, false, iUse);
         break;
     case UI_NETSOURCE:
-        UI_NetSource_HandleKey(flags, special, key);
+        return UI_NetSource_HandleKey(flags, special, key);
         break;
     case UI_NETFILTER:
-        UI_NetFilter_HandleKey(flags, special, key);
+        return UI_NetFilter_HandleKey(flags, special, key);
         break;
     case UI_OPPONENT_NAME:
-        UI_OpponentName_HandleKey(flags, special, key);
+        return UI_OpponentName_HandleKey(flags, special, key);
         break;
     case UI_BOTNAME:
         return UI_BotName_HandleKey(flags, special, key);
@@ -4221,13 +4221,13 @@ static bool UI_OwnerDrawHandleKey(int ownerDraw, int flags, float* special, fake
         return UI_BotSkill_HandleKey(flags, special, key);
         break;
     case UI_REDBLUE:
-        UI_RedBlue_HandleKey(flags, special, key);
+        return UI_RedBlue_HandleKey(flags, special, key);
         break;
     case UI_CROSSHAIR:
-        UI_Crosshair_HandleKey(flags, special, key);
+        return UI_Crosshair_HandleKey(flags, special, key);
         break;
     case UI_SELECTEDPLAYER:
-        UI_SelectedPlayer_HandleKey(flags, special, key);
+        return UI_SelectedPlayer_HandleKey(flags, special, key);
         break;
     //	case UI_VOICECHAT:
     //		UI_VoiceChat_HandleKey(flags, special, key);

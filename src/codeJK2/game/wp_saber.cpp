@@ -29,6 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "bg_local.h"
 #include "g_functions.h"
 #include "wp_saber.h"
+#include <cgame/cg_camera.h>
 #include <code/qcommon/tri_coll_test.h>
 
 constexpr int MAX_SABER_VICTIMS = 16;
@@ -1227,6 +1228,7 @@ void WP_SaberKnockaway(gentity_t* attacker, trace_t* tr)
     G_Sound(&g_entities[attacker->client->ps.saberEntityNum], sound::SoundClass::Saber,
             G_SoundIndex(Q_Format("sound/weapons/saber/saberblock{}.wav", Q_irand(1, 9)).c_str()));
     G_PlayEffect("saber_block", tr->endpos);
+    CG_SaberClashRumble(tr->endpos);
     saberHitFraction = tr->fraction;
 #ifndef FINAL_BUILD
     if (d_saberCombat->integer) {
@@ -2933,6 +2935,7 @@ hitOwner->client->ps.forcePowerLevel[forcePowers_t::FP_SABER_OFFENSE] - ent->cli
                     }
                 }
                 G_PlayEffect("saber_block", saberHitLocation, saberHitNormal);
+                CG_SaberClashRumble(saberHitLocation);
             }
             // Set the little screen flash - only when an attack is blocked
             g_saberFlashTime = level.time - 50;
@@ -2989,6 +2992,7 @@ hitOwner->client->ps.forcePowerLevel[forcePowers_t::FP_SABER_OFFENSE] - ent->cli
         if (WP_SabersIntersection(ent, &g_entities[ent->client->ps.saberLockEnemy], g_saberFlashPos)) {
             if (Q_irand(0, 10)) {
                 G_PlayEffect("saber_block", g_saberFlashPos, hitNorm);
+                CG_SaberClashRumble(g_saberFlashPos);
             }
             else {
                 g_saberFlashTime = level.time - 50;
@@ -3066,6 +3070,7 @@ void WP_SaberImpact(gentity_t* owner, gentity_t* saber, trace_t* trace)
         // FIXME: STILL DOESNT WORK!!!
         G_Sound(saber, sound::SoundClass::Saber, G_SoundIndex(Q_Format("sound/weapons/saber/saberblock{}.wav", Q_irand(1, 9)).c_str()));
         G_PlayEffect("saber_block", trace->endpos);
+        CG_SaberClashRumble(trace->endpos);
         g_saberFlashTime = level.time - 50;
         VectorCopy(trace->endpos, g_saberFlashPos);
     }
@@ -3157,6 +3162,7 @@ void WP_SaberImpact(gentity_t* owner, gentity_t* saber, trace_t* trace)
         WP_SaberDrop(owner, saber);
         G_Sound(saber, sound::SoundClass::Saber, G_SoundIndex(Q_Format("sound/weapons/saber/saberblock{}.wav", Q_irand(1, 9)).c_str()));
         G_PlayEffect("saber_block", trace->endpos);
+        CG_SaberClashRumble(trace->endpos);
         g_saberFlashTime = level.time - 50;
         VectorCopy(trace->endpos, g_saberFlashPos);
         // FIXME: make Luke/Desann/Tavion play an attack anim or some other special anim when this happens
@@ -3268,6 +3274,7 @@ void WP_SaberInFlightReflectCheck(gentity_t* self, usercmd_t* ucmd)
                         WP_SaberReturn(missile_list[x]->owner, missile_list[x]);
                         VectorNormalize2(missile_list[x]->s.pos.trDelta, fx_dir);
                         G_PlayEffect("saber_block", missile_list[x]->currentOrigin, fx_dir);
+                        CG_SaberClashRumble(missile_list[x]->currentOrigin);
                         if (missile_list[x]->owner->client->ps.saberInFlight && self->client->ps.saberInFlight) {
                             G_Sound(missile_list[x], sound::SoundClass::Saber,
                                     G_SoundIndex(Q_Format("sound/weapons/saber/saberblock{}.wav", Q_irand(1, 9)).c_str()));

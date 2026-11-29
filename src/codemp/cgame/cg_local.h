@@ -31,6 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <rd-common/tr_types.h>
 #include <game/bg_public.h>
 #include "cg_public.h"
+#include <shared/cgame/cg_rumble.h>
 #include <shared/cgame/cg_sound.h>
 
 // The entire cgame module is unloaded and reloaded on each level change,
@@ -1033,6 +1034,9 @@ typedef struct cgscreffects_s {
 extern cgscreffects_t cgScreenEffects;
 
 void CGCam_Shake(float intensity, int duration);
+// the player's gamepad shaken (src/shared/cgame/cg_rumble.h), and shaken by a clash of sabers when it is on him
+void CG_Rumble(const cg_rumble::Shake& shake);
+void CG_SaberClashRumble(const vec3_t position);
 void CGCam_SetMusicMult(float multiplier, int duration);
 
 enum class chunkType_t {

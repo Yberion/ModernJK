@@ -21,7 +21,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // engine.cpp -- the platform layer as an engine runs it (engine.h): one platform::Window and one platform::Input,
 // opened from the display's settings and kept until the program ends; the layer's events turned into the engine's
 // own: a key of the player's layout into the engine's key code, a typed character into the engine's one-byte set,
-// the mouse's motion as it is. Example: on an AZERTY keyboard the key
+// the mouse's motion as it is; a gamepad's buttons into keys a bind names (PAD_SOUTH) in game and into the arrows,
+// Enter and Escape in the menus, its sticks as they are read. Example: on an AZERTY keyboard the key
 // marked Z arrives with the symbol 'z' and becomes A_CAP_Z, which "bind z" names; the same key typed in the chat
 // arrives as the character 'z'.
 // The engine calls free functions, so what they share is one object, made when the window opens and reached through
@@ -32,6 +33,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/q_version.h>
 #include <qcommon/qcommon.h>
 
+#include <shared/client/rumble.h>
+#include <shared/client/stick.h>
+#include <shared/platform/gamepad/gamepad.h>
 #include <shared/platform/input/input.h>
 #include <shared/platform/menus/display.h>
 #include <shared/platform/platform.h>
@@ -43,6 +47,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <fmt/format.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <charconv>
 #include <chrono>
@@ -55,6 +60,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -82,7 +88,42 @@ constexpr char32_t kLastUnicode = 0x10FFFF;
 // the mouse's buttons beyond the five named ones go to the engine's auxiliary keys, which are this many
 constexpr int kAuxiliaryKeys = 32;
 
-// The display's settings, each registered once and never null after.
+// What of a gamepad is read as a key: its buttons, with the layer's numbers, then its two triggers past half their
+// course and the left stick's four directions, which are the menus' arrows.
+enum class PadSource { LeftTrigger = platform::kGamepadButtons, RightTrigger, StickUp, StickDown, StickLeft, StickRight, Count };
+
+// a trigger is a button from half its course, a stick an arrow of the menus from six tenths of its own; each until it
+// comes back under four tenths
+constexpr client_input::Thresholds kTriggerHeld{.press = 0.5F, .release = 0.4F};
+constexpr client_input::Thresholds kStickHeld{.press = 0.6F, .release = 0.4F};
+// an arrow of the menus held on the gamepad repeats after this long, then this often, as a keyboard's key does
+constexpr platform::Time kRepeatDelay = std::chrono::milliseconds(400);
+constexpr platform::Time kRepeatInterval = std::chrono::milliseconds(80);
+// the motors are asked to run this long, and asked again this often while a shake lasts: a program that stops
+// answering leaves them running no longer
+constexpr platform::Time kMotorsSpan = std::chrono::milliseconds(1000);
+constexpr platform::Time kMotorsRefresh = std::chrono::milliseconds(500);
+
+// The gamepad the player drives the game with, and what he holds on it.
+struct Pad {
+    // the gamepad used last among those plugged; none until one is plugged
+    std::optional<platform::GamepadId> active;
+    // its sticks and triggers as they are read, by platform::GamepadAxis
+    std::array<float, platform::kGamepadAxes> axes{};
+    // the key each source sent down, to send up at its release whatever the game shows then; none while it is up
+    EnumArray<std::optional<fakeAscii_t>, PadSource, PadSource::Count> held{};
+    // the menus' arrow held, which repeats, and when it does next; none while no arrow is held
+    std::optional<fakeAscii_t> repeatKey;
+    platform::Time repeatAt{};
+    // the shakes the game asked, what its motors were last asked and when
+    client_input::RumbleMix shakes;
+    client_input::Motors motors;
+    platform::Time motorsAt{};
+    // the gamepad was used after the mouse: the menus' pointer is hidden
+    bool usedLast = false;
+};
+
+// The display's settings and the gamepad's, each registered once and never null after.
 struct Settings {
     cvar_t* displayState;
     cvar_t* screen;
@@ -90,6 +131,10 @@ struct Settings {
     cvar_t* windowHeight;
     cvar_t* exclusiveMode;
     cvar_t* swapInterval;
+    // how strongly the gamepad shakes, from 0, never, to 1
+    cvar_t* rumble;
+    // whether the gamepads older than today's are read too, where the system has a driver of its own for them
+    cvar_t* oldGamepads;
 };
 
 // What the engine's functions share from the window's opening to the program's end.
@@ -113,12 +158,18 @@ struct Layer {
     fakeAscii_t lastKeyDown = fakeAscii_t::A_NULL;
     // when the input was last read
     platform::Time inputTime{};
+    // the gamepad read
+    Pad pad;
+    // the place the system's pointer was last told at; none before the first
+    std::optional<std::pair<float, float>> pointer;
     // the system changed the window's size in pixels since the last frame (a screen of another scale, a compositor)
     bool resized = false;
     // what the system refused last time, so that a refusal repeated at every frame is told once
     bool mouseRefused = false;
     bool confineRefused = false;
     bool textRefused = false;
+    bool pointerRefused = false;
+    bool gamepadsRefused = false;
     bool presentRefused = false;
 };
 
@@ -153,7 +204,9 @@ Settings RegisterSettings()
             .windowWidth = Cvar_Get("r_windowWidth", "1280", cvarFlags_t::CVAR_ARCHIVE),
             .windowHeight = Cvar_Get("r_windowHeight", "720", cvarFlags_t::CVAR_ARCHIVE),
             .exclusiveMode = Cvar_Get("r_exclusiveMode", "", cvarFlags_t::CVAR_ARCHIVE),
-            .swapInterval = Cvar_Get("r_swapInterval", "0", cvarFlags_t::CVAR_ARCHIVE_ND)};
+            .swapInterval = Cvar_Get("r_swapInterval", "0", cvarFlags_t::CVAR_ARCHIVE_ND),
+            .rumble = Cvar_Get("in_gamepadRumble", "1", cvarFlags_t::CVAR_ARCHIVE),
+            .oldGamepads = Cvar_Get("in_gamepadDirectInput", "0", cvarFlags_t::CVAR_ARCHIVE)};
 }
 
 // Whether one of the settings the window takes changed since the call before; their flags cleared.
@@ -541,6 +594,321 @@ void OnWindow(Layer& layer, const platform::WindowEvent& event)
     }
 }
 
+// The source a button of the gamepad is: the same number.
+constexpr PadSource SourceOf(platform::GamepadButton button) noexcept
+{
+    return static_cast<PadSource>(std::to_underlying(button));
+}
+
+// Whether the gamepad drives the menus: something takes the keys (a menu, the console, the chat) and no menu waits
+// for the key to bind, which a button then is as itself.
+bool PadDrivesMenus()
+{
+    static const cvar_t* const com_waitingForKey = Cvar_Get("com_waitingForKey", "0", cvarFlags_t::CVAR_TEMP);
+    return Any(Key_GetCatcher()) && com_waitingForKey->integer == 0;
+}
+
+// The engine's key of a gamepad's source in game: a button's or a trigger's own, which a bind names; Start is the
+// Escape key, which opens the menu and is not bound; the stick's directions are no key.
+std::optional<fakeAscii_t> PadGameKey(PadSource source)
+{
+    if (source == SourceOf(platform::GamepadButton::Start)) {
+        return fakeAscii_t::A_ESCAPE;
+    }
+
+    if (source >= PadSource::StickUp) {
+        return std::nullopt;
+    }
+
+    return fakeAscii_t::A_PAD_SOUTH + std::to_underlying(source);
+}
+
+// The menus' arrow of a gamepad's source: the cross's and the left stick's four directions; none for another source.
+std::optional<fakeAscii_t> PadArrow(PadSource source)
+{
+    using enum platform::GamepadButton;
+
+    if (source == PadSource::StickUp || source == SourceOf(DpadUp)) {
+        return fakeAscii_t::A_CURSOR_UP;
+    }
+
+    if (source == PadSource::StickDown || source == SourceOf(DpadDown)) {
+        return fakeAscii_t::A_CURSOR_DOWN;
+    }
+
+    if (source == PadSource::StickLeft || source == SourceOf(DpadLeft)) {
+        return fakeAscii_t::A_CURSOR_LEFT;
+    }
+
+    if (source == PadSource::StickRight || source == SourceOf(DpadRight)) {
+        return fakeAscii_t::A_CURSOR_RIGHT;
+    }
+
+    return std::nullopt;
+}
+
+// The engine's key of a gamepad's source in the menus: an arrow, Enter for the bottom face button, Escape for the
+// right one and for Start, Tab for the right shoulder; the others do nothing.
+std::optional<fakeAscii_t> PadMenuKey(PadSource source)
+{
+    using enum platform::GamepadButton;
+
+    if (const std::optional<fakeAscii_t> arrow = PadArrow(source)) {
+        return arrow;
+    }
+
+    if (source == SourceOf(South)) {
+        return fakeAscii_t::A_ENTER;
+    }
+
+    if (source == SourceOf(East) || source == SourceOf(Start)) {
+        return fakeAscii_t::A_ESCAPE;
+    }
+
+    return source == SourceOf(RightShoulder) ? std::optional(fakeAscii_t::A_TAB) : std::nullopt;
+}
+
+// A source of the gamepad released: the key it sent down goes up.
+void ReleasePadSource(Pad& pad, PadSource source, platform::Time time)
+{
+    std::optional<fakeAscii_t>& held = pad.held[source];
+
+    if (!held) {
+        return;
+    }
+
+    CL_KeyEvent(*held, false, time.count());
+
+    if (held == pad.repeatKey) {
+        pad.repeatKey.reset();
+    }
+
+    held.reset();
+}
+
+// A source of the gamepad pressed, to the client as a key. The key is chosen by what the game shows now, and the
+// release sends that same key up.
+void PressPadSource(Pad& pad, PadSource source, platform::Time time)
+{
+    std::optional<fakeAscii_t>& held = pad.held[source];
+
+    if (held) {
+        return;
+    }
+
+    pad.usedLast = true;
+    const bool menus = PadDrivesMenus();
+
+    // the left shoulder is Shift and Tab, the focus given back to the item before
+    if (menus && source == SourceOf(platform::GamepadButton::LeftShoulder)) {
+        CL_KeyEvent(fakeAscii_t::A_SHIFT, true, time.count());
+        CL_KeyEvent(fakeAscii_t::A_TAB, true, time.count());
+        CL_KeyEvent(fakeAscii_t::A_TAB, false, time.count());
+        CL_KeyEvent(fakeAscii_t::A_SHIFT, false, time.count());
+        return;
+    }
+
+    const std::optional<fakeAscii_t> key = menus ? PadMenuKey(source) : PadGameKey(source);
+
+    if (!key) {
+        return;
+    }
+
+    held = key;
+    CL_KeyEvent(*key, true, time.count());
+
+    if (menus && PadArrow(source)) {
+        pad.repeatKey = key;
+        pad.repeatAt = time + kRepeatDelay;
+    }
+}
+
+// A source of the gamepad pressed or released.
+void OnPadSource(Pad& pad, PadSource source, bool down, platform::Time time)
+{
+    if (down) {
+        PressPadSource(pad, source, time);
+    }
+    else {
+        ReleasePadSource(pad, source, time);
+    }
+}
+
+// Everything the gamepad read holds released, its sticks at rest, for the client too, and its motors still: it is
+// no longer the one read.
+void ReleasePad(Layer& layer, platform::Time time)
+{
+    Pad& pad = layer.pad;
+
+    for (std::optional<fakeAscii_t>& held : pad.held) {
+        if (held) {
+            CL_KeyEvent(*held, false, time.count());
+            held.reset();
+        }
+    }
+
+    pad.repeatKey.reset();
+    pad.axes = {};
+    CL_GamepadSticks(0.0F, 0.0F, 0.0F, 0.0F);
+
+    if (pad.active) {
+        // a gamepad without a motor, or unplugged, refuses: nothing is to be done about it
+        std::ignore = layer.input.Pads().Rumble(*pad.active, {}, platform::Time::zero());
+    }
+
+    pad.motors = {};
+}
+
+// A gamepad plugged or unplugged. The first one plugged is the one read; when the one read is unplugged while the
+// player was using it, the game's menu opens, which pauses the single player.
+void OnPadChange(Layer& layer, const platform::GamepadChangeEvent& change)
+{
+    Pad& pad = layer.pad;
+
+    if (change.plugged) {
+        Q_Println("Gamepad plugged: {}", layer.input.Pads().Name(change.gamepad));
+
+        if (!pad.active) {
+            pad.active = change.gamepad;
+        }
+
+        return;
+    }
+
+    Q_Println("Gamepad unplugged");
+
+    if (pad.active != change.gamepad) {
+        return;
+    }
+
+    ReleasePad(layer, change.time);
+    pad.active.reset();
+
+    if (std::exchange(pad.usedLast, false) && !Any(Key_GetCatcher()) && cls.state == connstate_t::CA_ACTIVE) {
+        CL_KeyEvent(fakeAscii_t::A_ESCAPE, true, change.time.count());
+        CL_KeyEvent(fakeAscii_t::A_ESCAPE, false, change.time.count());
+    }
+}
+
+// A button of a gamepad. A press on another gamepad than the one read makes it the one read: what the other held is
+// released first.
+void OnPadButton(Layer& layer, const platform::GamepadButtonEvent& button)
+{
+    Pad& pad = layer.pad;
+
+    if (pad.active != button.gamepad) {
+        if (!button.down) {
+            return;
+        }
+
+        ReleasePad(layer, button.time);
+        pad.active = button.gamepad;
+    }
+
+    OnPadSource(pad, SourceOf(button.button), button.down, button.time);
+}
+
+// An axis of the gamepad read as a key: pressed and released at its thresholds.
+void OnPadAxisKey(Pad& pad, PadSource source, float value, client_input::Thresholds thresholds, platform::Time time)
+{
+    OnPadSource(pad, source, client_input::HeldPast(value, pad.held[source].has_value(), thresholds), time);
+}
+
+// An axis of the gamepad read, as it was last read.
+float PadAxis(const Pad& pad, platform::GamepadAxis axis)
+{
+    return pad.axes.at(static_cast<std::size_t>(std::to_underlying(axis)));
+}
+
+// The left stick as the menus' arrows: one arrow at a time, of the axis the stick is pushed the most along, so that a
+// push to the left that is not quite level changes a row's value without moving to the row above or below.
+void OnPadStickArrows(Pad& pad, platform::Time time)
+{
+    const float x = PadAxis(pad, platform::GamepadAxis::LeftX);
+    const float y = PadAxis(pad, platform::GamepadAxis::LeftY);
+    const bool level = std::max(x, -x) >= std::max(y, -y);
+    OnPadAxisKey(pad, PadSource::StickLeft, level ? -x : 0.0F, kStickHeld, time);
+    OnPadAxisKey(pad, PadSource::StickRight, level ? x : 0.0F, kStickHeld, time);
+    OnPadAxisKey(pad, PadSource::StickUp, level ? 0.0F : -y, kStickHeld, time);
+    OnPadAxisKey(pad, PadSource::StickDown, level ? 0.0F : y, kStickHeld, time);
+}
+
+// A stick or a trigger of the gamepad read; another gamepad's are left out, so that a stick that does not rest at its
+// centre moves nothing. The triggers are buttons, and the left stick the menus' arrows.
+void OnPadAxis(Pad& pad, const platform::GamepadAxisEvent& axis)
+{
+    if (pad.active != axis.gamepad) {
+        return;
+    }
+
+    pad.axes.at(static_cast<std::size_t>(std::to_underlying(axis.axis))) = axis.value;
+
+    switch (axis.axis) {
+    case platform::GamepadAxis::LeftTrigger:
+        OnPadAxisKey(pad, PadSource::LeftTrigger, axis.value, kTriggerHeld, axis.time);
+        break;
+    case platform::GamepadAxis::RightTrigger:
+        OnPadAxisKey(pad, PadSource::RightTrigger, axis.value, kTriggerHeld, axis.time);
+        break;
+    case platform::GamepadAxis::LeftX:
+    case platform::GamepadAxis::LeftY:
+        OnPadStickArrows(pad, axis.time);
+        break;
+    case platform::GamepadAxis::RightX:
+    case platform::GamepadAxis::RightY:
+        break;
+    }
+}
+
+// The motors of the gamepad read, at a frame: the strongest of the shakes the game asked, times the player's
+// setting; still while the window has not the focus. They are asked only when that changes, and again while a
+// shake lasts.
+void MotorsFrame(Layer& layer, platform::GamepadId gamepad, platform::Time now)
+{
+    Pad& pad = layer.pad;
+
+    const float strength = com_unfocused->integer == 0 ? std::clamp(layer.cvars.rumble->value, 0.0F, 1.0F) : 0.0F;
+    const client_input::Motors asked = pad.shakes.At(now.count());
+    const client_input::Motors motors{.low = asked.low * strength, .high = asked.high * strength};
+    const bool lasting = motors != client_input::Motors{} && now >= pad.motorsAt + kMotorsRefresh;
+
+    if (motors == pad.motors && !lasting) {
+        return;
+    }
+
+    // a gamepad without a motor refuses, which is not told: nothing is to be done about it
+    std::ignore = layer.input.Pads().Rumble(gamepad, {.low = motors.low, .high = motors.high}, kMotorsSpan);
+    pad.motors = motors;
+    pad.motorsAt = now;
+}
+
+// The gamepad read, at a frame: the menus' arrow held repeated, and the sticks to the client, at rest while the
+// window has not the focus or while something takes the keys. Called while a gamepad is read.
+void PadFrame(Pad& pad, platform::Time now)
+{
+    if (pad.repeatKey && now >= pad.repeatAt) {
+        CL_KeyEvent(*pad.repeatKey, true, now.count());
+        pad.repeatAt = now + kRepeatInterval;
+    }
+
+    using enum platform::GamepadAxis;
+    const bool play = com_unfocused->integer == 0 && !Any(Key_GetCatcher());
+    const auto axis = [&pad, play](platform::GamepadAxis which) { return play ? PadAxis(pad, which) : 0.0F; };
+    CL_GamepadSticks(axis(LeftX), axis(LeftY), axis(RightX), axis(RightY));
+}
+
+// The system's pointer moved, for the menus; a place it already had is no move (the layer tells the place again when
+// the mouse is given back to the pointer), so the pointer hidden for the gamepad stays hidden.
+void OnPointer(Layer& layer, const platform::PointerMotion& motion)
+{
+    if (layer.pointer != std::pair(motion.x, motion.y)) {
+        layer.pointer = {motion.x, motion.y};
+        layer.pad.usedLast = false;
+    }
+
+    CL_PointerEvent(motion.x, motion.y);
+}
+
 // One function per kind of event, chosen by the event's type: a kind added to the layer does not compile until it
 // has its own here.
 class Dispatcher {
@@ -552,10 +920,17 @@ public:
     // the motion as the device counts it, fractions included
     void operator()(const platform::MouseMotion& motion) const { CL_MouseEvent(motion.dx, motion.dy); }
     // the system's pointer, for the menus
-    void operator()(const platform::PointerMotion& motion) const { CL_PointerEvent(motion.x, motion.y); }
-    void operator()(const platform::MouseButton& button) const { CL_KeyEvent(ButtonKeyCode(button.button), button.down, button.time.count()); }
+    void operator()(const platform::PointerMotion& motion) const { OnPointer(*layer_, motion); }
+    void operator()(const platform::MouseButton& button) const
+    {
+        layer_->pad.usedLast = false;
+        CL_KeyEvent(ButtonKeyCode(button.button), button.down, button.time.count());
+    }
     void operator()(const platform::MouseWheel& wheel) const { OnWheel(wheel); }
     void operator()(const platform::WindowEvent& change) const { OnWindow(*layer_, change); }
+    void operator()(const platform::GamepadButtonEvent& button) const { OnPadButton(*layer_, button); }
+    void operator()(const platform::GamepadAxisEvent& axis) const { OnPadAxis(layer_->pad, axis); }
+    void operator()(const platform::GamepadChangeEvent& change) const { OnPadChange(*layer_, change); }
 
 private:
     // never null: made from a reference
@@ -636,6 +1011,10 @@ void Platform_OpenWindow()
 
     // applied at the first image shown
     cvars.swapInterval->modified = true;
+    // the old gamepads' driver is started at the first frame when the player asked for it, and never otherwise
+    cvars.oldGamepads->modified = cvars.oldGamepads->integer != 0;
+    // for the menus, which show the setting's row only where the system has that driver
+    Cvar_Get("in_gamepadDirectInputAvailable", platform::HasOldGamepadDriver() ? "1" : "0", cvarFlags_t::CVAR_ROM);
     Cmd_AddCommand("modelist", ModeList_f);
     Cmd_AddCommand("minimize", Minimize_f);
     Q_Println("{}", platform::Description());
@@ -670,6 +1049,15 @@ void Platform_Frame()
     const bool text = Any(Key_GetCatcher()) || cls.state == connstate_t::CA_DISCONNECTED;
     Report(layer.input.SetTextInput(text), layer.textRefused, "the text input could not be turned on or off");
 
+    // the old gamepads' driver started or stopped when its setting changes, where the system has one
+    if (layer.cvars.oldGamepads->modified) {
+        layer.cvars.oldGamepads->modified = false;
+
+        if (platform::HasOldGamepadDriver()) {
+            Report(layer.input.SetOldGamepadsRead(layer.cvars.oldGamepads->integer != 0), layer.gamepadsRefused, "the gamepads could not be started again");
+        }
+    }
+
     const Dispatcher dispatch(layer);
     const std::span<const platform::Event> events = layer.input.Poll();
     // read after the events: none of them is later
@@ -678,6 +1066,15 @@ void Platform_Frame()
     for (const platform::Event& event : events) {
         std::visit(dispatch, event);
     }
+
+    // nothing of a gamepad is computed while none is plugged
+    if (const std::optional<platform::GamepadId> gamepad = layer.pad.active) {
+        PadFrame(layer.pad, layer.inputTime);
+        MotorsFrame(layer, *gamepad, layer.inputTime);
+    }
+
+    // the menus' pointer is hidden while the gamepad drives them, and back at the mouse's first move
+    Report(layer.input.SetPointerShown(!layer.pad.usedLast), layer.pointerRefused, "the pointer could not be shown or hidden");
 
     // after the events, so that Alt+Enter and the menus' Apply take effect at this frame: a display's setting changed
     // (the console, a configuration, the menus) applied to the window, or the window's size changed by the system;
@@ -795,6 +1192,51 @@ void Platform_Present()
     }
 
     Report(layer.window.Present(), layer.presentRefused, "the image could not be shown");
+}
+
+void Platform_Rumble(float low, float high, int milliseconds)
+{
+    std::optional<Layer>& running = Running();
+
+    // a shake is kept only for a gamepad to play it
+    if (running && running->pad.active) {
+        running->pad.shakes.Add({.low = low, .high = high}, (platform::Now() + std::chrono::milliseconds(milliseconds)).count());
+    }
+}
+
+std::optional<std::string_view> Platform_GamepadKeyLabel(fakeAscii_t key)
+{
+    std::optional<Layer>& running = Running();
+
+    if (!running || !running->pad.active || key < fakeAscii_t::A_PAD_SOUTH || key > fakeAscii_t::A_PAD_NORTH) {
+        return std::nullopt;
+    }
+
+    // the four face buttons have the layer's first four numbers, in the keys' order
+    const auto button = static_cast<platform::GamepadButton>(key - fakeAscii_t::A_PAD_SOUTH);
+
+    switch (running->input.Pads().Label(*running->pad.active, button)) {
+    case platform::GamepadLabel::A:
+        return "PAD_A";
+    case platform::GamepadLabel::B:
+        return "PAD_B";
+    case platform::GamepadLabel::X:
+        return "PAD_X";
+    case platform::GamepadLabel::Y:
+        return "PAD_Y";
+    case platform::GamepadLabel::Cross:
+        return "PAD_CROSS";
+    case platform::GamepadLabel::Circle:
+        return "PAD_CIRCLE";
+    case platform::GamepadLabel::Square:
+        return "PAD_SQUARE";
+    case platform::GamepadLabel::Triangle:
+        return "PAD_TRIANGLE";
+    case platform::GamepadLabel::None:
+        break;
+    }
+
+    return std::nullopt;
 }
 
 Platform_GlFunction Platform_GlProcAddress(const char* name)

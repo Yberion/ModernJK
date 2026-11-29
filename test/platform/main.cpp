@@ -34,10 +34,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <string_view>
 
-// starts the layer on the dummy driver, chosen by SDL's hint before the start
+// starts the layer on the dummy driver, chosen by SDL's hint before the start, as the only gamepad let through is
 bool StartOnDummyDriver()
 {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+    // kTestGamepadVendor and kTestGamepadProduct
+    SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, "0x1234/0x5678");
     const auto started = platform::Start("modernjk_test_platform", "1");
     CHECK(started.has_value());
     return started.has_value();
@@ -53,6 +55,7 @@ int main(int argc, char** argv)
         RunSdlTests();
         RunWindowTests();
         RunInputTests();
+        RunGamepadTests();
         RunMenusTests();
     }
 

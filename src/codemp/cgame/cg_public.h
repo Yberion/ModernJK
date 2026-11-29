@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <ghoul2/G2.h>
 
-inline constexpr int CGAME_API_VERSION = 10;
+inline constexpr int CGAME_API_VERSION = 11;
 
 enum class uiMenuCommand_t; // ui_public.h
 enum class fakeAscii_t;     // shared/qcommon/q_keycodes.h
@@ -419,6 +419,10 @@ typedef struct cgameImport_s {
     void (*G2API_CleanEntAttachments)(void);
     bool (*G2API_OverrideServer)(void* serverInstance);
     void (*G2API_GetSurfaceName)(void* ghoul2, int surfNumber, int modelIndex, char* fillBuf);
+
+    // shakes the player's gamepad for a time in milliseconds: its heavy motor (low) and its light one (high), each
+    // from 0 to 1; a shake asked while another lasts does not cut it
+    void (*Rumble)(float low, float high, int milliseconds);
 
     struct {
         float (*R_Font_StrLenPixels)(const char* text, const int iFontIndex, const float scale);

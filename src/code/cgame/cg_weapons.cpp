@@ -2487,6 +2487,11 @@ void CG_FireWeapon(centity_t* cent, bool alt_fire)
         Q_Error(errorParm_t::ERR_DROP, "CG_FireWeapon: ent->weapon >= WP_NUM_WEAPONS");
         return;
     }
+
+    // the player's own shot shakes his gamepad
+    if (ent->number == 0) {
+        CG_Rumble(alt_fire ? cg_rumble::kAltShot : cg_rumble::kShot);
+    }
     if (ent->weapon == weapon_t::WP_TUSKEN_RIFLE && cent->gent->client) {
         if (cent->gent->client->ps.torsoAnim == animNumber_t::BOTH_TUSKENATTACK1 || cent->gent->client->ps.torsoAnim == animNumber_t::BOTH_TUSKENATTACK2 ||
             cent->gent->client->ps.torsoAnim == animNumber_t::BOTH_TUSKENATTACK3 || cent->gent->client->ps.torsoAnim == animNumber_t::BOTH_TUSKENLUNGE1) {

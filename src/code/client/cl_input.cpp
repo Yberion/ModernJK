@@ -243,8 +243,8 @@ usercmd_t CL_CreateCmd(void)
     // get basic movement from mouse
     CL_MouseMoveToCommand(&cmd);
 
-    // get basic movement from joystick
-    CL_JoystickMove(&cmd);
+    // get basic movement from the gamepad
+    CL_GamepadMove(&cmd);
 
     if (cl_overrideAngles) {
         VectorCopy(cl_overriddenAngles, cl.viewangles);

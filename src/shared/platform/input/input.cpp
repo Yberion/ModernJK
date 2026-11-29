@@ -29,6 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <cassert>
 #include <optional>
+#include <variant>
 
 namespace platform {
 
@@ -269,6 +270,7 @@ Input::Input(Window& window) : window_(window.Handle())
 std::span<const Event> Input::Poll()
 {
     events_.clear();
+    events_.swap(pending_);
     const SDL_WindowID id = SDL_GetWindowID(window_);
 
     // the pointer's place when the mouse has just been given to it: nothing else tells where it is before it moves
@@ -281,6 +283,8 @@ std::span<const Event> Input::Poll()
     }
 
     pointerPending_ = false;
+    // the gamepads read, or looked for, before their events are taken from the queue
+    gamepads_.Update(Now());
     // SDL's mouse focus as the window's events tell it: given up last, or taken back since
     bool mouseLeft = false;
 
@@ -317,8 +321,11 @@ std::span<const Event> Input::Poll()
             events_.emplace_back(WindowEvent{.time = TimeOf(event.quit.timestamp), .change = WindowChange::Quit});
             break;
         default:
+            if (const std::optional<GamepadEvent> gamepad = gamepads_.Take(event)) {
+                std::visit([this](const auto& taken) { events_.emplace_back(taken); }, *gamepad);
+            }
             // the window's own events, another window's left out
-            if (event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST && event.window.windowID == id) {
+            else if (event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST && event.window.windowID == id) {
                 if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE || event.type == SDL_EVENT_WINDOW_MOUSE_ENTER) {
                     mouseLeft = event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE;
                 }
@@ -374,6 +381,31 @@ bool Input::SetPointerConfined(bool confined)
 
     confined_ = confined;
     return true;
+}
+
+// SDL's pointer is shown or hidden for the whole program.
+bool Input::SetPointerShown(bool shown)
+{
+    if (shown == pointerShown_) {
+        return true;
+    }
+
+    if (!(shown ? SDL_ShowCursor() : SDL_HideCursor())) {
+        return false;
+    }
+
+    pointerShown_ = shown;
+    return true;
+}
+
+// The gamepads closed are told at the next Poll, before those SDL finds again.
+bool Input::SetOldGamepadsRead(bool read)
+{
+    for (const GamepadId gamepad : gamepads_.CloseAll()) {
+        pending_.emplace_back(GamepadChangeEvent{.time = Now(), .gamepad = gamepad, .plugged = false});
+    }
+
+    return gamepads_.Restart(read);
 }
 
 // SDL's text input belongs to a window.

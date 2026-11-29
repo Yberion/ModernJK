@@ -29,10 +29,18 @@ void RunSdlTests();
 void RunWindowTests();
 // src/shared/platform/input (input.cpp)
 void RunInputTests();
+// src/shared/platform/gamepad (gamepad.cpp)
+void RunGamepadTests();
 // src/shared/platform/menus (menus.cpp)
 void RunMenusTests();
 // the window on the system's own driver and screen, asked by hand (real.cpp)
 void RunRealWindowTests();
 
-// Starts the layer on SDL's dummy video driver; false, with a failed check, when it does not start.
+// The one gamepad the tests let SDL see, by its maker's and its product's numbers: the gamepad the tests make in
+// memory. A gamepad plugged in the machine that runs them is not theirs.
+inline constexpr unsigned short kTestGamepadVendor = 0x1234;
+inline constexpr unsigned short kTestGamepadProduct = 0x5678;
+
+// Starts the layer on SDL's dummy video driver, the machine's own gamepads left out; false, with a failed check,
+// when it does not start.
 bool StartOnDummyDriver();

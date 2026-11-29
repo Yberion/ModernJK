@@ -92,7 +92,6 @@ typedef struct {
 
     float mouseDx[2], mouseDy[2]; // added to by mouse events
     int mouseIndex;
-    EnumArray<int, joystickAxis_t, joystickAxis_t::MAX_JOYSTICK_AXIS> joystickAxis; // set by joystick events
 
     int cgameUserCmdValue; // current weapon to add to usercmd_t
     float cgameSensitivity;

@@ -1866,6 +1866,38 @@ void CGCam_Shake(float intensity, int duration)
     cgScreenEffects.shake_duration = duration;
 
     cgScreenEffects.shake_start = cg.time;
+
+    CG_Rumble(cg_rumble::OfCameraShake(intensity, duration));
+}
+
+/*
+=================
+CG_Rumble
+
+The player's gamepad shaken: his own game's only, not the game of the player he follows nor a demo's
+=================
+*/
+void CG_Rumble(const cg_rumble::Shake& shake)
+{
+    if (cg.demoPlayback || (cg.snap && Any(cg.snap->ps.pm_flags & pmoveFlags_t::PMF_FOLLOW))) {
+        return;
+    }
+
+    trap->Rumble(shake.low, shake.high, shake.milliseconds);
+}
+
+/*
+=================
+CG_SaberClashRumble
+
+A clash of sabers shakes the player's gamepad when it is within a saber's reach of him
+=================
+*/
+void CG_SaberClashRumble(const vec3_t position)
+{
+    if (DistanceSquared(position, cg.predictedPlayerState.origin) <= cg_rumble::kSaberClashReach * cg_rumble::kSaberClashReach) {
+        CG_Rumble(cg_rumble::kSaberClash);
+    }
 }
 
 void CG_DoCameraShake(vec3_t origin, float intensity, int radius, int time)

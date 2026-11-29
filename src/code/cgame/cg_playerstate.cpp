@@ -349,6 +349,7 @@ void CG_TransitionPlayerState(playerState_t* ps, playerState_t* ops)
     // damage events (player is getting wounded)
     if (ps->damageEvent != ops->damageEvent && ps->damageCount) {
         CG_DamageFeedback(ps->damageYaw, ps->damagePitch, ps->damageCount);
+        CG_Rumble(cg_rumble::OfDamage(ps->damageCount));
     }
 
     // respawning

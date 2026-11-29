@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "client.h"
 #include "client_ui.h"
 #include <qcommon/stringed_ingame.h>
+#include <shared/platform/engine/engine.h>
 
 #include "vmachine.h"
 
@@ -100,6 +101,12 @@ Key_KeynumToStringBuf
 //
 void Key_KeynumToStringBuf(fakeAscii_t keynum, char* buf, int buflen)
 {
+    // a face button of the gamepad is shown by what the gamepad prints on it
+    if (const std::optional<std::string_view> label = Platform_GamepadKeyLabel(keynum)) {
+        Q_strncpyz(buf, label->data(), buflen);
+        return;
+    }
+
     const char* psKeyName = Key_KeynumToString(keynum /*, true */);
 
     // see if there's a more friendly (or localised) name...

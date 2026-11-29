@@ -194,6 +194,7 @@ enum class cgameImport_t {
 
     CG_MODERNJK_MENU_PAINT,
     CG_MODERNJK_GETMENU_BYNAME,
+    CG_MODERNJK_RUMBLE,
 };
 
 #ifdef JK2_MODE
@@ -303,6 +304,7 @@ enum class cgameJK2Import_t {
 
     CG_MODERNJK_MENU_PAINT_JK2,
     CG_MODERNJK_GETMENU_BYNAME_JK2,
+    CG_MODERNJK_RUMBLE_JK2,
 };
 #endif
 

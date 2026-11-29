@@ -2386,6 +2386,11 @@ void CG_FireWeapon(centity_t* cent, bool alt_fire)
         Q_Error(errorParm_t::ERR_DROP, "CG_FireWeapon: ent->weapon >= WP_NUM_WEAPONS");
         return;
     }
+
+    // the player's own shot shakes his gamepad
+    if (ent->number == 0) {
+        CG_Rumble(alt_fire ? cg_rumble::kAltShot : cg_rumble::kShot);
+    }
     // weap = &cg_weapons[ ent->weapon ];
 
     // mark the entity as muzzle flashing, so when it is added it will

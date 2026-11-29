@@ -1954,6 +1954,8 @@ bool WP_SaberDamageEffects(trace_t* tr, const vec3_t start, float length, float 
 
 void WP_SaberBlockEffect(gentity_t* attacker, int saberNum, int bladeNum, vec3_t position, vec3_t normal, bool cutNotBlock)
 {
+    CG_SaberClashRumble(position);
+
     saberInfo_t* saber = nullptr;
 
     if (attacker && attacker->client) {

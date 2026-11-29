@@ -108,7 +108,7 @@ void TestNameForms()
     // a key below the joysticks' shows its code as a character first, even a named one; the joysticks' and the
     // auxiliary keys their names
     CHECK_EQUAL(std::string_view(client_input::CharacterOfKey(names, fakeAscii_t::A_MOUSE1).c_str()), "\x8D");
-    CHECK_EQUAL(std::string_view(client_input::CharacterOfKey(names, fakeAscii_t::A_JOY0).c_str()), "JOY0");
+    CHECK_EQUAL(std::string_view(client_input::CharacterOfKey(names, fakeAscii_t::A_PAD_SOUTH).c_str()), "PAD_SOUTH");
     CHECK_EQUAL(std::string_view(client_input::CharacterOfKey(names, fakeAscii_t::MAX_KEYS).c_str()), "<OUT OF RANGE>");
 }
 

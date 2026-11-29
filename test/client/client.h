@@ -28,3 +28,7 @@ void RunButtonTests();
 void RunFieldTests();
 // the keys' names and the free codes (keynames.cpp)
 void RunKeyNamesTests();
+// a gamepad's shakes, of which the motors run the strongest (rumble.cpp)
+void RunRumbleTests();
+// a gamepad's stick: its dead zone, its curves, a stick read as a key (stick.cpp)
+void RunStickTests();

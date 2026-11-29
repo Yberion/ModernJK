@@ -24,6 +24,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #pragma once
 
+#include <shared/cgame/cg_rumble.h>
+
 //
 // cg_camera.cpp
 
@@ -160,6 +162,9 @@ void CGCam_RenderScene(void);
 void CGCam_DrawWideScreen(void);
 
 void CGCam_Shake(float intensity, int duration);
+// the player's gamepad shaken (src/shared/cgame/cg_rumble.h), and shaken by a clash of sabers when it is on him
+void CG_Rumble(const cg_rumble::Shake& shake);
+void CG_SaberClashRumble(const vec3_t position);
 void CGCam_UpdateShake(vec3_t origin, vec3_t angles);
 
 void CGCam_Follow(const char* cameraGroup, float speed, float initLerp);

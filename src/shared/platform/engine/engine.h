@@ -27,9 +27,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #pragma once
 
 #include <shared/platform/window/window.h>
+#include <shared/qcommon/q_keycodes.h>
 
 #include <cstdint>
+#include <optional>
 #include <span>
+#include <string_view>
 
 struct glconfig_s;
 
@@ -47,7 +50,14 @@ void Platform_Shutdown();
 // window has the focus, and to the system's pointer everywhere else (a menu, the console, a level loading, no
 // focus), turns the text input on while something takes characters, then hands every event since the call before to
 // the client (CL_KeyEvent, CL_CharEvent, CL_MouseEvent, CL_PointerEvent), each key with the time it moved at and the
-// mouse's motion with its fractions, and the window's own (the focus, minimized, quit). Then applies the display's
+// mouse's motion with its fractions, and the window's own (the focus, minimized, quit). A gamepad is read as soon as
+// it is plugged, the one used last when several are: its buttons are keys a bind names (PAD_SOUTH, PAD_L2; the
+// triggers from half their course) in game, and in the menus the arrows (the cross, the left stick), Enter (the
+// bottom face button), Escape (the right one, and Start everywhere), Tab and Shift+Tab (the shoulders); its sticks
+// go to the client as they are read (CL_GamepadSticks), at rest in the menus and without the focus; the menus'
+// pointer is hidden from the gamepad's first button until the mouse moves. On Windows the gamepads that speak
+// DirectInput only are read when the player asks (in_gamepadDirectInput, 0 by default: its driver slows every
+// start by some 50 ms), at the frame the setting changes. Then applies the display's
 // settings changed since (Alt+Enter, the menus' Apply, the console) to the window, and tells the client
 // (CL_DisplayChanged) when it did or when the system changed the window's size. Nothing before the window is open.
 void Platform_Frame();
@@ -74,6 +84,17 @@ std::span<const platform::Screen> Platform_Screens();
 [[nodiscard]] int Platform_Milliseconds();
 [[nodiscard]] std::int64_t Platform_Nanoseconds();
 [[nodiscard]] std::int64_t Platform_InputNanoseconds();
+
+// Shakes the gamepad read for a time in milliseconds: its heavy motor (low, a rumble) and its light one (high, a
+// buzz), each from 0 to 1, times the player's setting (in_gamepadRumble, 0 for never). Shakes asked while others
+// last do not cut them: each motor runs the strongest. Nothing on a gamepad without a motor, nor without the focus;
+// without a gamepad the call returns at once and keeps nothing.
+void Platform_Rumble(float low, float high, int milliseconds);
+
+// What the menus show for a key that is a face button of the gamepad read: the letter or the sign that gamepad
+// prints on it ("PAD_A" on an Xbox gamepad and "PAD_CROSS" on a PlayStation one, for the key a bind names
+// PAD_SOUTH). Nothing for another key, and without a gamepad: the menus then show the bind's own name.
+[[nodiscard]] std::optional<std::string_view> Platform_GamepadKeyLabel(fakeAscii_t key);
 
 // For the renderer, each doing nothing before the window is open. The display as it is: the size in pixels, the
 // refresh rate, whether it fills the screen; a display's setting changed since the last frame is applied to the

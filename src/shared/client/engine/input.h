@@ -95,14 +95,14 @@ float CL_KeyState(kbutton_t* key, int64_t span);
 void CL_InputRead(int inputTime, int64_t inputNsec);
 // a command starts: its span is the time since the last command, or the frame's (before the multiplayer's ticks run)
 void CL_CommandStart(bool sinceLastCommand);
-// the view turned at every frame: the keys, the mouse, the joystick
+// the view turned at every frame: the keys, the mouse, the gamepad
 void CL_UpdateViewAngles(void);
 // a command's movement and walking flag from the keys, over the command's span
 void CL_KeyMove(usercmd_t* cmd);
 // a command's movement from the mouse (while strafing, or without mouse look), gathered since the last command
 void CL_MouseMoveToCommand(usercmd_t* cmd);
-// a command's movement from the joystick
-void CL_JoystickMove(usercmd_t* cmd);
+// a command's movement from the gamepad's stick, and its walking flag when the stick moves the player
+void CL_GamepadMove(usercmd_t* cmd);
 
 // the commands of the buttons the three games share (+forward, +button0...) and the input's settings registered, and
 // the commands removed

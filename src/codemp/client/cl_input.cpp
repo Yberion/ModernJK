@@ -689,8 +689,8 @@ usercmd_t CL_CreateCmd(void)
     // get basic movement from mouse, gathered over the frames since the last command
     CL_MouseMoveToCommand(&cmd);
 
-    // get basic movement from joystick
-    CL_JoystickMove(&cmd);
+    // get basic movement from the gamepad
+    CL_GamepadMove(&cmd);
 
     // store out the final values
     CL_FinishMove(&cmd);

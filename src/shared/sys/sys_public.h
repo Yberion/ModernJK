@@ -51,9 +51,6 @@ NON-PORTABLE SYSTEM SERVICES
 ==============================================================
 */
 
-enum class joystickAxis_t { AXIS_SIDE, AXIS_FORWARD, AXIS_UP, AXIS_ROLL, AXIS_YAW, AXIS_PITCH, MAX_JOYSTICK_AXIS };
-template <> inline constexpr bool enableEnumArithmetic<joystickAxis_t> = true;
-
 enum class sysEventType_t {
     // bk001129 - make sure SE_NONE is zero
     SE_NONE = 0, // evTime is still valid

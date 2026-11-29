@@ -4,7 +4,7 @@ The client's door to the system, for every engine of the project that opens a wi
 
 ## In the game
 
-What a player touches before anything is drawn: the window that fills the screen without changing its mode, so that alt-tab is instant; the switch to a window, to another screen or to another size, from the menus or with Alt+Enter, applied at the next frame without the game starting its renderer and its modules again; the key pressed between two frames, dated when it was pressed and not when the frame read it; the mouse turning the view by the device's own counts, without the system's acceleration; the pointer of the menus, the system's own with the game's image.
+What a player touches before anything is drawn: the window that fills the screen without changing its mode, so that alt-tab is instant; the switch to a window, to another screen or to another size, from the menus or with Alt+Enter, applied at the next frame without the game starting its renderer and its modules again; the key pressed between two frames, dated when it was pressed and not when the frame read it; the mouse turning the view by the device's own counts, without the system's acceleration; the pointer of the menus, the system's own with the game's image; the gamepad plugged while playing, which works at once.
 
 ## Folders
 
@@ -12,6 +12,7 @@ What a player touches before anything is drawn: the window that fills the screen
 |---|---|---|
 | `window/` | the window and its OpenGL context: the three display states (a window, borderless fullscreen, exclusive fullscreen), the screens and their modes, the swap, the icon and the pointer's image | [window/README.md](window/README.md) |
 | `input/` | the keyboard, the mouse and the window's own events as a list of typed events, each with its time in nanoseconds | [input/README.md](input/README.md) |
+| `gamepad/` | the gamepads, opened as they are plugged: their buttons by their place, their sticks and triggers as they are read, their face buttons' labels, their motors | [gamepad/README.md](gamepad/README.md) |
 | `menus/` | the display's rows of the setup menus (the screen, the resolution, the refresh rate): their texts and the value a click gives, without SDL, compiled by the engines and the multiplayer's UI module | [menus/README.md](menus/README.md) |
 
 The files at the root: `platform.h` and `platform.cpp` (the clock and the system's sleep, the start and the stop, the layer's description, the clipboard, the error's message box).
@@ -46,7 +47,7 @@ for (;;) {
 
 ## Tests
 
-`modernjk.platform` in `ctest` (`test/platform`): SDL 3 as it is built for the client (`sdl.cpp`), the window (`window.cpp`), the input (`input.cpp`) and the menus' display rows (`menus.cpp`), on SDL's dummy video driver, which keeps a screen and windows in memory: no screen is needed, and the events are pushed into SDL's queue at chosen times. The dummy driver has no OpenGL: `modernjk_test_platform real`, run by hand, opens a window with a context on the system's own driver and screen, takes it through the three display states and prints what it got (`real.cpp`).
+`modernjk.platform` in `ctest` (`test/platform`): SDL 3 as it is built for the client (`sdl.cpp`), the window (`window.cpp`), the input (`input.cpp`), the gamepads (`gamepad.cpp`, on a gamepad SDL makes in memory) and the menus' display rows (`menus.cpp`), on SDL's dummy video driver, which keeps a screen and windows in memory: no screen is needed, and the events are pushed into SDL's queue at chosen times. The dummy driver has no OpenGL: `modernjk_test_platform real`, run by hand, opens a window with a context on the system's own driver and screen, takes it through the three display states and prints what it got (`real.cpp`).
 
 ## Rules
 
