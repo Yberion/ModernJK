@@ -25,6 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //   sound_fuzz_decode <work folder>
 #include <shared/sound/decoder/decoder.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -33,15 +34,16 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // move failed or not (the music reads on after a failed one)
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size)
 {
-    const std::span<const std::byte> file(reinterpret_cast<const std::byte*>(data), size);
+    const std::span<const std::uint8_t> input(data, size);
+    const std::span<const std::byte> file = std::as_bytes(input);
     (void)sound::Decode(file);
 
     if (const auto decoder = sound::OpenDecoder(file)) {
         (void)decoder->Frames();
-        const std::uint64_t frame = size >= 2 ? (std::uint64_t{data[size - 2]} << 8 | data[size - 1]) : 0;
+        const std::uint64_t frame = size >= 2 ? ((std::uint64_t{input[size - 2]} << 8U) | std::uint64_t{input[size - 1]}) : 0;
 
         (void)decoder->Seek(frame);
-        std::int16_t out[2048];
+        std::array<std::int16_t, 2048> out{};
 
         while (decoder->Read(out) > 0) {
         }

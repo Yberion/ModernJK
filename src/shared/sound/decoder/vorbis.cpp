@@ -46,7 +46,7 @@ public:
     Vorbis(stb_vorbis* vorbis, std::unique_ptr<Memory> memory) noexcept : vorbis_(vorbis), memory_(std::move(memory))
     {
         const stb_vorbis_info info = stb_vorbis_get_info(vorbis_);
-        SetFormat(static_cast<int>(info.sample_rate), info.channels);
+        SetFormat({.rate = static_cast<int>(info.sample_rate), .channels = info.channels});
     }
     // it owns the stb_vorbis: neither copied nor moved
     Vorbis(const Vorbis&) = delete;

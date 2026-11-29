@@ -20,11 +20,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // The tests of src/shared/platform/input, with events pushed into SDL's queue at chosen times: the keys (a letter, a
 // named key, the keypad with num lock, the key under Escape by its place, a key the layer does not name with the
-// system's name, an accented letter of a layout), each with its own time; a text of two characters as two events;
-// the mouse as the pointer (a place) and as the view (a motion in floats), the view keeping it when SDL gives up its
-// focus, its buttons, its wheel by whole notches
-// and by its own direction; the window's events, another window's left out; the screens' and the quit's; the order
-// kept; the text input turned on and off.
+// system's name, an accented letter of a layout), each with its own time, and each of the layer's named keys from SDL's; a text of two characters as two
+// events; the mouse as the pointer (a place) and as the view (a motion in floats), the view keeping it when SDL gives up its focus, its buttons, its wheel by
+// whole notches and by its own direction; the window's events, another window's left out; the screens' and the quit's; the order kept; the text input turned on
+// and off.
 #include "platform.h"
 
 #include <check.h>
@@ -34,7 +33,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <chrono>
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <variant>
@@ -88,6 +89,83 @@ std::optional<platform::KeyEvent> Key(platform::Input& input, SDL_Scancode scanc
     PushKey(scancode, key, mod, down, timestamp);
     const auto* const event = Only<platform::KeyEvent>(input.Poll());
     return event != nullptr ? std::optional(*event) : std::nullopt;
+}
+
+// A key of SDL and the layer's name of it.
+struct NamedPair {
+    SDL_Keycode key;
+    platform::NamedKey named;
+};
+
+// each key the layer names, from SDL's key, typing no character
+void CheckNamedKeys(platform::Input& input)
+{
+    constexpr std::array kNamed{
+        NamedPair{.key = SDLK_ESCAPE, .named = platform::NamedKey::Escape},
+        NamedPair{.key = SDLK_RETURN, .named = platform::NamedKey::Enter},
+        NamedPair{.key = SDLK_TAB, .named = platform::NamedKey::Tab},
+        NamedPair{.key = SDLK_BACKSPACE, .named = platform::NamedKey::Backspace},
+        NamedPair{.key = SDLK_DELETE, .named = platform::NamedKey::Delete},
+        NamedPair{.key = SDLK_INSERT, .named = platform::NamedKey::Insert},
+        NamedPair{.key = SDLK_HOME, .named = platform::NamedKey::Home},
+        NamedPair{.key = SDLK_END, .named = platform::NamedKey::End},
+        NamedPair{.key = SDLK_PAGEUP, .named = platform::NamedKey::PageUp},
+        NamedPair{.key = SDLK_PAGEDOWN, .named = platform::NamedKey::PageDown},
+        NamedPair{.key = SDLK_UP, .named = platform::NamedKey::Up},
+        NamedPair{.key = SDLK_DOWN, .named = platform::NamedKey::Down},
+        NamedPair{.key = SDLK_LEFT, .named = platform::NamedKey::Left},
+        NamedPair{.key = SDLK_RIGHT, .named = platform::NamedKey::Right},
+        NamedPair{.key = SDLK_F1, .named = platform::NamedKey::F1},
+        NamedPair{.key = SDLK_F2, .named = platform::NamedKey::F2},
+        NamedPair{.key = SDLK_F3, .named = platform::NamedKey::F3},
+        NamedPair{.key = SDLK_F4, .named = platform::NamedKey::F4},
+        NamedPair{.key = SDLK_F5, .named = platform::NamedKey::F5},
+        NamedPair{.key = SDLK_F6, .named = platform::NamedKey::F6},
+        NamedPair{.key = SDLK_F7, .named = platform::NamedKey::F7},
+        NamedPair{.key = SDLK_F8, .named = platform::NamedKey::F8},
+        NamedPair{.key = SDLK_F9, .named = platform::NamedKey::F9},
+        NamedPair{.key = SDLK_F10, .named = platform::NamedKey::F10},
+        NamedPair{.key = SDLK_F11, .named = platform::NamedKey::F11},
+        NamedPair{.key = SDLK_F12, .named = platform::NamedKey::F12},
+        NamedPair{.key = SDLK_LSHIFT, .named = platform::NamedKey::LeftShift},
+        NamedPair{.key = SDLK_RSHIFT, .named = platform::NamedKey::RightShift},
+        NamedPair{.key = SDLK_LCTRL, .named = platform::NamedKey::LeftCtrl},
+        NamedPair{.key = SDLK_RCTRL, .named = platform::NamedKey::RightCtrl},
+        NamedPair{.key = SDLK_LALT, .named = platform::NamedKey::LeftAlt},
+        NamedPair{.key = SDLK_RALT, .named = platform::NamedKey::RightAlt},
+        NamedPair{.key = SDLK_CAPSLOCK, .named = platform::NamedKey::CapsLock},
+        NamedPair{.key = SDLK_NUMLOCKCLEAR, .named = platform::NamedKey::NumLock},
+        NamedPair{.key = SDLK_SCROLLLOCK, .named = platform::NamedKey::ScrollLock},
+        NamedPair{.key = SDLK_PAUSE, .named = platform::NamedKey::Pause},
+        NamedPair{.key = SDLK_PRINTSCREEN, .named = platform::NamedKey::PrintScreen},
+        NamedPair{.key = SDLK_KP_0, .named = platform::NamedKey::Keypad0},
+        NamedPair{.key = SDLK_KP_1, .named = platform::NamedKey::Keypad1},
+        NamedPair{.key = SDLK_KP_2, .named = platform::NamedKey::Keypad2},
+        NamedPair{.key = SDLK_KP_3, .named = platform::NamedKey::Keypad3},
+        NamedPair{.key = SDLK_KP_4, .named = platform::NamedKey::Keypad4},
+        NamedPair{.key = SDLK_KP_5, .named = platform::NamedKey::Keypad5},
+        NamedPair{.key = SDLK_KP_6, .named = platform::NamedKey::Keypad6},
+        NamedPair{.key = SDLK_KP_7, .named = platform::NamedKey::Keypad7},
+        NamedPair{.key = SDLK_KP_8, .named = platform::NamedKey::Keypad8},
+        NamedPair{.key = SDLK_KP_9, .named = platform::NamedKey::Keypad9},
+        NamedPair{.key = SDLK_KP_PERIOD, .named = platform::NamedKey::KeypadPeriod},
+        NamedPair{.key = SDLK_KP_ENTER, .named = platform::NamedKey::KeypadEnter},
+        NamedPair{.key = SDLK_KP_PLUS, .named = platform::NamedKey::KeypadPlus},
+        NamedPair{.key = SDLK_KP_MINUS, .named = platform::NamedKey::KeypadMinus},
+        NamedPair{.key = SDLK_KP_MULTIPLY, .named = platform::NamedKey::KeypadMultiply},
+        NamedPair{.key = SDLK_KP_DIVIDE, .named = platform::NamedKey::KeypadDivide},
+    };
+    static_assert(kNamed.size() == static_cast<std::size_t>(platform::NamedKey::KeypadDivide), "every named key but None");
+    Uint64 time = 10000;
+
+    for (const NamedPair& pair : kNamed) {
+        if (const auto key = Key(input, SDL_GetScancodeFromKey(pair.key, nullptr), pair.key, SDL_KMOD_NONE, true, ++time)) {
+            CHECK(key->named == pair.named);
+            CHECK(key->symbol == U'\0');
+        }
+
+        static_cast<void>(Key(input, SDL_GetScancodeFromKey(pair.key, nullptr), pair.key, SDL_KMOD_NONE, false, ++time));
+    }
 }
 
 // the keys: by the layout's symbol, the named ones, the console key by its place, the system's name of the others
@@ -368,6 +446,7 @@ void RunInputTests()
             // what the window's opening put in the queue is not this test's
             static_cast<void>(input.Poll());
             CheckKeys(input);
+            CheckNamedKeys(input);
             CheckText(input, window->Handle());
             CheckMouse(input, window->Handle());
             CheckWindowEvents(input, window->Handle());

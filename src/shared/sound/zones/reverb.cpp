@@ -677,7 +677,8 @@ VoiceZone ZoneReverb::Of(const Vector& position, Hearing hearing) const
         }
 
         if (hearing == Hearing::InWorld) {
-            const SourceObstacles obstacles = ObstaclesOf(zones, listenerZoneNow_, zone, ToZonePoint(listener_.origin), point);
+            const SourceObstacles obstacles =
+                ObstaclesOf(zones, {.point = ToZonePoint(listener_.origin), .zone = listenerZoneNow_}, {.point = point, .zone = zone});
             DirectFilter(obstacles, result);
             SendFilter(obstacles, result);
         }

@@ -1370,7 +1370,8 @@ void Com_Frame(void)
         else
             fps = com_maxfps->integer;
 
-        deadline = Com_NextFrameDeadline(deadline, started, Com_FramePeriod(fps));
+        deadline =
+            Com_NextFrameDeadline({.deadline = std::chrono::nanoseconds{deadline}, .started = std::chrono::nanoseconds{started}}, Com_FramePeriod(fps)).count();
         Sys_WaitUntil(deadline);
         started = Sys_Nanoseconds();
         Platform_Frame();

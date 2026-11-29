@@ -93,7 +93,7 @@ if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_SP OR BUILD_TESTING)
 endif()
 
 # The clients' keys, the same in the three games: what needs no engine, and the engines' own code made one
-if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_SP OR modernjk_BUILD_JK2 OR BUILD_TESTING)
+if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_SP OR modernjk_BUILD_JK2 OR BUILD_TESTING OR modernjk_BUILD_FUZZ_TESTS)
 	add_subdirectory(client)
 endif()
 
@@ -110,9 +110,29 @@ target_sources(modernjk_ui_menus INTERFACE ui/ui_shared.cpp ui/ui_parse.cpp)
 
 # The menus' navigation, where an arrow takes the focus: what needs no engine, linked by the menus' code, with the
 # clients' text field (src/shared/client), which edits the menus' fields as the console's line
-if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_SP OR modernjk_BUILD_JK2 OR BUILD_TESTING)
+if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_SP OR modernjk_BUILD_JK2 OR BUILD_TESTING OR modernjk_BUILD_FUZZ_TESTS)
 	add_subdirectory(ui/navigation)
 	target_link_libraries(modernjk_ui_menus INTERFACE modernjk_ui_navigation modernjk_client)
+endif()
+
+# The menus' reader's libFuzzer target (clang only): the menus' shared code built with the multiplayer UI's own part,
+# against its headers, without the rest of the module, which ui/fuzz/fuzz_menus.cpp stands in for; instrumented for its
+# coverage, libFuzzer giving main(); llvm-mingw's driver refuses -fsanitize=fuzzer, so there the coverage it implies and
+# libFuzzer's archive from the compiler's resource folder, as the sound's fuzzers do
+if(modernjk_BUILD_FUZZ_TESTS)
+	add_executable(ui_fuzz_menus ui/fuzz/fuzz_menus.cpp ../codemp/ui/ui_shared.cpp ../codemp/qcommon/q_shared.cpp)
+	target_include_directories(ui_fuzz_menus PRIVATE "${PROJECT_SOURCE_DIR}/src/codemp" "${PROJECT_SOURCE_DIR}/src")
+	target_compile_definitions(ui_fuzz_menus PRIVATE UI_BUILD "MENUDEF_SOURCE=\"${PROJECT_SOURCE_DIR}/src/codemp/ui/menudef.h\"")
+	target_link_libraries(ui_fuzz_menus PRIVATE modernjk_shared_common modernjk_ui_menus modernjk_version modernjk_options modernjk_warnings
+		modernjk_defines)
+	if(MINGW)
+		target_compile_options(ui_fuzz_menus PRIVATE -fsanitize-coverage=inline-8bit-counters,pc-table,trace-cmp)
+		execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -print-resource-dir OUTPUT_VARIABLE clang_resources OUTPUT_STRIP_TRAILING_WHITESPACE)
+		target_link_libraries(ui_fuzz_menus PRIVATE "${clang_resources}/lib/windows/libclang_rt.fuzzer-x86_64.a")
+	else()
+		target_compile_options(ui_fuzz_menus PRIVATE -fsanitize=fuzzer-no-link)
+		target_link_options(ui_fuzz_menus PRIVATE -fsanitize=fuzzer)
+	endif()
 endif()
 
 # The display's rows of the setup menus, the same in the three games, without SDL: compiled by each engine that opens

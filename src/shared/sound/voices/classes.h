@@ -36,7 +36,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 namespace sound {
 
 // The volume setting a class follows: the effects' (s_volume) or the voices' (s_volumeVoice), as the game always had it.
-enum class VolumeGroup : std::uint8_t {
+enum class VolumeGroup {
     Effects,
     Voices,
 };

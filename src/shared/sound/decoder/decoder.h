@@ -38,6 +38,14 @@ namespace sound {
 inline constexpr int kMinRate = 1000;
 inline constexpr int kMaxRate = 192000;
 
+// A sound's format: its rate in hertz and its channels (1 or 2).
+struct Format {
+    int rate = 0;
+    int channels = 0;
+
+    friend bool operator==(const Format&, const Format&) = default;
+};
+
 // A whole sound: its rate in hertz, its channels (1 or 2) and its samples, interleaved by channel.
 struct Pcm {
     int rate = 0;
@@ -55,8 +63,9 @@ public:
     Decoder& operator=(Decoder&&) = delete;
     virtual ~Decoder() = default;
 
-    [[nodiscard]] int Rate() const noexcept { return rate_; }
-    [[nodiscard]] int Channels() const noexcept { return channels_; }
+    [[nodiscard]] Format GetFormat() const noexcept { return format_; }
+    [[nodiscard]] int Rate() const noexcept { return format_.rate; }
+    [[nodiscard]] int Channels() const noexcept { return format_.channels; }
 
     // Decodes up to out.size() / Channels() frames into out and returns the frames written: 0 at the end of the file,
     // and at a damaged part the decoder cannot go past.
@@ -69,15 +78,10 @@ public:
 protected:
     Decoder() = default;
     // set by each format's decoder once its library has read the file's header
-    void SetFormat(int rate, int channels) noexcept
-    {
-        rate_ = rate;
-        channels_ = channels;
-    }
+    void SetFormat(Format format) noexcept { format_ = format; }
 
 private:
-    int rate_ = 0;
-    int channels_ = 0;
+    Format format_;
 };
 
 // The decoder of a file, by its first bytes: RIFF for WAV, fLaC for FLAC, OggS for Ogg Vorbis, any other for MP3;

@@ -21,7 +21,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // The tests of the menus' navigation (src/shared/ui/navigation/navigation.h), on layouts of the games' menus: a column
 // of rows beside a column of category buttons (the setup), the arrows staying in the column and crossing to the row at
 // a button's height; a grid; buttons overlapping by a unit (the multiplayer's play menu); an arrow with nothing in its
-// direction; an item in the band in front against a closer one beside it, up and down; the first item in reading order.
+// direction; an item in the band in front against a closer one beside it, up, down and left, and against one not wholly
+// past the source; the first item in reading order.
 #include "ui.h"
 
 #include <check.h>
@@ -122,6 +123,20 @@ void TestBeam()
         {210, 125, 50, 20},
     }};
     CHECK(Neighbour(from, Direction::Down, nearBeam) == std::optional<std::size_t>(0));
+
+    // left: one far in the band, one close but above the band: the band, as to the right
+    const std::array<Rect, 2> left{{
+        {-300, 105, 50, 10},
+        {40, 60, 50, 20},
+    }};
+    CHECK(Neighbour(from, Direction::Left, left) == std::optional<std::size_t>(0));
+
+    // down: one in the band but far, one beside the band that is not wholly under the source (from y 110): the band
+    const std::array<Rect, 2> notPast{{
+        {120, 400, 60, 20},
+        {210, 110, 50, 40},
+    }};
+    CHECK(Neighbour(from, Direction::Down, notPast) == std::optional<std::size_t>(0));
 }
 
 // the first in reading order: the highest, then the leftmost; none of nothing

@@ -32,6 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -395,8 +396,8 @@ constexpr bool EqualNoCase(std::string_view a, std::string_view b) noexcept
     return std::ranges::equal(a, b, [](char x, char y) { return Lower(x) == Lower(y); });
 }
 
-// the value of a hexadecimal digit, either case; -1 for another character
-constexpr int HexDigit(char character) noexcept
+// the value of a hexadecimal digit, either case; none for another character
+constexpr std::optional<int> HexDigit(char character) noexcept
 {
     const char lower = Lower(character);
 
@@ -406,7 +407,7 @@ constexpr int HexDigit(char character) noexcept
     if (lower >= 'a' && lower <= 'f') {
         return lower - 'a' + 10;
     }
-    return -1;
+    return std::nullopt;
 }
 
 // a text as a key's name: its first 31 characters
@@ -488,8 +489,13 @@ std::optional<fakeAscii_t> KeyOfName(const keyNames_t& names, std::string_view n
         return entry->keynum;
     }
 
-    if (name.size() == 4 && name.starts_with("0x") && HexDigit(name[2]) >= 0 && HexDigit(name[3]) >= 0) {
-        return static_cast<fakeAscii_t>((HexDigit(name[2]) * 16) + HexDigit(name[3]));
+    if (name.size() == 4 && name.starts_with("0x")) {
+        const std::optional<int> high = HexDigit(name[2]);
+        const std::optional<int> low = HexDigit(name[3]);
+
+        if (high && low) {
+            return static_cast<fakeAscii_t>((*high * 16) + *low);
+        }
     }
 
     return std::nullopt;

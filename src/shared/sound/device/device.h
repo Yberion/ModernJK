@@ -43,7 +43,7 @@ struct ALCcontext;
 namespace sound {
 
 // What a frame finds of the device: playing, lost (no device to mix on), or back after a loss.
-enum class DeviceState : std::uint8_t {
+enum class DeviceState {
     Playing,
     Lost,
     Reopened,
@@ -64,7 +64,7 @@ inline constexpr float kMixGain = 0.355f;
 [[nodiscard]] float ListenerBoostOf(int outputMode) noexcept;
 
 // What a frame does with the system's device: stays on it, or reopens it on the chosen output or on the system's default.
-enum class DeviceMove : std::uint8_t {
+enum class DeviceMove {
     Stay,
     ToChosen,
     ToDefault,

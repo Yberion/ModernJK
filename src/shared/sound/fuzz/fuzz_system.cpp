@@ -47,9 +47,9 @@ namespace {
 std::vector<std::byte> MakeWav(int rate, int channels, int frames)
 {
     std::vector<std::byte> file;
-    const auto put = [&file](std::uint32_t value, int bytes) {
-        for (int i = 0; i < bytes; ++i) {
-            file.push_back(static_cast<std::byte>((value >> (8 * i)) & 0xFFU));
+    const auto put = [&file](std::uint32_t value, unsigned bytes) {
+        for (unsigned i = 0; i < bytes; ++i) {
+            file.push_back(static_cast<std::byte>((value >> (8U * i)) & 0xFFU));
         }
     };
     const auto tag = [&file](const char* text) {
@@ -221,7 +221,10 @@ public:
 
     sound::Vector Point() { return {Coordinate(), Coordinate(), Coordinate()}; }
 
-    int Entity() { return static_cast<int>(Byte() % 66) - 2; }
+    int Entity() { return (Byte() % 66) - 2; }
+
+    // a value from 0 to 1
+    float Unit() { return static_cast<float>(Byte()) / 255.0f; }
 
     // the next bytes, as many as the next byte says
     std::vector<std::byte> Bytes()
@@ -279,19 +282,26 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             break;
         case 2:
             if (!voices.empty()) {
-                system.MoveLoop(voices[input.Byte() % voices.size()], input.Point(), input.Point());
+                const sound::VoiceHandle voice = voices[input.Byte() % voices.size()];
+                const sound::Vector origin = input.Point();
+                system.MoveLoop(voice, origin, input.Point());
             }
 
             break;
-        case 3:
-            system.StopSlot(input.Entity(), static_cast<sound::Slot>(input.Byte() % 6));
+        case 3: {
+            const int entity = input.Entity();
+            system.StopSlot(entity, static_cast<sound::Slot>(input.Byte() % 6));
             break;
+        }
         case 4:
             system.StopEntity(input.Entity());
             break;
-        case 5:
-            system.UpdateEntity(input.Entity(), input.Point(), input.Point());
+        case 5: {
+            const int entity = input.Entity();
+            const sound::Vector origin = input.Point();
+            system.UpdateEntity(entity, origin, input.Point());
             break;
+        }
         case 6: {
             sound::Listener listener;
             listener.entity = input.Entity();
@@ -319,14 +329,16 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         case 10:
             system.SetMusicState(static_cast<sound::MusicState>(input.Byte() % 5));
             break;
-        case 11:
+        case 11: {
             system.UpdateAmbientSet((input.Byte() & 1U) != 0 ? "general" : "missing", {});
-            system.AddLocalSet("local", input.Entity(), input.Point());
+            const int entity = input.Entity();
+            system.AddLocalSet("local", entity, input.Point());
             break;
+        }
         case 12:
             switch (input.Byte() % 3) {
             case 0:
-                system.OpenStream((input.Byte() & 1U) != 0 ? 22050 : 44100, 1 + (input.Byte() & 1U));
+                system.OpenStream({.rate = (input.Byte() & 1U) != 0 ? 22050 : 44100, .channels = 1 + (input.Byte() % 2)});
                 break;
             case 1: {
                 const std::vector<std::int16_t> samples(static_cast<std::size_t>(input.Byte()) * 8, 1000);
@@ -345,7 +357,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             system.EndRegistration();
             break;
         case 14:
-            system.SetVolumes(static_cast<float>(input.Byte()) / 255.0f, static_cast<float>(input.Byte()) / 255.0f, static_cast<float>(input.Byte()) / 255.0f);
+            system.SetVolumes({.effects = input.Unit(), .voices = input.Unit(), .music = input.Unit()});
             system.SetFocus((input.Byte() & 1U) != 0);
             break;
         case 15:
@@ -360,7 +372,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         case 17: {
             // a stream of any format, the sound refusing those it does not play
             constexpr std::array<int, 6> kRates = {0, -1, 999, 22050, 192000, 2'000'000};
-            system.OpenStream(kRates[input.Byte() % kRates.size()], static_cast<int>(input.Byte() % 4));
+            system.OpenStream({.rate = kRates[input.Byte() % kRates.size()], .channels = input.Byte() % 4});
             break;
         }
         case 18:
@@ -377,7 +389,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             // the rooms' zones loaded whole, cut or not at all, the reverb on or off
             const std::uint8_t which = input.Byte();
             std::vector<std::byte> file = fixture.zones;
-            file.resize(which % 3 == 2 ? std::min<std::size_t>(file.size(), input.Byte() * 8U) : file.size());
+            file.resize(which % 3 == 2 ? std::min<std::size_t>(file.size(), std::size_t{input.Byte()} * 8U) : file.size());
             fixture.files["eagle/rooms.efxzones"] = file;
             system.LoadZones(which % 3 == 1 ? "" : "rooms");
             system.SetReverb((input.Byte() & 1U) != 0);

@@ -24,15 +24,16 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // of a point and a source's obstruction and occlusion computed as Creative's EAX Manager did. The file is written once
 // by tools/eal_converter from the game's EAX zone files (eagle/<map>.eal); the game reads it with the map.
 // Example: the reverb of the room the listener stands in, and how much a wall between them muffles a source:
-//     std::optional<ZoneFile> zones = ParseZoneFile(text, error);
+//     std::expected<ZoneFile, std::string> zones = ParseZoneFile(text);
 //     const std::optional<int> listenerZone = ZoneOf(*zones, ToZonePoint(listener));
 //     const Reverb& reverb = zones->environments[zones->zoneEnvironment[*listenerZone]].reverb;
-//     const SourceObstacles muffled = ObstaclesOf(*zones, listenerZone, ToZonePoint(listener), ToZonePoint(source));
+//     const SourceObstacles muffled = ObstaclesOf(*zones, {.point = ToZonePoint(listener), .zone = listenerZone}, ToZonePoint(source));
 #pragma once
 
 #include <shared/sound/sound.h>
 
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -101,7 +102,7 @@ struct Environment {
 };
 
 // A child of a plane of the BSP: another plane, a zone, or a leaf in no zone.
-enum class ChildKind : std::uint8_t {
+enum class ChildKind {
     Plane,
     Zone,
     NoZone,
@@ -127,7 +128,7 @@ struct Plane {
 
 // What an obstacle does to the sounds behind it: an obstruction muffles the direct sound alone, an occlusion the direct
 // sound and the reverb.
-enum class ObstacleKind : std::uint8_t {
+enum class ObstacleKind {
     Obstructs,
     Occludes,
 };
@@ -144,7 +145,9 @@ struct Obstacle {
     friend bool operator==(const Obstacle&, const Obstacle&) = default;
 };
 
-// The obstacle between a listener's zone and a source's: none, the file's default obstacle, or one of its list.
+// The obstacle between a listener's zone and a source's: none, the file's default obstacle, or one of its list. One
+// byte: the matrix of the obstacles holds one ObstacleRef for each pair of zones, 4 bytes with it, 8 with an enumeration
+// of the default size.
 enum class ObstacleRefKind : std::uint8_t {
     None,
     Default,
@@ -220,9 +223,8 @@ struct SourceObstacles {
     friend bool operator==(const SourceObstacles&, const SourceObstacles&) = default;
 };
 
-// The file read; nullopt, the reason in error, when it breaks its format or its limits (it comes from the players'
-// archives).
-[[nodiscard]] std::optional<ZoneFile> ParseZoneFile(std::string_view text, std::string& error);
+// The file read; the reason when it breaks its format or its limits (it comes from the players' archives).
+[[nodiscard]] std::expected<ZoneFile, std::string> ParseZoneFile(std::string_view text);
 
 // The file's text, which ParseZoneFile reads back to the same ZoneFile (every float written exactly).
 [[nodiscard]] std::string WriteZoneFile(const ZoneFile& zones);
@@ -230,12 +232,17 @@ struct SourceObstacles {
 // The zone that holds a point, nullopt in none (or beyond 32,768 units on an axis, as EAX Manager).
 [[nodiscard]] std::optional<int> ZoneOf(const ZoneFile& zones, const ZonePoint& point) noexcept;
 
-// What the obstacles do to a source heard by a listener in a zone: the obstacle between their zones, then the
-// diffraction boxes when they are in the same zone, as EAX Manager computed them.
-[[nodiscard]] SourceObstacles ObstaclesOf(const ZoneFile& zones, std::optional<int> listenerZone, const ZonePoint& listener, const ZonePoint& source) noexcept;
+// A point and the zone that holds it, found once (ZoneOf).
+struct PointInZone {
+    ZonePoint point;
+    std::optional<int> zone;
+};
 
-// The same, the source's zone already found (ZoneOf), so that its BSP is not walked again.
-[[nodiscard]] SourceObstacles ObstaclesOf(const ZoneFile& zones, std::optional<int> listenerZone, std::optional<int> sourceZone, const ZonePoint& listener,
-                                          const ZonePoint& source) noexcept;
+// What the obstacles do to a source heard by a listener: the obstacle between their zones, then the diffraction boxes
+// when they are in the same zone, as EAX Manager computed them.
+[[nodiscard]] SourceObstacles ObstaclesOf(const ZoneFile& zones, const PointInZone& listener, const ZonePoint& source) noexcept;
+
+// The same, the source's zone already found, so that its BSP is not walked again.
+[[nodiscard]] SourceObstacles ObstaclesOf(const ZoneFile& zones, const PointInZone& listener, const PointInZone& source) noexcept;
 
 } // namespace sound

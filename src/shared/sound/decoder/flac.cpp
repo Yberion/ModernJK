@@ -194,7 +194,7 @@ private:
         if (metadata->type == FLAC__METADATA_TYPE_STREAMINFO) {
             // libFLAC's metadata is a union whose member the type gives
             const FLAC__StreamMetadata_StreamInfo& info = metadata->data.stream_info; // NOLINT(cppcoreguidelines-pro-type-union-access)
-            Self(self).SetFormat(static_cast<int>(info.sample_rate), static_cast<int>(info.channels));
+            Self(self).SetFormat({.rate = static_cast<int>(info.sample_rate), .channels = static_cast<int>(info.channels)});
             Self(self).frames_ = info.total_samples;
         }
     }

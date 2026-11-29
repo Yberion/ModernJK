@@ -1210,7 +1210,7 @@ redump:
         if (!cinTable[currentHandle].silent) {
             // the mono samples decoded as stereo pairs: ssize frames of two samples
             ssize = RllDecodeMonoToStereo(framedata, sbuf, cinTable[currentHandle].RoQFrameSize, 0, (unsigned short)cinTable[currentHandle].roq_flags);
-            SND_OpenStream(22050, 2);
+            SND_OpenStream({.rate = 22050, .channels = 2});
             SND_QueueStream(std::span<const std::int16_t>(sbuf, static_cast<std::size_t>(ssize) * 2));
         }
         break;
@@ -1221,7 +1221,7 @@ redump:
                 SND_CloseStream();
             }
             ssize = RllDecodeStereoToStereo(framedata, sbuf, cinTable[currentHandle].RoQFrameSize, 0, (unsigned short)cinTable[currentHandle].roq_flags);
-            SND_OpenStream(22050, 2);
+            SND_OpenStream({.rate = 22050, .channels = 2});
             SND_QueueStream(std::span<const std::int16_t>(sbuf, static_cast<std::size_t>(ssize) * 2));
         }
         break;

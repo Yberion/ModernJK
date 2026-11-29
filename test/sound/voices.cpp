@@ -24,7 +24,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // sound out of range virtual then mixed when the listener comes, its position having advanced, a slot replacing its
 // sound, a sound started twice at once played as one voice, the voice's state for the lip sync, the stops, the mute
 // without the focus, the volumes of the effects and the voices apart, a class's gain (the sabers' 2 dB down), the filter
-// under water, and the sound log.
+// under water, and the sound log; a sound that follows its entity, heard at the listener until the entity has a
+// position, then on the side the entity moves to, virtual when it goes out of range, at the listener when the entity is
+// the listener's own; a restart keeping the handles, the music asked for and the list of the sounds.
 #include "sound.h"
 
 #include <check.h>
@@ -35,8 +37,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -107,6 +111,24 @@ sound::Listener ListenerAt(float x, int entity = 0)
     listener.origin = {x, 0.0f, 0.0f};
     listener.axes = {{{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}}};
     return listener;
+}
+
+// the loudest sample of each ear over the time given, mixed by steps, the left ear first
+std::pair<int, int> Ears(Run& run, int milliseconds)
+{
+    int left = 0;
+    int right = 0;
+
+    for (int elapsed = 0; elapsed < milliseconds; elapsed += kStep) {
+        run.Advance(kStep);
+
+        for (std::size_t i = 0; i + 1 < run.out.size(); i += 2) {
+            left = std::max(left, std::abs(static_cast<int>(run.out[i])));
+            right = std::max(right, std::abs(static_cast<int>(run.out[i + 1])));
+        }
+    }
+
+    return {left, right};
 }
 
 // the highest sample of the output
@@ -195,7 +217,7 @@ void TestPlay(const std::filesystem::path& data)
     // nearest, at the sum of their audibilities (4.59) capped at full volume on each ear in front, the stereo listener's
     // boost of 1.678 (0.965 for the nearest alone); the same at a quarter of the effects' volume, the cap following it
     for (const float volume : {1.0f, 0.25f}) {
-        system.SetVolumes(volume, 1.0f, 1.0f);
+        system.SetVolumes({.effects = volume});
         sound::Request single = At(tone, sound::SoundClass::World, 130, 300.0f);
         single.loop = true;
         system.Play(single);
@@ -218,7 +240,7 @@ void TestPlay(const std::filesystem::path& data)
         system.StopAll();
     }
 
-    system.SetVolumes(1.0f, 1.0f, 1.0f);
+    system.SetVolumes({});
 
     // eighty sounds, each looping: 64 mixed of 80
     for (int s = 0; s < 80; ++s) {
@@ -317,13 +339,13 @@ void TestPlay(const std::filesystem::path& data)
     system.SetFocus(true);
     run.Advance(50);
     CHECK(!run.Silent());
-    system.SetVolumes(0.0f, 1.0f, 1.0f);
+    system.SetVolumes({.effects = 0.0f});
     run.Advance(50);
     CHECK(!run.Silent());
-    system.SetVolumes(1.0f, 0.0f, 1.0f);
+    system.SetVolumes({.voices = 0.0f});
     run.Advance(50);
     CHECK(run.Silent());
-    system.SetVolumes(1.0f, 1.0f, 1.0f);
+    system.SetVolumes({});
     sound::Listener underwater = ListenerAt(0.0f);
     underwater.underwater = true;
     system.SetListener(underwater);
@@ -461,6 +483,52 @@ void TestRules(const std::filesystem::path& data)
 }
 
 // the sound restarted: the same handles for the same names, and no handle of the sound before found in the new one
+// a loop that follows entity 7: at the listener while the entity has no position, then where UpdateEntity puts it, on
+// the listener's left (its left axis is +y) then on its right, virtual far beyond its class's range, and at the
+// listener again when the entity is the listener's own
+void TestEntities(const std::filesystem::path& data)
+{
+    Run run(data);
+    CHECK(run.system != nullptr);
+
+    if (run.system == nullptr) {
+        return;
+    }
+
+    sound::System& system = *run.system;
+    system.SetListener(ListenerAt(0.0f));
+    sound::Request request;
+    request.sound = system.Register("sound/a/mono22k_s16");
+    request.soundClass = sound::SoundClass::World;
+    request.place = sound::Place::Entity;
+    request.entity = 7;
+    request.loop = true;
+    const sound::VoiceHandle voice = system.Play(request);
+    run.Advance(100);
+    const auto [atLeft, atRight] = Ears(run, 250);
+    CHECK(atLeft > 1000 && test::CloseFraction(static_cast<double>(atLeft), static_cast<double>(atRight), 0.1));
+
+    system.UpdateEntity(7, {0.0f, 200.0f, 0.0f}, {});
+    run.Advance(100);
+    const auto [leftOfLeft, rightOfLeft] = Ears(run, 250);
+    CHECK(leftOfLeft > 2 * rightOfLeft);
+
+    system.UpdateEntity(7, {0.0f, -200.0f, 0.0f}, {});
+    run.Advance(100);
+    const auto [leftOfRight, rightOfRight] = Ears(run, 250);
+    CHECK(rightOfRight > 2 * leftOfRight);
+
+    system.UpdateEntity(7, {100000.0f, 0.0f, 0.0f}, {});
+    run.Advance(100);
+    CHECK(system.IsPlaying(voice) && !system.IsReal(voice));
+
+    system.SetListener(ListenerAt(0.0f, 7));
+    run.Advance(100);
+    const auto [ownLeft, ownRight] = Ears(run, 250);
+    CHECK(system.IsReal(voice) && ownLeft > 1000 && test::CloseFraction(static_cast<double>(ownLeft), static_cast<double>(ownRight), 0.1));
+    system.StopAll();
+}
+
 void TestRestart(const std::filesystem::path& data)
 {
     test::Host host(data);
@@ -475,6 +543,7 @@ void TestRestart(const std::filesystem::path& data)
     sound::Request loop = At(b, sound::SoundClass::World, 3, 10.0f);
     loop.loop = true;
     const sound::VoiceHandle kept = first->Play(loop);
+    first->StartMusic("music/mono22k_s16", "");
     const sound::System::State state = first->SaveState();
     first.reset();
     const std::unique_ptr<sound::System> second = sound::System::Create(host.host, kRate, state.serial);
@@ -485,6 +554,12 @@ void TestRestart(const std::filesystem::path& data)
     CHECK(fresh != kept);
     CHECK(!second->IsPlaying(kept));
     CHECK(second->IsPlaying(fresh));
+
+    // the music asked for plays again; the list of the sounds, one line each, in the order of their handles
+    second->Frame(kStep);
+    CHECK(second->Info().find("music music/mono22k_s16") != std::string::npos);
+    const std::vector<std::string> list = second->List();
+    CHECK(list.size() == 2 && list[0].find("sound/a/mono22k_s16") != std::string::npos && list[1].find("sound/b/stereo44k_s16") != std::string::npos);
 }
 
 } // namespace
@@ -493,5 +568,6 @@ void RunVoicesTests(const std::filesystem::path& data)
 {
     TestPlay(data);
     TestRules(data);
+    TestEntities(data);
     TestRestart(data);
 }

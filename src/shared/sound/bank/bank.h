@@ -43,7 +43,7 @@ namespace sound {
 
 // The language of the characters' voices: sound/chars/ is read from sound/chr_d/, chr_f/ or chr_e/ when the file
 // exists there.
-enum class Language : std::uint8_t {
+enum class Language {
     English,
     German,
     French,

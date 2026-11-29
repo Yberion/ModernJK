@@ -94,6 +94,9 @@ private:
         bool ended = false;               // the decoder gave its last frame
         std::optional<DynamicState> next; // the state a transition piece leads to, at its end
         float nextTime = 0.0f;            // where the piece after it starts
+        // where the turn before was in the piece when this turn started fading in over its end (a loop); none when the
+        // turn did not start so
+        std::optional<float> loopedFrom;
     };
 
     [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> ReadMusic(std::string_view name) const;

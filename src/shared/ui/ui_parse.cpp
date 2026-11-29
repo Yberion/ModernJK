@@ -42,7 +42,6 @@ namespace {
 // the menu file being read
 struct menuParse_t {
     char fileName[MAX_QPATH];
-    // the file, then a second end of text: after a quote left open at the file's end, COM_ParseExt steps over the first
     std::string text;
     const char* current; // where the reading is; null at the file's end, or when no file is open
     bool open;           // a file is being read: its parse session begun
@@ -221,7 +220,6 @@ bool PC_StartParseSession(const char* fileName)
     if (!UI_ReadMenuFile(menuReading.fileName, menuReading.text) || menuReading.text.empty()) {
         return false;
     }
-    menuReading.text.push_back('\0');
     menuReading.current = menuReading.text.c_str();
     menuReading.open = true;
     COM_BeginParseSession(menuReading.fileName);

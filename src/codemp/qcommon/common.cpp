@@ -1399,7 +1399,8 @@ void Com_Frame(void)
 
         // Figure out how much time we have
         if (com_timedemo->integer)
-            deadline = Com_NextFrameDeadline(deadline, started, Com_FramePeriod(0));
+            deadline = Com_NextFrameDeadline({.deadline = std::chrono::nanoseconds{deadline}, .started = std::chrono::nanoseconds{started}}, Com_FramePeriod(0))
+                           .count();
         else if (com_dedicated->integer)
             deadline = static_cast<int64_t>(com_frameTime + SV_FrameMsec()) * 1'000'000; // the server's next tick, on its whole milliseconds
         else {
@@ -1411,7 +1412,9 @@ void Com_Frame(void)
             else
                 fps = com_maxfps->integer;
 
-            deadline = Com_NextFrameDeadline(deadline, started, Com_FramePeriod(fps));
+            deadline =
+                Com_NextFrameDeadline({.deadline = std::chrono::nanoseconds{deadline}, .started = std::chrono::nanoseconds{started}}, Com_FramePeriod(fps))
+                    .count();
         }
 
         {

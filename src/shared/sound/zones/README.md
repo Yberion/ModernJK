@@ -27,8 +27,9 @@ The rules:
 
 ```cpp
 // a map's zones, the listener at every frame, a shot's send and filters
-std::string error;
-reverb.Load(sound::ParseZoneFile(text, error));
+if (std::expected<sound::ZoneFile, std::string> zones = sound::ParseZoneFile(text)) {
+    reverb.Load(std::move(*zones));
+}
 reverb.SetListener(listener);
 reverb.Frame(now);
 const sound::VoiceZone zone = reverb.Of(shotPosition, sound::Hearing::InWorld);
@@ -37,4 +38,4 @@ const sound::VoiceZone zone = reverb.Of(shotPosition, sound::Hearing::InWorld);
 
 ## Tests
 
-`test/sound/zones.cpp`: the file written and read back the same, every truncation of it read or refused, damaged files refused, a cycle in the BSP; the zone of a point and a plane's thickness; a wall's occlusion between two rooms, a pillar's obstruction and none beside it; on the loopback device, the reverb heard after a sound ended and none with the reverb off, a sound behind the wall quieter, the water, a map with one reverb; four rooms in a row: the two nearest neighbours of three, an equal distance, a point out of every zone, a room left keeping its slot, the pans (ahead, below with the view raised, the listener's own away from its door), the fade's third step, the filters' and the sends' gains of every way of hearing, under water too, a sound behind a wall left virtual before 64 as loud, the zones kept through a restart. `sound_fuzz_text` reads its inputs as zone files too. `tools/eal_converter` checks every converted file against EalMan.
+`test/sound/zones.cpp`: the file written and read back the same, every truncation of it read or refused, damaged files refused, each reference to what a file lacks refused with its reason, a cycle in the BSP; the zone of a point and a plane's thickness; a wall's occlusion between two rooms, a pillar's obstruction across each of its axes and none beside it; on the loopback device, the reverb heard after a sound ended and none with the reverb off, a sound behind the wall quieter, the water, a map with one reverb; four rooms in a row: the two nearest neighbours of three, an equal distance, a point out of every zone, a room left keeping its slot, the pans (ahead, below with the view raised, the listener's own away from its door), the fade's third step, the filters' and the sends' gains of every way of hearing, under water too, a sound behind a wall left virtual before 64 as loud, the zones kept through a restart. `sound_fuzz_text` reads its inputs as zone files too. `tools/eal_converter` checks every converted file against EalMan.

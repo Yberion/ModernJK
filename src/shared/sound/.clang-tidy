@@ -6,7 +6,10 @@
 #  - pro-bounds-pointer-arithmetic: in the loops over the libraries' sample arrays, bounded by their own counts;
 #  - braces around single statements, one declaration per line, upper-case literal suffixes, #pragma once:
 #    presentation only (every target compiler supports #pragma once);
+#  - enum size: Enum.7 of the C++ Core Guidelines asks for an enumeration's underlying type only when necessary; the
+#    sound gives one only where it shrinks what is stored in numbers (each voice's Request, the zones' obstacle matrix);
 #  - identifier length, trailing return types, cognitive complexity, trailing commas: style only.
+# Every finding is an error, in engine/ too, which the engines compile.
 Checks: >
   -*,
   bugprone-*,
@@ -24,6 +27,7 @@ Checks: >
   modernize-*,
   -modernize-use-trailing-return-type,
   performance-*,
+  -performance-enum-size,
   portability-*,
   -portability-avoid-pragma-once,
   readability-*,
@@ -34,6 +38,6 @@ Checks: >
   -readability-isolate-declaration,
   -readability-uppercase-literal-suffix,
   -readability-trailing-comma
-WarningsAsErrors: ''
+WarningsAsErrors: '*'
 HeaderFilterRegex: '.*shared/sound/.*'
 FormatStyle: none

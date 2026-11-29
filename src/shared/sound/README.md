@@ -61,11 +61,11 @@ An engine runs it:
 sound::Host host{.readFile = ReadGameFile, .fileExists = GameFileExists, .print = PrintLine, .random = Random};
 std::unique_ptr<sound::System> system = sound::System::Create(host);
 // at every frame
-system->SetVolumes(effectsVolume, voiceVolume, musicVolume);
+system->SetVolumes({.effects = effectsVolume, .voices = voiceVolume, .music = musicVolume});
 system->Frame(milliseconds);
 ```
 
-The engines' glue (`engine/`) reads the settings at every frame (the volumes at most 1, the music's times the multiplayer cgame's `s_musicMult`, which lowers it under a short tune), keeps what a sound restarted takes back when the restart fails, and keeps the names the modules register while there is no sound, so that their handles find their sounds once a device opens: a start without a device is tried again every second, its messages printed only when it opens.
+The engines' glue (`engine/`) reads the settings at every frame (the volumes at most 1, the music's times the multiplayer cgame's `s_musicMult`, which lowers it under a short tune), keeps what a sound restarted takes back when the restart fails, and keeps the names the modules register while there is no sound, so that their handles find their sounds once a device opens: a start without a device is tried again every second, its messages printed only when it opens. The engine calls free functions, so what they share is one object reached through one function; the one `Api` the modules keep forwards to the sound in use, or to a silent one while there is none.
 
 ## Tests
 
@@ -73,4 +73,4 @@ The engines' glue (`engine/`) reads the settings at every frame (the volumes at 
 
 ## Rules
 
-The code follows the C++ Core Guidelines entirely, clang-tidy at zero under `.clang-tidy`, the strict warnings of netcodec, a comment on every function, a description at the top of every file, a blank line around each block (`GUIDELINES.md` sections 3, 5 and 10). Its math is LLVM libc's, as netcodec's, not the engines' `q_libm.h`.
+The code follows the C++ Core Guidelines entirely, `engine/` included, clang-tidy at zero under `.clang-tidy` (every finding an error), the strict warnings of netcodec, a comment on every function, a description at the top of every file, a blank line around each block (`GUIDELINES.md` sections 3, 5 and 10). Its math is LLVM libc's, as netcodec's, not the engines' `q_libm.h`.

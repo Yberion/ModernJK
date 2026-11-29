@@ -30,6 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <src/__support/FPUtil/BasicOperations.h>
 
 #include <algorithm>
+#include <expected>
 #include <array>
 #include <cctype>
 #include <charconv>
@@ -166,16 +167,14 @@ float Seconds(std::string_view text) noexcept
     return value;
 }
 
-// the piece of musicfiles named name: its entry markers, its exits and their times; nullopt, the reason in error, when
-// it is missing or breaks the rules of its kind (explore and action need entries and exits, four exits at most; boss
-// has no exit)
-std::optional<MusicPiece> ParsePiece(const Group& files, std::string_view name, Track kind, std::string& error)
+// the piece of musicfiles named name: its entry markers, its exits and their times; the reason when it is missing or
+// breaks the rules of its kind (explore and action need entries and exits, four exits at most; boss has no exit)
+std::expected<MusicPiece, std::string> ParsePiece(const Group& files, std::string_view name, Track kind)
 {
     const Group* group = FindGroup(files, name);
 
     if (group == nullptr) {
-        error = fmt::format("no musicfiles entry \"{}\"", name);
-        return std::nullopt;
+        return std::unexpected(fmt::format("no musicfiles entry \"{}\"", name));
     }
 
     MusicPiece piece;
@@ -212,18 +211,15 @@ std::optional<MusicPiece> ParsePiece(const Group& files, std::string_view name, 
     }
 
     if (kind == Track::Boss && !piece.exits.empty()) {
-        error = fmt::format("\"{}\" has transitions, which boss music may not have", name);
-        return std::nullopt;
+        return std::unexpected(fmt::format("\"{}\" has transitions, which boss music may not have", name));
     }
 
     if (kind != Track::Boss && (piece.entries.empty() || piece.exits.empty())) {
-        error = fmt::format("\"{}\" needs its entry and exit groups", name);
-        return std::nullopt;
+        return std::unexpected(fmt::format("\"{}\" needs its entry and exit groups", name));
     }
 
     if (piece.exits.size() > kTransitionsPerPiece) {
-        error = fmt::format("\"{}\" has more than {} transitions", name, kTransitionsPerPiece);
-        return std::nullopt;
+        return std::unexpected(fmt::format("\"{}\" has more than {} transitions", name, kTransitionsPerPiece));
     }
 
     std::ranges::sort(piece.exitTimes, {}, &MusicPiece::ExitTime::time);
@@ -258,23 +254,21 @@ const MusicPiece* PieceOf(const DynamicMusic& music, Track piece) noexcept
 } // namespace
 
 // the level's entry in levelmusic, followed through its "uses" (ten at most), then its pieces read
-std::optional<DynamicMusic> ParseDynamicMusic(std::string_view text, std::string_view level, std::string& error)
+std::expected<std::optional<DynamicMusic>, std::string> ParseDynamicMusic(std::string_view text, std::string_view level)
 {
     const std::vector<Token> tokens = Tokenize(text);
     Group root;
     std::size_t i = 0;
 
     if (!ParseGroup(tokens, i, root, 0)) {
-        error = fmt::format("groups nested deeper than {}", kMaxDepth);
-        return std::nullopt;
+        return std::unexpected(fmt::format("groups nested deeper than {}", kMaxDepth));
     }
 
     const Group* files = FindGroup(root, "musicfiles");
     const Group* levels = FindGroup(root, "levelmusic");
 
     if (files == nullptr || levels == nullptr) {
-        error = "no musicfiles or levelmusic group";
-        return std::nullopt;
+        return std::unexpected("no musicfiles or levelmusic group");
     }
 
     DynamicMusic music;
@@ -284,8 +278,7 @@ std::optional<DynamicMusic> ParseDynamicMusic(std::string_view text, std::string
 
     for (int uses = 0; !search.empty(); ++uses) {
         if (uses == 10) {
-            error = fmt::format("\"{}\" uses itself in a loop", level);
-            return std::nullopt;
+            return std::unexpected(fmt::format("\"{}\" uses itself in a loop", level));
         }
 
         music.set = search;
@@ -318,8 +311,7 @@ std::optional<DynamicMusic> ParseDynamicMusic(std::string_view text, std::string
         const std::string* otherBoss = other != nullptr ? FindPair(*other, "boss") : nullptr;
 
         if (otherBoss == nullptr) {
-            error = fmt::format("'useboss' \"{}\" has no boss entry", useBoss);
-            return std::nullopt;
+            return std::unexpected(fmt::format("'useboss' \"{}\" has no boss entry", useBoss));
         }
 
         boss = *otherBoss;
@@ -333,21 +325,20 @@ std::optional<DynamicMusic> ParseDynamicMusic(std::string_view text, std::string
             continue;
         }
 
-        std::optional<MusicPiece> piece = ParsePiece(*files, name, kind, error);
+        std::expected<MusicPiece, std::string> piece = ParsePiece(*files, name, kind);
 
         if (!piece) {
-            return std::nullopt;
+            return std::unexpected(std::move(piece.error()));
         }
 
-        PieceSlot(music, kind) = std::move(piece);
+        PieceSlot(music, kind) = std::move(*piece);
     }
 
     // an action piece's transition leads to a marker of the explore piece
     if (music.action) {
         for (const MusicPiece::Exit& exit : music.action->exits) {
             if (!exit.nextMark.empty() && (!music.explore || !music.explore->entries.contains(exit.nextMark))) {
-                error = fmt::format("no entry point \"{}\" in the explore piece", exit.nextMark);
-                return std::nullopt;
+                return std::unexpected(fmt::format("no entry point \"{}\" in the explore piece", exit.nextMark));
             }
         }
     }
@@ -390,8 +381,11 @@ std::string TrackFile(const DynamicMusic& music, Track track)
     return {};
 }
 
-bool CanInterrupt(DynamicState current, DynamicState proposed) noexcept
+bool CanInterrupt(StateChange change) noexcept
 {
+    const DynamicState current = change.from;
+    const DynamicState proposed = change.to;
+
     if (proposed == DynamicState::Death) {
         return true;
     }

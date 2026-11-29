@@ -55,7 +55,7 @@ public:
         open_ = drmp3_init_memory(&mp3_, file.data(), file.size(), nullptr) != DRMP3_FALSE;
 
         if (open_) {
-            SetFormat(static_cast<int>(mp3_.sampleRate), static_cast<int>(mp3_.channels));
+            SetFormat({.rate = static_cast<int>(mp3_.sampleRate), .channels = static_cast<int>(mp3_.channels)});
         }
 
         return open_;

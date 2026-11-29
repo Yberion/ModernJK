@@ -69,19 +69,8 @@ std::size_t NearestRate(std::span<const float> rates, float wanted) noexcept
         return 0;
     }
 
-    std::size_t nearest = 0;
-    float nearestGap = -1.0F;
-
-    for (std::size_t index = 0; index < rates.size(); ++index) {
-        const float gap = rates[index] > wanted ? rates[index] - wanted : wanted - rates[index];
-
-        if (nearestGap < 0.0F || gap < nearestGap) {
-            nearest = index;
-            nearestGap = gap;
-        }
-    }
-
-    return nearest;
+    const auto gap = [wanted](float rate) { return rate > wanted ? rate - wanted : wanted - rate; };
+    return static_cast<std::size_t>(std::ranges::distance(rates.begin(), std::ranges::min_element(rates, {}, gap)));
 }
 
 // The sizes of a screen's modes that a test keeps, in the modes' order, each once.

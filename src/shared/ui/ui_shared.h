@@ -180,6 +180,10 @@ typedef struct listBoxDef_s {
     bool scrollhidden;
 } listBoxDef_t;
 
+// The structure an item's type has for its data: a list's, a field's (the texts, the fields, the yes or no, the binds,
+// the sliders), a multiple choice's, a model's, a scrolling text's; none for the other types.
+enum class itemDataKind_t { NONE, LISTBOX, EDIT, MULTI, MODEL, TEXTSCROLL };
+
 typedef struct editFieldDef_s {
     float minVal;    //	edit field limits
     float maxVal;    //
@@ -289,12 +293,13 @@ typedef struct itemDef_s {
         editFieldDef_t* edit;
         multiDef_t* multi;
         modelDef_t* model;
-    } typeData;           // type specific data ptr's
-    const char* descText; //	Description text
-    int appearanceSlot;   // order of appearance
-    int value;            // used by ITEM_TYPE_MULTI that aren't linked to a particular cvar (the single player's)
-    menuFont_t font;      // the number of one of the menus' fonts, turned into the font when drawn by each module (none: its medium font)
-    bool disabled;        // Does this item ignore mouse and keyboard focus
+    } typeData;                  // type specific data ptr's
+    itemDataKind_t typeDataKind; // which of typeData's structures it holds (Item_ValidateTypeData)
+    const char* descText;        //	Description text
+    int appearanceSlot;          // order of appearance
+    int value;                   // used by ITEM_TYPE_MULTI that aren't linked to a particular cvar (the single player's)
+    menuFont_t font;             // the number of one of the menus' fonts, turned into the font when drawn by each module (none: its medium font)
+    bool disabled;               // Does this item ignore mouse and keyboard focus
     int invertYesNo;
     int xoffset;
 

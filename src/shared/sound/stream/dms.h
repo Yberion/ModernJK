@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #pragma once
 
 #include <cstdint>
+#include <expected>
 #include <map>
 #include <optional>
 #include <string>
@@ -35,7 +36,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 namespace sound {
 
 // A piece of a level's dynamic music.
-enum class Track : std::uint8_t {
+enum class Track {
     Explore,
     Action,
     Boss,
@@ -51,7 +52,7 @@ enum class Track : std::uint8_t {
 };
 
 // What the dynamic music plays: a piece, or silence.
-enum class DynamicState : std::uint8_t {
+enum class DynamicState {
     Explore,
     Action,
     Boss,
@@ -94,16 +95,22 @@ struct DynamicMusic {
     std::optional<MusicPiece> boss;
 };
 
-// A level's dynamic music from the text of ext_data/dms.dat; nullopt when the file has none for it or is wrong, the
-// reason in error.
-[[nodiscard]] std::optional<DynamicMusic> ParseDynamicMusic(std::string_view text, std::string_view level, std::string& error);
+// A level's dynamic music from the text of ext_data/dms.dat, nullopt when the file has none for it; the reason when the
+// file is wrong.
+[[nodiscard]] std::expected<std::optional<DynamicMusic>, std::string> ParseDynamicMusic(std::string_view text, std::string_view level);
 
 // The file of a track without its extension, empty when the music has no such track.
 [[nodiscard]] std::string TrackFile(const DynamicMusic& music, Track track);
 
+// A move of the dynamic music from the state that plays to another.
+struct StateChange {
+    DynamicState from;
+    DynamicState to;
+};
+
 // Whether a state may be left for another now: death and boss music once started are not, but for silence after boss,
 // nor is a transition, except for action.
-[[nodiscard]] bool CanInterrupt(DynamicState current, DynamicState proposed) noexcept;
+[[nodiscard]] bool CanInterrupt(StateChange change) noexcept;
 
 // The transition a piece may take at a moment, within 0.3 s of one of its exit times.
 [[nodiscard]] std::optional<Transition> AllowedTransition(const DynamicMusic& music, Track piece, float seconds);

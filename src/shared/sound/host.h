@@ -34,7 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 namespace sound {
 
 // The kind of a message, which the program shows as it shows its own.
-enum class Message : std::uint8_t {
+enum class Message {
     Info,
     Warning,
     Error,

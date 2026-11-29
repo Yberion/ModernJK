@@ -177,13 +177,13 @@ void Sys_WaitUntil(int64_t deadline)
 
     for (;;) {
         const int64_t now = Sys_Nanoseconds();
-        const int64_t sleep = lateness.SleepFor(deadline - now);
-        if (sleep == 0) {
+        const std::chrono::nanoseconds sleep = lateness.SleepFor(std::chrono::nanoseconds{deadline - now});
+        if (sleep == std::chrono::nanoseconds{0}) {
             break;
         }
-        Sys_SleepNanoseconds(sleep);
+        Sys_SleepNanoseconds(sleep.count());
         const int64_t woke = Sys_Nanoseconds();
-        lateness.Record(sleep, woke - now, woke);
+        lateness.Record({.asked = sleep, .lasted = std::chrono::nanoseconds{woke - now}, .end = std::chrono::nanoseconds{woke}});
     }
     while (Sys_Nanoseconds() < deadline) {
         Sys_Pause();

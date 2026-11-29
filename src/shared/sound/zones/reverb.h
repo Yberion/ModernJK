@@ -26,7 +26,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // none in a slot), its direct sound and its send muffled by the obstacles between its zone and the listener's.
 // Example: on mp/ffa3, a player in the "Tie Fighter Hall" hears the hall's reverb, the "Lunch Room"'s through its door
 // ahead, and a shot fired in the Lunch Room sent to the Lunch Room's reverb:
-//     reverb.Load(ParseZoneFile(text, error));
+//     if (std::expected<ZoneFile, std::string> zones = ParseZoneFile(text)) {
+//         reverb.Load(std::move(*zones));
+//     }
 //     reverb.SetListener(listener);
 //     reverb.Frame(now);
 //     const VoiceZone zone = reverb.Of(shotPosition, Hearing::InWorld);   // its send's slot, its filters' gains
@@ -49,7 +51,7 @@ namespace sound {
 // listener (the listener's own sounds and those around it: the listener's reverb), in the world (sent to its zone's
 // reverb, muffled by the obstacles), or a character's voice in the world (sent, never muffled, as the original left the
 // voices out).
-enum class Hearing : std::uint8_t {
+enum class Hearing {
     NotInWorld,
     OwnNotInWorld,
     AtListener,

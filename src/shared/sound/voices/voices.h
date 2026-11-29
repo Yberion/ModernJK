@@ -30,6 +30,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // voice slot: the line it was saying stops; GetVoiceState(12) gives its mouth's level until the pain ends.
 #pragma once
 
+#include "classes.h"
+
 #include <shared/sound/bank/bank.h>
 #include <shared/sound/sound.h>
 #include <shared/sound/zones/reverb.h>
@@ -88,12 +90,8 @@ public:
     void SetListener(const Listener& listener);
     // The gain of the sounds at the listener and of the listener's own (Device::ListenerBoost).
     void SetListenerBoost(float boost) noexcept { listenerBoost_ = boost; }
-    // The effects' and the voices' volumes, from 0 to 1, each its volume group's.
-    void SetVolumes(float effects, float voices) noexcept
-    {
-        effectsVolume_ = effects;
-        voiceVolume_ = voices;
-    }
+    // A volume group's volume, from 0 to 1.
+    void SetVolume(VolumeGroup group, float volume) noexcept { (group == VolumeGroup::Voices ? voiceVolume_ : effectsVolume_) = volume; }
     // Where the lines of the sound log go; empty for none.
     void SetLog(std::function<void(std::string_view)> log) { log_ = std::move(log); }
 

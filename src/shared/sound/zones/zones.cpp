@@ -34,6 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <src/__support/FPUtil/sqrt.h>
 
 #include <algorithm>
+#include <expected>
 #include <array>
 #include <charconv>
 #include <cmath>
@@ -232,10 +233,11 @@ bool ReadEnvironment(Words& words, Environment& environment)
     return environment.name.size() <= kMaxName;
 }
 
-// a row of the obstacles' matrix: one word per source's zone, "-" none, "d" the default obstacle, else its index
-bool ReadRow(Words& words, std::vector<ObstacleRef>& matrix, std::size_t& length)
+// a row of the obstacles' matrix added to it: one word per source's zone, "-" none, "d" the default obstacle, else its
+// index; the row's length, nullopt when a word is wrong or the row too long
+std::optional<std::size_t> ReadRow(Words& words, std::vector<ObstacleRef>& matrix)
 {
-    length = 0;
+    std::size_t length = 0;
 
     for (std::string_view word = words.Next(); !word.empty(); word = words.Next()) {
         ObstacleRef ref;
@@ -247,30 +249,30 @@ bool ReadRow(Words& words, std::vector<ObstacleRef>& matrix, std::size_t& length
             const std::optional<std::uint32_t> index = ToIndex(word, kMaxObstacles);
 
             if (!index) {
-                return false;
+                return std::nullopt;
             }
 
             ref = {.kind = ObstacleRefKind::Listed, .index = static_cast<std::uint16_t>(*index)};
         }
 
         if (++length > kMaxZones + 1) {
-            return false;
+            return std::nullopt;
         }
 
         matrix.push_back(ref);
     }
 
-    return true;
+    return length;
 }
 
 // whether a child names a plane or a zone the file has
-bool ChildIsValid(const Child& child, std::size_t planes, std::size_t zones) noexcept
+bool ChildIsValid(const Child& child, const ZoneFile& zones) noexcept
 {
     switch (child.kind) {
     case ChildKind::Plane:
-        return child.index < planes;
+        return child.index < zones.planes.size();
     case ChildKind::Zone:
-        return child.index < zones;
+        return child.index < zones.zoneEnvironment.size();
     case ChildKind::NoZone:
         return true;
     }
@@ -278,32 +280,28 @@ bool ChildIsValid(const Child& child, std::size_t planes, std::size_t zones) noe
     return false;
 }
 
-// the references between the parts of a file read: every index within its list, the matrix square
-bool IsConsistent(const ZoneFile& zones, const std::vector<std::size_t>& rowLengths, std::string& error)
+// the references between the parts of a file read: every index within its list, the matrix square; the reason when not
+std::expected<void, std::string> IsConsistent(const ZoneFile& zones, const std::vector<std::size_t>& rowLengths)
 {
     const std::size_t zoneCount = zones.zoneEnvironment.size();
 
     if (zones.environments.empty() || zoneCount == 0) {
-        error = "no environment or no zone";
-        return false;
+        return std::unexpected("no environment or no zone");
     }
 
     for (const int environment : zones.zoneEnvironment) {
         if (static_cast<std::size_t>(environment) >= zones.environments.size()) {
-            error = "a zone's environment does not exist";
-            return false;
+            return std::unexpected("a zone's environment does not exist");
         }
     }
 
-    if (!ChildIsValid(zones.start, zones.planes.size(), zoneCount)) {
-        error = "the root names a plane or a zone that does not exist";
-        return false;
+    if (!ChildIsValid(zones.start, zones)) {
+        return std::unexpected("the root names a plane or a zone that does not exist");
     }
 
     for (const Plane& plane : zones.planes) {
-        if (!ChildIsValid(plane.front, zones.planes.size(), zoneCount) || !ChildIsValid(plane.back, zones.planes.size(), zoneCount)) {
-            error = "a plane names a plane or a zone that does not exist";
-            return false;
+        if (!ChildIsValid(plane.front, zones) || !ChildIsValid(plane.back, zones)) {
+            return std::unexpected("a plane names a plane or a zone that does not exist");
         }
     }
 
@@ -311,72 +309,66 @@ bool IsConsistent(const ZoneFile& zones, const std::vector<std::size_t>& rowLeng
         const bool square = rowLengths.size() == zoneCount + 1 && std::ranges::all_of(rowLengths, [zoneCount](std::size_t n) { return n == zoneCount + 1; });
 
         if (!square) {
-            error = "the obstacles' matrix is not one row and one column per zone and for no zone";
-            return false;
+            return std::unexpected("the obstacles' matrix is not one row and one column per zone and for no zone");
         }
     }
 
     for (const ObstacleRef& ref : zones.matrix) {
         if (ref.kind == ObstacleRefKind::Listed && ref.index >= zones.obstacles.size()) {
-            error = "the matrix names an obstacle that does not exist";
-            return false;
+            return std::unexpected("the matrix names an obstacle that does not exist");
         }
     }
 
     for (const Aperture& aperture : zones.apertures) {
         if (static_cast<std::size_t>(aperture.environment) >= zones.environments.size()) {
-            error = "an aperture's environment does not exist";
-            return false;
+            return std::unexpected("an aperture's environment does not exist");
         }
     }
 
-    return true;
+    return {};
 }
 
-// one line of the file into what it describes; false, the reason in error, when it breaks the format or a limit
-bool ReadLine(std::string_view line, ZoneFile& zones, std::vector<std::size_t>& rowLengths, bool& startSeen, std::string& error)
+// one line of the file into what it describes; the reason when it breaks the format or a limit
+std::expected<void, std::string> ReadLine(std::string_view line, ZoneFile& zones, std::vector<std::size_t>& rowLengths, bool& startSeen)
 {
     Words words(line);
     const std::string_view keyword = words.Next();
 
     if (keyword.empty()) {
-        return true;
+        return {};
     }
 
     if (keyword == "environment") {
         Environment& environment = zones.environments.emplace_back();
 
         if (zones.environments.size() > kMaxEnvironments || !ReadEnvironment(words, environment)) {
-            error = "an environment's line is wrong or there are too many";
-            return false;
+            return std::unexpected("an environment's line is wrong or there are too many");
         }
 
-        return true;
+        return {};
     }
 
     if (keyword == "zone") {
         const std::optional<std::uint32_t> environment = ToIndex(words.Next(), kMaxEnvironments);
 
         if (!environment || !words.AtEnd() || zones.zoneEnvironment.size() >= kMaxZones) {
-            error = "a zone's line is wrong or there are too many";
-            return false;
+            return std::unexpected("a zone's line is wrong or there are too many");
         }
 
         zones.zoneEnvironment.push_back(static_cast<int>(*environment));
-        return true;
+        return {};
     }
 
     if (keyword == "start") {
         const std::optional<Child> start = ToChild(words.Next());
 
         if (!start || startSeen || !words.AtEnd()) {
-            error = "the root's line is wrong or given twice";
-            return false;
+            return std::unexpected("the root's line is wrong or given twice");
         }
 
         zones.start = *start;
         startSeen = true;
-        return true;
+        return {};
     }
 
     if (keyword == "plane") {
@@ -386,46 +378,42 @@ bool ReadLine(std::string_view line, ZoneFile& zones, std::vector<std::size_t>& 
         const std::optional<Child> back = ToChild(words.Next());
 
         if (!numbers || !front || !back || !words.AtEnd() || zones.planes.size() >= kMaxPlanes) {
-            error = "a plane's line is wrong or there are too many";
-            return false;
+            return std::unexpected("a plane's line is wrong or there are too many");
         }
 
         plane.front = *front;
         plane.back = *back;
         zones.planes.push_back(plane);
-        return true;
+        return {};
     }
 
     if (keyword == "default-obstacle") {
         if (!ReadObstacle(words, zones.defaultObstacle, false)) {
-            error = "the default obstacle's line is wrong";
-            return false;
+            return std::unexpected("the default obstacle's line is wrong");
         }
 
-        return true;
+        return {};
     }
 
     if (keyword == "obstacle") {
         Obstacle& obstacle = zones.obstacles.emplace_back();
 
         if (zones.obstacles.size() > kMaxObstacles || !ReadObstacle(words, obstacle, true)) {
-            error = "an obstacle's line is wrong or there are too many";
-            return false;
+            return std::unexpected("an obstacle's line is wrong or there are too many");
         }
 
-        return true;
+        return {};
     }
 
     if (keyword == "row") {
-        std::size_t length = 0;
+        const std::optional<std::size_t> length = rowLengths.size() > kMaxZones ? std::nullopt : ReadRow(words, zones.matrix);
 
-        if (rowLengths.size() > kMaxZones || !ReadRow(words, zones.matrix, length)) {
-            error = "a row of the obstacles' matrix is wrong or there are too many";
-            return false;
+        if (!length) {
+            return std::unexpected("a row of the obstacles' matrix is wrong or there are too many");
         }
 
-        rowLengths.push_back(length);
-        return true;
+        rowLengths.push_back(*length);
+        return {};
     }
 
     if (keyword == "diffraction") {
@@ -435,13 +423,12 @@ bool ReadLine(std::string_view line, ZoneFile& zones, std::vector<std::size_t>& 
         const std::optional<int> angle = ToInt(words.Next());
 
         if (!most || !share || !angle || !words.AtEnd()) {
-            error = "the diffraction's line is wrong";
-            return false;
+            return std::unexpected("the diffraction's line is wrong");
         }
 
         model.maxAttenuation = *most;
         model.angleMaxAttenuation = *angle;
-        return true;
+        return {};
     }
 
     if (keyword == "box") {
@@ -451,8 +438,7 @@ bool ReadLine(std::string_view line, ZoneFile& zones, std::vector<std::size_t>& 
         const std::optional<std::uint32_t> index = ToIndex(zone, kMaxZones);
 
         if ((zone != "-" && !index) || !numbers || !words.AtEnd() || zones.boxes.size() >= kMaxBoxes) {
-            error = "a box's line is wrong or there are too many";
-            return false;
+            return std::unexpected("a box's line is wrong or there are too many");
         }
 
         if (index) {
@@ -460,7 +446,7 @@ bool ReadLine(std::string_view line, ZoneFile& zones, std::vector<std::size_t>& 
         }
 
         zones.boxes.push_back(box);
-        return true;
+        return {};
     }
 
     if (keyword == "aperture") {
@@ -469,17 +455,15 @@ bool ReadLine(std::string_view line, ZoneFile& zones, std::vector<std::size_t>& 
         const bool numbers = ReadFloats(words, aperture.first.x, aperture.first.y, aperture.first.z, aperture.second.x, aperture.second.y, aperture.second.z);
 
         if (!environment || !numbers || !words.AtEnd() || zones.apertures.size() >= kMaxApertures) {
-            error = "an aperture's line is wrong or there are too many";
-            return false;
+            return std::unexpected("an aperture's line is wrong or there are too many");
         }
 
         aperture.environment = static_cast<int>(*environment);
         zones.apertures.push_back(aperture);
-        return true;
+        return {};
     }
 
-    error = fmt::format("unknown line \"{}\"", keyword);
-    return false;
+    return std::unexpected(fmt::format("unknown line \"{}\"", keyword));
 }
 
 // a child as the file writes it
@@ -781,7 +765,7 @@ int BoxesObstruction(const ZoneFile& zones, int zone, const ZonePoint& listener,
 
 } // namespace
 
-std::optional<ZoneFile> ParseZoneFile(std::string_view text, std::string& error)
+std::expected<ZoneFile, std::string> ParseZoneFile(std::string_view text)
 {
     ZoneFile zones;
     std::vector<std::size_t> rowLengths;
@@ -799,26 +783,24 @@ std::optional<ZoneFile> ParseZoneFile(std::string_view text, std::string& error)
 
         if (!headerSeen) {
             if (line != kHeader) {
-                error = "not a zone file of this version";
-                return std::nullopt;
+                return std::unexpected("not a zone file of this version");
             }
 
             headerSeen = true;
             continue;
         }
 
-        if (!ReadLine(line, zones, rowLengths, startSeen, error)) {
-            return std::nullopt;
+        if (std::expected<void, std::string> read = ReadLine(line, zones, rowLengths, startSeen); !read) {
+            return std::unexpected(std::move(read.error()));
         }
     }
 
     if (!headerSeen || !startSeen) {
-        error = headerSeen ? "no root" : "empty file";
-        return std::nullopt;
+        return std::unexpected(headerSeen ? "no root" : "empty file");
     }
 
-    if (!IsConsistent(zones, rowLengths, error)) {
-        return std::nullopt;
+    if (std::expected<void, std::string> consistent = IsConsistent(zones, rowLengths); !consistent) {
+        return std::unexpected(std::move(consistent.error()));
     }
 
     // the boxes in the order the obstruction's search takes them, by zone, a file written by hand giving them in another
@@ -906,22 +888,21 @@ std::optional<int> ZoneOf(const ZoneFile& zones, const ZonePoint& point) noexcep
     return WalkTree(zones, point);
 }
 
-SourceObstacles ObstaclesOf(const ZoneFile& zones, std::optional<int> listenerZone, const ZonePoint& listener, const ZonePoint& source) noexcept
+SourceObstacles ObstaclesOf(const ZoneFile& zones, const PointInZone& listener, const ZonePoint& source) noexcept
 {
-    return ObstaclesOf(zones, listenerZone, ZoneOf(zones, source), listener, source);
+    return ObstaclesOf(zones, listener, {.point = source, .zone = ZoneOf(zones, source)});
 }
 
-SourceObstacles ObstaclesOf(const ZoneFile& zones, std::optional<int> listenerZone, std::optional<int> sourceZone, const ZonePoint& listener,
-                            const ZonePoint& source) noexcept
+SourceObstacles ObstaclesOf(const ZoneFile& zones, const PointInZone& listener, const PointInZone& source) noexcept
 {
     SourceObstacles result;
 
-    if (!IsInBounds(source)) {
+    if (!IsInBounds(source.point)) {
         return result;
     }
 
-    const int listenerIndex = Order(listenerZone);
-    const int sourceIndex = Order(sourceZone);
+    const int listenerIndex = Order(listener.zone);
+    const int sourceIndex = Order(source.zone);
 
     // the obstacle between the two zones, the leaves in no zone in the first row and column
     if (!zones.matrix.empty()) {
@@ -949,7 +930,7 @@ SourceObstacles ObstaclesOf(const ZoneFile& zones, std::optional<int> listenerZo
 
     // in one zone, the diffraction boxes between them
     if (listenerIndex == sourceIndex) {
-        const int obstruction = BoxesObstruction(zones, sourceIndex, listener, source);
+        const int obstruction = BoxesObstruction(zones, sourceIndex, listener.point, source.point);
 
         if (obstruction < 0) {
             result.obstruction = std::min(result.obstruction, obstruction);

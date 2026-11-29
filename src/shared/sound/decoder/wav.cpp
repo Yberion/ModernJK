@@ -52,7 +52,7 @@ public:
         open_ = drwav_init_memory(&wav_, file.data(), file.size(), nullptr) != DRWAV_FALSE;
 
         if (open_) {
-            SetFormat(static_cast<int>(wav_.sampleRate), wav_.channels);
+            SetFormat({.rate = static_cast<int>(wav_.sampleRate), .channels = wav_.channels});
         }
 
         return open_;

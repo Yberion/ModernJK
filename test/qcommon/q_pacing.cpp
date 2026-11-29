@@ -28,30 +28,31 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <fmt/base.h>
 
+#include <chrono>
 #include <cstdint>
 
 namespace {
 
-constexpr std::int64_t kMillisecond = 1'000'000;
-constexpr std::int64_t kSecond = 1'000'000'000;
+using std::chrono::nanoseconds;
+using namespace std::chrono_literals;
 
 void TestPeriod()
 {
-    CHECK_EQUAL(Com_FramePeriod(125), 8 * kMillisecond);
-    CHECK_EQUAL(Com_FramePeriod(144), 6'944'444);
-    CHECK_EQUAL(Com_FramePeriod(333), 3'003'003);
-    CHECK_EQUAL(Com_FramePeriod(0), kMillisecond);
-    CHECK_EQUAL(Com_FramePeriod(-5), kMillisecond);
+    CHECK_EQUAL(Com_FramePeriod(125), 8ms);
+    CHECK_EQUAL(Com_FramePeriod(144), 6'944'444ns);
+    CHECK_EQUAL(Com_FramePeriod(333), 3'003'003ns);
+    CHECK_EQUAL(Com_FramePeriod(0), 1ms);
+    CHECK_EQUAL(Com_FramePeriod(-5), 1ms);
 }
 
 // a wake later than its deadline does not move the next one
 void TestLateWakeNotCarried()
 {
-    constexpr std::int64_t period = 8 * kMillisecond;
-    std::int64_t deadline = Com_NextFrameDeadline(0, 0, period);
+    constexpr nanoseconds period = 8ms;
+    nanoseconds deadline = Com_NextFrameDeadline({}, period);
     CHECK_EQUAL(deadline, period);
     for (int frame = 2; frame <= 10; ++frame) {
-        deadline = Com_NextFrameDeadline(deadline, deadline + 300000, period); // each wake 0.3 ms late
+        deadline = Com_NextFrameDeadline({.deadline = deadline, .started = deadline + 300us}, period); // each wake 0.3 ms late
         CHECK_EQUAL(deadline, frame * period);
     }
 }
@@ -59,31 +60,31 @@ void TestLateWakeNotCarried()
 // a frame that starts late is caught up by a shorter wait, by at most one period
 void TestCatchUp()
 {
-    constexpr std::int64_t period = 10 * kMillisecond;
+    constexpr nanoseconds period = 10ms;
     // started 5 ms late (a frame of 15 ms before it): the next deadline stays on the period
-    CHECK_EQUAL(Com_NextFrameDeadline(20 * kMillisecond, 25 * kMillisecond, period), 30 * kMillisecond);
+    CHECK_EQUAL(Com_NextFrameDeadline({.deadline = 20ms, .started = 25ms}, period), 30ms);
     // started 30 ms late: the next frame starts at once, one frame to catch up, then the period again
-    std::int64_t deadline = Com_NextFrameDeadline(20 * kMillisecond, 50 * kMillisecond, period);
-    CHECK_EQUAL(deadline, 50 * kMillisecond);
-    deadline = Com_NextFrameDeadline(deadline, 50 * kMillisecond, period);
-    CHECK_EQUAL(deadline, 60 * kMillisecond);
+    nanoseconds deadline = Com_NextFrameDeadline({.deadline = 20ms, .started = 50ms}, period);
+    CHECK_EQUAL(deadline, 50ms);
+    deadline = Com_NextFrameDeadline({.deadline = deadline, .started = 50ms}, period);
+    CHECK_EQUAL(deadline, 60ms);
 }
 
 // a limit that changes (the window losing the focus) takes the new period from the last frame's start
 void TestPeriodChange()
 {
-    const std::int64_t deadline = Com_NextFrameDeadline(80 * kMillisecond, 80 * kMillisecond, Com_FramePeriod(30));
-    CHECK_EQUAL(deadline, 80 * kMillisecond + 33'333'333);
-    CHECK_EQUAL(Com_NextFrameDeadline(deadline, deadline, Com_FramePeriod(125)), deadline + 8 * kMillisecond);
+    const nanoseconds deadline = Com_NextFrameDeadline({.deadline = 80ms, .started = 80ms}, Com_FramePeriod(30));
+    CHECK_EQUAL(deadline, 80ms + 33'333'333ns);
+    CHECK_EQUAL(Com_NextFrameDeadline({.deadline = deadline, .started = deadline}, Com_FramePeriod(125)), deadline + 8ms);
 }
 
 // the deadline of ten seconds of frames, each woken 0.2 ms late
-std::int64_t TenSecondsOfFrames(int fps)
+nanoseconds TenSecondsOfFrames(int fps)
 {
-    const std::int64_t period = Com_FramePeriod(fps);
-    std::int64_t deadline = 0;
+    const nanoseconds period = Com_FramePeriod(fps);
+    nanoseconds deadline{};
     for (int frame = 0; frame < fps * 10; ++frame) {
-        deadline = Com_NextFrameDeadline(deadline, deadline + 200000, period);
+        deadline = Com_NextFrameDeadline({.deadline = deadline, .started = deadline + 200us}, period);
     }
     return deadline;
 }
@@ -92,17 +93,17 @@ std::int64_t TenSecondsOfFrames(int fps)
 void TestRate()
 {
     for (const int fps : {100, 125, 144, 165, 240, 333}) {
-        const std::int64_t deadline = TenSecondsOfFrames(fps);
-        CHECK(deadline <= 10 * kSecond);
-        CHECK(deadline > 10 * kSecond - std::int64_t{fps} * 10);
+        const nanoseconds deadline = TenSecondsOfFrames(fps);
+        CHECK(deadline <= 10s);
+        CHECK(deadline > 10s - nanoseconds{std::int64_t{fps} * 10});
     }
 }
 
 // count sleeps of a millisecond that each woke late nanoseconds late, a millisecond apart from at
-void Sleeps(SleepLateness& lateness, std::int64_t count, std::int64_t late, std::int64_t at)
+void Sleeps(SleepLateness& lateness, std::int64_t count, nanoseconds late, nanoseconds at)
 {
     for (std::int64_t sleep = 0; sleep < count; ++sleep) {
-        lateness.Record(kMillisecond, kMillisecond + late, at + sleep * kMillisecond);
+        lateness.Record({.asked = 1ms, .lasted = 1ms + late, .end = at + (sleep * 1ms)});
     }
 }
 
@@ -112,53 +113,53 @@ void Sleeps(SleepLateness& lateness, std::int64_t count, std::int64_t late, std:
 // late
 void TestSleepLateness()
 {
-    constexpr std::int64_t kGrid = 507000; // Windows' grid of 0.5 ms
+    constexpr nanoseconds kGrid = 507us; // Windows' grid of 0.5 ms
     SleepLateness lateness{4};
-    CHECK_EQUAL(lateness.SleepFor(5 * kMillisecond), 4 * kMillisecond);
-    Sleeps(lateness, 10, kGrid, 1 * kSecond);
-    Sleeps(lateness, 10, kGrid, 6 * kSecond);
-    CHECK_EQUAL(lateness.Lateness(), kMillisecond); // the first span, where the sleeps began, not known whole
-    Sleeps(lateness, 10, kGrid, 11 * kSecond);
+    CHECK_EQUAL(lateness.SleepFor(5ms), 4ms);
+    Sleeps(lateness, 10, kGrid, 1s);
+    Sleeps(lateness, 10, kGrid, 6s);
+    CHECK_EQUAL(lateness.Lateness(), 1ms); // the first span, where the sleeps began, not known whole
+    Sleeps(lateness, 10, kGrid, 11s);
     CHECK_EQUAL(lateness.Lateness(), kGrid);
-    CHECK_EQUAL(lateness.SleepFor(5 * kMillisecond), 5 * kMillisecond - kGrid);
-    CHECK_EQUAL(lateness.SleepFor(400000), 0);
+    CHECK_EQUAL(lateness.SleepFor(5ms), 5ms - kGrid);
+    CHECK_EQUAL(lateness.SleepFor(400us), 0ns);
 
     // sleeps that wake on time for a moment do not bring it down: the next one on the grid would come late
-    Sleeps(lateness, 300, 30000, 12 * kSecond);
+    Sleeps(lateness, 300, 30us, 12s);
     CHECK_EQUAL(lateness.Lateness(), kGrid);
 
     // four sleeps much later in a span are the scheduler's, left out; a fifth makes it the system's lateness
-    Sleeps(lateness, 10, 100000, 16 * kSecond);
-    Sleeps(lateness, 4, 800000, 17 * kSecond);
+    Sleeps(lateness, 10, 100us, 16s);
+    Sleeps(lateness, 4, 800us, 17s);
     CHECK_EQUAL(lateness.Lateness(), kGrid); // the span before's
-    Sleeps(lateness, 1, 800000, 18 * kSecond);
-    CHECK_EQUAL(lateness.Lateness(), 800000);
-    Sleeps(lateness, 10, 100000, 21 * kSecond);
-    CHECK_EQUAL(lateness.Lateness(), 800000); // the span before's
-    Sleeps(lateness, 10, 100000, 26 * kSecond);
-    CHECK_EQUAL(lateness.Lateness(), 100000);
+    Sleeps(lateness, 1, 800us, 18s);
+    CHECK_EQUAL(lateness.Lateness(), 800us);
+    Sleeps(lateness, 10, 100us, 21s);
+    CHECK_EQUAL(lateness.Lateness(), 800us); // the span before's
+    Sleeps(lateness, 10, 100us, 26s);
+    CHECK_EQUAL(lateness.Lateness(), 100us);
 
-    Sleeps(lateness, 10, -50, 31 * kSecond);
-    Sleeps(lateness, 10, -50, 36 * kSecond);
-    CHECK_EQUAL(lateness.Lateness(), 0);
-    CHECK_EQUAL(lateness.SleepFor(kMillisecond), kMillisecond);
+    Sleeps(lateness, 10, -50ns, 31s);
+    Sleeps(lateness, 10, -50ns, 36s);
+    CHECK_EQUAL(lateness.Lateness(), 0ns);
+    CHECK_EQUAL(lateness.SleepFor(1ms), 1ms);
 
-    Sleeps(lateness, 5, 6 * kMillisecond, 37 * kSecond); // wakes 6 ms late: each counted a millisecond
-    CHECK_EQUAL(lateness.Lateness(), kMillisecond);
-    CHECK_EQUAL(lateness.SleepFor(2 * kMillisecond), kMillisecond); // a wait longer than a millisecond still sleeps
+    Sleeps(lateness, 5, 6ms, 37s); // wakes 6 ms late: each counted a millisecond
+    CHECK_EQUAL(lateness.Lateness(), 1ms);
+    CHECK_EQUAL(lateness.SleepFor(2ms), 1ms); // a wait longer than a millisecond still sleeps
 
     // with no sleep left out, one sleep much later is kept at once, for its span and the next
     SleepLateness every{0};
-    Sleeps(every, 10, kGrid, 1 * kSecond);
-    Sleeps(every, 10, kGrid, 6 * kSecond);
-    Sleeps(every, 10, kGrid, 11 * kSecond);
+    Sleeps(every, 10, kGrid, 1s);
+    Sleeps(every, 10, kGrid, 6s);
+    Sleeps(every, 10, kGrid, 11s);
     CHECK_EQUAL(every.Lateness(), kGrid);
-    Sleeps(every, 1, 800000, 12 * kSecond);
-    CHECK_EQUAL(every.Lateness(), 800000);
-    Sleeps(every, 10, 100000, 16 * kSecond);
-    CHECK_EQUAL(every.Lateness(), 800000);
-    Sleeps(every, 10, 100000, 21 * kSecond);
-    CHECK_EQUAL(every.Lateness(), 100000);
+    Sleeps(every, 1, 800us, 12s);
+    CHECK_EQUAL(every.Lateness(), 800us);
+    Sleeps(every, 10, 100us, 16s);
+    CHECK_EQUAL(every.Lateness(), 800us);
+    Sleeps(every, 10, 100us, 21s);
+    CHECK_EQUAL(every.Lateness(), 100us);
 }
 
 } // namespace

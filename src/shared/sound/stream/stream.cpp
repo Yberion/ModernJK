@@ -51,8 +51,8 @@ std::vector<std::uint32_t> GenerateBuffers()
 } // namespace
 
 // the source at the listener, without attenuation, taking the resampler; its buffers all idle
-Stream::Stream(int rate, int channels, int resampler)
-    : rate_(rate), channels_(channels), buffers_(GenerateBuffers()), idle_(buffers_), scratch_(kFramesPerBuffer * static_cast<std::size_t>(channels))
+Stream::Stream(Format format, int resampler)
+    : format_(format), buffers_(GenerateBuffers()), idle_(buffers_), scratch_(kFramesPerBuffer * static_cast<std::size_t>(format.channels))
 {
     constexpr std::array<float, 3> kZero{};
     alGenSources(1, &source_);
@@ -97,8 +97,8 @@ void Stream::Update(const Fill& fill)
 
         const std::uint32_t buffer = idle_.back();
         idle_.pop_back();
-        alBufferData(buffer, channels_ == 2 ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16, scratch_.data(),
-                     static_cast<ALsizei>(frames * static_cast<std::size_t>(channels_) * sizeof(std::int16_t)), rate_);
+        alBufferData(buffer, format_.channels == 2 ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16, scratch_.data(),
+                     static_cast<ALsizei>(frames * static_cast<std::size_t>(format_.channels) * sizeof(std::int16_t)), format_.rate);
         alSourceQueueBuffers(source_, 1, &buffer);
         queued_.push_back(static_cast<std::int64_t>(frames));
     }

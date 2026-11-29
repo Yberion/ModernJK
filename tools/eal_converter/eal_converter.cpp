@@ -459,7 +459,7 @@ Counts Check(EalMan& eal, const ZoneFile& zones, std::optional<int> defaultEnvir
         EMPoint virtualPosition{};
         eal.GetSourceDynamicAttributes(0, ToEM(source), theirs.obstruction, theirs.obstructionLF, theirs.occlusion, theirs.occlusionLF, theirs.occlusionRoom,
                                        virtualPosition, 0);
-        const sound::SourceObstacles ours = sound::ObstaclesOf(zones, sound::ZoneOf(zones, listener), listener, source);
+        const sound::SourceObstacles ours = sound::ObstaclesOf(zones, {.point = listener, .zone = sound::ZoneOf(zones, listener)}, source);
         // the levels to the bit, a ratio only where its level is not 0: a level of 0 makes the same filters whatever its
         // ratios (a file without a matrix gives none where EalMan gives its default obstacle at 0 mB)
         const bool sameObstruction = ours.obstruction == theirs.obstruction && (ours.obstruction == 0 || SameBits(ours.obstructionLF, theirs.obstructionLF));
@@ -557,11 +557,10 @@ bool ConvertFile(const fs::path& input, const fs::path& output)
     }
 
     const std::string text = sound::WriteZoneFile(*zones);
-    std::string readError;
-    const std::optional<ZoneFile> back = sound::ParseZoneFile(text, readError);
+    const std::expected<ZoneFile, std::string> back = sound::ParseZoneFile(text);
 
     if (!back || *back != *zones) {
-        fmt::println("{}: FAILED, the file written does not read back ({})", input.generic_string(), readError);
+        fmt::println("{}: FAILED, the file written does not read back ({})", input.generic_string(), back ? "a different file" : back.error());
         return false;
     }
 

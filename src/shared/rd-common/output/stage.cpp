@@ -168,20 +168,28 @@ GLuint MakeRenderbuffer(const Gl& gl, GLenum format, int samples, Size size)
     return renderbuffer;
 }
 
-// Binds a framebuffer and attaches a colour image (a texture, or else a renderbuffer) and a depth and stencil
-// renderbuffer to it; false when the driver does not take them together.
-bool Attach(const Gl& gl, GLuint framebuffer, GLuint colourTexture, GLuint colourRenderbuffer, GLuint depth)
-{
-    gl.BindFramebuffer(kFramebuffer, framebuffer);
+// A framebuffer and what is attached to it: a colour image (a texture, or else a renderbuffer) and a depth and stencil
+// renderbuffer.
+struct Target {
+    GLuint framebuffer = 0;
+    GLuint colourTexture = 0;
+    GLuint colourRenderbuffer = 0;
+    GLuint depth = 0;
+};
 
-    if (colourTexture != 0) {
-        gl.FramebufferTexture2D(kFramebuffer, kColourAttachment0, kTexture2d, colourTexture, 0);
+// Binds a target's framebuffer and attaches its images to it; false when the driver does not take them together.
+bool Attach(const Gl& gl, const Target& target)
+{
+    gl.BindFramebuffer(kFramebuffer, target.framebuffer);
+
+    if (target.colourTexture != 0) {
+        gl.FramebufferTexture2D(kFramebuffer, kColourAttachment0, kTexture2d, target.colourTexture, 0);
     }
     else {
-        gl.FramebufferRenderbuffer(kFramebuffer, kColourAttachment0, kRenderbuffer, colourRenderbuffer);
+        gl.FramebufferRenderbuffer(kFramebuffer, kColourAttachment0, kRenderbuffer, target.colourRenderbuffer);
     }
 
-    gl.FramebufferRenderbuffer(kFramebuffer, kDepthStencilAttachment, kRenderbuffer, depth);
+    gl.FramebufferRenderbuffer(kFramebuffer, kDepthStencilAttachment, kRenderbuffer, target.depth);
     return gl.CheckFramebufferStatus(kFramebuffer) == kFramebufferComplete;
 }
 
@@ -307,13 +315,15 @@ std::expected<Stage::Images, std::string> Stage::MakeImages(const Gl& gl, const 
     }
 
     images.sceneDepth = MakeRenderbuffer(gl, kDepth24Stencil8, settings.samples, settings.size);
-    bool complete = Attach(gl, images.sceneFramebuffer, images.sceneTexture, images.sceneColour, images.sceneDepth);
+    bool complete = Attach(
+        gl,
+        {.framebuffer = images.sceneFramebuffer, .colourTexture = images.sceneTexture, .colourRenderbuffer = images.sceneColour, .depth = images.sceneDepth});
 
     if (complete && multisampled) {
         gl.GenFramebuffers(1, &images.resolveFramebuffer);
         images.resolveTexture = MakeTexture(gl, format, settings.size);
         images.resolveDepth = MakeRenderbuffer(gl, kDepth24Stencil8, 0, settings.size);
-        complete = Attach(gl, images.resolveFramebuffer, images.resolveTexture, 0, images.resolveDepth);
+        complete = Attach(gl, {.framebuffer = images.resolveFramebuffer, .colourTexture = images.resolveTexture, .depth = images.resolveDepth});
     }
 
     gl.BindFramebuffer(kFramebuffer, images.sceneFramebuffer);

@@ -22,7 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // cinematics' stream and the ambient sets in one object, which is also the Api every module receives.
 // Example: an engine creates it once, gives its modules the Api, and runs it at every frame:
 //     std::unique_ptr<sound::System> sound = sound::System::Create(host);
-//     sound->SetVolumes(effects, voices, music);
+//     sound->SetVolumes({.effects = 0.5f, .voices = 1.0f, .music = 0.25f});
 //     sound->Frame(milliseconds);
 #pragma once
 
@@ -48,6 +48,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <vector>
 
 namespace sound {
+
+// The volumes the game's menus present, each from 0 to 1 and independent of the others: the effects' (every sound but
+// the voices, and the cinematics), the voices' and the music's.
+struct Volumes {
+    float effects = 1.0f;
+    float voices = 1.0f;
+    float music = 1.0f;
+};
 
 class System final : public Api {
 public:
@@ -100,9 +108,8 @@ public:
     // The window's focus, and whether the sound is muted without it.
     void SetFocus(bool focused);
     void SetMuteWhenUnfocused(bool mute);
-    // The effects' volume (every sound but the voices, and the cinematics), the voices' and the music's, each from 0
-    // to 1 and independent of the others, as the game's menus present them.
-    void SetVolumes(float effects, float voices, float music);
+    // The volumes of the effects, the voices and the music.
+    void SetVolumes(const Volumes& volumes);
     void SetLanguage(Language language) noexcept { bank_.SetLanguage(language); }
     void SetMusicState(MusicState state) { music_.SetState(state); }
     void SetMusicLevel(std::string_view level) { music_.SetLevel(level); }
@@ -118,7 +125,7 @@ public:
     void SetLog(std::function<void(std::string_view)> log) { voices_.SetLog(std::move(log)); }
 
     // The cinematics' sound: a stream opened at its format, its samples queued as they come, then closed.
-    void OpenStream(int rate, int channels);
+    void OpenStream(Format format);
     void QueueStream(std::span<const std::int16_t> samples);
     void CloseStream();
 

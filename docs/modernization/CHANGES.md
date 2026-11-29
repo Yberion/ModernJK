@@ -31,7 +31,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 14. **A run replayed in the three games**: with one seed and a fixed frame time, a single-player session of Jedi Academy or Jedi Outcast plays the same game and the same sounds again, and a multiplayer demo the same effects and sounds; a tool for testing, not a setting for play (section [37](#37-one-seed-for-every-random-number-stream)).
 15. **The sound audited**: the walls heard once behind loops of one sound, the same walls for a player with the reverb off, the fans and beams of three single-player levels sounding again, the mouths following the lines in Force Speed, the sound back when a headset is plugged in after the game started (section [38](#38-the-sound-audited)).
 16. **The frame rate you ask, and a precise wait**: `com_maxfps 144` gives 144 frames a second (166 before), the game wakes within a microsecond of each frame's start, every network packet is dated when it arrives, and a server sends its snapshots more evenly (section [45](#45-the-main-loops-wait-and-the-packets-arrival)).
-17. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+17. **The menus' files read without a fault**: a menu a player adds in a pk3 with a keyword of the wrong type of item, or cut in a quote, no longer closes the game; the keyword is refused with a warning (section [47](#47-the-menus-files-read-without-a-fault)).
+18. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -1969,3 +1970,40 @@ The work: [progress/step-15-platform.md](progress/step-15-platform.md) section 1
 | Enter on the servers' list | nothing | the server chosen is joined |
 | Enter on the button of the category already open | the focus stayed on the button | the focus goes to the category's first row |
 | Jedi Outcast's text language row | two rows drawn one over the other | one row |
+
+## M. The menus' files
+
+### 47. The menus' files read without a fault
+
+**Before.** The menus' reader trusted its files. A keyword of one type of item in an item of another type (a model's `asset_model` in a button, a list's `columns` in a text) took the item's data for its own: the game closed while it loaded its menus, or wrote over the menus' memory and closed later, or ran on with wrong values. A list of menu files whose last quote was left open was read past its end, and a model's name shorter than four characters before its start. The menus the games ship never do any of this; a menu a player adds in a pk3 (a mod's) could.
+
+**Now.** Such a keyword is refused as one that does not parse: a warning names it, and the item and its menu are left out; the game goes on. The end of a text is never read past, in the menus' files and in every text the engine reads the same way. The menus the games ship load as before, the two items that give their length before their type included.
+
+**Why.** The menus are read from the archives of the game's folder, which any pk3 a player adds can supply. The faults were found by a fuzzer written for the menus' reader, which now keeps them found ([progress/step-15-platform.md](progress/step-15-platform.md) section 20.8).
+
+**Gain.** No fault while a damaged or hostile menu file loads. Cost: one comparison per keyword of an item's type, when the menus load.
+
+| fix | before | now |
+|---|---|---|
+| a model's keyword in an item that is not a model (`asset_model`, `model_rotation`...) | the game closed while loading the menus | the keyword refused, the item and its menu left out, a warning |
+| a list's, a field's, a multiple choice's or a scrolling text's keyword in an item of another type | its data written over a smaller structure, into the menus' memory: the game closed at a later text, or ran on with wrong values | the keyword refused, the item and its menu left out, a warning |
+| an item's type changed to one with another structure (its `type` given after keywords of another) | the first structure kept for the new type | the new type's structure made |
+| a quote left open at the end of a list of menu files, or of any text the engine reads | the text read past its end | the text ends there |
+| a model's name shorter than four characters | read before its start | read as a name without the extension |
+| the menus' memory full (4 MB for the menus, 128 KB for the multiplayer's HUD) | the next item or text written through a null pointer: the game closed | the menu that does not fit left out, with a message |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| An item's typed data | `itemDef_t::typeData`, a union of five structures, made by `Item_ValidateTypeData` at the first keyword that needs it and taken by each keyword as its own | `itemDef_t::typeDataKind` (`itemDataKind_t`) says which structure it holds; `Item_ValidateTypeData` makes it again when the item's type has another; the keywords take theirs through `Item_ListBoxData`, `Item_EditData`, `Item_MultiData`, `Item_ModelData`, `Item_TextScrollData` (`src/shared/ui/ui_shared.cpp`), null for another type |
+| Jedi Outcast's anisotropic filter's row | a multiple choice's structure taken as a slider's (`Item_ApplyHacks`) | a slider's structure |
+| A quoted word the text's end cuts | `COM_ParseExt` stepped over the ending zero; `SkipRestOfLine` the same on a last line without its end (both trees' `qcommon/q_shared.cpp`); the menus' reader added a second zero | both stay on the zero; the second zero removed |
+| `asset_model`'s extension | `&name[strlen(name) - 4]` | compared when the name has four characters at least |
+| `UI_Alloc` returning null | written through by `MenuParse_itemDef` and `String_Alloc` | checked: the menu's reading ends; the text kept without its entry in the strings' table |
+| The fuzzer | none for the menus | `ui_fuzz_menus` (`src/shared/ui/fuzz/fuzz_menus.cpp`, the fuzz preset) |
+
+The work: [progress/step-15-platform.md](progress/step-15-platform.md) section 20.
+
+</details>

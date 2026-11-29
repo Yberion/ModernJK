@@ -21,8 +21,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // The tests of src/shared/sound/zones, on a zone file made here: two rooms on either side of the plane x = 0, a hall
 // (x < 0) and a room, an occluding wall between them, a pillar in the hall, an aperture on each side of the door. They
 // check: the file written and read back the same, every truncation of it read or refused without a fault, the damaged
-// files refused, a cycle in the BSP walked without hanging; the zone of a point, the plane's thickness of 1 included;
-// the wall's occlusion between the rooms, the pillar's obstruction between two points of the hall and none beside it;
+// files refused, each reference to what the file lacks refused with its reason, a cycle in the BSP walked without
+// hanging; the zone of a point, the plane's thickness of 1 included; the wall's occlusion between the rooms, the
+// pillar's obstruction between two points of the hall across each of its three axes and none beside it;
 // then through sound::System on the loopback device: the hall and the room in the slots, a sound's reverb heard after
 // it ended and none with the reverb off, a sound behind the wall quieter than one at the same distance in the hall, the
 // water's reverb, a map with one reverb changing environment, and no OpenAL error. On four rooms in a row, the reverb
@@ -94,38 +95,58 @@ void TestFile()
 {
     const sound::ZoneFile zones = TwoRooms(true);
     const std::string text = sound::WriteZoneFile(zones);
-    std::string error;
-    const std::optional<sound::ZoneFile> back = sound::ParseZoneFile(text, error);
+    const std::expected<sound::ZoneFile, std::string> back = sound::ParseZoneFile(text);
     CHECK(back.has_value() && *back == zones);
 
     // every truncation read or refused, never a fault
     for (std::size_t length = 0; length < text.size(); ++length) {
-        (void)sound::ParseZoneFile(std::string_view(text).substr(0, length), error);
+        (void)sound::ParseZoneFile(std::string_view(text).substr(0, length));
     }
 
-    CHECK(!sound::ParseZoneFile("efxzones 2\n", error).has_value());
-    CHECK(!sound::ParseZoneFile(text.substr(0, text.find("start")), error).has_value());
+    CHECK(!sound::ParseZoneFile("efxzones 2\n").has_value());
+    CHECK(!sound::ParseZoneFile(text.substr(0, text.find("start"))).has_value());
 
     std::string badPlane = text;
     badPlane.replace(badPlane.find("start p0"), 8, "start p5");
-    CHECK(!sound::ParseZoneFile(badPlane, error).has_value());
+    CHECK(!sound::ParseZoneFile(badPlane).has_value());
 
     std::string shortRow = text;
     shortRow.replace(shortRow.find("row - - -"), 9, "row - -");
-    CHECK(!sound::ParseZoneFile(shortRow, error).has_value());
+    CHECK(!sound::ParseZoneFile(shortRow).has_value());
 
     // a plane whose front is itself: read, and a point in front of it in no zone rather than a walk without end
     std::string cycle = text;
     cycle.replace(cycle.find(" z1 z0"), 6, " p0 z0");
-    const std::optional<sound::ZoneFile> looped = sound::ParseZoneFile(cycle, error);
+    const std::expected<sound::ZoneFile, std::string> looped = sound::ParseZoneFile(cycle);
     CHECK(looped.has_value() && !sound::ZoneOf(*looped, {.x = 10.0f}).has_value());
 
     // boxes a hand-made file gives out of the zones' order: read in that order, which the obstruction's search needs
     sound::ZoneFile unordered = TwoRooms(true);
     unordered.boxes.insert(unordered.boxes.begin(),
                            {.zone = 1, .min = {.x = 200.0f, .y = -100.0f, .z = 200.0f}, .max = {.x = 300.0f, .y = 100.0f, .z = 300.0f}});
-    const std::optional<sound::ZoneFile> sorted = sound::ParseZoneFile(sound::WriteZoneFile(unordered), error);
+    const std::expected<sound::ZoneFile, std::string> sorted = sound::ParseZoneFile(sound::WriteZoneFile(unordered));
     CHECK(sorted.has_value() && sorted->boxes.size() == 2 && sorted->boxes[0].zone == 0 && sorted->boxes[1].zone == 1);
+
+    // each reference to what the file lacks refused, with its reason
+    const auto refusal = [](const sound::ZoneFile& damaged) {
+        const std::expected<sound::ZoneFile, std::string> read = sound::ParseZoneFile(sound::WriteZoneFile(damaged));
+        return read ? std::string() : read.error();
+    };
+    sound::ZoneFile damaged = TwoRooms(true);
+    damaged.environments.clear();
+    CHECK_EQUAL(refusal(damaged), "no environment or no zone");
+    damaged = TwoRooms(true);
+    damaged.zoneEnvironment[1] = 5;
+    CHECK_EQUAL(refusal(damaged), "a zone's environment does not exist");
+    damaged = TwoRooms(true);
+    damaged.planes[0].front = {.kind = sound::ChildKind::Plane, .index = 3};
+    CHECK_EQUAL(refusal(damaged), "a plane names a plane or a zone that does not exist");
+    damaged = TwoRooms(true);
+    damaged.matrix[5] = {.kind = sound::ObstacleRefKind::Listed, .index = 2};
+    CHECK_EQUAL(refusal(damaged), "the matrix names an obstacle that does not exist");
+    damaged = TwoRooms(true);
+    damaged.apertures[0].environment = 4;
+    CHECK_EQUAL(refusal(damaged), "an aperture's environment does not exist");
 }
 
 // the zone files both games ship (assets/jka/eagle and its mp folder, assets/jk2/eagle, 83 in all): each read, and written back as it
@@ -143,12 +164,11 @@ void TestShippedFiles(const std::filesystem::path& assets)
             ++files;
             std::ifstream in(entry.path(), std::ios::binary);
             const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-            std::string error;
-            const std::optional<sound::ZoneFile> zones = sound::ParseZoneFile(text, error);
+            const std::expected<sound::ZoneFile, std::string> zones = sound::ParseZoneFile(text);
             CHECK(zones.has_value());
 
             if (zones) {
-                const std::optional<sound::ZoneFile> again = sound::ParseZoneFile(sound::WriteZoneFile(*zones), error);
+                const std::expected<sound::ZoneFile, std::string> again = sound::ParseZoneFile(sound::WriteZoneFile(*zones));
                 CHECK(again.has_value() && *again == *zones);
             }
         }
@@ -167,14 +187,21 @@ void TestCalculations()
     CHECK(!sound::ZoneOf(zones, {.x = 40000.0f}).has_value());
 
     const ZonePoint hall{.x = -100.0f};
-    const sound::SourceObstacles wall = sound::ObstaclesOf(zones, 0, hall, {.x = 100.0f});
+    const sound::SourceObstacles wall = sound::ObstaclesOf(zones, {.point = hall, .zone = 0}, {.x = 100.0f});
     CHECK(wall.occlusion == -2000 && wall.occlusionLF == 0.25f && wall.occlusionRoom == 0.5f && wall.obstruction == 0);
-    CHECK(sound::ObstaclesOf(zones, 0, hall, {.x = -150.0f}) == sound::SourceObstacles{});
+    CHECK(sound::ObstaclesOf(zones, {.point = hall, .zone = 0}, {.x = -150.0f}) == sound::SourceObstacles{});
 
     // the pillar between two points of the hall, then beside the line
-    const sound::SourceObstacles pillar = sound::ObstaclesOf(zones, 0, {.x = -350.0f, .z = 250.0f}, {.x = -150.0f, .z = 250.0f});
+    const sound::SourceObstacles pillar = sound::ObstaclesOf(zones, {.point = {.x = -350.0f, .z = 250.0f}, .zone = 0}, {.x = -150.0f, .z = 250.0f});
     CHECK(pillar.obstruction < 0 && pillar.obstruction >= -6000 && pillar.obstructionLF == 0.25f);
-    CHECK(sound::ObstaclesOf(zones, 0, {.x = -350.0f, .z = 400.0f}, {.x = -150.0f, .z = 400.0f}).obstruction == 0);
+    CHECK(sound::ObstaclesOf(zones, {.point = {.x = -350.0f, .z = 400.0f}, .zone = 0}, {.x = -150.0f, .z = 400.0f}).obstruction == 0);
+
+    // across the pillar's two other axes
+    const sound::SourceObstacles acrossY =
+        sound::ObstaclesOf(zones, {.point = {.x = -250.0f, .y = -200.0f, .z = 250.0f}, .zone = 0}, {.x = -250.0f, .y = 200.0f, .z = 250.0f});
+    CHECK(acrossY.obstruction < 0 && acrossY.obstruction >= -6000);
+    const sound::SourceObstacles acrossZ = sound::ObstaclesOf(zones, {.point = {.x = -250.0f, .z = 150.0f}, .zone = 0}, {.x = -250.0f, .z = 350.0f});
+    CHECK(acrossZ.obstruction < 0 && acrossZ.obstruction >= -6000);
 }
 
 // a system on the loopback device with the two rooms as the map "test"

@@ -1887,7 +1887,7 @@ Checked on the final code: the presets Release and Debug of llvm-mingw's clang w
 
 ## 19. Part 5: the gamepad (29 November 2026)
 
-Taken on 29 November 2026, first of the step's two points left, written, tried by hand, validated on the VMs and committed the same day. The sound's engine part read against the C++ Core Guidelines is what is left of the step.
+Taken on 29 November 2026, first of the step's two points left, written, tried by hand, validated on the VMs and committed the same day. The sound's engine part read against the C++ Core Guidelines is what is left of the step (section 20).
 
 ### 19.1 Read before the decisions
 
@@ -1983,3 +1983,161 @@ The Xbox Accessibility Guidelines, followed where the game has the matter (`GUID
 - Possible later, each on a word: the gyroscope (decision 7), the triggers' motors (decision 14), a thread dating the buttons (decision 11), aim assist in the single player (decision 6), a table of vibrations by weapon.
 
 Sources: [SDL_gamepad.h](../../../libs/SDL3/include/SDL3/SDL_gamepad.h); [Doing Thumbstick Dead Zones Right](https://joshsutphin.com/blog/doing-thumbstick-dead-zones-right.html); [Unity Input System, InputSettings](https://docs.unity3d.com/Packages/com.unity.inputsystem@1.0/api/UnityEngine.InputSystem.InputSettings.html); [Godot, Controllers, gamepads, and joysticks](https://docs.godotengine.org/en/stable/tutorials/inputs/controllers_gamepads_joysticks.html); [Unreal Engine, Enhanced Input](https://dev.epicgames.com/documentation/en-us/unreal-engine/enhanced-input-in-unreal-engine); [Unreal Engine, Lyra Input Settings](https://dev.epicgames.com/documentation/en-us/unreal-engine/lyra-input-settings-in-unreal-engine); [Unreal Engine, Force Feedback](https://dev.epicgames.com/documentation/en-us/unreal-engine/force-feedback-in-unreal-engine); [Source SDK, in_joystick.cpp](https://github.com/pmrowla/hl2sdk-csgo/blob/master/game/client/in_joystick.cpp); [Xbox Accessibility Guideline 107](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/107); [Xbox Accessibility Guideline 110](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/110); [Steamworks, Getting Started for Developers](https://partner.steamgames.com/doc/features/steam_controller/getting_started_for_devs); [GyroWiki, The Gyro is a Mouse](https://gyrowiki.jibbsmart.com/blog:good-gyro-controls-part-1:the-gyro-is-a-mouse).
+
+## 20. The step's end: the new code against the C++ Core Guidelines, and its tests (29 November 2026)
+
+Asked on 29 November 2026, the step's last point widened: the sound's engine part read against the C++ Core Guidelines as section 14.5 read the layer's, every other new unit read again against their text (the sound, the platform layer, the clients' code, the output stage, the menus' navigation, the other new code of the step), and a round on the tests and the fuzzers.
+
+### 20.1 How
+
+- The text: the published page, https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines, of 14 June 2026 (the same edition as section 14.5; its 474 anchors the same as the repository's Markdown), the rule lists of the sections the code touches (I, F, C, Enum, R, ES, Per, CP, E, Con, SF, SL) and the bodies of the rules below, read on the page.
+- clang-tidy on every source file of the five units (37 files; the fuzzers with the fuzz preset's compilation database, where they are built): 46 findings in the sound's engine part and 8 in the sound's fuzzers before, none elsewhere. I.24's candidates by `bugprone-easily-swappable-parameters` run alone (it is off in the units' configurations): 19, each judged against the rule's text.
+- Enum.7 measured: the size of the sound's 3,536 records dumped by clang (`-fdump-record-layouts-complete`) before and after each underlying type was removed.
+- The tests' line coverage by llvm-cov, on a build of the test programs alone with clang's coverage (`build/coverage`, outside git), before and after.
+
+### 20.2 The sound's engine part (`src/shared/sound/engine/engine.cpp`)
+
+| rule of the C++ Core Guidelines | what it asks | what changed |
+|---|---|---|
+| I.2, I.3, R.6 | no non-`const` global variable; a singleton only in its simplest form | the 22 variables at file scope are one object (`Engine`: the system, the silent Api, the settings, the focus, the retry's state), reached through one function (`Running`); the engine's functions each get it once and give it on |
+| C.4, C.1 | data with the operations that need it | what a sound started later takes back (the last state and the handles of the names registered meanwhile) is the silent Api's own (`Silent::Keep`, `Silent::Kept`), the one that adds to it |
+| E.27 | error codes used systematically | `Open` returns whether the device opened and its callers keep it; it set the failure's flag itself and returned it too |
+| E.27 ([[nodiscard]]) | a result that must not be dropped marked so | `SND_Api`, the Api's questions in the silent and the forwarding Api (`IsPlaying`, `GetVoiceState`, `Length`, `BrushModelSound`, `OutputDevices`), `Open` |
+| ES.27, SL.con.1, ES.3 | no C array; no repetition | the commands one `std::array` of a name and its function, which adds them and removes them; the seven names were written twice |
+| ES.45 | no magic constant | the retry's period, `kRetryPeriod` |
+| F.10, ES.3 | an operation used twice named | `Print` (a message shown as the engine shows its own kind), which the messages held during a retry go through; they made a whole host for each line. `UnitInterval`, the setting kept from 0 to 1, written twice |
+| GUIDELINES section 6 | explicit state over two variables that mean one thing | the flag of a retry and its list of messages are one `std::optional` of the list, engaged during the retry only |
+| F.24 | a sequence as a span | the file the engine reads copied through a span of its length, not by `memcpy` |
+| Con.2 | `const` where nothing changes | the forwarding Api is given the engine when it is made and reaches it by a pointer (`Target() const`), where it called `Running` at each of the modules' calls |
+
+The engine's boundary keeps the engine's shape, as section 14.5 decided: free functions, `cvar_t*`, `const char*` where the engine gives a C string (`SND_LoadZones`, `SND_SetMusicLevel`, `s_language`). `SND_OpenStream` takes the new `sound::Format` (20.3), filled by name in the two trees' `cl_cin.cpp`.
+
+### 20.3 The sound's module (`src/shared/sound`)
+
+| rule of the C++ Core Guidelines | what it asks | what changed |
+|---|---|---|
+| Enum.7 | an underlying type only when necessary ("underlying type saves space") | 14 enumerations lose their `std::uint8_t`, none of the records that hold them growing in a number of copies; kept on four, each with its reason in a comment: `SoundClass`, `Place` and `Slot` (each voice keeps its `Request`, 36 bytes with them, 44 without) and `ObstacleRefKind` (the obstacles' matrix, one `ObstacleRef` per pair of zones, 4 bytes with it, 8 without); `VoiceHandle` keeps its `std::uint64_t`, which holds an index and a serial number. The records that grow: `ClassInfo` (24 to 28 bytes, a value computed by a `constexpr` function, never stored), `Music::Player` (112 to 120 bytes, two at most) and `Music` (one) |
+| I.24, I.23 | no neighbours of one type a call can swap; few parameters | the three volumes one `Volumes` (`System::SetVolumes`), each volume group's by `Voices::SetVolume(group, volume)`; a stream's rate and channels one `Format` (`System::OpenStream`, `Stream`, `Decoder::SetFormat`, `SND_OpenStream`); `ObstaclesOf`'s two zones and two points two `PointInZone` (it had five parameters); `CanInterrupt`'s two states one `StateChange` (from, to); `ChildIsValid` given the file in place of its two counts |
+| F.20, F.21, E.27; GUIDELINES section 6 | results returned, not written through a parameter; errors returned systematically | the readers of the files that come from the players' archives return `std::expected` with the reason: `ParseZoneFile` and, inside it, `IsConsistent` and `ReadLine` (each wrote the reason into a `std::string&`); `ParsePiece`; `ParseDynamicMusic` returns `std::expected<std::optional<DynamicMusic>, std::string>`, where "no music for this level" and "a wrong file" were told apart by an error left empty or not; `ReadRow` returns the row's length |
+| ES.44 | no dependence on the order of a call's arguments | the system fuzzer read several bytes of its input in one call's arguments (`MoveLoop`, `UpdateEntity`, `StopSlot`, `AddLocalSet`, `SetVolumes`, `OpenStream`): an input played differently with each compiler's order, so that a corpus did not replay; each byte read in its own statement, or in a braced list, which is evaluated in order |
+| ES.48, ES.27, ES.101 | no `reinterpret_cast`; no C array; unsigned operands for the bit operations | the fuzzers take libFuzzer's bytes through `std::as_bytes` of a span, a `std::array` for the decoder's block, the shifts on unsigned values |
+
+The sound's `.clang-tidy` is now as strict as the layer's: every finding an error (it reported them as warnings), `performance-enum-size` off with its reason (it asks for the smallest type, Enum.7 for none unless needed).
+
+Kept, each for its reason: `ParseDynamicMusic(text, level)` and `StartMusic(intro, loop)`, two texts side by side, as the modules' interface takes them from the game's calls; `ZoneReverb::OneReverb(zones, environment, now)`, a private function whose time is the sound's own, whole milliseconds of the engines' clock everywhere in the module (a `std::chrono` duration throughout would be a change of its own); `ReadFloats`, which fills the places it is given as a stream's `>>` does (F.21's exception for in-out parameters); `SoundHandle`, a 32-bit integer with `kNoSound` for none, the modules' handle of a sound (`sfxHandle_t`); `Order`, a zone's place in the matrix with -1 for none, an index that is computed on, not a state kept.
+
+### 20.4 The platform layer, the clients' code, the output stage, the navigation
+
+| rule | what changed |
+|---|---|
+| E.27 ([[nodiscard]]) of the C++ Core Guidelines | `Platform_Screens`, the one function of the layer's engine part that returned a value without it |
+| GUIDELINES section 6, ES.1 of the C++ Core Guidelines | `NearestRate` (the display's rows): a gap of -1 meant "none yet"; now `std::ranges::min_element` by the gap |
+| GUIDELINES section 6 | `HexDigit` (the keys' names, `0x41`) returned -1 for a character that is not a digit; now an optional |
+| I.24, I.23 of the C++ Core Guidelines | the output stage's `Attach` took four `GLuint` side by side (the framebuffer, its colour texture, its colour renderbuffer, its depth): one `Target` filled by name; the field's `PutCharacter` took the line's length and its limit, two `int`, side by side: the limit is the field's `FieldLimits` |
+
+Kept: `Platform_SetPointerImage(rgba, width, height, shownWidth, shownHeight)`, the renderer's call at the engine's boundary, kept as section 14.5 kept it (the layer itself takes an `Image`).
+
+The menus' navigation (`src/shared/ui/navigation`, 28 November 2026) followed the guidelines already (its `.clang-tidy`, the strict warnings, its tests) without being listed in `GUIDELINES.md`; it is now, in sections 5 and 8, with the sound's engine part beside the layer's in section 5.
+
+### 20.5 The other new code of the step, read
+
+Not under the guidelines (GUIDELINES section 5), read against them all the same:
+
+- `src/shared/qcommon/q_pacing.h` (part 6, the main loop's wait; tested in `test/qcommon`): written in their manner (`constexpr`, `noexcept`, `[[nodiscard]]`, initialised members), with two gaps: its times were bare `std::int64_t` nanoseconds (I.4 of the C++ Core Guidelines asks for a unit in the type), and `Com_NextFrameDeadline(deadline, started, period)` and `SleepLateness::Record(asked, lasted, now)` took three of them side by side (I.24). Decided on 29 November 2026 (2a): it follows them. Its times are `std::chrono::nanoseconds`, a length or an instant as the time since the program's clock's origin, as the layer's `platform::Time`; the last frame's deadline and start are one `LastFrame`, a sleep's asked and lasted lengths and its end one `SleepLateness::Sleep`, each filled by name; its constants `std::chrono::seconds{5}` and `std::chrono::milliseconds{1}`. The engine keeps its own `int64_t` nanoseconds (`Sys_Nanoseconds`, `Sys_WaitUntil`, the main loop's deadline in the two trees' `common.cpp`) and converts at the call. The machine code of the dedicated server's `Sys_WaitUntil` is the same before and after (129 instructions, compared); clang-tidy at zero on the header under the layer's configuration; `GUIDELINES.md` section 5 lists it.
+- The receive thread (`src/codemp/qcommon/net_ip.cpp`, part 6), against the CP section: the queue guarded by one mutex with `std::lock_guard` (CP.20), the mutex declared with the data it guards (CP.50), a `std::jthread` stopped and joined before the socket closes and declared last so that it is destroyed first (CP.23, CP.25, CP.26), `select` with a timeout as its wait (CP.42), each datagram handed over by value (CP.31). Nothing to change.
+- `src/shared/cgame/cg_rumble.h` (part 5): follows them (`constexpr` functions, `[[nodiscard]]`, a structure filled by name).
+
+### 20.6 The tests
+
+The line coverage of the `ctest` tests on the units, before and after the tests added (files under 98 % only):
+
+| file | before | after |
+|---|---|---|
+| `platform/input/input.cpp` | 64.5 % | 95.2 % |
+| `sound/stream/dms.cpp` | 87.9 % | 96.0 % |
+| `sound/zones/zones.cpp` | 85.3 % | 92.0 % |
+| `sound/system.cpp` | 82.6 % | 90.0 % |
+| `sound/bank/bank.cpp` | 85.4 % | 88.4 % |
+| `sound/voices/voices.cpp` | 92.1 % | 95.2 % |
+| `sound/stream/music.cpp` | 80.4 % | 83.9 % |
+| `ui/navigation/navigation.cpp` | 89.8 % | 91.2 % |
+
+The tests added:
+
+- `test/sound/voices.cpp`: a sound that follows its entity (`Place::Entity`), the most frequent in the game and not tested until now (`UpdateEntity` was called by no test): heard at the listener while the entity has no position, then on the side the entity moves to (the left ear more than twice the right, then the reverse), virtual far beyond its class's range, at the listener when the entity is the listener's own; a restart that gives the music asked for back, and the sounds' list (`soundlist`).
+- `test/sound/stream.cpp`: each rule of `dms.dat` refused with its reason (no group, a piece missing, boss music with transitions, a piece without its entry or exit, more than four transitions, a level using itself, `useboss` without a boss), a piece written "placeholder" left out; the dynamic music from explore to action at once at an entry marker drawn among two, from action back to explore only at the action's exit time, 5 s within 0.3 s, through its transition, then boss at once; the cinematics' stream kept when its format is asked again, closed at a format the sound does not play.
+- `test/sound/zones.cpp`: each reference to what a zone file lacks refused with its reason (no environment, a zone's environment, a plane, an obstacle of the matrix, an aperture's environment); the pillar's obstruction across its two other axes.
+- `test/platform/input.cpp`: each of the layer's 56 named keys from SDL's key, typing no character (the table had one of its keys tested).
+- `test/ui/navigation.cpp`: to the left, the item in the band against a closer one beside it; down, the item in the band against one beside it that is not wholly past the source.
+
+The three sound fuzzers ran 3 minutes each after the changes (67,121, 407,204 and 79,251 inputs), without a fault.
+
+Left untested by `ctest`, and why: the output stage (`stage.cpp`, 0 % in `ctest`, 72 % with `modernjk_test_rd_common real`, which needs a graphics driver) and the window's real driver (70 %, 78 % with `modernjk_test_platform real`); the sound device's following of the system's devices (`device.cpp`, 50 %: a device unplugged, the default changed), which needs real devices; the class table's values (`classes.h`, 64 %), data of the inventory.
+
+The menus' reader (`src/shared/ui/ui_parse.cpp` and the keywords of `ui_shared.cpp`) reads files from the archives of the game's folder, which any pk3 a player adds can supply, and had neither a test nor a fuzzer. Decided on 29 November 2026 (3a): a libFuzzer target, `ui_fuzz_menus` (`src/shared/ui/fuzz/fuzz_menus.cpp`, built by the fuzz preset only): the menus' shared code and the multiplayer UI's own part (`src/codemp/ui/ui_shared.cpp`) built against the multiplayer UI's headers without the rest of the module; the fuzzer gives what the module would: the engine's import table serving the input and the code's `menudef.h`, every model refused, a display context whose functions do nothing, a silent sound, the assets' block skipped (its reader, `Asset_Parse`, is the module's own). Each input is read as a menu file, then as a list of menu files each naming the input again; an error of the menus' code (`Q_Error`) ends the input, as it drops the game to its menu. Its corpus: the game's 97 menu files and lists extracted from its archives, and the 12 of `assets/`; each read whole (a check by a temporary trace: 19, 24 and 97 items in the three files tried). Its first run found defects within seconds; 5 minutes in libFuzzer's fork mode, which goes on after a fault, gave 159 faulty inputs of four causes (20.8).
+
+### 20.7 Found on the way: the dynamic music's last exits
+
+The test of the transition at the action's exit found it. A dynamic piece loops by fading its start in over its end, 2 seconds before its end (`kLoopBeforeEnd`); from then the piece's time is the new player's, from 0, so that an exit within the last 2 seconds of a piece never comes. In the game's data (`ext_data/dms.dat` against the length of each piece of the archives, decoded by the module's decoder): one exit of 31 pieces, `music/yavin2/yavtemp2_explore.mp3`, 169.27 s long, its exit at 168.03 s.
+
+- Before (and now): on the levels whose explore music is this piece, `yavin2`, `vjun1` and `t3_rift` (the two last use `yavin2`'s entry), the game asking for silence at 167.4 s of the piece waits for its next exit, at 15.24 s of its next turn, about 16 seconds, where the file gives one 0.6 s later.
+- After a fix: the exits of the piece fading out still taken while it fades.
+
+Decided on 29 November 2026 (1a) and fixed: the turn that fades in over the end of the one before keeps where that one was (`Player::loopedFrom`), and while it is in its first 2 seconds the piece's exits are looked for at that time too, so that the last 2 seconds' exits are taken; `test/sound/stream.cpp` plays an action piece of 6 s whose exit, at 5 s, lies in its last 2 seconds: the transition comes at its exit time, where without the fix the action piece played on (checked by running the test without it). In the same data, `music/t1_fatal/tunnels_explore.mp3`, 108.36 s long, has three exits after its end (111.25, 121.77 and 134.68 s), which no engine reaches: the game's data, left as it is.
+
+### 20.8 Found by the menus' fuzzer
+
+Each reproduced by a menu file of one line, written by hand, and present in the original game's code (the same functions in OpenJK and in the 1.01 source); shown first (GUIDELINES section 14), then decided on 29 November 2026 and fixed (4a, 5a, 6a, below the table).
+
+| defect | what the code does | a file that does it | in the game now |
+|---|---|---|---|
+| an item's typed data read or written as another type's | `itemDef_t::typeData` is a union of five structures (a list's, a field's, a multiple choice's, a model's, a scrolling text's), made for the item's type at the first keyword that needs it; a keyword of another type takes the pointer as its own structure: a model keyword in a button (whose type has none) reads a null pointer, a list's `columns` in a text item writes a list's columns (1,288 bytes for a multiple choice's list) over a field's 24 bytes, into the menus' memory and over what follows | `itemDef { type ITEM_TYPE_BUTTON asset_model "x.glm" }`; `itemDef { type ITEM_TYPE_TEXT columns 16 ... }` | the game ends at the null pointer while it loads the menus; the overwritten memory breaks the menus' table of strings, and the game ends at a later string (102 of the 159 inputs) or runs on with wrong values |
+| a quote left open at the text's end read past it | `COM_ParseExt` (`qcommon/q_shared.cpp`, the same in both trees and in every reader of the engine's texts) steps over the text's ending zero after a quoted word the end cuts, and the next call reads beyond the text; the menus' file reader adds a second zero for it, the list of menu files (`UI_ParseMenuList`: the multiplayer UI's and cgame's `ui/menus.txt`, `ui/ingame.txt`) does not | a list `loadmenu { "abc` | a read past the list's buffer, whatever memory follows read as the list |
+| a model's name shorter than 4 characters | `asset_model` compares the name's last four characters with ".glm" at `strlen(name) - 4`, before the name for a shorter one | `asset_model "a"` | a read before the name's buffer (on the stack) |
+
+The menus the games ship give no fault (the corpus read without one); two of their items write `maxChars` before their `type ITEM_TYPE_EDITFIELD` (`ui/jamp/siege_class.menu`, `ui/jamp/password_request.menu`), which works because a text item, the type of an item without one, and a field have the same structure: the fix keeps that.
+
+The fixes:
+
+- 4a, the typed data: an item keeps which structure its typed data holds (`itemDef_t::typeDataKind`, an `itemDataKind_t`: none, list, field, multiple choice, model, scrolling text); `Item_ValidateTypeData` makes the structure of the item's type, keeps it while the type has the same structure and makes it again when the type changed to one of another (the structure made before left to the menus' memory, which is freed whole); each typed keyword takes its structure through `Item_ListBoxData`, `Item_EditData`, `Item_MultiData`, `Item_ModelData` or `Item_TextScrollData`, null when the item's type has another structure or none, and the keyword is then refused as a keyword that does not parse is ("Couldn't parse item keyword", the item and its menu left out). Jedi Outcast's change of its anisotropic filter's row from a multiple choice to a slider (`Item_ApplyHacks`) took the multiple choice's structure for the slider's; it gets a slider's.
+- 5a, the text's end: `COM_ParseExt` stays on the text's ending zero after a quoted word the end cuts, and `SkipRestOfLine`, which stepped over it the same way on a last line without its line's end, too, in both trees' `qcommon/q_shared.cpp`; the menus' reader's second zero, which worked around it, is removed.
+- 6a, the model's name: its extension compared only when the name has four characters at least.
+
+Checked after them: the five reproductions and the corpus without a fault; of the 159 faulty inputs, 154 without one now, the 5 others of a cause found after the fixes (the next point); the three games' menus loaded by their clients without a keyword refused (the multiplayer, Jedi Academy, Jedi Outcast); the builds and the tests of 20.9.
+
+Found after the fixes, decided the same day (7a) and fixed: the menus' memory full. `UI_Alloc` returns null when the menus' memory is full (4 MB in the UI modules, 128 KB in the multiplayer cgame, which reads its HUD's menus); an item (`MenuParse_itemDef`) and an entry of the strings' table (`String_Alloc`) are written there without a check, so that a file of enough items ends the game while it loads its menus (5 inputs of the 159; the only cause left in a second run of 5 minutes after the fixes, 72,693 inputs, 15 faulty). Both now check it: an item that cannot be made ends its menu's reading, the menu left out with `UI_Alloc`'s own message; a text whose entry cannot be made is kept, without its entry in the table. The 174 faulty inputs of the two runs give no fault after it.
+
+### 20.9 Checked
+
+- llvm-mingw Release, Debug, AddressSanitizer and the fuzz preset without a warning; `eal_converter` built (it is built on demand); the 20 `ctest` tests passed on Release, Debug and AddressSanitizer; clang-tidy at zero on the five units' 37 files and on the fuzzers; clang-format twice on every file changed.
+- The engine part in the two clients of the Release build (the multiplayer's and Jedi Academy's single player), the volumes at 0, by a script: the sound started on the default device, `play` and `music`, `soundinfo`, an unknown `s_device`, `snd_restart` (the 13 sounds and the music kept), `s_initsound 0` and `snd_restart` ("not initializing", the commands gone), `s_initsound 1` and `snd_restart` (the sounds and the music back), `soundlist`, `s_dynamic action` in the single player: the same lines as before.
+- The cost of the sound's work per frame (264 voices on entities moving at every frame, 64 mixed: the game's calls and `System::Frame`, 20,000 frames a run), a throwaway benchmark outside git, the commit before against these changes, alternated on logical processor 20 at high priority, the machine quiet, on 29 November 2026: 15 rounds, 5,120 ns against 5,173 ns (the mean of the runs' medians, which the clock gives to 100 ns); 15 more with a third build, these changes with `VolumeGroup` and `Hearing` given back their `std::uint8_t`, the only types of the benchmark's path Enum.7 changed: 5,130, 5,145 and 5,207 ns. The third, the closest to the commit before, is the slowest: the differences, 1 % at most, are where the code is placed, not these changes.
+- The menus' fuzzer: built by the fuzz preset; its corpus read without a fault; 5 minutes of fork mode, 213,968 inputs, the defects of 20.8; after their fixes, 5 minutes more, 42,262 inputs, without a fault.
+- The VM validations `ALL OK` on 29 November 2026 (Linux at 23:07, Windows at 23:08), without a warning, on the code as committed.
+- Not done: the listening (the sound's behaviour is unchanged but for the dynamic music's last exits).
+
+### 20.10 Where to resume (29 November 2026)
+
+**The state.** Written, checked, measured and validated on the VMs; committed. Plan step 15 is done: no decision is left open.
+
+**Next, on a word:** plan step 24, the map's BSP and the traces, the next in the plan's order (its section 3: steps 24, 25 and 26, then 23, the warnings; 27, the logs, at the end; 28, the game under the sanitizers, placed at its start; 12, 13, 16 and 31 when decided). It starts with a survey with sources, then a prototype measured on recorded traces ([../PLAN.md](../PLAN.md) step 24).
+
+**Left of step 15** (none is a defect of what the step delivers), placed on 29 November 2026:
+
+- In plan step 16, the points set aside: the gamepad's two measures (19.4: the analog movement's bytes on the wire, a button's lateness), the input margin and the ping that move at times at 100 frames a second (18.7, older than part 6), `cg_drawFPS`'s average of whole milliseconds (142 to 145 shown at 144 frames a second).
+- In plan step 25: the black screen of about 10 ms at an alt-tab in borderless fullscreen (decided 26 November 2026).
+- The points 19.6 gave as not reported one by one (the vibrations' strengths, a gamepad plugged while playing, the look's speed in a vehicle) are covered by the try by hand of 29 November 2026; a gamepad that speaks DirectInput only is not at hand.
+- Possible later, each on a word (19.7): the gyroscope, the triggers' motors, a thread dating the gamepad's buttons, aim assist in the single player, a table of vibrations by weapon; the look's default speeds (240 and 180 degrees a second) set by measure.
+- Outside the repository: the VPS's `/home/debian/server/modernjkded_whatif.x86_64`, a build of part 6's measures, to delete; `git worktree prune` for the worktree `E:/Git/jka/ModernJK_p6ref`, whose folder is gone.
+
+**What a next session needs to know of this point:**
+
+- The units that follow the C++ Core Guidelines are listed in `GUIDELINES.md` section 5 (the menus' navigation and `q_pacing.h` added); following them means reading the published page (https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines), not only clang-tidy at zero; the method of 20.1 (an enumeration's underlying type measured by the records' layouts, I.24's candidates by `bugprone-easily-swappable-parameters` run alone, the coverage by llvm-cov on a build of the tests alone) can be used again.
+- A menu keyword of an item's type takes its structure through `Item_ListBoxData`, `Item_EditData`, `Item_MultiData`, `Item_ModelData` or `Item_TextScrollData` (`src/shared/ui/ui_shared.cpp`), never through `item->typeData` directly; a new keyword of a type follows them.
+- The fuzzers: the sound's three (`sound_fuzz_decode`, `sound_fuzz_text`, `sound_fuzz_system`), the menus' (`ui_fuzz_menus`, its corpus the game's menus extracted from its archives and those of `assets/`), netcodec's two, all built by the preset `windows-clang-fuzz`; libFuzzer's `-fork=N -ignore_crashes=1` goes on after a fault, and each faulty input is replayed alone to get its stack.
+
+**Decided on 29 November 2026:** 1a, the dynamic music's last exits taken (20.7); 2a, `q_pacing.h` under the guidelines (20.5); 3a, a fuzzer for the menus' reader (20.6).
+
+Decided the same day: 4a, 5a, 6a, the three defects the menus' fuzzer found, fixed (20.8).
+
+Decided the same day: 7a, the menus' memory full, fixed (20.8).

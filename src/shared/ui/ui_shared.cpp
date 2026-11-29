@@ -243,6 +243,9 @@ const char* String_Alloc(const char* p)
         }
 
         str = (stringDef_t*)UI_Alloc(sizeof(stringDef_t));
+        if (!str) {
+            return &strPool[ph]; // the menus' memory full (UI_Alloc told it): the text kept, without its entry in the table
+        }
         str->next = nullptr;
         str->str = &strPool[ph];
         if (last) {
@@ -6756,47 +6759,104 @@ void Menu_Paint(menuDef_t* menu, bool forcePaint)
 Item_ValidateTypeData
 ===============
 */
-void Item_ValidateTypeData(itemDef_t* item)
+// the structure of an item's type for its data
+static itemDataKind_t Item_DataKind(int type)
 {
-    if (item->typeData.data) {
-        return;
-    }
-
-    switch (item->type) {
-    case ITEM_TYPE_LISTBOX: {
-        item->typeData.listbox = (listBoxDef_t*)UI_Alloc(sizeof(listBoxDef_t));
-        memset(item->typeData.listbox, 0, sizeof(listBoxDef_t));
-        break;
-    }
+    switch (type) {
+    case ITEM_TYPE_LISTBOX:
+        return itemDataKind_t::LISTBOX;
     case ITEM_TYPE_TEXT:
     case ITEM_TYPE_EDITFIELD:
     case ITEM_TYPE_NUMERICFIELD:
     case ITEM_TYPE_YESNO:
     case ITEM_TYPE_BIND:
-    case ITEM_TYPE_SLIDER: {
-        item->typeData.edit = (editFieldDef_t*)UI_Alloc(sizeof(editFieldDef_t));
-        memset(item->typeData.edit, 0, sizeof(editFieldDef_t));
-        break;
-    }
-    case ITEM_TYPE_MULTI: {
-        item->typeData.multi = (multiDef_t*)UI_Alloc(sizeof(multiDef_t));
-        memset(item->typeData.multi, 0, sizeof(multiDef_t));
-        break;
-    }
-    case ITEM_TYPE_MODEL: {
-        item->typeData.model = (modelDef_t*)UI_Alloc(sizeof(modelDef_t));
-        memset(item->typeData.model, 0, sizeof(modelDef_t));
-        item->typeData.model->g2anim = animNumber_t::ANIM_NONE; // until a model_g2anim names one
-        break;
-    }
-    case ITEM_TYPE_TEXTSCROLL: {
-        item->typeData.textscroll = (textScrollDef_t*)UI_Alloc(sizeof(textScrollDef_t));
-        memset(item->typeData.textscroll, 0, sizeof(textScrollDef_t));
-        break;
-    }
+    case ITEM_TYPE_SLIDER:
+        return itemDataKind_t::EDIT;
+    case ITEM_TYPE_MULTI:
+        return itemDataKind_t::MULTI;
+    case ITEM_TYPE_MODEL:
+        return itemDataKind_t::MODEL;
+    case ITEM_TYPE_TEXTSCROLL:
+        return itemDataKind_t::TEXTSCROLL;
     default:
+        return itemDataKind_t::NONE;
+    }
+}
+
+// the item's data made for its type: kept while its type has the same structure (a text item, the type of an item that
+// gives none, becoming a field keeps its maxChars), made again when the type changed to one of another structure, the
+// data made before left to the menus' memory, which is freed whole; none when the menus' memory is full
+void Item_ValidateTypeData(itemDef_t* item)
+{
+    const itemDataKind_t kind = Item_DataKind(item->type);
+
+    if (item->typeDataKind == kind && (item->typeData.data || kind == itemDataKind_t::NONE)) {
+        return;
+    }
+
+    size_t size = 0;
+    switch (kind) {
+    case itemDataKind_t::LISTBOX:
+        size = sizeof(listBoxDef_t);
+        break;
+    case itemDataKind_t::EDIT:
+        size = sizeof(editFieldDef_t);
+        break;
+    case itemDataKind_t::MULTI:
+        size = sizeof(multiDef_t);
+        break;
+    case itemDataKind_t::MODEL:
+        size = sizeof(modelDef_t);
+        break;
+    case itemDataKind_t::TEXTSCROLL:
+        size = sizeof(textScrollDef_t);
+        break;
+    case itemDataKind_t::NONE:
         break;
     }
+
+    item->typeData.data = size > 0 ? UI_Alloc(static_cast<int>(size)) : nullptr;
+    item->typeDataKind = item->typeData.data ? kind : itemDataKind_t::NONE;
+    if (!item->typeData.data) {
+        return;
+    }
+    memset(item->typeData.data, 0, size);
+    if (kind == itemDataKind_t::MODEL) {
+        item->typeData.model->g2anim = animNumber_t::ANIM_NONE; // until a model_g2anim names one
+    }
+}
+
+// the item's data as one structure's, made for its type when needed; null when its type has another structure or none
+// (a list's keyword in a text item, a model's in a button)
+static bool Item_HasTypeData(itemDef_t* item, itemDataKind_t kind)
+{
+    Item_ValidateTypeData(item);
+    return item->typeDataKind == kind;
+}
+
+static listBoxDef_t* Item_ListBoxData(itemDef_t* item)
+{
+    return Item_HasTypeData(item, itemDataKind_t::LISTBOX) ? item->typeData.listbox : nullptr;
+}
+
+static editFieldDef_t* Item_EditData(itemDef_t* item)
+{
+    return Item_HasTypeData(item, itemDataKind_t::EDIT) ? item->typeData.edit : nullptr;
+}
+
+static multiDef_t* Item_MultiData(itemDef_t* item)
+{
+    return Item_HasTypeData(item, itemDataKind_t::MULTI) ? item->typeData.multi : nullptr;
+}
+
+static modelDef_t* Item_ModelData(itemDef_t* item)
+{
+    return Item_HasTypeData(item, itemDataKind_t::MODEL) ? item->typeData.model : nullptr;
+}
+
+static textScrollDef_t* Item_TextScrollData(itemDef_t* item)
+{
+    return Item_HasTypeData(item, itemDataKind_t::TEXTSCROLL) ? item->typeData.textscroll : nullptr;
 }
 
 /*
@@ -6974,11 +7034,14 @@ ItemParse_asset_model
 bool ItemParse_asset_model_go(itemDef_t* item, const char* name, int* runTimeLength)
 {
     modelDef_t* modelPtr;
-    Item_ValidateTypeData(item);
-    modelPtr = item->typeData.model;
     *runTimeLength = 0;
+    modelPtr = Item_ModelData(item);
+    if (!modelPtr) {
+        return false;
+    }
 
-    if (!Q_stricmp(&name[strlen(name) - 4], ".glm")) { // it's a ghoul2 model then
+    const size_t nameLength = strlen(name);
+    if (nameLength >= 4 && !Q_stricmp(&name[nameLength - 4], ".glm")) { // it's a ghoul2 model then
         item->flags &= ~itemModelFlags_t::ITF_G2VALID;
         if (UI_LoadModel(item, name)) {
             item->flags |= itemModelFlags_t::ITF_G2VALID;
@@ -7036,8 +7099,10 @@ bool ItemParse_asset_shader(itemDef_t* item)
 bool ItemParse_model_origin(itemDef_t* item)
 {
     modelDef_t* modelPtr;
-    Item_ValidateTypeData(item);
-    modelPtr = item->typeData.model;
+    modelPtr = Item_ModelData(item);
+    if (!modelPtr) {
+        return false;
+    }
 
     if (PC_ParseFloat(&modelPtr->origin[0])) {
         if (PC_ParseFloat(&modelPtr->origin[1])) {
@@ -7053,8 +7118,10 @@ bool ItemParse_model_origin(itemDef_t* item)
 bool ItemParse_model_fovx(itemDef_t* item)
 {
     modelDef_t* modelPtr;
-    Item_ValidateTypeData(item);
-    modelPtr = item->typeData.model;
+    modelPtr = Item_ModelData(item);
+    if (!modelPtr) {
+        return false;
+    }
 
     if (!PC_ParseFloat(&modelPtr->fov_x)) {
         return false;
@@ -7066,8 +7133,10 @@ bool ItemParse_model_fovx(itemDef_t* item)
 bool ItemParse_model_fovy(itemDef_t* item)
 {
     modelDef_t* modelPtr;
-    Item_ValidateTypeData(item);
-    modelPtr = item->typeData.model;
+    modelPtr = Item_ModelData(item);
+    if (!modelPtr) {
+        return false;
+    }
 
     if (!PC_ParseFloat(&modelPtr->fov_y)) {
         return false;
@@ -7079,8 +7148,10 @@ bool ItemParse_model_fovy(itemDef_t* item)
 bool ItemParse_model_rotation(itemDef_t* item)
 {
     modelDef_t* modelPtr;
-    Item_ValidateTypeData(item);
-    modelPtr = item->typeData.model;
+    modelPtr = Item_ModelData(item);
+    if (!modelPtr) {
+        return false;
+    }
 
     if (!PC_ParseInt(&modelPtr->rotationSpeed)) {
         return false;
@@ -7092,8 +7163,10 @@ bool ItemParse_model_rotation(itemDef_t* item)
 bool ItemParse_model_angle(itemDef_t* item)
 {
     modelDef_t* modelPtr;
-    Item_ValidateTypeData(item);
-    modelPtr = item->typeData.model;
+    modelPtr = Item_ModelData(item);
+    if (!modelPtr) {
+        return false;
+    }
 
     if (!PC_ParseInt(&modelPtr->angle)) {
         return false;
@@ -7105,8 +7178,10 @@ bool ItemParse_model_angle(itemDef_t* item)
 bool ItemParse_model_g2mins(itemDef_t* item)
 {
     modelDef_t* modelPtr;
-    Item_ValidateTypeData(item);
-    modelPtr = item->typeData.model;
+    modelPtr = Item_ModelData(item);
+    if (!modelPtr) {
+        return false;
+    }
 
     if (PC_ParseFloat(&modelPtr->g2mins[0])) {
         if (PC_ParseFloat(&modelPtr->g2mins[1])) {
@@ -7122,8 +7197,10 @@ bool ItemParse_model_g2mins(itemDef_t* item)
 bool ItemParse_model_g2maxs(itemDef_t* item)
 {
     modelDef_t* modelPtr;
-    Item_ValidateTypeData(item);
-    modelPtr = item->typeData.model;
+    modelPtr = Item_ModelData(item);
+    if (!modelPtr) {
+        return false;
+    }
 
     if (PC_ParseFloat(&modelPtr->g2maxs[0])) {
         if (PC_ParseFloat(&modelPtr->g2maxs[1])) {
@@ -7139,8 +7216,10 @@ bool ItemParse_model_g2maxs(itemDef_t* item)
 bool ItemParse_model_g2scale(itemDef_t* item)
 {
     modelDef_t* modelPtr;
-    Item_ValidateTypeData(item);
-    modelPtr = item->typeData.model;
+    modelPtr = Item_ModelData(item);
+    if (!modelPtr) {
+        return false;
+    }
 
     if (PC_ParseFloat(&modelPtr->g2scale[0])) {
         if (PC_ParseFloat(&modelPtr->g2scale[1])) {
@@ -7156,8 +7235,10 @@ bool ItemParse_model_g2skin_go(itemDef_t* item, const char* skinName)
 {
     modelDef_t* modelPtr;
 
-    Item_ValidateTypeData(item);
-    modelPtr = item->typeData.model;
+    modelPtr = Item_ModelData(item);
+    if (!modelPtr) {
+        return false;
+    }
 
     if (!skinName || !skinName[0]) { // it was parsed correctly so still return true.
         modelPtr->g2skin = 0;
@@ -7204,8 +7285,10 @@ bool ItemParse_model_g2anim_go(itemDef_t* item, const char* animName)
 {
     modelDef_t* modelPtr;
 
-    Item_ValidateTypeData(item);
-    modelPtr = item->typeData.model;
+    modelPtr = Item_ModelData(item);
+    if (!modelPtr) {
+        return false;
+    }
 
     if (!animName || !animName[0]) { // it was parsed correctly so still return true.
         return true;
@@ -7334,8 +7417,7 @@ ItemParse_scrollhidden
 bool ItemParse_scrollhidden(itemDef_t* item)
 {
     listBoxDef_t* listPtr;
-    Item_ValidateTypeData(item);
-    listPtr = item->typeData.listbox;
+    listPtr = Item_ListBoxData(item);
 
     if (item->type == ITEM_TYPE_LISTBOX && listPtr) {
         listPtr->scrollhidden = true;
@@ -7385,8 +7467,7 @@ bool ItemParse_elementwidth(itemDef_t* item)
 {
     listBoxDef_t* listPtr;
 
-    Item_ValidateTypeData(item);
-    listPtr = item->typeData.listbox;
+    listPtr = Item_ListBoxData(item);
     if (!listPtr || !PC_ParseFloat(&listPtr->elementWidth)) {
         return false;
     }
@@ -7399,8 +7480,7 @@ bool ItemParse_elementheight(itemDef_t* item)
 {
     listBoxDef_t* listPtr;
 
-    Item_ValidateTypeData(item);
-    listPtr = item->typeData.listbox;
+    listPtr = Item_ListBoxData(item);
     if (!listPtr || !PC_ParseFloat(&listPtr->elementHeight)) {
         return false;
     }
@@ -7422,8 +7502,7 @@ bool ItemParse_elementtype(itemDef_t* item)
 {
     listBoxDef_t* listPtr;
 
-    Item_ValidateTypeData(item);
-    listPtr = item->typeData.listbox;
+    listPtr = Item_ListBoxData(item);
     if (!listPtr || !PC_ParseInt(&listPtr->elementStyle)) {
         return false;
     }
@@ -7436,8 +7515,7 @@ bool ItemParse_columns(itemDef_t* item)
     int i;
     listBoxDef_t* listPtr;
 
-    Item_ValidateTypeData(item);
-    listPtr = item->typeData.listbox;
+    listPtr = Item_ListBoxData(item);
     if (listPtr && PC_ParseInt(&listPtr->numColumns)) {
         if (listPtr->numColumns > MAX_LB_COLUMNS) {
             listPtr->numColumns = MAX_LB_COLUMNS;
@@ -7685,8 +7763,7 @@ bool ItemParse_doubleClick(itemDef_t* item)
 {
     listBoxDef_t* listPtr;
 
-    Item_ValidateTypeData(item);
-    listPtr = item->typeData.listbox;
+    listPtr = Item_ListBoxData(item);
 
     if (!listPtr || !PC_Script_Parse(&listPtr->doubleClick)) {
         return false;
@@ -7806,8 +7883,7 @@ bool ItemParse_maxChars(itemDef_t* item)
 {
     editFieldDef_t* editPtr;
 
-    Item_ValidateTypeData(item);
-    editPtr = (editFieldDef_t*)item->typeData.edit;
+    editPtr = Item_EditData(item);
 
     if (!editPtr || !PC_ParseInt(&editPtr->maxChars)) {
         return false;
@@ -7820,16 +7896,14 @@ bool ItemParse_maxPaintChars(itemDef_t* item)
 {
     int count;
 
-    Item_ValidateTypeData(item);
-    return item->typeData.edit && PC_ParseInt(&count);
+    return Item_EditData(item) && PC_ParseInt(&count);
 }
 
 bool ItemParse_maxLineChars(itemDef_t* item)
 {
     textScrollDef_t* scrollPtr;
 
-    Item_ValidateTypeData(item);
-    scrollPtr = item->typeData.textscroll;
+    scrollPtr = Item_TextScrollData(item);
 
     if (!scrollPtr || !PC_ParseInt(&scrollPtr->maxLineChars)) {
         return false;
@@ -7842,8 +7916,7 @@ bool ItemParse_lineHeight(itemDef_t* item)
     textScrollDef_t* scrollPtr;
     int height;
 
-    Item_ValidateTypeData(item);
-    scrollPtr = item->typeData.textscroll;
+    scrollPtr = Item_TextScrollData(item);
 
     if (!scrollPtr || !PC_ParseInt(&height)) {
         return false;
@@ -7856,8 +7929,7 @@ bool ItemParse_cvarFloat(itemDef_t* item)
 {
     editFieldDef_t* editPtr;
 
-    Item_ValidateTypeData(item);
-    editPtr = item->typeData.edit;
+    editPtr = Item_EditData(item);
 
     if (!editPtr)
         return false;
@@ -7933,8 +8005,7 @@ bool ItemParse_cvarStrList(itemDef_t* item)
     multiDef_t* multiPtr;
     int pass;
 
-    Item_ValidateTypeData(item);
-    multiPtr = item->typeData.multi;
+    multiPtr = Item_MultiData(item);
 
     if (!multiPtr)
         return false;
@@ -7996,8 +8067,7 @@ bool ItemParse_cvarFloatList(itemDef_t* item)
     const char* token;
     multiDef_t* multiPtr;
 
-    Item_ValidateTypeData(item);
-    multiPtr = item->typeData.multi;
+    multiPtr = Item_MultiData(item);
 
     if (!multiPtr)
         return false;
@@ -8364,17 +8434,14 @@ static void Item_ApplyHacks(itemDef_t* item)
 #ifdef JK2_MODE
     if (item->type == ITEM_TYPE_MULTI && item->window.name && !Q_stricmp(item->window.name, "video_mode") && item->cvar &&
         !Q_stricmp(item->cvar, "r_ext_texture_filter_anisotropic")) {
-        {
-            memset(item->typeData.data, 0, sizeof(multiDef_t));
-        }
-        editFieldDef_t* editPtr = nullptr;
-
         item->cvarFlags = itemCvarFlags_t::CVAR_DISABLE;
         item->type = ITEM_TYPE_SLIDER;
 
-        Item_ValidateTypeData(item);
-
-        editPtr = item->typeData.edit;
+        // a slider's data in place of the multiple choice's
+        editFieldDef_t* editPtr = Item_EditData(item);
+        if (!editPtr) {
+            return;
+        }
         editPtr->minVal = 0.5f;
         editPtr->maxVal = UI_MaxAnisotropy();
         editPtr->defVal = 1.0f;
@@ -8994,7 +9061,11 @@ bool MenuParse_itemDef(itemDef_t* item)
 {
     menuDef_t* menu = (menuDef_t*)item;
     if (menu->itemCount < MAX_MENUITEMS) {
-        itemDef_t* newItem = menu->items[menu->itemCount] = (itemDef_t*)UI_Alloc(sizeof(itemDef_t));
+        itemDef_t* newItem = (itemDef_t*)UI_Alloc(sizeof(itemDef_t));
+        if (!newItem) {
+            return false; // the menus' memory full (UI_Alloc told it): the menu left out
+        }
+        menu->items[menu->itemCount] = newItem;
         Item_Init(newItem);
         if (!Item_Parse(newItem)) {
             return false;

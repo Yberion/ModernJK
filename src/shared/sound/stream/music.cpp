@@ -305,7 +305,7 @@ std::unique_ptr<Music::Player> Music::Open(std::shared_ptr<const std::vector<std
         }
     }
 
-    player->stream = std::make_unique<Stream>(decoder->Rate(), decoder->Channels(), resampler_);
+    player->stream = std::make_unique<Stream>(decoder->GetFormat(), resampler_);
     player->decoder = std::move(decoder);
     return player;
 }
@@ -334,14 +334,16 @@ bool Music::LoadDynamic(std::string_view level)
         return false;
     }
 
-    std::string error;
-    std::optional<DynamicMusic> music = ParseDynamicMusic(ToText(*text), level, error);
+    std::expected<std::optional<DynamicMusic>, std::string> read = ParseDynamicMusic(ToText(*text), level);
+
+    if (!read) {
+        host_.print(Message::Warning, fmt::format("{}: {}", kDynamicMusicFile, read.error()));
+        return false;
+    }
+
+    std::optional<DynamicMusic>& music = *read;
 
     if (!music) {
-        if (!error.empty()) {
-            host_.print(Message::Warning, fmt::format("{}: {}", kDynamicMusicFile, error));
-        }
-
         return false;
     }
 
@@ -456,7 +458,7 @@ void Music::ChangeState()
 {
     const DynamicState actual = Actual();
 
-    if (requested_ == actual || !CanInterrupt(actual, requested_)) {
+    if (requested_ == actual || !CanInterrupt({.from = actual, .to = requested_})) {
         return;
     }
 
@@ -465,7 +467,15 @@ void Music::ChangeState()
             return;
         }
 
-        if (const std::optional<Transition> transition = AllowedTransition(*dynamic_, piece, Elapsed(*current_))) {
+        const float elapsed = Elapsed(*current_);
+        std::optional<Transition> transition = AllowedTransition(*dynamic_, piece, elapsed);
+
+        // the last seconds of the turn before, which this turn fades in over: their exits are taken as the piece's
+        if (!transition && current_->loopedFrom && elapsed < kLoopBeforeEnd) {
+            transition = AllowedTransition(*dynamic_, piece, *current_->loopedFrom + elapsed);
+        }
+
+        if (transition) {
             // a transition piece the level's files lack (a mod's): straight to the next state's piece
             if (!tracks_.contains(transition->track)) {
                 Switch(next == DynamicState::Explore ? std::optional<Track>(Track::Explore) : std::nullopt, false, transition->entryTime);
@@ -582,7 +592,7 @@ std::size_t Music::FillPlain(Player& player, std::span<std::int16_t> out)
     std::shared_ptr<const std::vector<std::byte>> file = ReadMusic(loop_);
     std::unique_ptr<Decoder> decoder = file != nullptr ? OpenDecoder(*file) : nullptr;
 
-    if (decoder == nullptr || decoder->Rate() != player.stream->Rate() || decoder->Channels() != player.stream->Channels()) {
+    if (decoder == nullptr || decoder->GetFormat() != player.stream->GetFormat()) {
         player.ended = true;
         return 0;
     }
@@ -650,7 +660,13 @@ void Music::FrameDynamic()
     }
 
     const Track track = *playing.track;
+    // a turn that fades in over the end of the one before, which goes on playing: where that one is, for its exits
+    const std::optional<float> loopedFrom = atEnd ? std::nullopt : std::optional<float>(Elapsed(playing));
     Switch(track, false, 0.0f);
+
+    if (current_) {
+        current_->loopedFrom = loopedFrom;
+    }
 
     if (current_ && track == Track::Death) {
         current_->fadeTo = 0.0f;

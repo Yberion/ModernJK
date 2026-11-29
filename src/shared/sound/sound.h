@@ -46,12 +46,13 @@ using SoundHandle = std::int32_t;
 inline constexpr SoundHandle kNoSound = 0;
 
 // A playing voice, kept by its caller to move or stop it; None for no voice. A handle is never given twice in a session,
-// so that a voice that ended is never confused with a new one.
-// NOLINTNEXTLINE(performance-enum-size): a handle's values are not its enumerators: an index and a serial number
+// so that a voice that ended is never confused with a new one. Its underlying type holds what its values are, an index
+// and a serial number, not its one enumerator.
 enum class VoiceHandle : std::uint64_t { None = 0 };
 
 // What a sound is: it gives the sound's attenuation, its volume (the voices' or the effects') and its priority when
-// the voices to mix are chosen.
+// the voices to mix are chosen. One byte, as Slot and Place: each voice keeps its Request, 36 bytes with them, 44 with
+// enumerations of the default size.
 enum class SoundClass : std::uint8_t {
     Voice,           // a character's voice, the mouth animated
     VoiceQuiet,      // quiet dialogue, heard from near
@@ -68,7 +69,7 @@ enum class SoundClass : std::uint8_t {
 };
 
 // Where one sound replaces another: a sound started in a slot stops the one playing in the same slot of the same entity,
-// or anywhere for the announcer's and the menus' slots, which are one for the whole game.
+// or anywhere for the announcer's and the menus' slots, which are one for the whole game. One byte, as SoundClass.
 enum class Slot : std::uint8_t {
     None,      // plays beside the entity's other sounds
     Voice,     // the entity's voice: a new line or a pain cuts the last one, the lip sync follows it
@@ -78,7 +79,7 @@ enum class Slot : std::uint8_t {
     Menu,      // one menu sound at a time
 };
 
-// Where a sound is heard from.
+// Where a sound is heard from. One byte, as SoundClass.
 enum class Place : std::uint8_t {
     Entity,   // its entity, wherever UpdateEntity moves it
     Point,    // a fixed point, which MoveLoop moves for a looping sound
@@ -107,7 +108,7 @@ struct Listener {
 };
 
 // What an entity's voice is doing, from the voice's samples at its playing position.
-enum class VoiceState : std::uint8_t {
+enum class VoiceState {
     NotTalking,
     Silent, // talking, in a silence between words
     Level1, // talking, from the quietest level to the loudest
@@ -117,7 +118,7 @@ enum class VoiceState : std::uint8_t {
 };
 
 // The dynamic music's states, which the single player's game sets.
-enum class MusicState : std::uint8_t {
+enum class MusicState {
     Explore,
     Action,
     Boss,
@@ -126,7 +127,7 @@ enum class MusicState : std::uint8_t {
 };
 
 // The sounds of a brush model's set: when a door or a platform starts, while it moves, when it stops.
-enum class BrushModelStage : std::uint8_t {
+enum class BrushModelStage {
     Start,
     Middle,
     End,

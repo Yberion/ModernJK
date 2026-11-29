@@ -25,6 +25,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // the samples the engine queued.
 #pragma once
 
+#include <shared/sound/decoder/decoder.h>
+
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -39,7 +41,7 @@ public:
     // Fills its span with frames, interleaved by channel, and returns the frames written: 0 when it has none now.
     using Fill = std::function<std::size_t(std::span<std::int16_t>)>;
 
-    Stream(int rate, int channels, int resampler);
+    Stream(Format format, int resampler);
     Stream(const Stream&) = delete;
     Stream& operator=(const Stream&) = delete;
     Stream(Stream&&) = delete;
@@ -53,12 +55,12 @@ public:
     [[nodiscard]] bool Ended() const;
     // The frames played so far.
     [[nodiscard]] std::int64_t PlayedFrames() const;
-    [[nodiscard]] int Rate() const noexcept { return rate_; }
-    [[nodiscard]] int Channels() const noexcept { return channels_; }
+    [[nodiscard]] Format GetFormat() const noexcept { return format_; }
+    [[nodiscard]] int Rate() const noexcept { return format_.rate; }
+    [[nodiscard]] int Channels() const noexcept { return format_.channels; }
 
 private:
-    int rate_ = 0;
-    int channels_ = 0;
+    Format format_;
     std::uint32_t source_ = 0;
     std::vector<std::uint32_t> buffers_;
     std::vector<std::uint32_t> idle_; // the buffers not queued

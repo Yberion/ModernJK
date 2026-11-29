@@ -85,12 +85,12 @@ void DeleteAtCursor(field_t& field, int length) noexcept
     }
 }
 
-// a printable character at the cursor, in place of the one under it in overstrike, while the line holds fewer than
-// maxLength characters (kept within the buffer and its ending zero)
-void PutCharacter(field_t& field, char character, bool overstrike, int length, int maxLength) noexcept
+// a printable character at the cursor of a line of length characters, in place of the one under it in overstrike,
+// while the line holds fewer than the limits' maxLength (kept within the buffer and its ending zero)
+void PutCharacter(field_t& field, char character, bool overstrike, int length, const FieldLimits& limits) noexcept
 {
     const std::span<char, MAX_EDIT_LINE> characters = Characters(field);
-    const int limit = std::clamp(maxLength, 0, MAX_EDIT_LINE - 1);
+    const int limit = std::clamp(limits.maxLength, 0, MAX_EDIT_LINE - 1);
 
     if (overstrike) {
         if (field.cursor >= limit) {
@@ -185,7 +185,7 @@ FieldRequest TypeCharacter(field_t& field, int character, bool overstrike, const
         field.cursor = length;
     }
     else if (character >= ' ' && (!limits.digitsOnly || (character >= '0' && character <= '9'))) {
-        PutCharacter(field, static_cast<char>(character), overstrike, length, limits.maxLength);
+        PutCharacter(field, static_cast<char>(character), overstrike, length, limits);
     }
 
     KeepCursorInView(field);

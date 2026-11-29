@@ -351,7 +351,8 @@ char* COM_ParseExt(const char** data_p, bool allowLineBreaks)
             c = *data++;
             if (c == '\"' || !c) {
                 com_token[len] = 0;
-                *data_p = (char*)data;
+                // a quote the text's end cuts: left on the text's ending zero, which the next call ends at
+                *data_p = c ? data : data - 1;
                 return com_token;
             }
             if (c == '\n') {
@@ -516,7 +517,9 @@ void SkipRestOfLine(const char** data)
     if (!*p)
         return;
 
-    while ((c = *p++) != 0) {
+    // up to the line's end, or to the text's ending zero, which is not stepped over
+    while ((c = *p) != 0) {
+        p++;
         if (c == '\n') {
             parseData[parseDataCount].com_lines++;
             break;

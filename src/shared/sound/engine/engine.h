@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // &SND_Api(), and SND_SetFocus(false) when its window loses the focus.
 #pragma once
 
+#include <shared/sound/decoder/decoder.h>
 #include <shared/sound/sound.h>
 
 #include <cstdint>
@@ -58,9 +59,9 @@ void SND_LoadZones(const char* map);
 void SND_SetMusicLevel(const char* level);
 void SND_SetMusicState(sound::MusicState state);
 // The cinematics' sound: a stream at its format, its samples as they come, closed at the cinematic's end.
-void SND_OpenStream(int rate, int channels);
+void SND_OpenStream(sound::Format format);
 void SND_QueueStream(std::span<const std::int16_t> samples);
 void SND_CloseStream();
 // The sound's functions for the modules, the same object for the whole session: it calls the sound in use, or does
 // nothing when the sound is off.
-sound::Api& SND_Api();
+[[nodiscard]] sound::Api& SND_Api();

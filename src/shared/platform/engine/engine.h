@@ -77,7 +77,7 @@ void Platform_Frame();
 // them (half a second for two screens of some 440 modes each), the screens read again at each start of the renderer
 // and when a screen is plugged or unplugged or its desktop's mode or usable area changes; empty before the window
 // opens. The list stays valid until one of those.
-std::span<const platform::Screen> Platform_Screens();
+[[nodiscard]] std::span<const platform::Screen> Platform_Screens();
 
 // The client's clock, the layer's: in milliseconds; in nanoseconds; and the time, in nanoseconds, at which
 // Platform_Frame last read the input: no event it handed over is later.

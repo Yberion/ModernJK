@@ -32,10 +32,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
-#include <optional>
 #include <vector>
 
 namespace {
@@ -65,18 +67,21 @@ sound::Host MakeHost()
 // one input, as libFuzzer calls it
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size)
 {
-    const std::string text(reinterpret_cast<const char*>(data), size);
+    const std::span<const std::uint8_t> input(data, size);
+    const std::string text(input.begin(), input.end());
 
     for (const char* level : {"lvl", "yavin1", "yavin1b", "hoth2", ""}) {
-        std::string error;
+        const auto read = sound::ParseDynamicMusic(text, level);
 
-        if (const auto music = sound::ParseDynamicMusic(text, level, error)) {
+        if (read && *read) {
+            const sound::DynamicMusic& music = **read;
+
             for (const sound::Track track : kTracks) {
-                (void)sound::TrackFile(*music, track);
-                (void)sound::EntryTimes(*music, track);
+                (void)sound::TrackFile(music, track);
+                (void)sound::EntryTimes(music, track);
 
                 for (const float seconds : {0.0f, 0.1f, 3.0f, 69.3f, -1.0f, 1e30f}) {
-                    (void)sound::AllowedTransition(*music, track, seconds);
+                    (void)sound::AllowedTransition(music, track, seconds);
                 }
             }
         }
@@ -87,9 +92,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const std::set<std::string, std::less<>> wanted = {"yavin_jungle", "kejim_console", "impdoor1", "a", ""};
     (void)sound::ParseAmbientSets(text, wanted, bank, host);
 
-    std::string error;
-
-    if (const std::optional<sound::ZoneFile> zones = sound::ParseZoneFile(text, error)) {
+    if (const std::expected<sound::ZoneFile, std::string> zones = sound::ParseZoneFile(text)) {
         constexpr std::array<sound::ZonePoint, 4> kPoints = {
             {{}, {.x = 128.0f, .y = 64.0f, .z = -256.0f}, {.x = -1000.0f, .y = 10.0f, .z = 2000.0f}, {.x = 40000.0f}}};
 
@@ -97,7 +100,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             const std::optional<int> zone = sound::ZoneOf(*zones, listener);
 
             for (const sound::ZonePoint& source : kPoints) {
-                (void)sound::ObstaclesOf(*zones, zone, listener, source);
+                (void)sound::ObstaclesOf(*zones, {.point = listener, .zone = zone}, source);
             }
         }
     }

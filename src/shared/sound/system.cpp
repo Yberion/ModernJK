@@ -80,11 +80,13 @@ void System::LoadZones(std::string_view map)
         const std::optional<std::vector<std::byte>> bytes = host_.readFile(path);
 
         if (bytes) {
-            std::string error;
-            zones = ParseZoneFile(ToText(*bytes), error);
+            std::expected<ZoneFile, std::string> read = ParseZoneFile(ToText(*bytes));
 
-            if (!zones) {
-                host_.print(Message::Warning, fmt::format("{}: {}; no reverb on this map", path, error));
+            if (read) {
+                zones = std::move(*read);
+            }
+            else {
+                host_.print(Message::Warning, fmt::format("{}: {}; no reverb on this map", path, read.error()));
             }
         }
     }
@@ -170,32 +172,33 @@ void System::SetMuteWhenUnfocused(bool mute)
     device_->SetMuted(muteWhenUnfocused_ && !focused_);
 }
 
-void System::SetVolumes(float effects, float voices, float music)
+void System::SetVolumes(const Volumes& volumes)
 {
-    effectsVolume_ = effects;
-    voices_.SetVolumes(effects, voices);
-    music_.SetVolume(music);
+    effectsVolume_ = volumes.effects;
+    voices_.SetVolume(VolumeGroup::Effects, volumes.effects);
+    voices_.SetVolume(VolumeGroup::Voices, volumes.voices);
+    music_.SetVolume(volumes.music);
 
     if (stream_) {
-        stream_->SetGain(effects);
+        stream_->SetGain(volumes.effects);
     }
 }
 
 // a new stream when the format changes, the samples of the old one dropped; a format the sound does not play (no rate,
 // more than two channels) closes the stream
-void System::OpenStream(int rate, int channels)
+void System::OpenStream(Format format)
 {
-    if (rate < kMinRate || rate > kMaxRate || channels < 1 || channels > 2) {
+    if (format.rate < kMinRate || format.rate > kMaxRate || format.channels < 1 || format.channels > 2) {
         CloseStream();
         return;
     }
 
-    if (stream_ && stream_->Rate() == rate && stream_->Channels() == channels) {
+    if (stream_ && stream_->GetFormat() == format) {
         return;
     }
 
     streamQueue_.clear();
-    stream_ = std::make_unique<Stream>(rate, channels, Resampler());
+    stream_ = std::make_unique<Stream>(format, Resampler());
     stream_->SetGain(effectsVolume_);
 }
 
