@@ -14,11 +14,13 @@ What a player touches before anything is drawn: the window that fills the screen
 | `input/` | the keyboard, the mouse and the window's own events as a list of typed events, each with its time in nanoseconds | [input/README.md](input/README.md) |
 | `menus/` | the display's rows of the setup menus (the screen, the resolution, the refresh rate): their texts and the value a click gives, without SDL, compiled by the engines and the multiplayer's UI module | [menus/README.md](menus/README.md) |
 
-The files at the root: `platform.h` and `platform.cpp` (the clock, the start and the stop, the layer's description, the clipboard, the error's message box).
+The files at the root: `platform.h` and `platform.cpp` (the clock and the system's sleep, the start and the stop, the layer's description, the clipboard, the error's message box).
 
 ## The clock
 
 `platform::Now()` is the client's one clock, SDL's (`SDL_GetTicksNS`): nanoseconds that never go back. SDL dates its events on it, so an event's time and the frame's time compare as they are. On Windows the layer asks SDL to read the keyboard raw (`SDL_HINT_WINDOWS_RAW_KEYBOARD`): SDL's own thread dates each key when it arrives, where the window's messages only give the time they are read at.
+
+`platform::SleepFor(duration)` is the system's sleep (`SDL_DelayNS`: a waitable timer of high resolution on Windows, so independent of the system timer's period, which Windows 11 does not keep for a hidden window). It wakes late, on a grid of 0.5 ms on some machines: the engines' main loop waits through `Sys_WaitUntil` (`src/shared/sys`), which sleeps until its deadline less the lateness of its last sleeps and spins over the rest, the same code in the dedicated server over its own sleep.
 
 ## Example
 

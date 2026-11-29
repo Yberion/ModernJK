@@ -180,7 +180,14 @@ bool NET_IsLocalAddress(const netadr_t* adr);
 const char* NET_AdrToString(const netadr_t* a);
 bool NET_StringToAdr(const char* s, netadr_t* a);
 bool NET_GetLoopPacket(netsrc_t sock, netadr_t* net_from, msg_t* net_message);
-void NET_Sleep(int usec);
+// The datagrams received since the last call handled, by the server when one runs, else by the client; a thread reads
+// the socket and dates each datagram when it comes
+void NET_Receive(void);
+// The time the packet being handled came, on Sys_Nanoseconds' clock: a datagram's when the receive thread read it, a
+// loopback packet's when the event loop takes it (NET_SetPacketNanoseconds)
+int64_t NET_PacketNanoseconds(void);
+int NET_PacketMilliseconds(void); // the same in whole milliseconds, on Sys_Milliseconds' clock
+void NET_SetPacketNanoseconds(int64_t time);
 
 void Sys_SendPacket(int length, const void* data, const netadr_t* to);
 // Does NOT parse port numbers, only base addresses.
@@ -622,7 +629,6 @@ extern cvar_t* com_G2Report;
 #endif
 
 extern cvar_t* com_affinity;
-extern cvar_t* com_busyWait;
 
 // both client and server must agree to pause
 extern cvar_t* cl_paused;
@@ -752,7 +758,7 @@ void CL_Shutdown(void);
 void CL_Frame(int msec);
 
 // the client's command of a tick, made between two frames (Com_Frame, cl_input.cpp)
-int CL_NextCommandMsec(void);
+int CL_NextCommandMsec(int time);
 bool CL_InputTick(void);
 bool CL_GameCommand(void);
 enum class fakeAscii_t;

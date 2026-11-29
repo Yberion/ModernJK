@@ -108,19 +108,33 @@ int Sys_Milliseconds(void)
     return Platform_Milliseconds();
 }
 #else
-static int64_t Sys_MonotonicMilliseconds(void)
+static int64_t Sys_MonotonicNanoseconds(void)
 {
     struct timespec now;
 
     clock_gettime(CLOCK_MONOTONIC, &now);
-    return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1'000'000;
+    return (int64_t)now.tv_sec * 1'000'000'000 + now.tv_nsec;
+}
+
+// the dedicated server's clock: the monotonic clock since the first call
+int64_t Sys_Nanoseconds(void)
+{
+    static const int64_t base = Sys_MonotonicNanoseconds();
+
+    return Sys_MonotonicNanoseconds() - base;
 }
 
 int Sys_Milliseconds(void)
 {
-    static const int64_t base = Sys_MonotonicMilliseconds();
+    return (int)(Sys_Nanoseconds() / 1'000'000);
+}
 
-    return (int)(Sys_MonotonicMilliseconds() - base);
+void Sys_SleepNanoseconds(int64_t duration)
+{
+    struct timespec left = {(time_t)(duration / 1'000'000'000), (long)(duration % 1'000'000'000)};
+
+    while (nanosleep(&left, &left) == -1 && errno == EINTR) {
+    }
 }
 #endif
 

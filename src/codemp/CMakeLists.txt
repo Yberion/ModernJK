@@ -90,8 +90,10 @@ target_sources(mp_engine_common INTERFACE
 	server/sv_world.cpp
 	../shared/sys/snapvector.cpp)
 target_include_directories(mp_engine_common INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
+# the network's receive thread (qcommon/net_ip.cpp)
+find_package(Threads REQUIRED)
 target_link_libraries(mp_engine_common INTERFACE botlib netcodec::netcodec modernjk_shared_common modernjk_filesystem
-	modernjk_version)
+	modernjk_version Threads::Threads)
 if(WIN32)
 	target_link_libraries(mp_engine_common INTERFACE wsock32)
 endif()

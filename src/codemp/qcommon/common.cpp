@@ -29,6 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "cm_public.h"
 #include "game_version.h"
 #include <server/NPCNav/navigator.h>
+#include <shared/qcommon/q_pacing.h>
 #include <shared/sys/sys_local.h>
 #ifndef DEDICATED
 #include <shared/platform/engine/engine.h>
@@ -69,7 +70,6 @@ cvar_t* com_homepath;
 #ifndef _WIN32
 cvar_t* com_ansiColor = nullptr;
 #endif
-cvar_t* com_busyWait;
 
 cvar_t* com_affinity;
 
@@ -838,12 +838,14 @@ int Com_EventLoop(void)
         if (ev.evType == sysEventType_t::SE_NONE) {
             // manually send packet events for the loopback channel
             while (NET_GetLoopPacket(netsrc_t::NS_CLIENT, &evFrom, &buf)) {
+                NET_SetPacketNanoseconds(Sys_Nanoseconds());
                 CL_PacketEvent(&evFrom, &buf);
             }
 
             while (NET_GetLoopPacket(netsrc_t::NS_SERVER, &evFrom, &buf)) {
                 // if the server just shut down, flush the events
                 if (com_sv_running->integer) {
+                    NET_SetPacketNanoseconds(Sys_Nanoseconds());
                     Com_RunAndTimeServerPacket(&evFrom, &buf);
                 }
             }
@@ -1169,7 +1171,6 @@ void Com_Init(char* commandLine)
 #endif
 
         com_affinity = Cvar_Get("com_affinity", "0", cvarFlags_t::CVAR_ARCHIVE_ND);
-        com_busyWait = Cvar_Get("com_busyWait", "0", cvarFlags_t::CVAR_ARCHIVE_ND);
 
         com_bootlogo = Cvar_Get("com_bootlogo", "1", cvarFlags_t::CVAR_ARCHIVE_ND, "Show intro movies");
 
@@ -1366,26 +1367,6 @@ extern int G2Time_PreciseFrame;
 
 /*
 =================
-Com_TimeVal
-=================
-*/
-
-int Com_TimeVal(int minMsec)
-{
-    int timeVal;
-
-    timeVal = Sys_Milliseconds() - com_frameTime;
-
-    if (timeVal >= minMsec)
-        timeVal = 0;
-    else
-        timeVal = minMsec - timeVal;
-
-    return timeVal;
-}
-
-/*
-=================
 Com_Frame
 =================
 */
@@ -1396,9 +1377,9 @@ void Com_Frame(void)
 #ifdef G2_PERFORMANCE_ANALYSIS
         G2PerformanceTimer_PreciseFrame.Start();
 #endif
-        int msec, minMsec;
-        int timeVal;
-        static int lastTime = 0, bias = 0;
+        int msec;
+        static int lastTime = 0;
+        static int64_t deadline = 0, started = 0; // the last frame's deadline and start, in ns
 
         int timeBeforeFirstEvents = 0;
         int timeBeforeServer = 0;
@@ -1417,34 +1398,22 @@ void Com_Frame(void)
         }
 
         // Figure out how much time we have
-        if (!com_timedemo->integer) {
-            if (com_dedicated->integer)
-                minMsec = SV_FrameMsec();
-            else {
-                if (com_minimized->integer && com_maxfpsMinimized->integer > 0)
-                    minMsec = 1000 / com_maxfpsMinimized->integer;
-                else if (com_unfocused->integer && com_maxfpsUnfocused->integer > 0)
-                    minMsec = 1000 / com_maxfpsUnfocused->integer;
-                else if (com_maxfps->integer > 0)
-                    minMsec = 1000 / com_maxfps->integer;
-                else
-                    minMsec = 1;
+        if (com_timedemo->integer)
+            deadline = Com_NextFrameDeadline(deadline, started, Com_FramePeriod(0));
+        else if (com_dedicated->integer)
+            deadline = static_cast<int64_t>(com_frameTime + SV_FrameMsec()) * 1'000'000; // the server's next tick, on its whole milliseconds
+        else {
+            int fps;
+            if (com_minimized->integer && com_maxfpsMinimized->integer > 0)
+                fps = com_maxfpsMinimized->integer;
+            else if (com_unfocused->integer && com_maxfpsUnfocused->integer > 0)
+                fps = com_maxfpsUnfocused->integer;
+            else
+                fps = com_maxfps->integer;
 
-                timeVal = com_frameTime - lastTime;
-                bias += timeVal - minMsec;
-
-                if (bias > minMsec)
-                    bias = minMsec;
-
-                // Adjust minMsec if previous frame took too long to render so
-                // that framerate is stable at the requested value.
-                minMsec -= bias;
-            }
+            deadline = Com_NextFrameDeadline(deadline, started, Com_FramePeriod(fps));
         }
-        else
-            minMsec = 1;
 
-        timeVal = Com_TimeVal(minMsec);
         {
             // The client's command of a tick is made and sent when its command clock enters the tick, not at the next
             // drawn frame: made at the frames, the commands would reach the server spread over a
@@ -1453,11 +1422,19 @@ void Com_Frame(void)
             // instant too, and the input alone runs (CL_InputTick). Not with a scaled or fixed time: the client's clock
             // is then not the real time's.
             bool inputTick = (com_timescale->value == 1 && !com_fixedtime->integer) ? true : false;
-            do {
-                const int cmdDue = inputTick ? CL_NextCommandMsec() : -1; // -1: none to make between the frames
-                int wait = timeVal;
+            for (;;) {
+                const int64_t now = Sys_Nanoseconds();
+                if (now >= deadline) {
+                    break;
+                }
 
-                if (cmdDue == 0 && timeVal > 0) {
+                const int nowMsec = static_cast<int>(now / 1'000'000);           // Sys_Milliseconds() at now
+                const int cmdDue = inputTick ? CL_NextCommandMsec(nowMsec) : -1; // -1: none to make between the frames
+                if (cmdDue == 0) {
+                    // the datagrams that came during the wait first, so that the command acknowledges the newest
+                    // snapshot: left to the frame, it acknowledged one up to a frame old, and the server's ping of the
+                    // client was that much too high
+                    NET_Receive();
 #ifndef DEDICATED
                     Platform_Frame();
 #endif
@@ -1466,22 +1443,21 @@ void Com_Frame(void)
                     }
                     continue;
                 }
-                if (cmdDue > 0 && cmdDue < wait) {
-                    wait = cmdDue;
+
+                // the command clock enters its next tick when Sys_Milliseconds() reaches nowMsec + cmdDue
+                const int64_t until = cmdDue > 0 ? Q_min(deadline, static_cast<int64_t>(nowMsec + cmdDue) * 1'000'000) : deadline;
+                if (com_timedemo->integer) {
+                    Sys_SleepUntil(until); // no rate asked: a spin would only take the processor
                 }
-                // Busy sleep the last millisecond for better timeout precision
-                if (com_busyWait->integer || wait < 1)
-                    NET_Sleep(0);
-#ifndef _WIN32
-                // a dedicated server sleeps its last millisecond in steps of 100 us rather than in a busy loop, which takes
-                // up to a tenth of a core at 100 Hz; select() keeps such timeouts here, not on Windows
-                else if (wait == 1 && com_dedicated->integer)
-                    NET_Sleep(100);
-#endif
-                else
-                    NET_Sleep((wait - 1) * 1000);
-            } while ((timeVal = Com_TimeVal(minMsec)) != 0);
+                else {
+                    Sys_WaitUntil(until);
+                }
+            }
         }
+        started = Sys_Nanoseconds();
+
+        // the datagrams that came since the last frame, with the times they came at
+        NET_Receive();
 #ifndef DEDICATED
         Platform_Frame();
 #endif

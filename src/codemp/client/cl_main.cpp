@@ -2900,8 +2900,8 @@ void CL_ServerInfoPacket(const netadr_t* from, msg_t* msg)
     // iterate servers waiting for ping response
     for (i = 0; i < MAX_PINGREQUESTS; i++) {
         if (cl_pinglist[i].adr.port && !cl_pinglist[i].answered && NET_CompareAdr(from, &cl_pinglist[i].adr)) {
-            // calc ping time
-            cl_pinglist[i].time = Sys_Milliseconds() - cl_pinglist[i].start;
+            // calc ping time, to the answer's arrival
+            cl_pinglist[i].time = NET_PacketMilliseconds() - cl_pinglist[i].start;
             cl_pinglist[i].answered = true;
             if (com_developer->integer) {
                 Q_Println("ping time {}ms from {}", cl_pinglist[i].time, NET_AdrToString(from));

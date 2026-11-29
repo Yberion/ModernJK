@@ -30,6 +30,9 @@ bool Sys_GetPacket(netadr_t* net_from, msg_t* net_message);
 char* Sys_ConsoleInput(void);
 void Sys_QueEvent(int time, sysEventType_t type, int value, int value2, int ptrLength, void* ptr);
 void Sys_SigHandler(int signal);
+// the system's sleep for a duration in nanoseconds, Sys_WaitUntil's and Sys_SleepUntil's (sys_main.cpp): the platform layer's in the client,
+// sys_win32.cpp's or sys_unix.cpp's in the dedicated server; it may wake late
+void Sys_SleepNanoseconds(int64_t duration);
 #ifndef _WIN32
 void Sys_AnsiColorPrint(const char* msg);
 #endif

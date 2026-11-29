@@ -32,6 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "game_version.h"
 #include <shared/sys/sys_local.h>
 #include <shared/platform/engine/engine.h>
+#include <shared/qcommon/q_pacing.h>
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -67,7 +68,6 @@ cvar_t* com_homepath;
 #ifndef _WIN32
 cvar_t* com_ansiColor = nullptr;
 #endif
-cvar_t* com_busyWait;
 
 #ifdef G2_PERFORMANCE_ANALYSIS
 cvar_t* com_G2Report;
@@ -1132,7 +1132,6 @@ void Com_Init(char* commandLine)
         com_buildScript = Cvar_Get("com_buildScript", "0", cvarFlags_t::CVAR_NONE);
 
         com_affinity = Cvar_Get("com_affinity", "0", cvarFlags_t::CVAR_ARCHIVE_ND);
-        com_busyWait = Cvar_Get("com_busyWait", "0", cvarFlags_t::CVAR_ARCHIVE_ND);
 
         com_bootlogo = Cvar_Get("com_bootlogo", "1", cvarFlags_t::CVAR_ARCHIVE_ND);
 
@@ -1327,26 +1326,6 @@ int Com_ModifyMsec(int msec, float& fraction)
 
 /*
 =================
-Com_TimeVal
-=================
-*/
-
-int Com_TimeVal(int minMsec)
-{
-    int timeVal;
-
-    timeVal = Sys_Milliseconds() - com_frameTime;
-
-    if (timeVal >= minMsec)
-        timeVal = 0;
-    else
-        timeVal = minMsec - timeVal;
-
-    return timeVal;
-}
-
-/*
-=================
 Com_Frame
 =================
 */
@@ -1368,9 +1347,9 @@ void Com_Frame(void)
 {
     try {
         int timeBeforeFirstEvents = 0, timeBeforeServer = 0, timeBeforeEvents = 0, timeBeforeClient = 0, timeAfter = 0;
-        int msec, minMsec;
-        int timeVal;
-        static int lastTime = 0, bias = 0;
+        int msec;
+        static int lastTime = 0;
+        static int64_t deadline = 0, started = 0; // the last frame's deadline and start, in ns
 
         // write config file if anything changed
         Com_WriteConfiguration();
@@ -1383,33 +1362,17 @@ void Com_Frame(void)
         }
 
         // Figure out how much time we have
+        int fps;
         if (com_minimized->integer && com_maxfpsMinimized->integer > 0)
-            minMsec = 1000 / com_maxfpsMinimized->integer;
+            fps = com_maxfpsMinimized->integer;
         else if (com_unfocused->integer && com_maxfpsUnfocused->integer > 0)
-            minMsec = 1000 / com_maxfpsUnfocused->integer;
-        else if (com_maxfps->integer > 0)
-            minMsec = 1000 / com_maxfps->integer;
+            fps = com_maxfpsUnfocused->integer;
         else
-            minMsec = 1;
+            fps = com_maxfps->integer;
 
-        timeVal = com_frameTime - lastTime;
-        bias += timeVal - minMsec;
-
-        if (bias > minMsec)
-            bias = minMsec;
-
-        // Adjust minMsec if previous frame took too long to render so
-        // that framerate is stable at the requested value.
-        minMsec -= bias;
-
-        timeVal = Com_TimeVal(minMsec);
-        do {
-            // Busy sleep the last millisecond for better timeout precision
-            if (com_busyWait->integer || timeVal < 1)
-                Sys_Sleep(0);
-            else
-                Sys_Sleep(timeVal - 1);
-        } while ((timeVal = Com_TimeVal(minMsec)) != 0);
+        deadline = Com_NextFrameDeadline(deadline, started, Com_FramePeriod(fps));
+        Sys_WaitUntil(deadline);
+        started = Sys_Nanoseconds();
         Platform_Frame();
 
         lastTime = com_frameTime;

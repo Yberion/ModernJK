@@ -101,15 +101,62 @@ int Sys_Milliseconds(void)
     // the client's one clock, the one its input is dated on
     return Platform_Milliseconds();
 #else
-    static int sys_timeBase = timeGetTime();
-    int sys_curtime;
-
-    sys_curtime = timeGetTime();
-    sys_curtime -= sys_timeBase;
-
-    return sys_curtime;
+    return static_cast<int>(Sys_Nanoseconds() / 1'000'000);
 #endif
 }
+
+#ifdef DEDICATED
+/*
+================
+Sys_Nanoseconds
+
+The dedicated server's clock: the performance counter since the first call, in nanoseconds
+================
+*/
+int64_t Sys_Nanoseconds(void)
+{
+    static const int64_t frequency = [] {
+        LARGE_INTEGER value;
+        QueryPerformanceFrequency(&value);
+        return static_cast<int64_t>(value.QuadPart);
+    }();
+    static const int64_t base = [] {
+        LARGE_INTEGER value;
+        QueryPerformanceCounter(&value);
+        return static_cast<int64_t>(value.QuadPart);
+    }();
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+
+    // in two parts, so that the product does not overflow after days
+    const int64_t ticks = now.QuadPart - base;
+    return ticks / frequency * 1'000'000'000 + ticks % frequency * 1'000'000'000 / frequency;
+}
+
+/*
+================
+Sys_SleepNanoseconds
+
+A high-resolution waitable timer (Windows 10 1803 and later), as SDL's own sleep: Sleep waits whole periods of the
+system's timer
+================
+*/
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
+void Sys_SleepNanoseconds(int64_t duration)
+{
+    static const HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    LARGE_INTEGER due;
+    due.QuadPart = -(duration / 100); // relative, in units of 100 ns
+
+    if (timer != nullptr && SetWaitableTimerEx(timer, &due, 0, nullptr, nullptr, nullptr, 0)) {
+        WaitForSingleObject(timer, INFINITE);
+        return;
+    }
+    Sleep(static_cast<DWORD>(duration / 1'000'000));
+}
+#endif
 
 int Sys_Milliseconds2(void)
 {

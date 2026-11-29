@@ -192,20 +192,20 @@ typedef struct client_s {
     int gamestateMessageNum; // netchan->outgoingSequence of gamestate
     int challenge;
 
-    usercmd_t lastUsercmd;                // the last command run, which the game reads (GetUsercmd)
-    usercmd_t inputCmds[SV_INPUT_BUFFER]; // commands received and not yet run, oldest first: slots inputFirst to
-    int inputFirst;                       // inputLast - 1, & ( SV_INPUT_BUFFER - 1 ); they run in the tick their
-    int inputLast;                        // time comes (SV_RunClientCommands)
-    int inputArrival[SV_INPUT_BUFFER];    // Sys_Milliseconds() when each of them arrived
-    int inputNewest;                      // time of the newest command received (those of the repeated packets are at or below it)
-    bool inputStarted;                    // a command of the player ran since it entered the world: the ticks without one run
-                                          // the last command again
-    int inputRepeats;                     // ticks in a row run without a command of their own
-    int inputMargin;                      // how early the last command measured came before its tick ran, in ms (negative:
-                                          // after it)
-    bool inputMarginNew;                  // measured since the last snapshot: sent in the next one, once
-    buttonFlags_t lateButtons;            // what the commands that came after their tick newly pressed, for the next
-    int lateUpmove;                       // command run
+    usercmd_t lastUsercmd;                 // the last command run, which the game reads (GetUsercmd)
+    usercmd_t inputCmds[SV_INPUT_BUFFER];  // commands received and not yet run, oldest first: slots inputFirst to
+    int inputFirst;                        // inputLast - 1, & ( SV_INPUT_BUFFER - 1 ); they run in the tick their
+    int inputLast;                         // time comes (SV_RunClientCommands)
+    int64_t inputArrival[SV_INPUT_BUFFER]; // when each of them arrived, on Sys_Nanoseconds' clock (NET_PacketNanoseconds)
+    int inputNewest;                       // time of the newest command received (those of the repeated packets are at or below it)
+    bool inputStarted;                     // a command of the player ran since it entered the world: the ticks without one run
+                                           // the last command again
+    int inputRepeats;                      // ticks in a row run without a command of their own
+    int inputMargin;                       // how early the last command measured came before its tick ran, in ms (negative:
+                                           // after it)
+    bool inputMarginNew;                   // measured since the last snapshot: sent in the next one, once
+    buttonFlags_t lateButtons;             // what the commands that came after their tick newly pressed, for the next
+    int lateUpmove;                        // command run
     int lateGeneric;
     int lastMessageNum;    // for delta compression
     int lastClientCommand; // reliable client message sequence
@@ -236,7 +236,7 @@ typedef struct client_s {
     clientSnapshot_t frames[PACKET_BACKUP]; // updates can be delta'd from here
     struct {
         int sent;  // real time the message was transmitted (Sys_Milliseconds)
-        int acked; // real time of the first packet that acknowledged it, when isAcked
+        int acked; // real time the first packet that acknowledged it arrived (NET_PacketMilliseconds), when isAcked
         bool isAcked;
     } pingTimes[SV_PING_WINDOW]; // the last SV_PING_WINDOW messages, slot seq & (SV_PING_WINDOW - 1)
     int ping;

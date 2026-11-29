@@ -125,7 +125,7 @@ static void SV_NetcodecMeasureSend(client_t* client, bool baseAsked)
 // packets are dropped before decoding. The budget is counted in thousandths of a packet: each millisecond adds
 // SV_PACKET_RATE.
 static struct {
-    int time; // when the budget was last updated (Sys_Milliseconds)
+    int time; // when the budget was last updated (the packet's arrival, NET_PacketMilliseconds)
     int budget;
 } s_packetBudget[MAX_CLIENTS];
 
@@ -135,7 +135,7 @@ static bool SV_NetcodecPacketAllowed(const client_t* client)
         return true; // a local client sends a packet every frame
     }
     const int full = SV_PACKET_BURST * 1000;
-    const int now = Sys_Milliseconds();
+    const int now = NET_PacketMilliseconds(); // the rate of the packets as they came
     auto& b = s_packetBudget[ClientIndex(client)];
     const int elapsed = std::min(std::max(now - b.time, 0), full / SV_PACKET_RATE + 1);
     b.time = now;

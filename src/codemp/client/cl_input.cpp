@@ -948,11 +948,11 @@ CL_NextCommandMsec
 
 How long until the command clock enters its next tick, in ms of real time (0: it has, the tick's command is due); -1
 when no command is to be made between two frames: not in a game, a demo, a pause, or a jump of the clock (left to the
-frame, as a map_restart or a hitch is). The command clock is read at the present time: cls.realtime moves once per
-frame, with com_frameTime.
+frame, as a map_restart or a hitch is). The command clock is read at the real time `time` (Sys_Milliseconds()'s, so
+that the caller knows the millisecond the answer counts from): cls.realtime moves once per frame, with com_frameTime.
 =================
 */
-int CL_NextCommandMsec(void)
+int CL_NextCommandMsec(int time)
 {
     if (cls.state != connstate_t::CA_ACTIVE || clc.demoplaying || cl.cmdNumber == 0) {
         return -1;
@@ -960,7 +960,7 @@ int CL_NextCommandMsec(void)
     if (com_sv_running->integer && sv_paused->integer && cl_paused->integer) {
         return -1;
     }
-    const int now = Q_max(cls.realtime + (Sys_Milliseconds() - com_frameTime) + cl.cmdTimeDelta, cl.oldCmdTime);
+    const int now = Q_max(cls.realtime + (time - com_frameTime) + cl.cmdTimeDelta, cl.oldCmdTime);
     const int last = cl.cmds[cl.cmdNumber & CMD_MASK].serverTime; // the end of the tick the last command is for
 
     if (abs(now - last) > 200) {
@@ -990,7 +990,7 @@ bool CL_InputTick(void)
     if (!Cbuf_Waiting()) {
         Cbuf_Execute();
     }
-    if (cls.state < connstate_t::CA_CONNECTED || CL_NextCommandMsec() != 0) {
+    if (cls.state < connstate_t::CA_CONNECTED || CL_NextCommandMsec(Sys_Milliseconds()) != 0) {
         return false;
     }
 

@@ -25,6 +25,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "qcommon.h"
 
+#include <chrono>
+#include <mutex>
+#include <stop_token>
+#include <thread>
+#include <vector>
+
 #ifdef _WIN32
 #include <winsock.h>
 
@@ -106,13 +112,15 @@ static byte localIP[MAX_IPS][4];
 
 /*
 ====================
-NET_ErrorString
+NET_ErrorName
+
+A socket's error by name
 ====================
 */
-const char* NET_ErrorString(void)
+static const char* NET_ErrorName(int error)
 {
 #ifdef _WIN32
-    switch (socketError) {
+    switch (error) {
     case WSAEINTR:
         return "WSAEINTR";
     case WSAEBADF:
@@ -207,8 +215,18 @@ const char* NET_ErrorString(void)
         return "NO ERROR";
     }
 #else
-    return strerror(socketError);
+    return strerror(error);
 #endif
+}
+
+/*
+====================
+NET_ErrorString
+====================
+*/
+const char* NET_ErrorString(void)
+{
+    return NET_ErrorName(socketError);
 }
 
 static void NetadrToSockadr(const netadr_t* a, struct sockaddr_in* s)
@@ -282,44 +300,139 @@ bool Sys_StringToAdr(const char* s, netadr_t* a)
 
 /*
 ==================
-NET_GetPacket
+The receive thread
 
-Receive one packet
+The socket is read on a thread of its own, as Valve's GameNetworkingSockets and Unreal Engine's receive thread do: it
+waits in select() on the socket, reads each datagram when it comes, dates it on Sys_Nanoseconds' clock when recvfrom
+returns, and queues it; the main loop handles the queue after its wait (NET_Receive). A datagram's time is then its
+arrival, even when it came during a frame's or a tick's work, and the main loop's wait does not need the socket.
 ==================
 */
-#ifdef _DEBUG
-int recvfromCount;
-#endif
-
-bool NET_GetPacket(netadr_t* net_from, msg_t* net_message, fd_set* fdr)
-{
-    int ret, err;
-    socklen_t fromlen;
+struct receivedPacket_t {
     struct sockaddr_in from;
+    int64_t time;           // when recvfrom returned, on Sys_Nanoseconds' clock
+    int error;              // the socket's error instead of a datagram; 0 for a datagram
+    std::vector<byte> data; // the datagram, its capacity kept from one use to the next
+};
 
-    if (ip_socket == INVALID_SOCKET || !FD_ISSET(ip_socket, fdr)) {
-        return false;
+constexpr size_t MAX_RECEIVED_PACKETS = 1024; // between two of the main loop's frames; the rest dropped (Unreal Engine's default)
+
+static std::mutex receivedLock;
+static std::vector<receivedPacket_t> receivedPackets; // filled by the thread, receivedCount of them used
+static size_t receivedCount = 0;
+static int receivedDropped = 0;                      // datagrams the full queue dropped since the main loop last took it
+static std::vector<receivedPacket_t> handledPackets; // the queue the main loop took, handled outside the lock
+static int64_t packetTime = 0;                       // NET_PacketNanoseconds
+static std::jthread receiveThread;                   // last: destroyed, so stopped and joined, before the queue
+
+static void NET_QueuePacket(const struct sockaddr_in& from, int64_t time, int error, const byte* data, size_t length)
+{
+    std::lock_guard lock(receivedLock);
+
+    if (receivedCount == MAX_RECEIVED_PACKETS) {
+        receivedDropped++;
+        return;
+    }
+    if (receivedCount == receivedPackets.size()) {
+        receivedPackets.emplace_back();
     }
 
-    fromlen = sizeof(from);
-#ifdef _DEBUG
-    recvfromCount++; // performance check
+    receivedPacket_t& packet = receivedPackets[receivedCount++];
+    packet.from = from;
+    packet.time = time;
+    packet.error = error;
+    packet.data.assign(data, data + length);
+}
+
+static void NET_ReceiveThread(const std::stop_token& stop, SOCKET socket)
+{
+    static byte buf[MAX_MSGLEN + 1]; // one byte more than a message: a datagram that fills it is oversize
+
+    while (!stop.stop_requested()) {
+        fd_set fdset;
+        FD_ZERO(&fdset);
+        FD_SET(socket, &fdset);
+        struct timeval timeout = {0, 100000}; // the stop is seen within 0.1 s
+
+        const int ready = select(static_cast<int>(socket + 1), &fdset, nullptr, nullptr, &timeout);
+        if (ready == SOCKET_ERROR) {
+#ifndef _WIN32
+            if (socketError == EINTR) {
+                continue;
+            }
 #endif
-    ret = recvfrom(ip_socket, (char*)net_message->data, net_message->maxsize, 0, (struct sockaddr*)&from, &fromlen);
+            NET_QueuePacket({}, Sys_Nanoseconds(), socketError, nullptr, 0);
+            std::this_thread::sleep_for(std::chrono::milliseconds(100)); // not a loop of errors
+            continue;
+        }
+        if (ready == 0) {
+            continue;
+        }
 
-    if (ret == SOCKET_ERROR) {
-        err = socketError;
+        // every datagram waiting, until the socket has none
+        for (;;) {
+            struct sockaddr_in from = {};
+            socklen_t fromlen = sizeof(from);
+            const int ret = recvfrom(socket, (char*)buf, sizeof(buf), 0, (struct sockaddr*)&from, &fromlen);
+            const int64_t time = Sys_Nanoseconds();
 
-        if (err == EAGAIN || err == ECONNRESET)
-            return false;
+            if (ret == SOCKET_ERROR) {
+                const int err = socketError;
+                if (err == EAGAIN) {
+                    break;
+                }
+                if (err == ECONNRESET) {
+                    continue; // Windows: a port unreachable an earlier send got back, not a datagram
+                }
+                NET_QueuePacket(from, time, err, nullptr, 0);
+                break;
+            }
+            NET_QueuePacket(from, time, 0, buf, static_cast<size_t>(ret));
+        }
+    }
+}
 
-        Q_Println("NET_GetPacket: {}", NET_ErrorString());
+static void NET_StartReceiving(void)
+{
+    if (ip_socket != INVALID_SOCKET) {
+        receiveThread = std::jthread(NET_ReceiveThread, ip_socket);
+    }
+}
+
+// before the socket is closed
+static void NET_StopReceiving(void)
+{
+    if (receiveThread.joinable()) {
+        receiveThread.request_stop();
+        receiveThread.join();
+    }
+
+    std::lock_guard lock(receivedLock);
+    receivedCount = 0;
+    receivedDropped = 0;
+}
+
+/*
+==================
+NET_ReadPacket
+
+A received datagram as a message
+==================
+*/
+static bool NET_ReadPacket(const receivedPacket_t& packet, netadr_t* net_from, msg_t* net_message)
+{
+    struct sockaddr_in from = packet.from;
+    const int ret = static_cast<int>(Q_min(packet.data.size(), static_cast<size_t>(net_message->maxsize)));
+
+    if (packet.error) {
+        Q_Println("NET_GetPacket: {}", NET_ErrorName(packet.error));
         return false;
     }
 
+    memcpy(net_message->data, packet.data.data(), static_cast<size_t>(ret));
     memset(from.sin_zero, 0, 8);
 
-    if (usingSocks && memcmp(&from, &socksRelayAddr, fromlen) == 0) {
+    if (usingSocks && memcmp(&from, &socksRelayAddr, sizeof(from)) == 0) {
         if (ret < 10 || net_message->data[0] != 0 || net_message->data[1] != 0 || net_message->data[2] != 0 || net_message->data[3] != 1) {
             return false;
         }
@@ -988,6 +1101,8 @@ void NET_Config(bool enableNetworking)
     }
 
     if (stop) {
+        NET_StopReceiving();
+
         if (ip_socket != INVALID_SOCKET) {
             closesocket(ip_socket);
             ip_socket = INVALID_SOCKET;
@@ -1002,6 +1117,7 @@ void NET_Config(bool enableNetworking)
     if (start) {
         if (net_enabled->integer)
             NET_OpenIP();
+        NET_StartReceiving();
     }
 }
 
@@ -1046,79 +1162,75 @@ void NET_Shutdown(void)
 
 /*
 ====================
-NET_Event
+NET_Receive
 
-Called from NET_Sleep which uses select() to determine which sockets have seen action.
+Handles the datagrams the receive thread queued since the last call, each with its arrival's time
 ====================
 */
-
-void NET_Event(fd_set* fdr)
+void NET_Receive(void)
 {
     byte bufData[MAX_MSGLEN + 1];
     netadr_t from;
     msg_t netmsg;
+    size_t count;
+    int dropped;
 
-    while (1) {
+    {
+        std::lock_guard lock(receivedLock);
+        std::swap(receivedPackets, handledPackets); // the thread goes on with the buffers handled last time
+        count = receivedCount;
+        receivedCount = 0;
+        dropped = receivedDropped;
+        receivedDropped = 0;
+    }
+
+    if (dropped) {
+        Q_PrintlnWarning("NET_Receive: {} datagrams dropped, more than {} between two frames", dropped, MAX_RECEIVED_PACKETS);
+    }
+
+    for (size_t i = 0; i < count; i++) {
         MSG_Init(&netmsg, bufData, sizeof(bufData));
 
-        if (NET_GetPacket(&from, &netmsg, fdr)) {
-            if (net_dropsim->value > 0.0f && net_dropsim->value <= 100.0f) {
-                // com_dropsim->value percent of incoming packets get dropped.
-                if (Q_flrand(0.0f, 100.0f) < net_dropsim->value)
-                    continue; // drop this packet
-            }
-
-            if (com_sv_running->integer)
-                Com_RunAndTimeServerPacket(&from, &netmsg);
-            else
-                CL_PacketEvent(&from, &netmsg);
+        if (!NET_ReadPacket(handledPackets[i], &from, &netmsg)) {
+            continue;
         }
+        if (net_dropsim->value > 0.0f && net_dropsim->value <= 100.0f) {
+            // com_dropsim->value percent of incoming packets get dropped.
+            if (Q_flrand(0.0f, 100.0f) < net_dropsim->value)
+                continue; // drop this packet
+        }
+
+        packetTime = handledPackets[i].time;
+        if (com_sv_running->integer)
+            Com_RunAndTimeServerPacket(&from, &netmsg);
         else
-            break;
+            CL_PacketEvent(&from, &netmsg);
     }
 }
 
 /*
 ====================
-NET_Sleep
-
-sleeps usec microseconds or until net socket is ready
+NET_PacketNanoseconds
 ====================
 */
-void NET_Sleep(int usec)
+int64_t NET_PacketNanoseconds(void)
 {
-    struct timeval timeout;
-    fd_set fdset;
-    int retval;
-    SOCKET highestfd = INVALID_SOCKET;
+    return packetTime;
+}
 
-    if (usec < 0)
-        usec = 0;
+int NET_PacketMilliseconds(void)
+{
+    return static_cast<int>(packetTime / 1'000'000);
+}
 
-    FD_ZERO(&fdset);
-    if (ip_socket != INVALID_SOCKET) {
-        FD_SET(ip_socket, &fdset); // network socket
-        highestfd = ip_socket;
-    }
-
-#ifdef _WIN32
-    if (highestfd == INVALID_SOCKET) {
-        // windows ain't happy when select is called without valid FDs
-
-        SleepEx(usec / 1000, 0);
-        return;
-    }
-#endif
-
-    timeout.tv_sec = usec / 1'000'000;
-    timeout.tv_usec = usec % 1'000'000;
-
-    retval = select(highestfd + 1, &fdset, nullptr, nullptr, &timeout);
-
-    if (retval == SOCKET_ERROR)
-        Q_PrintlnWarning("select() syscall failed: {}", NET_ErrorString());
-    else if (retval > 0)
-        NET_Event(&fdset);
+/*
+====================
+NET_SetPacketNanoseconds
+====================
+*/
+void NET_SetPacketNanoseconds(int64_t time)
+{
+    packetTime = time;
 }
 
 /*

@@ -84,8 +84,8 @@ void CL_ParseSnapshot(clSnapshot_t* newSnap)
             break; // never sent
         }
         if (cl.snap.ps.commandTime >= cl.outPackets[packetNum].p_serverTime) {
-            // in real time: cls.realtime is the last frame's, up to a frame before this message arrived
-            cl.snap.ping = Sys_Milliseconds() - cl.outPackets[packetNum].p_realtime;
+            // in real time, to the message's arrival: cls.realtime is the last frame's, up to a frame before it
+            cl.snap.ping = NET_PacketMilliseconds() - cl.outPackets[packetNum].p_realtime;
             break;
         }
     }

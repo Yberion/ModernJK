@@ -106,6 +106,14 @@ int Sys_Milliseconds(void);
 int Sys_Milliseconds2(void);
 void Sys_Sleep(int msec);
 
+// The program's clock in nanoseconds, the one Sys_Milliseconds counts in whole milliseconds; and the main loop's wait
+// until a time on it, the system's sleep for most of the wait and a spin only for what the sleep cannot hit, never
+// returning before it; Sys_SleepUntil the wait without the spin, as late as the system's sleep wakes, where no rate is
+// asked
+int64_t Sys_Nanoseconds(void);
+void Sys_WaitUntil(int64_t deadline);
+void Sys_SleepUntil(int64_t deadline);
+
 extern "C" void Sys_SnapVector(float* v);
 
 bool Sys_RandomBytes(byte* string, int len);

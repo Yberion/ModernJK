@@ -1,6 +1,6 @@
 # What this branch changes compared with OpenJK
 
-Last update: 26 November 2026. ModernJK compared with OpenJK `master` at `260c59c29`. Multiplayer only (`src/codemp/` and the shared code it uses), but for the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37) and the platform layer (section 40), which concern the single-player games of Jedi Academy and Jedi Outcast too.
+Last update: 29 November 2026. ModernJK compared with OpenJK `master` at `260c59c29`. Multiplayer only (`src/codemp/` and the shared code it uses), but for the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer (section 40) and the main loop's wait (section 45), which concern the single-player games of Jedi Academy and Jedi Outcast too.
 
 This page lists every change of the branch, with its reason and what it gives. The work follows the goals stated in the [README](README.md): no loss of precision, no compatibility constraint, as few network settings as possible, a netcode other JKA forks can reuse, Windows and Linux. The measurements in full, and the history of each change, are in the step documents of [progress/](progress/README.md).
 
@@ -30,7 +30,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 13. **The sound device in the menus**: the system's default output or the one you choose, followed when it is unplugged and plugged back (section [36](#36-the-sound-device-chosen-in-the-menus)).
 14. **A run replayed in the three games**: with one seed and a fixed frame time, a single-player session of Jedi Academy or Jedi Outcast plays the same game and the same sounds again, and a multiplayer demo the same effects and sounds; a tool for testing, not a setting for play (section [37](#37-one-seed-for-every-random-number-stream)).
 15. **The sound audited**: the walls heard once behind loops of one sound, the same walls for a player with the reverb off, the fans and beams of three single-player levels sounding again, the mouths following the lines in Force Speed, the sound back when a headset is plugged in after the game started (section [38](#38-the-sound-audited)).
-16. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+16. **The frame rate you ask, and a precise wait**: `com_maxfps 144` gives 144 frames a second (166 before), the game wakes within a microsecond of each frame's start, every network packet is dated when it arrives, and a server sends its snapshots more evenly (section [45](#45-the-main-loops-wait-and-the-packets-arrival)).
+17. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -73,7 +74,7 @@ The client side is OpenJK with its defaults (`cl_maxpackets 63`, `cl_timeNudge 0
 | When a snapshot is late or lost | the other players go on by their speed for up to 50 ms (a guess) | the same | they wait at their last real position; frames drawn past the newest snapshot: none without loss, 0.2 to 0.5 % with 2 to 9 % of loss (measured) | [5](#5-other-players-never-guessed) |
 | From a key to its command | the next drawn frame: 4 ms at 125 frames per second, 1.5 ms at 333, 8 ms at 60 | the same | the next tick: 5 ms at every frame rate | [2](#2-one-command-per-tick) |
 | From the command to its packet | at most 63 packets per second, so every second frame at 125 frames per second: 4 ms more (computed) | the same | none: a packet leaves with each command, 100 per second | [8](#8-network-settings-removed) |
-| The command at the server | run when it arrives, but dated in the player's own past | the same | run at its tick, 3.6 to 3.8 ms after it arrives, the same at 100, 125 and 333 frames per second (measured) | [3](#3-commands-made-at-the-start-of-the-tick) |
+| The command at the server | run when it arrives, but dated in the player's own past | the same | run at its tick, about 4 ms after it arrives over the internet (4.1 ms measured on the VPS), the same at 100, 125, 144 and 333 frames per second with a server on the same machine (3.0 to 3.9 ms, where the build before section 45 kept 7.4 to 8.3 ms with its Windows server) | [3](#3-commands-made-at-the-start-of-the-tick), [45](#45-the-main-loops-wait-and-the-packets-arrival) |
 | From your movement on the server to the snapshot that shows it | the next server frame: 25 ms | 12.5 ms | none: the snapshot of the same tick | [1](#1-server-tick-of-100-hz-with-the-rules-of-the-game-at-20-hz) |
 | Length of a movement step | a drawn frame: 8 ms at 125 frames per second, 3 ms at 333 | the same | 10 ms for everyone | [2](#2-one-command-per-tick) |
 | A decision of the game (a saber hit, damage, a block) | at the next server frame: 25 ms | 12.5 ms, at a rate the game was not tuned on | at the next 20 Hz instant: 25 ms, as the base game | [1](#1-server-tick-of-100-hz-with-the-rules-of-the-game-at-20-hz) |
@@ -1898,5 +1899,49 @@ The cost: nothing at each frame but the menus' cursor measuring the text before 
 | The menus' dump's trace | the edit fields' `maxPaintChars`, the lists' `notselectable` | without them |
 
 The work: [progress/step-15-platform.md](progress/step-15-platform.md) sections 17.22 to 17.26.
+
+</details>
+
+## K. The main loop's wait
+
+### 45. The main loop's wait and the packets' arrival
+
+**Before.** Between two frames, and in the multiplayer between a frame and each command tick, the game slept until about a millisecond before the deadline and spun the last millisecond; the system's sleep, in whole periods of its timer, often woke later than that and the frame started up to 0.6 ms late. The frame rate was counted in whole milliseconds: `com_maxfps 144` gave 166 frames a second. The multiplayer read its network packets only during that wait, and dated each when it got to it: a packet that came during a frame waited for the next wait, and its time was the moment it was read. The dedicated server on Windows spun its last millisecond at every tick.
+
+**Now.** The wait sleeps until its deadline less how late the system's sleeps woke in the last 5 to 10 seconds, measured as it runs, then spins over what is left; on Windows every sleep counts (its timer's own lateness), elsewhere the four latest of each 5 seconds are left out (the scheduler's, which a margin does not foresee). A wait where no rate is asked (`timedemo`) sleeps without a spin. The frame's length is exact, in nanoseconds. A thread reads the socket, as Valve's networking library and Unreal Engine's receive thread do, dates each packet in nanoseconds when it arrives and queues it; the frame handles the queue after its wait, and before each command it makes between two frames. The pings and the server's input margin use the packets' arrival.
+
+**Why.** The most precise and responsive loop, the same for every player at every frame rate (NVIDIA Reflex limits the frame rate by an interval in microseconds, before the input is read, as this loop does).
+
+**Gain.** Measured on a quiet machine and on the VPS against the build before, 28 and 29 November 2026 ([progress/step-15-platform.md](progress/step-15-platform.md) sections 18.5 and 18.6):
+
+| fix | before | now |
+|---|---|---|
+| `com_maxfps` | in whole milliseconds: 144 gave 166 frames a second, 165 gave 166, 240 gave 250 | exact: 144 gives 144.0, 165 gives 165; a limit under the screen's refresh rate for G-SYNC and FreeSync works |
+| The frame's start against its deadline (a demo, 100 to 333 frames a second) | 12 to 31 µs late on average, 0.35 to 0.75 ms at the 99th percentile | 0.1 to 0.2 µs on average, 0.2 to 0.3 µs at the 99th percentile |
+| The same in a game, a command tick between the frames (100 to 333) | 2 to 63 µs on average, up to 0.69 ms at the 99th percentile; a start over 0.1 ms late in 97 spans of 2 s of 100 | 0.1 to 0.2 µs on average, 0.2 to 0.3 µs at the 99th percentile; a start over 0.1 ms late in 10 spans of 100 |
+| A command's wait at the server before its tick (the input margin, 100 to 333 frames a second) | 7.4 to 8.3 ms on average | 3.0 to 3.9 ms on average with the Windows dedicated server on the same machine (its clock was in whole milliseconds and its ticks late), the lowest the same (2 to 3 ms), no command after its tick; with the VPS's server over the internet 4.1 ms, as before (4.2 ms) |
+| The server's sends against its ticks (the VPS, one player over the internet) | 0.071 ms off on average, 0.46 % of them a millisecond or more | 0.029 ms, 0.10 % |
+| A packet's time | when the main loop got to it, up to a frame later; in whole milliseconds on the server (`timeGetTime` on Windows) | when it arrived, in nanoseconds; the input margin rounded down to the millisecond, so the client is never told more than it had |
+| The dedicated server alone (two bots, 100 Hz, Windows) | 7.4 to 8.9 % of a core | 1.5 to 6.6 % from one start to the next |
+| The dedicated server in the fast mode of the game's measures (`timedemo`, Windows) | 85 to 88 % of a core each (it spun its last millisecond) | 3 to 4.5 % |
+| `com_maxfps 0` | a thousand frames a second at most, the wait spun | the same |
+| `com_busyWait` | 1 spun the whole wait | removed (its default, a sleep, kept) |
+
+Costs, all of them CPU, since the wait spins over what the system's sleep cannot hit. Windows' waitable timer of high resolution wakes on the system clock's tick, 0.5 ms apart at its fastest on the machine measured (Microsoft's documentation: its accuracy "is limited only by the maximum supported resolution of the system clock"), so a start on time costs half a tick of spin a wait on average; nothing found that sleeps finer. The client at 100 and 125 frames a second takes 2 to 5 points more of a core (33 and 39 % on a demo against 29 and 34 %), about the same at 144 and 333 on a demo, less in a game (34 and 49 % against 48 and 78 %). The Windows dedicated server with a client takes 7.4 to 10.8 % of a core against 1.0 to 1.9 %. The Linux dedicated server on a shared virtual processor, over 120 s: 1.7 % on an empty level, 2.3 % with two bots, 5.4 % with sixteen, against 0.85, 1.5 and 4.4 %. A thread, asleep in the system, and a queue that keeps its buffers (1,024 packets at most between two frames) in the multiplayer's programs; no byte on the network.
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The frame's deadline | `minMsec = 1000 / com_maxfps` and a `bias` that caught up a late frame, `Com_TimeVal` | `Com_FramePeriod`, `Com_NextFrameDeadline` in `src/shared/qcommon/q_pacing.h` (tested in `test/qcommon`): the previous deadline plus the period, at most one period behind the last frame's start; the dedicated server's still its next tick on its whole milliseconds (`SV_FrameMsec`) |
+| The wait | `NET_Sleep((wait - 1) * 1000)` or `Sys_Sleep(timeVal - 1)`, then `NET_Sleep(0)` or `Sys_Sleep(0)` in a loop; outside Windows the dedicated server's last millisecond in steps of 100 µs | `Sys_WaitUntil` (`src/shared/sys/sys_main.cpp`), the client's and the dedicated server's, over `SleepLateness` (`q_pacing.h`: two spans of 5 s, each its five latest sleeps, a sleep counted up to a millisecond; how many of a span's latest are left out given by `sys_main.cpp`, none on Windows, four elsewhere) and `Sys_SleepNanoseconds`; `Sys_SleepUntil`, without the spin, for `timedemo`: the platform layer's `SleepFor` (`SDL_DelayNS`) in the clients, a waitable timer of high resolution or `nanosleep` in the dedicated server; the spin's turn x86's `pause` or ARM's `yield` |
+| The clocks | the client's the platform layer's; the dedicated server's `timeGetTime` (Windows) or `CLOCK_MONOTONIC` in milliseconds | `Sys_Nanoseconds`: the platform layer's in the clients, the performance counter (Windows) or `CLOCK_MONOTONIC` in nanoseconds in the dedicated server; `Sys_Milliseconds` counts it in whole milliseconds |
+| The packets | `NET_Sleep`'s `select()` and `NET_Event` in the main loop | a `std::jthread` in `net_ip.cpp` (`select()` with a timeout of 0.1 s, in which its stop is seen; `recvfrom` until the socket is empty), `NET_Receive` after the wait and before each command made between two frames (the command acknowledges the newest snapshot, as when the main loop read the socket in its wait), `NET_PacketNanoseconds` and `NET_PacketMilliseconds` (a loopback packet's time when the event loop takes it); started after the socket opens and stopped before it closes |
+| The command ticks | `CL_NextCommandMsec()` read the clock itself | `CL_NextCommandMsec(time)`, the millisecond it is read at given, so that the wait's end is that millisecond plus its answer |
+| The arrival used | `Sys_Milliseconds()` when the packet was handled | `NET_PacketMilliseconds()` for the snapshot's ping, the server list's, the server's ping of a client, the server's budget of packets and the rate of packets without a connection; `client_t::inputArrival` in nanoseconds and the margin computed in nanoseconds (`SV_RunClientCommands`) |
+| `com_busyWait` | a cvar, and a `Sys_Sleep(5)` in the main loop it alone used | removed |
+
+The work: [progress/step-15-platform.md](progress/step-15-platform.md) section 18.
 
 </details>

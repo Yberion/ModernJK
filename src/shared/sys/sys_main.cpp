@@ -42,6 +42,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <string>
 #endif
+#include <shared/qcommon/q_pacing.h>
+#if defined(_M_X64) || defined(__x86_64__)
+#include <immintrin.h> // _mm_pause, Sys_WaitUntil's spin
+#elif defined(_M_ARM64)
+#include <intrin.h> // __yield
+#endif
 
 static char binaryPath[MAX_OSPATH] = {0};
 static char installPath[MAX_OSPATH] = {0};
@@ -104,6 +110,99 @@ Sys_DefaultAppPath
 char* Sys_DefaultAppPath(void)
 {
     return Sys_BinaryPath();
+}
+
+#ifndef DEDICATED
+/*
+==================
+Sys_Nanoseconds
+
+The client's one clock, the platform layer's, the one its input is dated on
+==================
+*/
+int64_t Sys_Nanoseconds(void)
+{
+    return Platform_Nanoseconds();
+}
+
+/*
+==================
+Sys_SleepNanoseconds
+
+The client's sleep, the platform layer's
+==================
+*/
+void Sys_SleepNanoseconds(int64_t duration)
+{
+    platform::SleepFor(platform::Time{duration});
+}
+#endif
+
+// one turn of a spin: the processor told the loop waits (x86's pause, ARM's yield)
+static void Sys_Pause(void)
+{
+#if defined(_M_X64) || defined(__x86_64__)
+    _mm_pause();
+#elif defined(_M_ARM64)
+    __yield();
+#elif defined(__aarch64__)
+    __asm__ __volatile__("yield");
+#endif
+}
+
+/*
+==================
+Sys_WaitUntil
+
+The main loop's wait, the client's and the dedicated server's: the system's sleep until the deadline less how late its
+last sleeps woke (SleepLateness, q_pacing.h), then a spin over what is left; a wait shorter than that lateness is spun
+whole.
+
+Which late sleeps count, by the system, as measured. Windows' waitable timer wakes a few times in ten seconds 0.1 to
+0.3 ms past its grid of 0.5 ms: its own lateness, every sleep kept (left out, a wake over 0.1 ms late in 48 spans of
+2 s of a game out of 100, kept in 10; 3 to 10 points more of a core for a client). Elsewhere the sleep wakes 50 to
+100 us late and a later one is the scheduler's (about fifteen of 0.3 to 2 ms in a hundred seconds on a shared virtual
+processor): a span's four latest left out (kept, ten times the spin for 5 wakes in 10,000 made up).
+==================
+*/
+#ifdef _WIN32
+static constexpr std::size_t kLateSleepsIgnored = 0;
+#else
+static constexpr std::size_t kLateSleepsIgnored = SleepLateness::kMostIgnored;
+#endif
+
+void Sys_WaitUntil(int64_t deadline)
+{
+    static SleepLateness lateness{kLateSleepsIgnored};
+
+    for (;;) {
+        const int64_t now = Sys_Nanoseconds();
+        const int64_t sleep = lateness.SleepFor(deadline - now);
+        if (sleep == 0) {
+            break;
+        }
+        Sys_SleepNanoseconds(sleep);
+        const int64_t woke = Sys_Nanoseconds();
+        lateness.Record(sleep, woke - now, woke);
+    }
+    while (Sys_Nanoseconds() < deadline) {
+        Sys_Pause();
+    }
+}
+
+/*
+==================
+Sys_SleepUntil
+
+The main loop's wait where no rate is asked (timedemo): the system's sleep until the deadline, without a spin, waking as
+late as the system does
+==================
+*/
+void Sys_SleepUntil(int64_t deadline)
+{
+    for (int64_t now = Sys_Nanoseconds(); now < deadline; now = Sys_Nanoseconds()) {
+        Sys_SleepNanoseconds(deadline - now);
+    }
 }
 
 /*
@@ -736,24 +835,6 @@ int main(int argc, char* argv[])
 
     // main game loop
     while (1) {
-        if (com_busyWait->integer) {
-            bool shouldSleep = false;
-
-#if !defined(_JK2EXE)
-            if (com_dedicated->integer) {
-                shouldSleep = true;
-            }
-#endif
-
-            if (com_minimized->integer) {
-                shouldSleep = true;
-            }
-
-            if (shouldSleep) {
-                Sys_Sleep(5);
-            }
-        }
-
         // run the game
         Com_Frame();
     }

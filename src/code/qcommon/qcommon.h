@@ -480,7 +480,6 @@ extern cvar_t* com_ansiColor;
 #endif
 
 extern cvar_t* com_affinity;
-extern cvar_t* com_busyWait;
 
 // both client and server must agree to pause
 extern cvar_t* cl_paused;

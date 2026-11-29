@@ -37,6 +37,14 @@ Time Now() noexcept
     return Time{static_cast<Time::rep>(SDL_GetTicksNS())};
 }
 
+// SDL_DelayNS: on Windows a waitable timer of high resolution (Windows 10 1803 and later), nanosleep elsewhere.
+void SleepFor(Time duration) noexcept
+{
+    if (duration > Time::zero()) {
+        SDL_DelayNS(static_cast<Uint64>(duration.count()));
+    }
+}
+
 // Starts SDL's video (its events with it). On Windows the keyboard is read raw, on SDL's own thread, which dates each
 // key when it arrives instead of when the program reads its messages.
 std::expected<void, std::string> Start(const std::string& name, const std::string& version)

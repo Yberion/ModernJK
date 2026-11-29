@@ -41,6 +41,10 @@ using Time = std::chrono::nanoseconds;
 // The time now.
 [[nodiscard]] Time Now() noexcept;
 
+// The system's sleep for a duration, a waitable timer of high resolution on Windows: it wakes late by an amount that
+// depends on the system (on a grid of 0.5 ms on some machines), which the engine's wait measures and spins over.
+void SleepFor(Time duration) noexcept;
+
 // Starts the system's video and events, once, before a window opens; name and version are the program's, which the
 // system shows where it names a program (the sound mixer, the task switcher). The error's text when the system has
 // no display to open a window on.

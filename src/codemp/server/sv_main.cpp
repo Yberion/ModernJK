@@ -702,7 +702,7 @@ void SV_ConnectionlessPacket(const netadr_t* from, msg_t* msg)
     static leakyBucket_t bucket;
     static int dropped = 0;
     static int lastMsg = 0;
-    int now = Sys_Milliseconds();
+    int now = NET_PacketMilliseconds(); // the rate of the packets as they came
     char* s;
     const char* c;
 

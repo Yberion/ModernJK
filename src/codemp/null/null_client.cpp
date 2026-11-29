@@ -39,7 +39,7 @@ void Key_WriteBindings(fileHandle_t f) {}
 
 void CL_Frame(int msec) {}
 
-int CL_NextCommandMsec(void)
+int CL_NextCommandMsec(int time)
 {
     return -1;
 }

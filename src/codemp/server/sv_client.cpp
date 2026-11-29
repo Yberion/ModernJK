@@ -1241,9 +1241,16 @@ static void SV_FoldLateCommand(client_t* cl, const usercmd_t* late)
     }
 }
 
+// an input margin in nanoseconds to whole milliseconds for the wire, rounded down: a client is never told more margin
+// than its command had
+static int SV_MarginMsec(int64_t margin)
+{
+    return static_cast<int>(margin >= 0 ? margin / 1'000'000 : -((-margin + 999999) / 1'000'000));
+}
+
 void SV_RunClientCommands(int time, int frameMsec)
 {
-    const int now = Sys_Milliseconds();
+    const int64_t now = Sys_Nanoseconds(); // the commands' arrivals are on this clock (NET_PacketNanoseconds)
     const int falling = (time / TICK_MSEC) & 1;
 
     for (int n = 0; n < sv_maxclients->integer; n++) {
@@ -1255,7 +1262,7 @@ void SV_RunClientCommands(int time, int frameMsec)
         netcodecStats_t& st = cl->netcodecStats;
         usercmd_t cmd{};
         bool own = false, measured = false;
-        int margin = 0;
+        int64_t margin = 0; // in ns
 
         while (cl->inputFirst != cl->inputLast) {
             const int slot = cl->inputFirst & (SV_INPUT_BUFFER - 1);
@@ -1264,7 +1271,7 @@ void SV_RunClientCommands(int time, int frameMsec)
                 break; // waits for its tick
             }
             cl->inputFirst++;
-            int m;
+            int64_t m;
             if (c.serverTime > time - frameMsec) {
                 if (own) {
                     SV_FoldLateCommand(cl, &cmd); // two commands in one tick (times off the ticks): the last one runs
@@ -1277,17 +1284,18 @@ void SV_RunClientCommands(int time, int frameMsec)
                 // its tick ran a whole number of ticks before this one
                 SV_FoldLateCommand(cl, &c);
                 st.cmdsLate++;
-                m = Q_min(now - (time - c.serverTime) / frameMsec * frameMsec - cl->inputArrival[slot], -1);
+                const int64_t ticksAgo = static_cast<int64_t>((time - c.serverTime) / frameMsec * frameMsec) * 1'000'000;
+                m = Q_min(now - ticksAgo - cl->inputArrival[slot], int64_t{-1'000'000});
             }
             margin = measured ? Q_min(margin, m) : m;
             measured = true;
         }
         if (measured) {
-            cl->inputMargin = margin;
+            cl->inputMargin = SV_MarginMsec(margin);
             cl->inputMarginNew = true;
-            st.marginMin = st.margins ? Q_min(st.marginMin, margin) : margin;
+            st.marginMin = st.margins ? Q_min(st.marginMin, cl->inputMargin) : cl->inputMargin;
             st.margins++;
-            st.marginSum += margin;
+            st.marginSum += static_cast<double>(margin) / 1e6;
         }
 
         if (own) {
@@ -1398,7 +1406,7 @@ static void SV_UserMove(client_t* cl, const eng::ClientPacket& packet, bool delt
         auto& ping = cl->pingTimes[cl->messageAcknowledge & (SV_PING_WINDOW - 1)];
         if (!ping.isAcked) {
             ping.isAcked = true;
-            ping.acked = Sys_Milliseconds();
+            ping.acked = NET_PacketMilliseconds();
         }
     }
 
@@ -1433,7 +1441,7 @@ static void SV_UserMove(client_t* cl, const eng::ClientPacket& packet, bool delt
         return;
     }
 
-    const int arrival = Sys_Milliseconds();
+    const int64_t arrival = NET_PacketNanoseconds();
 
     // usually, the first couple commands will be duplicates
     // of ones we have previously received, but the servertimes
