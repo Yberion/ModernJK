@@ -1,0 +1,243 @@
+diff --git a/src/codemp/game/w_saber.cpp b/src/codemp/game/w_saber.cpp
+index ed9c4f380..e1e4f4bbc 100644
+--- a/src/codemp/game/w_saber.cpp
++++ b/src/codemp/game/w_saber.cpp
+@@ -1978,7 +1978,8 @@ static QINLINE bool G_G2TraceCollide(trace_t* tr, vec3_t lastValidStart, vec3_t
+ 
+         if (g2Hit->client) {
+             VectorCopy(g2Hit->client->ps.origin, g2HitOrigin);
+-            angles[YAW] = g2Hit->client->ps.viewangles[YAW];
++            static const bool tmpLegs = getenv("TMP_G2LEGS") != nullptr;
++            angles[YAW] = tmpLegs ? g2Hit->client->renderInfo.modelAngles[YAW] : g2Hit->client->ps.viewangles[YAW];
+         }
+         else {
+             VectorCopy(g2Hit->r.currentOrigin, g2HitOrigin);
+@@ -1994,6 +1995,37 @@ static QINLINE bool G_G2TraceCollide(trace_t* tr, vec3_t lastValidStart, vec3_t
+                                         g2Hit->modelScale, 0, g_g2TraceLod.integer, fRadius);
+         }
+ 
++        // temporary measure: the same test with the target turned at its legs' yaw, as the cgame draws it and as the
++        // server builds its bolts
++        static const bool tmpCheck = getenv("TMP_G2CHECK") != nullptr;
++        if (tmpCheck && g2Hit->client) {
++            G2Trace_t G2Alt;
++            memset(&G2Alt, 0, sizeof(G2Alt));
++            for (int k = 0; k < MAX_G2_COLLISIONS; k++) {
++                G2Alt[k].mEntityNum = -1;
++            }
++            vec3_t altAngles = {0, g2Hit->client->renderInfo.modelAngles[YAW], 0};
++            trap->G2API_CollisionDetect(G2Alt, g2Hit->ghoul2, altAngles, g2HitOrigin, level.time, g2Hit->s.number, lastValidStart, lastValidEnd,
++                                        g2Hit->modelScale, 0, g_g2TraceLod.integer, fRadius);
++            static int tmpCount[4], tmpCalls, tmpYawBins[4];
++            static double tmpDist;
++            static int tmpBoth;
++            const bool hv = G2Trace[0].mEntityNum == g2Hit->s.number, hl = G2Alt[0].mEntityNum == g2Hit->s.number;
++            tmpCount[(hv ? 2 : 0) + (hl ? 1 : 0)]++;
++            float dy = AngleNormalize180(angles[YAW] - altAngles[YAW]);
++            dy = dy < 0 ? -dy : dy;
++            tmpYawBins[dy < 1 ? 0 : dy < 15 ? 1 : dy < 45 ? 2 : 3]++;
++            if (hv && hl) {
++                tmpBoth++;
++                tmpDist += Distance(G2Trace[0].mCollisionPosition, G2Alt[0].mCollisionPosition);
++            }
++            if (++tmpCalls % 500 == 0) {
++                Q_Println("TMPG2 {} tests: both hit {}, the view's yaw only {}, the legs' yaw only {}, neither {}; mean distance between the two hit points {:.2f}; "
++                          "yaw difference under 1 {}, 1-15 {}, 15-45 {}, over 45 {}",
++                          tmpCalls, tmpCount[3], tmpCount[2], tmpCount[1], tmpCount[0], tmpBoth ? tmpDist / tmpBoth : 0.0, tmpYawBins[0], tmpYawBins[1],
++                          tmpYawBins[2], tmpYawBins[3]);
++            }
++        }
+         if (G2Trace[0].mEntityNum != g2Hit->s.number) {
+             tr->fraction = 1.0f;
+             tr->entityNum = ENTITYNUM_NONE;
+diff --git a/src/codemp/qcommon/cm_load.cpp b/src/codemp/qcommon/cm_load.cpp
+index 720246c39..a5f03a143 100644
+--- a/src/codemp/qcommon/cm_load.cpp
++++ b/src/codemp/qcommon/cm_load.cpp
+@@ -24,6 +24,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
+ 
+ // cmodel.c -- model loading
+ #include "cm_local.h"
++#include "tmptrace.h"
+ #include "qfiles.h"
+ 
+ // to allow boxes to be treated as brush models, we allocate
+@@ -749,6 +750,9 @@ void CM_LoadMap(const char* name, bool clientload, int* checksum)
+     gbUsingCachedMapDataRightNow = true; // !!!!!!!!!!!!!!!!!!
+ 
+     CM_LoadMap_Actual(name, clientload, checksum, cmg);
++    if (!clientload) {
++        TMP_MapLoaded();
++    }
+ 
+     gbUsingCachedMapDataRightNow = false; // !!!!!!!!!!!!!!!!!!
+ }
+@@ -761,6 +765,7 @@ CM_ClearMap
+ void CM_ClearMap(void)
+ {
+     int i;
++    TMP_MapCleared();
+ 
+     Com_Memset(&cmg, 0, sizeof(cmg));
+     CM_ClearLevelPatches();
+@@ -927,6 +932,9 @@ Capsules are handled differently though.
+ */
+ clipHandle_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs, int capsule)
+ {
++    if (tmp_recording) {
++        TMP_RecTempBox(mins, maxs, capsule);
++    }
+ 
+     VectorCopy(mins, box_model.mins);
+     VectorCopy(maxs, box_model.maxs);
+diff --git a/src/codemp/qcommon/cm_test.cpp b/src/codemp/qcommon/cm_test.cpp
+index 8805a419c..2b2bde918 100644
+--- a/src/codemp/qcommon/cm_test.cpp
++++ b/src/codemp/qcommon/cm_test.cpp
+@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+ #include "cm_local.h"
++#include "tmptrace.h"
+ 
+ /*
+ ==================
+@@ -205,7 +206,16 @@ CM_PointContents
+ 
+ ==================
+ */
++static contentsFlags_t CM_PointContents_Real(const vec3_t p, clipHandle_t model);
+ contentsFlags_t CM_PointContents(const vec3_t p, clipHandle_t model)
++{
++    const contentsFlags_t c = CM_PointContents_Real(p, model);
++    if (tmp_recording) {
++        TMP_RecPC(2, c, p, model, nullptr, nullptr);
++    }
++    return c;
++}
++static contentsFlags_t CM_PointContents_Real(const vec3_t p, clipHandle_t model)
+ {
+     int leafnum;
+     int i, k;
+@@ -287,7 +297,11 @@ contentsFlags_t CM_TransformedPointContents(const vec3_t p, clipHandle_t model,
+         p_l[2] = DotProduct(temp, up);
+     }
+ 
+-    return CM_PointContents(p_l, model);
++    const contentsFlags_t c = CM_PointContents_Real(p_l, model);
++    if (tmp_recording) {
++        TMP_RecPC(3, c, p, model, origin, angles);
++    }
++    return c;
+ }
+ 
+ /*
+diff --git a/src/codemp/qcommon/cm_trace.cpp b/src/codemp/qcommon/cm_trace.cpp
+index d6f09fe95..ad494fc8c 100644
+--- a/src/codemp/qcommon/cm_trace.cpp
++++ b/src/codemp/qcommon/cm_trace.cpp
+@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+ #include "cm_local.h"
++#include "tmptrace.h"
+ 
+ // always use bbox vs. bbox collision and never capsule vs. bbox or vice versa
+ // #define ALWAYS_BBOX_VS_BBOX
+@@ -1405,7 +1406,15 @@ CM_BoxTrace
+ void CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model, contentsFlags_t brushmask,
+                  int capsule)
+ {
+-    CM_Trace(results, start, end, mins, maxs, model, vec3_origin, brushmask, capsule, nullptr);
++    if (tmp_walkMode && model == 0) {
++        TMP_TraceWorldSwitch(results, start, end, mins, maxs, brushmask, capsule);
++    }
++    else {
++        CM_Trace(results, start, end, mins, maxs, model, vec3_origin, brushmask, capsule, nullptr);
++    }
++    if (tmp_recording) {
++        TMP_RecBox(0, results, start, end, mins, maxs, model, brushmask, capsule, nullptr, nullptr);
++    }
+ }
+ 
+ /*
+@@ -1502,6 +1511,9 @@ void CM_TransformedBoxTrace(trace_t* trace, const vec3_t start, const vec3_t end
+     trace->endpos[0] = start[0] + trace->fraction * (end[0] - start[0]);
+     trace->endpos[1] = start[1] + trace->fraction * (end[1] - start[1]);
+     trace->endpos[2] = start[2] + trace->fraction * (end[2] - start[2]);
++    if (tmp_recording) {
++        TMP_RecBox(1, trace, start, end, mins, maxs, model, brushmask, capsule, origin, angles);
++    }
+ }
+ 
+ /*
+@@ -1553,3 +1565,5 @@ bool CM_CullWorldBox(const cplane_t* frustum, const vec3pair_t bounds)
+ 
+     return (CM_CullBox(frustum, transformed));
+ }
++
++#include "tmptrace.inc"
+diff --git a/src/codemp/rd-dedicated/G2_API.cpp b/src/codemp/rd-dedicated/G2_API.cpp
+index e6ade5539..bb4c0da81 100644
+--- a/src/codemp/rd-dedicated/G2_API.cpp
++++ b/src/codemp/rd-dedicated/G2_API.cpp
+@@ -1853,6 +1853,11 @@ void G2API_CollisionDetectCache(CollisionRecord_t* collRecMap, CGhoul2Info_v& gh
+     }
+ }
+ 
++#include <x86intrin.h>
++unsigned long long tmp_g2Calls, tmp_g2Skel, tmp_g2Skin, tmp_g2Trace, tmp_g2Repeat;
++static int tmp_g2Frame = -1;
++static const void* tmp_g2Seen[64];
++static int tmp_g2SeenCount;
+ void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
+                            vec3_t rayStart, vec3_t rayEnd, vec3_t scale, IHeapAllocator* G2VertSpace, int traceFlags, int useLod, float fRadius)
+ {
+@@ -1868,8 +1873,27 @@ void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2,
+     if (G2_SetupModelPointers(ghoul2)) {
+         vec3_t transRayStart, transRayEnd;
+ 
++        const unsigned long long tc0 = __rdtsc();
++        tmp_g2Calls++;
++        if (frameNumber != tmp_g2Frame) {
++            tmp_g2Frame = frameNumber;
++            tmp_g2SeenCount = 0;
++        }
++        {
++            bool seen = false;
++            for (int s = 0; s < tmp_g2SeenCount; s++) {
++                seen |= tmp_g2Seen[s] == &ghoul2;
++            }
++            if (seen) {
++                tmp_g2Repeat++;
++            }
++            else if (tmp_g2SeenCount < 64) {
++                tmp_g2Seen[tmp_g2SeenCount++] = &ghoul2;
++            }
++        }
+         // make sure we have transformed the whole skeletons for each model
+         G2_ConstructGhoulSkeleton(ghoul2, frameNumber, true, scale);
++        const unsigned long long tc1 = __rdtsc();
+ 
+         // pre generate the world matrix - used to transform the incoming ray
+         G2_GenerateWorldMatrix(angles, position);
+@@ -1882,7 +1906,7 @@ void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2,
+ #else
+         G2_TransformModel(ghoul2, frameNumber, scale, G2VertSpace, useLod);
+ #endif
+-
++        const unsigned long long tc2 = __rdtsc();
+         // model is built. Lets check to see if any triangles are actually hit.
+         // first up, translate the ray to model space
+         TransformAndTranslatePoint(rayStart, transRayStart, &worldMatrixInv);
+@@ -1901,6 +1925,10 @@ void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2,
+ 
+         // now sort the resulting array of collision records so they are distance ordered
+         qsort(collRecMap, i, sizeof(CollisionRecord_t), QsortDistance);
++        const unsigned long long tc3 = __rdtsc();
++        tmp_g2Skel += tc1 - tc0;
++        tmp_g2Skin += tc2 - tc1;
++        tmp_g2Trace += tc3 - tc2;
+     }
+ }
+ 
