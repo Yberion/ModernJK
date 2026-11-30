@@ -906,9 +906,32 @@ static void CGVM_Cmd_RemoveCommand(const char* cmd_name)
 // Stub function for old RMG system.
 static void RE_InitRendererTerrain(const char* /*info*/) {}
 
+// the engine's functions the cgame calls; the cgame keeps a pointer to it, so that the collision's debug drawing can
+// swap its traces for recording ones while it is on (CL_RecordCGameTraces)
+static cgameImport_t cgi;
+
+static void CL_CM_BoxTraceRecorded(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
+                                   contentsFlags_t brushmask)
+{
+    CM_BoxTrace(results, start, end, mins, maxs, model, brushmask);
+    CM_DebugRecordTrace(results, start, mins, maxs);
+}
+
+static void CL_CM_TransformedBoxTraceRecorded(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
+                                              contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles)
+{
+    CM_TransformedBoxTrace(results, start, end, mins, maxs, model, brushmask, origin, angles);
+    CM_DebugRecordTrace(results, start, mins, maxs);
+}
+
+void CL_RecordCGameTraces(bool record)
+{
+    cgi.CM_Trace = record ? CL_CM_BoxTraceRecorded : CM_BoxTrace;
+    cgi.CM_TransformedTrace = record ? CL_CM_TransformedBoxTraceRecorded : CM_TransformedBoxTrace;
+}
+
 void CL_BindCGame(void)
 {
-    static cgameImport_t cgi;
     cgameExport_t* ret;
     GetCGameAPI_t GetCGameAPI;
     char dllName[MAX_OSPATH] = "cgame" ARCH_STRING DLL_EXT;
@@ -1100,6 +1123,8 @@ void CL_BindCGame(void)
         cgi.G2API_GetSurfaceName = CL_G2API_GetSurfaceName;
 
         cgi.ext.R_Font_StrLenPixels = re->ext.Font_StrLenPixels;
+
+        CL_RecordCGameTraces(CM_DebugRecordsTraces()); // the debug drawing on before the cgame was loaded again
 
         GetCGameAPI = (GetCGameAPI_t)cgvm->GetModuleAPI;
         ret = GetCGameAPI(CGAME_API_VERSION, &cgi);

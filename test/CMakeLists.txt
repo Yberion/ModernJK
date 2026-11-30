@@ -80,6 +80,15 @@ if(MINGW)
 endif()
 add_test(NAME modernjk.client COMMAND modernjk_test_client)
 
+# The tests of src/shared/collision, on a map built in memory
+add_executable(modernjk_test_collision collision/main.cpp collision/map.cpp collision/load.cpp collision/trace.cpp collision/world.cpp collision/debug.cpp)
+target_include_directories(modernjk_test_collision PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(modernjk_test_collision PRIVATE modernjk_collision modernjk_options modernjk_warnings modernjk_defines vendored::fmt)
+if(MINGW)
+	target_link_options(modernjk_test_collision PRIVATE -static)
+endif()
+add_test(NAME modernjk.collision COMMAND modernjk_test_collision)
+
 # The tests of src/shared/ui, the menus' code that needs no engine (where an arrow takes the focus)
 add_executable(modernjk_test_ui ui/main.cpp ui/navigation.cpp)
 target_include_directories(modernjk_test_ui PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")

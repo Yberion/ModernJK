@@ -741,7 +741,7 @@ int CanGetToVector(vec3_t org1, vec3_t org2, vec3_t mins, vec3_t maxs)
 {
     trace_t tr;
 
-    trap->Trace(&tr, org1, mins, maxs, org2, ENTITYNUM_NONE, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, org1, mins, maxs, org2, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1 && !tr.startsolid && !tr.allsolid) {
         return 1;
@@ -761,7 +761,7 @@ int CanGetToVectorTravel(vec3_t org1, vec3_t org2, vec3_t mins, vec3_t maxs)
 	mins[2] = -13;
 	maxs[2] = 13;
 
-	trap->Trace(&tr, org1, mins, maxs, org2, ENTITYNUM_NONE, MASK_SOLID, false, 0, 0);
+	trap->Trace(&tr, org1, mins, maxs, org2, ENTITYNUM_NONE, MASK_SOLID, 0, 0);
 
 	if (tr.fraction != 1 || tr.startsolid || tr.allsolid)
 	{
@@ -783,14 +783,14 @@ int CanGetToVectorTravel(vec3_t org1, vec3_t org2, vec3_t mins, vec3_t maxs)
 	VectorCopy(org1, dmid);
 	dmid[2] -= 1024;
 
-	trap->Trace(&tr, midpos, nullptr, nullptr, dmid, ENTITYNUM_NONE, MASK_SOLID, false, 0, 0);
+	trap->Trace(&tr, midpos, nullptr, nullptr, dmid, ENTITYNUM_NONE, MASK_SOLID, 0, 0);
 
 	startheight = org1[2] - tr.endpos[2];
 
 	VectorCopy(midpos, dmid);
 	dmid[2] -= 1024;
 
-	trap->Trace(&tr, midpos, nullptr, nullptr, dmid, ENTITYNUM_NONE, MASK_SOLID, false, 0, 0);
+	trap->Trace(&tr, midpos, nullptr, nullptr, dmid, ENTITYNUM_NONE, MASK_SOLID, 0, 0);
 
 	if (tr.startsolid || tr.allsolid)
 	{
@@ -842,7 +842,7 @@ int CanGetToVectorTravel(vec3_t org1, vec3_t moveTo, vec3_t mins, vec3_t maxs)
         stepGoal[1] = workingOrg[1] + stepSub[1] * stepSize;
         stepGoal[2] = workingOrg[2] + stepSub[2] * stepSize;
 
-        trap->Trace(&tr, workingOrg, mins, maxs, stepGoal, ENTITYNUM_NONE, traceMask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, workingOrg, mins, maxs, stepGoal, ENTITYNUM_NONE, traceMask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
         if (!tr.startsolid && !tr.allsolid && tr.fraction) {
             vec3_t vecSub;
@@ -875,7 +875,7 @@ int CanGetToVectorTravel(vec3_t org1, vec3_t moveTo, vec3_t mins, vec3_t maxs)
             VectorSubtract(trFrom, trTo, vecMeasure);
 
             if (VectorLength(vecMeasure) > 1) {
-                trap->Trace(&tr, trFrom, mins, maxs, trTo, ENTITYNUM_NONE, traceMask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, trFrom, mins, maxs, trTo, ENTITYNUM_NONE, traceMask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 if (!tr.startsolid && !tr.allsolid && tr.fraction == 1) { // clear trace here, probably up a step
                     vec3_t trDown;
@@ -884,7 +884,7 @@ int CanGetToVectorTravel(vec3_t org1, vec3_t moveTo, vec3_t mins, vec3_t maxs)
                     VectorCopy(tr.endpos, trDown);
                     trDown[2] -= 16;
 
-                    trap->Trace(&tr, trFrom, mins, maxs, trTo, ENTITYNUM_NONE, traceMask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    trap->Trace(&tr, trFrom, mins, maxs, trTo, ENTITYNUM_NONE, traceMask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                     if (!tr.startsolid && !tr.allsolid) { // plop us down on the step after moving up
                         VectorCopy(tr.endpos, workingOrg);
@@ -998,7 +998,7 @@ int ConnectTrail(int startindex, int endindex, bool behindTheScenes)
 
     starttrace[2] -= 4096;
 
-    trap->Trace(&tr, startplace, nullptr, nullptr, starttrace, ENTITYNUM_NONE, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, startplace, nullptr, nullptr, starttrace, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     baseheight = startplace[2] - tr.endpos[2];
 
@@ -1061,7 +1061,7 @@ int ConnectTrail(int startindex, int endindex, bool behindTheScenes)
 
                 starttrace[2] -= 4096;
 
-                trap->Trace(&tr, testspot, nullptr, nullptr, starttrace, ENTITYNUM_NONE, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, testspot, nullptr, nullptr, starttrace, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 testspot[2] = tr.endpos[2] + baseheight;
 
@@ -1090,7 +1090,7 @@ int ConnectTrail(int startindex, int endindex, bool behindTheScenes)
 
                 starttrace[2] -= 4096;
 
-                trap->Trace(&tr, testspot, nullptr, nullptr, starttrace, ENTITYNUM_NONE, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, testspot, nullptr, nullptr, starttrace, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 testspot[2] = tr.endpos[2] + baseheight;
 
@@ -1119,7 +1119,7 @@ int ConnectTrail(int startindex, int endindex, bool behindTheScenes)
 
                 starttrace[2] -= 4096;
 
-                trap->Trace(&tr, testspot, nullptr, nullptr, starttrace, ENTITYNUM_NONE, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, testspot, nullptr, nullptr, starttrace, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 testspot[2] = tr.endpos[2] + baseheight;
 
@@ -1148,7 +1148,7 @@ int ConnectTrail(int startindex, int endindex, bool behindTheScenes)
 
                 starttrace[2] -= 4096;
 
-                trap->Trace(&tr, testspot, nullptr, nullptr, starttrace, ENTITYNUM_NONE, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, testspot, nullptr, nullptr, starttrace, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 testspot[2] = tr.endpos[2] + baseheight;
 
@@ -1306,7 +1306,7 @@ int DoorBlockingSection(int start, int end)
         return 0;
     }
 
-    trap->Trace(&tr, gWPArray[start]->origin, nullptr, nullptr, gWPArray[end]->origin, ENTITYNUM_NONE, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, gWPArray[start]->origin, nullptr, nullptr, gWPArray[end]->origin, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1) {
         return 0;
@@ -1324,7 +1324,7 @@ int DoorBlockingSection(int start, int end)
 
     start_trace_index = tr.entityNum;
 
-    trap->Trace(&tr, gWPArray[end]->origin, nullptr, nullptr, gWPArray[start]->origin, ENTITYNUM_NONE, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, gWPArray[end]->origin, nullptr, nullptr, gWPArray[start]->origin, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1) {
         return 0;
@@ -1397,10 +1397,10 @@ int OrgVisibleCurve(vec3_t org1, vec3_t mins, vec3_t maxs, vec3_t org2, int igno
     VectorCopy(org1, evenorg1);
     evenorg1[2] = org2[2];
 
-    trap->Trace(&tr, evenorg1, mins, maxs, org2, ignore, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, evenorg1, mins, maxs, org2, ignore, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1 && !tr.startsolid && !tr.allsolid) {
-        trap->Trace(&tr, evenorg1, mins, maxs, org1, ignore, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, evenorg1, mins, maxs, org1, ignore, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
         if (tr.fraction == 1 && !tr.startsolid && !tr.allsolid) {
             return 1;
@@ -2072,8 +2072,7 @@ void FlagObjects(void)
             tlen = VectorLength(a);
 
             if (tlen < bestdist) {
-                trap->Trace(&tr, flag_red->s.pos.trBase, mins, maxs, gWPArray[i]->origin, flag_red->s.number, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE,
-                            0);
+                trap->Trace(&tr, flag_red->s.pos.trBase, mins, maxs, gWPArray[i]->origin, flag_red->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 if (tr.fraction == 1 || tr.entityNum == flag_red->s.number) {
                     bestdist = tlen;
@@ -2104,8 +2103,7 @@ void FlagObjects(void)
             tlen = VectorLength(a);
 
             if (tlen < bestdist) {
-                trap->Trace(&tr, flag_blue->s.pos.trBase, mins, maxs, gWPArray[i]->origin, flag_blue->s.number, MASK_SOLID, false,
-                            g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, flag_blue->s.pos.trBase, mins, maxs, gWPArray[i]->origin, flag_blue->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 if (tr.fraction == 1 || tr.entityNum == flag_blue->s.number) {
                     bestdist = tlen;
@@ -2387,7 +2385,7 @@ int G_RecursiveConnection(int start, int end, int weight, bool traceCheck, float
         if (indexDirections[i] != -1 &&
             traceCheck) { // if we care about trace visibility between nodes, perform the check and mark as not valid if the trace isn't clear.
             trap->Trace(&tr, nodetable[start].origin, nullptr, nullptr, nodetable[indexDirections[i]].origin, ENTITYNUM_NONE, contentsFlags_t::CONTENTS_SOLID,
-                        false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
             if (tr.fraction != 1) {
                 indexDirections[i] = -1;
@@ -2785,7 +2783,7 @@ void G_RMGPathing(void)
 
             VectorCopy(nodetable[nodenum].origin, downVec);
             downVec[2] -= 3000;
-            trap->Trace(&tr, nodetable[nodenum].origin, trMins, trMaxs, downVec, ENTITYNUM_NONE, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, nodetable[nodenum].origin, trMins, trMaxs, downVec, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
             if ((tr.entityNum >= ENTITYNUM_WORLD || g_entities[tr.entityNum].s.eType == entityType_t::ET_TERRAIN) &&
                 tr.endpos[2] < terrain->r.absmin[2] + 750) { // only drop nodes on terrain directly

@@ -49,7 +49,7 @@ void Vehicle_SetAnim(gentity_t* ent, setAnimParts_t setAnimParts, animNumber_t a
 void G_VehicleTrace(trace_t* results, const vec3_t start, const vec3_t tMins, const vec3_t tMaxs, const vec3_t end, int passEntityNum,
                     contentsFlags_t contentmask)
 {
-    trap->Trace(results, start, tMins, tMaxs, end, passEntityNum, contentmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(results, start, tMins, tMaxs, end, passEntityNum, contentmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 }
 
 Vehicle_t* G_IsRidingVehicle(gentity_t* pEnt)
@@ -1777,8 +1777,7 @@ void G_VehicleDamageBoxSizing(Vehicle_t* pVeh)
     VectorMA(nose, -hDist, up, back);
 
     // and now, let's trace and see if our new mins/maxs are safe..
-    trap->Trace(&trace, parent->client->ps.origin, back, nose, parent->client->ps.origin, parent->s.number, parent->clipmask, false,
-                g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, parent->client->ps.origin, back, nose, parent->client->ps.origin, parent->s.number, parent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (!trace.allsolid && !trace.startsolid && trace.fraction == 1.0f) { // all clear!
         VectorCopy(nose, parent->r.maxs);
         VectorCopy(back, parent->r.mins);
@@ -1812,7 +1811,7 @@ int G_FlyVehicleImpactDir(gentity_t* veh, trace_t* trace)
 
     // do a trace to determine if the nose is clear
     VectorMA(veh->client->ps.origin, 256.0f, fwd, fPos);
-    trap->Trace(&localTrace, veh->client->ps.origin, testMins, testMaxs, fPos, veh->s.number, veh->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&localTrace, veh->client->ps.origin, testMins, testMaxs, fPos, veh->s.number, veh->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (!localTrace.startsolid && !localTrace.allsolid && localTrace.fraction == 1.0f) { // otherwise I guess it's not clear..
         noseClear = true;
     }
@@ -1827,7 +1826,7 @@ int G_FlyVehicleImpactDir(gentity_t* veh, trace_t* trace)
         // test the right wing - unless it's already removed
         if (!Any(pVeh->m_iRemovedSurfaces & shipSurfaceFlags_t::SHIPSURF_BROKEN_E) || !Any(pVeh->m_iRemovedSurfaces & shipSurfaceFlags_t::SHIPSURF_BROKEN_F)) {
             VectorMA(rWing, 256.0f, fwd, fPos);
-            trap->Trace(&localTrace, rWing, testMins, testMaxs, fPos, veh->s.number, veh->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&localTrace, rWing, testMins, testMaxs, fPos, veh->s.number, veh->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
             if (localTrace.startsolid || localTrace.allsolid || localTrace.fraction != 1.0f) { // impact
                 return SHIPSURF_RIGHT;
             }
@@ -1836,7 +1835,7 @@ int G_FlyVehicleImpactDir(gentity_t* veh, trace_t* trace)
         // test the left wing - unless it's already removed
         if (!Any(pVeh->m_iRemovedSurfaces & shipSurfaceFlags_t::SHIPSURF_BROKEN_C) || !Any(pVeh->m_iRemovedSurfaces & shipSurfaceFlags_t::SHIPSURF_BROKEN_D)) {
             VectorMA(lWing, 256.0f, fwd, fPos);
-            trap->Trace(&localTrace, lWing, testMins, testMaxs, fPos, veh->s.number, veh->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&localTrace, lWing, testMins, testMaxs, fPos, veh->s.number, veh->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
             if (localTrace.startsolid || localTrace.allsolid || localTrace.fraction != 1.0f) { // impact
                 return SHIPSURF_LEFT;
             }

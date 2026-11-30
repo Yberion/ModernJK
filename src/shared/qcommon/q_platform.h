@@ -196,11 +196,7 @@ typedef unsigned __int8 uint8_t;
 
 static inline uint16_t ShortSwap(uint16_t v)
 {
-#if __GNUC_MINOR__ >= 8
-    return __builtin_bswap16(v);
-#else
-    return (v << 8) | (v >> 8);
-#endif // gcc >= 4.8
+    return __builtin_bswap16(v); // GCC has it since 4.8; the project needs GCC 15
 }
 
 static inline uint32_t LongSwap(uint32_t v)
@@ -228,7 +224,7 @@ static uint32_t LongSwap(uint32_t v)
 
 static inline uint16_t ShortSwap(uint16_t v)
 {
-    return (v << 8) | (v >> 8);
+    return static_cast<uint16_t>((v << 8) | (v >> 8));
 }
 
 static inline uint32_t LongSwap(uint32_t v)
@@ -237,14 +233,23 @@ static inline uint32_t LongSwap(uint32_t v)
 }
 #endif
 
+#include <string.h> // memcpy
+
+// through copies, without casts of the pointers: src and dest may be unaligned
 static QINLINE void CopyShortSwap(void* dest, const void* src)
 {
-    *(uint16_t*)dest = ShortSwap(*(uint16_t*)src);
+    uint16_t v;
+    memcpy(&v, src, sizeof(v));
+    v = ShortSwap(v);
+    memcpy(dest, &v, sizeof(v));
 }
 
 static QINLINE void CopyLongSwap(void* dest, const void* src)
 {
-    *(uint32_t*)dest = LongSwap(*(uint32_t*)src);
+    uint32_t v;
+    memcpy(&v, src, sizeof(v));
+    v = LongSwap(v);
+    memcpy(dest, &v, sizeof(v));
 }
 
 static QINLINE float FloatSwap(float f)

@@ -151,7 +151,7 @@ void Remote_Strafe(void)
     dir = (Q_irand(0, 1)) ? -1 : 1;
     VectorMA(NPCS.NPC->r.currentOrigin, REMOTE_STRAFE_DIS * dir, right, end);
 
-    trap->Trace(&tr, NPCS.NPC->r.currentOrigin, nullptr, nullptr, end, NPCS.NPC->s.number, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, NPCS.NPC->r.currentOrigin, nullptr, nullptr, end, NPCS.NPC->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     // Close enough
     if (tr.fraction > 0.9f) {

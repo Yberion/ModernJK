@@ -658,7 +658,7 @@ static bool turretG2_find_enemies(gentity_t* self)
             org[2] += 5;
         }
 
-        trap->Trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
         if (!tr.allsolid && !tr.startsolid && (tr.fraction == 1.0 || tr.entityNum == target->s.number)) {
             // Only acquire if have a clear shot, Is it in range and closer than our best?
@@ -784,7 +784,7 @@ void turretG2_base_think(gentity_t* self)
                     else {
                         org2[2] -= 10;
                     }
-                    trap->Trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    trap->Trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                     if (!tr.allsolid && !tr.startsolid && tr.entityNum == self->enemy->s.number) {
                         turnOff = false; // Can see our enemy

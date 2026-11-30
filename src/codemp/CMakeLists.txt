@@ -53,11 +53,6 @@ target_sources(mp_engine_common INTERFACE
 	icarus/TaskManager.cpp
 	qcommon/GenericParser2.cpp
 	qcommon/RoffSystem.cpp
-	qcommon/cm_load.cpp
-	qcommon/cm_patch.cpp
-	qcommon/cm_polylib.cpp
-	qcommon/cm_test.cpp
-	qcommon/cm_trace.cpp
 	qcommon/cmd.cpp
 	qcommon/common.cpp
 	qcommon/cvar.cpp
@@ -93,7 +88,7 @@ target_include_directories(mp_engine_common INTERFACE "${CMAKE_CURRENT_SOURCE_DI
 # the network's receive thread (qcommon/net_ip.cpp)
 find_package(Threads REQUIRED)
 target_link_libraries(mp_engine_common INTERFACE botlib netcodec::netcodec modernjk_shared_common modernjk_filesystem
-	modernjk_version Threads::Threads)
+	modernjk_collision_engine modernjk_version Threads::Threads)
 if(WIN32)
 	target_link_libraries(mp_engine_common INTERFACE wsock32)
 endif()

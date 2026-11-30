@@ -464,7 +464,7 @@ void NPC_BSGrenadier_Attack(void)
         if (NPCS.NPC->client->ps.weapon == weapon_t::WP_THERMAL) { // grenadier
             trace_t trace;
             trap->Trace(&trace, NPCS.NPC->r.currentOrigin, NPCS.NPC->enemy->r.mins, NPCS.NPC->enemy->r.maxs, NPCS.NPC->enemy->r.currentOrigin,
-                        NPCS.NPC->s.number, NPCS.NPC->enemy->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        NPCS.NPC->s.number, NPCS.NPC->enemy->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
             if (!trace.allsolid && !trace.startsolid && (trace.fraction == 1.0 || trace.entityNum == NPCS.NPC->enemy->s.number)) { // I can get right to him
                 // reset fire-timing variables
                 NPC_ChangeWeapon(weapon_t::WP_STUN_BATON);

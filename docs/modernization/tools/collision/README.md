@@ -1,6 +1,6 @@
 # The collision prototype (plan step 24)
 
-The tools that produced the numbers of [../../surveys/collision-traces.md](../../surveys/collision-traces.md) section 5, kept as they were run on 29 and 30 November 2026. Measurement only: nothing here is part of the engine.
+The tools that produced the numbers of [../../surveys/collision-traces.md](../../surveys/collision-traces.md) section 5, kept as they were run on 29 and 30 November 2026, and the replay that checks the collision library against the engine's code before it (the last section). Measurement only: nothing here is part of the engine.
 
 ## How they were run
 
@@ -24,3 +24,13 @@ A scratch worktree of the commit of the day (`git worktree add --detach ../Moder
 | `replay.sh` | a dedicated server loading a map and running replay commands |
 | `tickbench.sh` | the server's tick per walk, three servers each, one batch |
 | `bspinfo.py` | a brush of a map's file, its sides and leaves |
+
+## The replay (`replay/`, plan step 24 part 1)
+
+Built with the repository by every preset (`modernjk_BUILD_TOOLS`): `collision_replay`, the collision library (`src/shared/collision`) and the engine's collision before it in one program, so that the step's comparisons run with clang on the development machine, GCC on the Linux virtual machine and MSVC on the Windows one. The engine's files before the library are kept in `reference/` as they were, with the few engine functions they call (`reference/stubs.cpp`), built against the multiplayer's headers. Its inputs stay outside the repository: the maps' files extracted from the games' pk3 files (`build/collision/maps/mp/` for the multiplayer's, `build/collision/ja/maps` and `build/collision/jo/maps` for the single player's, listed in `build/collision/*-maps*.txt`) and the prototype's recordings (`build/collision/traces/`, 950 MB), in the build folder that the virtual machines see.
+
+- `collision_replay <map.bsp> <recording.trc> [passes]`: every recorded call (`TRC1`: a header, then 132 bytes per call, its kind, its arguments and the `trace_t` it returned) made again by the library and by the code before it, each result compared byte for byte with the recorded one, then both timed in turn, pass after pass (the median per class of call: the world's point and box traces, its position tests, the brush models, the temporary box, the contents). Run on a quiet core for the timings: `cmd //c start "" //b //wait //affinity 0x100000 //high "build\\windows-clang-release\\bin\\collision_replay.exe" <map.bsp> <recording.trc> 9` on Windows, `taskset` on Linux.
+- `collision_replay <map.bsp> --random <calls> [seed] [passes]`: calls drawn at random over the map (`q_rand.h`'s generator, the boxes, points and brush models a game uses) made by both, compared and timed: the maps no game was recorded on.
+- `collision_replay <map.bsp> <recording.trc> --library-only [passes]`: the library's passes alone, for samply (`samply_report.py` beside it, the build and the commands at its top).
+- `collision_replay <map.bsp> <recording.trc> --profile <samples.txt> [passes]`: the library's passes sampled by the tool itself (Windows), counted by `profile.py`.
+- `collision_replay <map.bsp> --debug-mesh`: the debug drawing's polygons of the whole map built as `r_debugSurface 1` builds them, with their count, their memory and their time.

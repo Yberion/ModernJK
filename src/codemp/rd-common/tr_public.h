@@ -30,12 +30,13 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "tr_types.h"
 #include <qcommon/MiniHeap.h>
+#include <qcommon/cm_public.h>
 #include <qcommon/qcommon.h>
 #include <ghoul2/ghoul2_shared.h>
 
 enum class ragCallbackType_t; // cgame/cg_public.h
 
-inline constexpr int REF_API_VERSION = 12;
+inline constexpr int REF_API_VERSION = 13;
 
 //
 // these are the functions exported by the refresh module
@@ -323,10 +324,10 @@ typedef struct refimport_s {
     int (*FS_Write)(const void* buffer, int len, fileHandle_t f);
     void (*FS_WriteFile)(const char* qpath, const void* buffer, int size);
     void (*CM_BoxTrace)(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
-                        contentsFlags_t brushmask, int capsule);
-    void (*CM_DrawDebugSurface)(void (*drawPoly)(int color, int numPoints, float* points));
-    bool (*CM_CullWorldBox)(const cplane_t* frustum, const vec3pair_t bounds);
-    byte* (*CM_ClusterPVS)(int cluster);
+                        contentsFlags_t brushmask);
+    void (*CM_DrawDebugSurface)(const debugDrawView_t* view);
+    void (*CM_FreeDebugSurface)(void);
+    const byte* (*CM_ClusterPVS)(int cluster);
     int (*CM_LeafArea)(int leafnum);
     int (*CM_LeafCluster)(int leafnum);
     int (*CM_PointLeafnum)(const vec3_t p);

@@ -270,13 +270,13 @@ static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const v
                 cent->m_pVehicle->m_vOrientation = old;
             }
 
-            cmodel = trap->CM_TempModel(bmins, bmaxs, 0);
+            cmodel = trap->CM_TempModel(bmins, bmaxs);
             VectorCopy(vec3_origin, angles);
 
             VectorCopy(cent->lerpOrigin, origin);
         }
 
-        trap->CM_TransformedTrace(&trace, start, end, mins, maxs, cmodel, mask, origin, angles, 0);
+        trap->CM_TransformedTrace(&trace, start, end, mins, maxs, cmodel, mask, origin, angles);
         trace.entityNum = trace.fraction != 1.0 ? ent->number : ENTITYNUM_NONE;
 
         if (g2Check || (ignored && ignored->currentState.m_iVehicleNum)) {
@@ -346,7 +346,7 @@ void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3
 {
     trace_t t;
 
-    trap->CM_Trace(&t, start, end, mins, maxs, 0, mask, 0);
+    trap->CM_Trace(&t, start, end, mins, maxs, 0, mask);
     t.entityNum = t.fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
     // check all other solid models
     CG_ClipMoveToEntities(start, mins, maxs, end, skipNumber, mask, &t, false);
@@ -363,7 +363,7 @@ void CG_G2Trace(trace_t* result, const vec3_t start, const vec3_t mins, const ve
 {
     trace_t t;
 
-    trap->CM_Trace(&t, start, end, mins, maxs, 0, mask, 0);
+    trap->CM_Trace(&t, start, end, mins, maxs, 0, mask);
     t.entityNum = t.fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
     // check all other solid models
     CG_ClipMoveToEntities(start, mins, maxs, end, skipNumber, mask, &t, true);
@@ -683,7 +683,7 @@ static void CG_TouchTriggerPrediction(void)
         }
 
         trap->CM_Trace(&trace, cg.predictedPlayerState.origin, cg.predictedPlayerState.origin, cg_pmove.mins, cg_pmove.maxs, cmodel,
-                       contentsFlags_t::CONTENTS_ALL, 0);
+                       contentsFlags_t::CONTENTS_ALL);
 
         if (!trace.startsolid) {
             continue;

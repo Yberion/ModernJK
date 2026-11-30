@@ -861,7 +861,7 @@ static void SV_InitRef(void)
     ri.FS_WriteFile = FS_WriteFile;
     ri.CM_BoxTrace = CM_BoxTrace;
     ri.CM_DrawDebugSurface = CM_DrawDebugSurface;
-    //	ri.CM_CullWorldBox = CM_CullWorldBox;
+    ri.CM_FreeDebugSurface = CM_FreeDebugSurface;
     //	ri.CM_TerrainPatchIterate = CM_TerrainPatchIterate;
     //	ri.CM_RegisterTerrain = CM_RegisterTerrain;
     //	ri.CM_ShutdownTerrain = CM_ShutdownTerrain;

@@ -52,7 +52,7 @@ void G_RunExPhys(gentity_t* ent, float gravity, float mass, float bounce, bool a
         VectorCopy(ent->r.currentOrigin, ground);
         ground[2] -= 0.1f;
 
-        trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, ground, ent->s.number, ent->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, ground, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
         if (tr.fraction == 1.0f) {
             ent->s.groundEntityNum = ENTITYNUM_NONE;
@@ -77,8 +77,8 @@ void G_RunExPhys(gentity_t* ent, float gravity, float mass, float bounce, bool a
 
     if (!ent->epVelocity[0] && !ent->epVelocity[1] && !ent->epVelocity[2]) { // nothing to do if we have no velocity even after gravity.
         if (ent->touch) {                                                    // call touch if we're in something
-            trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, ent->r.currentOrigin, ent->s.number, ent->clipmask, false,
-                        g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, ent->r.currentOrigin, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE,
+                        0);
             if (tr.startsolid || tr.allsolid) {
                 ent->touch(ent, &g_entities[tr.entityNum], &tr);
             }
@@ -132,7 +132,7 @@ void G_RunExPhys(gentity_t* ent, float gravity, float mass, float bounce, bool a
             // Now add the projected positional difference into the result
             VectorAdd(boneOrg, trajDif, projectedBoneOrg);
 
-            trap->Trace(&tr, boneOrg, tMins, tMaxs, projectedBoneOrg, ent->s.number, ent->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, boneOrg, tMins, tMaxs, projectedBoneOrg, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
             if (tr.fraction != 1.0 || tr.startsolid || tr.allsolid) { // we've hit something
                 // Store the "deepest" collision we have
@@ -174,7 +174,7 @@ void G_RunExPhys(gentity_t* ent, float gravity, float mass, float bounce, bool a
     // If we didn't collide with any bolts projectedOrigin will still be the original desired
     // projected position so all is well. If we did then projectedOrigin will be modified
     // to provide us with a relative position which does not place the bolt in a solid.
-    trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, projectedOrigin, ent->s.number, ent->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, projectedOrigin, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.startsolid || tr.allsolid) { // can't go anywhere from here
 #ifdef _DEBUG

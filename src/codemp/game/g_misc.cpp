@@ -397,7 +397,7 @@ void misc_model_breakable_gravity_init(gentity_t* ent, bool dropToFloor)
         top[2] += 1;
         VectorCopy(ent->r.currentOrigin, bottom);
         bottom[2] = MIN_WORLD_COORD;
-        trap->Trace(&tr, top, ent->r.mins, ent->r.maxs, bottom, ent->s.number, MASK_NPCSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, top, ent->r.mins, ent->r.maxs, bottom, ent->s.number, MASK_NPCSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         if (!tr.allsolid && !tr.startsolid && tr.fraction < 1.0) {
             G_SetOrigin(ent, tr.endpos);
             trap->LinkEntity((sharedEntity_t*)ent);
@@ -678,7 +678,7 @@ void G_PortalifyEntities(gentity_t* ent)
         if (scan && scan->inuse && scan->s.number != ent->s.number && trap->InPVS(ent->s.origin, scan->r.currentOrigin)) {
             trace_t tr;
 
-            trap->Trace(&tr, ent->s.origin, vec3_origin, vec3_origin, scan->r.currentOrigin, ent->s.number, contentsFlags_t::CONTENTS_SOLID, false,
+            trap->Trace(&tr, ent->s.origin, vec3_origin, vec3_origin, scan->r.currentOrigin, ent->s.number, contentsFlags_t::CONTENTS_SOLID,
                         g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
             if (tr.fraction == 1.0 || (tr.entityNum == scan->s.number && tr.entityNum != ENTITYNUM_NONE && tr.entityNum != ENTITYNUM_WORLD)) {
@@ -1029,7 +1029,7 @@ void SP_misc_holocron(gentity_t* ent)
     ent->r.maxs[2] -= 0.1f;
 
     VectorSet(dest, ent->s.origin[0], ent->s.origin[1], ent->s.origin[2] - 4096);
-    trap->Trace(&tr, ent->s.origin, ent->r.mins, ent->r.maxs, dest, ent->s.number, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, ent->s.origin, ent->r.mins, ent->r.maxs, dest, ent->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (tr.startsolid) {
         Q_Println("SP_misc_holocron: misc_holocron startsolid at {}", vtos(ent->s.origin));
         G_FreeEntity(ent);
@@ -1481,7 +1481,7 @@ void SP_misc_ammo_floor_unit(gentity_t* ent)
     ent->r.maxs[2] -= 0.1f;
 
     VectorSet(dest, ent->s.origin[0], ent->s.origin[1], ent->s.origin[2] - 4096);
-    trap->Trace(&tr, ent->s.origin, ent->r.mins, ent->r.maxs, dest, ent->s.number, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, ent->s.origin, ent->r.mins, ent->r.maxs, dest, ent->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (tr.startsolid) {
         Q_Println("SP_misc_ammo_floor_unit: misc_ammo_floor_unit startsolid at {}", vtos(ent->s.origin));
         G_FreeEntity(ent);
@@ -1568,7 +1568,7 @@ void SP_misc_shield_floor_unit(gentity_t* ent)
     ent->r.maxs[2] -= 0.1f;
 
     VectorSet(dest, ent->s.origin[0], ent->s.origin[1], ent->s.origin[2] - 4096);
-    trap->Trace(&tr, ent->s.origin, ent->r.mins, ent->r.maxs, dest, ent->s.number, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, ent->s.origin, ent->r.mins, ent->r.maxs, dest, ent->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (tr.startsolid) {
         Q_Println("SP_misc_shield_floor_unit: misc_shield_floor_unit startsolid at {}", vtos(ent->s.origin));
         G_FreeEntity(ent);
@@ -2643,7 +2643,7 @@ void maglock_link(gentity_t* self)
     VectorMA(self->s.origin, 128, forward, end);
     VectorMA(self->s.origin, -4, forward, start);
 
-    trap->Trace(&trace, start, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, start, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (trace.allsolid || trace.startsolid) {
         Q_Error(errorParm_t::ERR_DROP, "misc_maglock at {} in solid", vtos(self->s.origin));

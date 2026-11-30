@@ -1446,7 +1446,7 @@ void TryUse(gentity_t* ent)
     trap->Trace(&trace, src, vec3_origin, vec3_origin, dest, ent->s.number,
                 MASK_OPAQUE | contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY | contentsFlags_t::CONTENTS_ITEM |
                     contentsFlags_t::CONTENTS_CORPSE,
-                false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (trace.fraction == 1.0f || trace.entityNum == ENTITYNUM_NONE) {
         goto tryJetPack;
@@ -1599,7 +1599,7 @@ tryJetPack:
         AngleVectors(fAng, fwd, nullptr, nullptr);
 
         VectorMA(ent->client->ps.origin, 64.0f, fwd, fwd);
-        trap->Trace(&trToss, ent->client->ps.origin, playerMins, playerMaxs, fwd, ent->s.number, ent->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&trToss, ent->client->ps.origin, playerMins, playerMaxs, fwd, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         if (trToss.fraction == 1.0f && !trToss.allsolid && !trToss.startsolid) {
             ItemUse_UseDisp(ent, holdable_t::HI_AMMODISP);
             G_AddEvent(ent, BG_UseItemEvent(holdable_t::HI_AMMODISP), 0);
@@ -1665,7 +1665,7 @@ bool G_ClearTrace(vec3_t start, vec3_t mins, vec3_t maxs, vec3_t end, int ignore
 {
     static trace_t tr;
 
-    trap->Trace(&tr, start, mins, maxs, end, ignore, clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, start, mins, maxs, end, ignore, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.allsolid || tr.startsolid || tr.fraction < 1.0) {
         return false;
@@ -1708,7 +1708,7 @@ bool G_CheckInSolid(gentity_t* self, bool fix)
     VectorCopy(self->r.mins, mins);
     mins[2] = 0;
 
-    trap->Trace(&trace, self->r.currentOrigin, mins, self->r.maxs, end, self->s.number, self->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, self->r.currentOrigin, mins, self->r.maxs, end, self->s.number, self->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (trace.allsolid || trace.startsolid) {
         return true;
     }
@@ -1819,14 +1819,14 @@ bool G_ExpandPointToBBox(vec3_t point, const vec3_t mins, const vec3_t maxs, int
     for (i = 0; i < 3; i++) {
         VectorCopy(start, end);
         end[i] += mins[i];
-        trap->Trace(&tr, start, vec3_origin, vec3_origin, end, ignore, clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, start, vec3_origin, vec3_origin, end, ignore, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         if (tr.allsolid || tr.startsolid) {
             return false;
         }
         if (tr.fraction < 1.0) {
             VectorCopy(start, end);
             end[i] += maxs[i] - (mins[i] * tr.fraction);
-            trap->Trace(&tr, start, vec3_origin, vec3_origin, end, ignore, clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, start, vec3_origin, vec3_origin, end, ignore, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
             if (tr.allsolid || tr.startsolid) {
                 return false;
             }
@@ -1837,7 +1837,7 @@ bool G_ExpandPointToBBox(vec3_t point, const vec3_t mins, const vec3_t maxs, int
         }
     }
     // expanded it, now see if it's all clear
-    trap->Trace(&tr, start, mins, maxs, start, ignore, clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, start, mins, maxs, start, ignore, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (tr.allsolid || tr.startsolid) {
         return false;
     }

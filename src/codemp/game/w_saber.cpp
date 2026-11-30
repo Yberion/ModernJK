@@ -1241,7 +1241,7 @@ static QINLINE bool WP_SabersCheckLock2(gentity_t* attacker, gentity_t* defender
     // try to move attacker half the diff towards the defender
     VectorMA(attacker->r.currentOrigin, diff * 0.5f, defDir, newOrg);
 
-    trap->Trace(&trace, attacker->r.currentOrigin, attacker->r.mins, attacker->r.maxs, newOrg, attacker->s.number, attacker->clipmask, false,
+    trap->Trace(&trace, attacker->r.currentOrigin, attacker->r.mins, attacker->r.maxs, newOrg, attacker->s.number, attacker->clipmask,
                 g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (!trace.startsolid && !trace.allsolid) {
         G_SetOrigin(attacker, trace.endpos);
@@ -1255,7 +1255,7 @@ static QINLINE bool WP_SabersCheckLock2(gentity_t* attacker, gentity_t* defender
     diff = VectorNormalize(attDir) - idealDist; // diff will be the total error in dist
     // try to move defender all of the remaining diff towards the attacker
     VectorMA(defender->r.currentOrigin, diff, attDir, newOrg);
-    trap->Trace(&trace, defender->r.currentOrigin, defender->r.mins, defender->r.maxs, newOrg, defender->s.number, defender->clipmask, false,
+    trap->Trace(&trace, defender->r.currentOrigin, defender->r.mins, defender->r.maxs, newOrg, defender->s.number, defender->clipmask,
                 g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (!trace.startsolid && !trace.allsolid) {
         if (defender->client) {
@@ -3367,7 +3367,7 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
             oldSaberEnd[1] = oldSaberStart[1] - (oldSaberDif[1] * trDif);
             oldSaberEnd[2] = oldSaberStart[2] - (oldSaberDif[2] * trDif);
 
-            trap->Trace(&tr, saberEnd, saberTrMins, saberTrMaxs, saberStart, self->s.number, trMask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, saberEnd, saberTrMins, saberTrMaxs, saberStart, self->s.number, trMask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
             VectorCopy(saberEnd, lastValidStart);
             VectorCopy(saberStart, lastValidEnd);
@@ -3408,7 +3408,7 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
                 oldSaberEnd[1] = oldSaberStart[1] - (oldSaberDif[1] * trDif);
                 oldSaberEnd[2] = oldSaberStart[2] - (oldSaberDif[2] * trDif);
 
-                trap->Trace(&tr, saberEnd, saberTrMins, saberTrMaxs, saberStart, self->s.number, trMask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, saberEnd, saberTrMins, saberTrMaxs, saberStart, self->s.number, trMask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 VectorCopy(saberEnd, lastValidStart);
                 VectorCopy(saberStart, lastValidEnd);
@@ -3438,7 +3438,7 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
             else {
                 VectorCopy(saberEnd, saberEndExtrapolated);
             }
-            trap->Trace(&tr, saberStart, saberTrMins, saberTrMaxs, saberEndExtrapolated, self->s.number, trMask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, saberStart, saberTrMins, saberTrMaxs, saberEndExtrapolated, self->s.number, trMask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
             VectorCopy(saberStart, lastValidStart);
             VectorCopy(saberEndExtrapolated, lastValidEnd);
@@ -4733,7 +4733,7 @@ void WP_SaberStartMissileBlockCheck(gentity_t* self, usercmd_t* ucmd)
                 VectorCopy(self->client->ps.origin, myEyes);
                 myEyes[2] += self->client->ps.viewheight;
 
-                trap->Trace(&tr, myEyes, nullptr, nullptr, ent->client->ps.origin, self->s.number, MASK_PLAYERSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, myEyes, nullptr, nullptr, ent->client->ps.origin, self->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 if (tr.fraction == 1.0f || tr.entityNum == ent->s.number) { // we have a clear line of sight to him, so it's all good.
                     lookT = ent;
@@ -4870,14 +4870,13 @@ void WP_SaberStartMissileBlockCheck(gentity_t* self, usercmd_t* ucmd)
         if (dist < closestDist) {
             VectorCopy(self->r.currentOrigin, traceTo);
             traceTo[2] = self->r.absmax[2] - 4;
-            trap->Trace(&trace, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, traceTo, ent->s.number, ent->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&trace, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, traceTo, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
             if (trace.allsolid || trace.startsolid ||
                 (trace.fraction < 1.0f && trace.entityNum != self->s.number &&
                  trace.entityNum != self->client->ps.saberEntityNum)) { // okay, try one more check
                 VectorNormalize2(ent->s.pos.trDelta, entDir);
                 VectorMA(ent->r.currentOrigin, radius, entDir, traceTo);
-                trap->Trace(&trace, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, traceTo, ent->s.number, ent->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE,
-                            0);
+                trap->Trace(&trace, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, traceTo, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
                 if (trace.allsolid || trace.startsolid ||
                     (trace.fraction < 1.0f && trace.entityNum != self->s.number &&
                      trace.entityNum != self->client->ps.saberEntityNum)) { // can't hit me, ignore it
@@ -4996,8 +4995,8 @@ static QINLINE bool CheckThrownSaberDamaged(gentity_t* saberent, gentity_t* sabe
         if (veclen < dist) { // within range
             trace_t tr;
 
-            trap->Trace(&tr, saberent->r.currentOrigin, nullptr, nullptr, ent->client->ps.origin, saberent->s.number, MASK_SHOT, false,
-                        g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, saberent->r.currentOrigin, nullptr, nullptr, ent->client->ps.origin, saberent->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE,
+                        0);
 
             if (tr.fraction == 1 || tr.entityNum == ent->s.number) { // Slice them
                 if (!saberOwner->client->ps.isJediMaster &&
@@ -5098,7 +5097,7 @@ static QINLINE bool CheckThrownSaberDamaged(gentity_t* saberent, gentity_t* sabe
                 VectorCopy(ent->r.currentOrigin, entOrigin);
             }
 
-            trap->Trace(&tr, saberent->r.currentOrigin, nullptr, nullptr, entOrigin, saberent->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, saberent->r.currentOrigin, nullptr, nullptr, entOrigin, saberent->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
             if (tr.fraction == 1 || tr.entityNum == ent->s.number) {
                 vec3_t dir;
@@ -5230,7 +5229,7 @@ static QINLINE void saberMoveBack(gentity_t* ent, bool goingBack)
         compensatedOrigin[1] = oldOrg[1] + calcComp[1] * (originalLength + iCompensationLength);
         compensatedOrigin[2] = oldOrg[2] + calcComp[2] * (originalLength + iCompensationLength);
 
-        trap->Trace(&tr, oldOrg, mins, maxs, compensatedOrigin, ent->r.ownerNum, MASK_PLAYERSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, oldOrg, mins, maxs, compensatedOrigin, ent->r.ownerNum, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
         if ((tr.fraction != 1 || tr.startsolid || tr.allsolid) && tr.entityNum != ent->r.ownerNum &&
             !Any(g_entities[tr.entityNum].r.contents & contentsFlags_t::CONTENTS_LIGHTSABER)) {
@@ -5317,11 +5316,10 @@ void MakeDeadSaber(gentity_t* ent)
     // unfortunately, it's a fairly regular occurance that current saber location
     //(normally at the player's right hand) could result in the saber being stuck
     // in the the map and then freaking out.
-    trap->Trace(&tr, startorg, saberent->r.mins, saberent->r.maxs, startorg, saberent->s.number, saberent->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, startorg, saberent->r.mins, saberent->r.maxs, startorg, saberent->s.number, saberent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (tr.startsolid || tr.fraction != 1) { // bad position, try popping our origin up a bit
         startorg[2] += 20;
-        trap->Trace(&tr, startorg, saberent->r.mins, saberent->r.maxs, startorg, saberent->s.number, saberent->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE,
-                    0);
+        trap->Trace(&tr, startorg, saberent->r.mins, saberent->r.maxs, startorg, saberent->s.number, saberent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         if (tr.startsolid || tr.fraction != 1) { // still no luck, try using our owner's origin
             owner = &g_entities[ent->r.ownerNum];
             if (owner->inuse && owner->client) {
@@ -5560,13 +5558,13 @@ void saberKnockDown(gentity_t* saberent, gentity_t* saberOwner, gentity_t* other
     // unfortunately, it's a fairly regular occurance that current saber location
     //(normally at the player's right hand) could result in the saber being stuck
     // in the the map and then freaking out.
-    trap->Trace(&tr, saberent->r.currentOrigin, saberent->r.mins, saberent->r.maxs, saberent->r.currentOrigin, saberent->s.number, saberent->clipmask, false,
+    trap->Trace(&tr, saberent->r.currentOrigin, saberent->r.mins, saberent->r.maxs, saberent->r.currentOrigin, saberent->s.number, saberent->clipmask,
                 g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (tr.startsolid || tr.fraction != 1) { // bad position, try popping our origin up a bit
         saberent->r.currentOrigin[2] += 20;
         G_SetOrigin(saberent, saberent->r.currentOrigin);
         trap->Trace(&tr, saberent->r.currentOrigin, saberent->r.mins, saberent->r.maxs, saberent->r.currentOrigin, saberent->s.number, saberent->clipmask,
-                    false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    g2TraceFlags_t::G2TRFLAG_NONE, 0);
         if (tr.startsolid || tr.fraction != 1) { // still no luck, try using our owner's origin
             G_SetOrigin(saberent, saberOwner->client->ps.origin);
 
@@ -6193,10 +6191,10 @@ void saberFirstThrown(gentity_t* saberent)
 
         if (saberOwn->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABERTHROW] >=
             forcePowerLevels_t::FORCE_LEVEL_3) { // if highest saber throw rank, we can direct the saber toward players directly by looking at them
-            trap->Trace(&tr, traceFrom, nullptr, nullptr, traceTo, saberOwn->s.number, MASK_PLAYERSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, traceFrom, nullptr, nullptr, traceTo, saberOwn->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         }
         else {
-            trap->Trace(&tr, traceFrom, nullptr, nullptr, traceTo, saberOwn->s.number, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, traceFrom, nullptr, nullptr, traceTo, saberOwn->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         }
 
         VectorSubtract(tr.endpos, saberent->r.currentOrigin, dir);
@@ -6487,13 +6485,13 @@ static gentity_t* G_KickTrace(gentity_t* ent, vec3_t kickDir, float kickDist, ve
     }
 
     if (d_saberKickTweak.integer) {
-        trap->Trace(&trace, traceOrg, kickMins, kickMaxs, traceEnd, ent->s.number, MASK_SHOT, false,
+        trap->Trace(&trace, traceOrg, kickMins, kickMaxs, traceEnd, ent->s.number, MASK_SHOT,
                     g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_GETSURFINDEX | g2TraceFlags_t::G2TRFLAG_THICK |
                         g2TraceFlags_t::G2TRFLAG_HITCORPSES,
                     g_g2TraceLod.integer);
     }
     else {
-        trap->Trace(&trace, traceOrg, kickMins, kickMaxs, traceEnd, ent->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&trace, traceOrg, kickMins, kickMaxs, traceEnd, ent->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     }
 
     // G_TestLine(traceOrg, traceEnd, 0x0000ff, 5000);
@@ -6862,7 +6860,7 @@ static void G_GrabSomeMofos(gentity_t* self)
     VectorSet(grabMaxs, 4.0f, 4.0f, 4.0f);
 
     // trace from my origin to my hand, if we hit anyone then get 'em
-    trap->Trace(&trace, self->client->ps.origin, grabMins, grabMaxs, pos, self->s.number, MASK_SHOT, false,
+    trap->Trace(&trace, self->client->ps.origin, grabMins, grabMaxs, pos, self->s.number, MASK_SHOT,
                 g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_GETSURFINDEX | g2TraceFlags_t::G2TRFLAG_THICK |
                     g2TraceFlags_t::G2TRFLAG_HITCORPSES,
                 g_g2TraceLod.integer);
@@ -7057,7 +7055,7 @@ void WP_SaberPositionUpdate(gentity_t* self, usercmd_t* ucmd)
                     AngleVectors(grappler->client->ps.viewangles, gFwd, nullptr, nullptr);
                     VectorMA(grappler->client->ps.origin, idealDist, gFwd, idealSpot);
 
-                    trap->Trace(&trace, self->client->ps.origin, self->r.mins, self->r.maxs, idealSpot, self->s.number, self->clipmask, false,
+                    trap->Trace(&trace, self->client->ps.origin, self->r.mins, self->r.maxs, idealSpot, self->s.number, self->clipmask,
                                 g2TraceFlags_t::G2TRFLAG_NONE, 0);
                     if (!trace.startsolid && !trace.allsolid && trace.fraction == 1.0f) { // go there
                         G_SetOrigin(self, idealSpot);

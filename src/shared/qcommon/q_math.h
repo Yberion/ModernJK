@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "q_libm.h"
 #include "q_rand.h"
 #include "q_enum.h"
+#include "q_plane.h"
 
 #if defined(__cplusplus)
 extern "C" {
@@ -142,31 +143,7 @@ void AddPointToBounds(const vec3_t v, vec3_t mins, vec3_t maxs);
 //      PLANE
 //
 ///////////////////////////////////////////////////////////////////////////
-// plane types are used to speed some tests
-// 0-2 are axial planes
-enum class planeType_t : uint8_t { // a byte of cplane_t
-    PLANE_X,
-    PLANE_Y,
-    PLANE_Z,
-    PLANE_NON_AXIAL,
-};
-
-// the axis of an axial plane, PLANE_X to PLANE_Z: the index of its normal's one component
-[[nodiscard]] constexpr int PlaneAxis(planeType_t type)
-{
-    assert(type < planeType_t::PLANE_NON_AXIAL);
-    return std::to_underlying(type);
-}
-
-// plane_t structure
-typedef struct cplane_s {
-    vec3_t normal;
-    float dist;
-    planeType_t type; // for fast side tests: 0,1,2 = axial, 3 = nonaxial
-    byte signbits;    // signx + (signy<<1) + (signz<<2), used as lookup during collision
-    byte pad[2];
-} cplane_t;
-static_assert(sizeof(cplane_t) == 20);
+// planeType_t, PlaneAxis and cplane_t: q_plane.h
 
 void SetPlaneSignbits(cplane_t* out);
 int BoxOnPlaneSide(vec3_t emins, vec3_t emaxs, cplane_t* p);

@@ -432,7 +432,7 @@ static bool turret_find_enemies(gentity_t* self)
         VectorCopy(target->r.currentOrigin, org);
         org[2] += target->r.maxs[2] * 0.5f;
 
-        trap->Trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
         if (!tr.allsolid && !tr.startsolid && (tr.fraction == 1.0 || tr.entityNum == target->s.number)) {
             // Only acquire if have a clear shot, Is it in range and closer than our best?
@@ -528,7 +528,7 @@ void turret_base_think(gentity_t* self)
                     else {
                         org2[2] -= 10;
                     }
-                    trap->Trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    trap->Trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                     if (!tr.allsolid && !tr.startsolid && tr.entityNum == self->enemy->s.number) {
                         turnOff = false; // Can see our enemy

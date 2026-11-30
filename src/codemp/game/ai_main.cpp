@@ -998,7 +998,7 @@ int OrgVisible(vec3_t org1, vec3_t org2, int ignore)
 {
     trace_t tr;
 
-    trap->Trace(&tr, org1, nullptr, nullptr, org2, ignore, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, org1, nullptr, nullptr, org2, ignore, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1) {
         return 1;
@@ -1013,10 +1013,10 @@ int WPOrgVisible(gentity_t* bot, vec3_t org1, vec3_t org2, int ignore)
     trace_t tr;
     gentity_t* ownent;
 
-    trap->Trace(&tr, org1, nullptr, nullptr, org2, ignore, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, org1, nullptr, nullptr, org2, ignore, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1) {
-        trap->Trace(&tr, org1, nullptr, nullptr, org2, ignore, MASK_PLAYERSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, org1, nullptr, nullptr, org2, ignore, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
         if (tr.fraction != 1 && tr.entityNum != ENTITYNUM_NONE && g_entities[tr.entityNum].s.eType == entityType_t::ET_SPECIAL) {
             if (g_entities[tr.entityNum].parent && g_entities[tr.entityNum].parent->client) {
@@ -1041,10 +1041,10 @@ int OrgVisibleBox(vec3_t org1, vec3_t mins, vec3_t maxs, vec3_t org2, int ignore
     trace_t tr;
 
     if (RMG.integer) {
-        trap->Trace(&tr, org1, nullptr, nullptr, org2, ignore, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, org1, nullptr, nullptr, org2, ignore, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     }
     else {
-        trap->Trace(&tr, org1, mins, maxs, org2, ignore, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, org1, mins, maxs, org2, ignore, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     }
 
     if (tr.fraction == 1 && !tr.startsolid && !tr.allsolid) {
@@ -1067,7 +1067,7 @@ int CheckForFunc(vec3_t org, int ignore)
 
     under[2] -= 64;
 
-    trap->Trace(&tr, org, nullptr, nullptr, under, ignore, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, org, nullptr, nullptr, under, ignore, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1) {
         return 0;
@@ -1532,7 +1532,7 @@ int BotTrace_Strafe(bot_state_t* bs, vec3_t traceto)
     to[1] = from[1] + forward[1] * 32;
     to[2] = from[2] + forward[2] * 32;
 
-    trap->Trace(&tr, from, playerMins, playerMaxs, to, bs->client, MASK_PLAYERSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, from, playerMins, playerMaxs, to, bs->client, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1) {
         return 0;
@@ -1548,7 +1548,7 @@ int BotTrace_Strafe(bot_state_t* bs, vec3_t traceto)
     to[1] += right[1] * 32;
     to[2] += right[2] * 32;
 
-    trap->Trace(&tr, from, playerMins, playerMaxs, to, bs->client, MASK_PLAYERSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, from, playerMins, playerMaxs, to, bs->client, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1) {
         return STRAFEAROUND_RIGHT;
@@ -1562,7 +1562,7 @@ int BotTrace_Strafe(bot_state_t* bs, vec3_t traceto)
     to[1] -= right[1] * 64;
     to[2] -= right[2] * 64;
 
-    trap->Trace(&tr, from, playerMins, playerMaxs, to, bs->client, MASK_PLAYERSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, from, playerMins, playerMaxs, to, bs->client, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1) {
         return STRAFEAROUND_LEFT;
@@ -1596,7 +1596,7 @@ int BotTrace_Jump(bot_state_t* bs, vec3_t traceto)
     maxs[1] = 15;
     maxs[2] = 32;
 
-    trap->Trace(&tr, bs->origin, mins, maxs, traceto_mod, bs->client, MASK_PLAYERSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, bs->origin, mins, maxs, traceto_mod, bs->client, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1) {
         return 0;
@@ -1616,7 +1616,7 @@ int BotTrace_Jump(bot_state_t* bs, vec3_t traceto)
     maxs[1] = 15;
     maxs[2] = 8;
 
-    trap->Trace(&tr, tracefrom_mod, mins, maxs, traceto_mod, bs->client, MASK_PLAYERSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, tracefrom_mod, mins, maxs, traceto_mod, bs->client, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1) {
         if (orTr >= 0 && orTr < MAX_CLIENTS && botstates[orTr] && botstates[orTr]->jumpTime > level.time) {
@@ -1656,7 +1656,7 @@ int BotTrace_Duck(bot_state_t* bs, vec3_t traceto)
     maxs[1] = 15;
     maxs[2] = 8;
 
-    trap->Trace(&tr, bs->origin, mins, maxs, traceto_mod, bs->client, MASK_PLAYERSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, bs->origin, mins, maxs, traceto_mod, bs->client, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction != 1) {
         return 0;
@@ -1674,7 +1674,7 @@ int BotTrace_Duck(bot_state_t* bs, vec3_t traceto)
     maxs[1] = 15;
     maxs[2] = 32;
 
-    trap->Trace(&tr, tracefrom_mod, mins, maxs, traceto_mod, bs->client, MASK_PLAYERSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, tracefrom_mod, mins, maxs, traceto_mod, bs->client, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction != 1) {
         return 1;
@@ -2296,7 +2296,7 @@ gentity_t* GetNearestBadThing(bot_state_t* bs)
             }
 
             if (glen < bestdist * factor && BotPVSCheck(bs->origin, ent->s.pos.trBase)) {
-                trap->Trace(&tr, bs->origin, nullptr, nullptr, ent->s.pos.trBase, bs->client, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, bs->origin, nullptr, nullptr, ent->s.pos.trBase, bs->client, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 if (tr.fraction == 1 || tr.entityNum == ent->s.number) {
                     bestindex = i;
@@ -2559,7 +2559,7 @@ void GetNewFlagPoint(wpobject_t* wp, gentity_t* flagEnt, team_t team)
     bestdist = VectorLength(a);
 
     if (bestdist <= WP_KEEP_FLAG_DIST) {
-        trap->Trace(&tr, wp->origin, mins, maxs, flagEnt->s.pos.trBase, flagEnt->s.number, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, wp->origin, mins, maxs, flagEnt->s.pos.trBase, flagEnt->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
         if (tr.fraction == 1) { // this point is good
             return;
@@ -2571,7 +2571,7 @@ void GetNewFlagPoint(wpobject_t* wp, gentity_t* flagEnt, team_t team)
         testdist = VectorLength(a);
 
         if (testdist < bestdist) {
-            trap->Trace(&tr, gWPArray[i]->origin, mins, maxs, flagEnt->s.pos.trBase, flagEnt->s.number, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, gWPArray[i]->origin, mins, maxs, flagEnt->s.pos.trBase, flagEnt->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
             if (tr.fraction == 1) {
                 foundindex = 1;
@@ -2778,7 +2778,7 @@ int EntityVisibleBox(vec3_t org1, vec3_t mins, vec3_t maxs, vec3_t org2, int ign
 {
     trace_t tr;
 
-    trap->Trace(&tr, org1, mins, maxs, org2, ignore, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, org1, mins, maxs, org2, ignore, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1 && !tr.startsolid && !tr.allsolid) {
         return 1;
@@ -3048,7 +3048,7 @@ int SiegeTakesPriority(bot_state_t* bs)
                     bs->shootGoal = nullptr;
                 }
                 else {
-                    trap->Trace(&tr, bs->origin, nullptr, nullptr, dif, bs->client, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    trap->Trace(&tr, bs->origin, nullptr, nullptr, dif, bs->client, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                     if (tr.fraction != 1 && tr.entityNum != bs->shootGoal->s.number) {
                         bs->shootGoal = nullptr;
@@ -3068,7 +3068,7 @@ int SiegeTakesPriority(bot_state_t* bs)
                 bs->shootGoal = nullptr;
             }
             else {
-                trap->Trace(&tr, bs->origin, nullptr, nullptr, dif, bs->client, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, bs->origin, nullptr, nullptr, dif, bs->client, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 if (tr.fraction != 1 && tr.entityNum != bs->shootGoal->s.number) {
                     bs->shootGoal = nullptr;
@@ -3087,7 +3087,7 @@ int SiegeTakesPriority(bot_state_t* bs)
                 bs->shootGoal = nullptr;
             }
             else {
-                trap->Trace(&tr, bs->origin, nullptr, nullptr, dif, bs->client, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, bs->origin, nullptr, nullptr, dif, bs->client, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 if (tr.fraction != 1 && tr.entityNum != bs->shootGoal->s.number) {
                     bs->shootGoal = nullptr;
@@ -3840,14 +3840,14 @@ void MeleeCombatHandling(bot_state_t* bs)
     VectorCopy(usethisvec, downvec);
     downvec[2] -= 4096;
 
-    trap->Trace(&tr, usethisvec, mins, maxs, downvec, -1, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, usethisvec, mins, maxs, downvec, -1, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     en_down = (int)tr.endpos[2];
 
     VectorCopy(bs->origin, downvec);
     downvec[2] -= 4096;
 
-    trap->Trace(&tr, bs->origin, mins, maxs, downvec, -1, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, bs->origin, mins, maxs, downvec, -1, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     me_down = (int)tr.endpos[2];
 
@@ -3862,7 +3862,7 @@ void MeleeCombatHandling(bot_state_t* bs)
     VectorCopy(midorg, downvec);
     downvec[2] -= 4096;
 
-    trap->Trace(&tr, midorg, mins, maxs, downvec, -1, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, midorg, mins, maxs, downvec, -1, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     mid_down = (int)tr.endpos[2];
 
@@ -3917,7 +3917,7 @@ void SaberCombatHandling(bot_state_t* bs)
     VectorCopy(usethisvec, downvec);
     downvec[2] -= 4096;
 
-    trap->Trace(&tr, usethisvec, mins, maxs, downvec, -1, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, usethisvec, mins, maxs, downvec, -1, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     en_down = (int)tr.endpos[2];
 
@@ -3929,7 +3929,7 @@ void SaberCombatHandling(bot_state_t* bs)
         VectorCopy(bs->origin, downvec);
         downvec[2] -= 4096;
 
-        trap->Trace(&tr, bs->origin, mins, maxs, downvec, -1, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, bs->origin, mins, maxs, downvec, -1, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
         me_down = (int)tr.endpos[2];
 
@@ -3950,7 +3950,7 @@ void SaberCombatHandling(bot_state_t* bs)
     VectorCopy(midorg, downvec);
     downvec[2] -= 4096;
 
-    trap->Trace(&tr, midorg, mins, maxs, downvec, -1, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, midorg, mins, maxs, downvec, -1, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     mid_down = (int)tr.endpos[2];
 
@@ -4024,7 +4024,7 @@ void SaberCombatHandling(bot_state_t* bs)
 
                     groundcheck[2] -= 64;
 
-                    trap->Trace(&tr, bs->goalPosition, nullptr, nullptr, groundcheck, bs->client, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    trap->Trace(&tr, bs->goalPosition, nullptr, nullptr, groundcheck, bs->client, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                     if (tr.fraction == 1.0f) { // don't back off of a ledge
                         VectorCopy(usethisvec, bs->goalPosition);
@@ -4448,7 +4448,7 @@ int BotFallbackNavigation(bot_state_t* bs)
     trto[1] = bs->origin[1] + fwd[1] * 16;
     trto[2] = bs->origin[2] + fwd[2] * 16;
 
-    trap->Trace(&tr, bs->origin, mins, maxs, trto, ENTITYNUM_NONE, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, bs->origin, mins, maxs, trto, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1) {
         VectorCopy(trto, bs->goalPosition);
@@ -4778,7 +4778,7 @@ void StrafeTracing(bot_state_t* bs)
         rorg[2] = bs->origin[2] + right[2] * 32;
     }
 
-    trap->Trace(&tr, bs->origin, mins, maxs, rorg, bs->client, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, bs->origin, mins, maxs, rorg, bs->client, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction != 1) {
         bs->meleeStrafeDisable = level.time + Q_irand(500, 1500);
@@ -4788,7 +4788,7 @@ void StrafeTracing(bot_state_t* bs)
 
     drorg[2] -= 32;
 
-    trap->Trace(&tr, rorg, nullptr, nullptr, drorg, bs->client, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, rorg, nullptr, nullptr, drorg, bs->client, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction == 1) { // this may be a dangerous ledge, so don't strafe over it just in case
         bs->meleeStrafeDisable = level.time + Q_irand(500, 1500);
@@ -4876,7 +4876,7 @@ gentity_t* CheckForFriendInLOF(bot_state_t* bs)
     trto[1] = trfrom[1] + fwd[1] * 2048;
     trto[2] = trfrom[2] + fwd[2] * 2048;
 
-    trap->Trace(&tr, trfrom, mins, maxs, trto, bs->client, MASK_PLAYERSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, trfrom, mins, maxs, trto, bs->client, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction != 1 && tr.entityNum <= MAX_CLIENTS) {
         trent = &g_entities[tr.entityNum];
@@ -4998,7 +4998,7 @@ void CTFFlagMovement(bot_state_t* bs)
                 VectorSubtract(bs->origin, desiredDrop->s.pos.trBase, a);
 
                 if (VectorLength(a) <= BOT_FLAG_GET_DISTANCE) {
-                    trap->Trace(&tr, bs->origin, mins, maxs, desiredDrop->s.pos.trBase, bs->client, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    trap->Trace(&tr, bs->origin, mins, maxs, desiredDrop->s.pos.trBase, bs->client, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                     if (tr.fraction == 1 || tr.entityNum == desiredDrop->s.number) {
                         VectorCopy(desiredDrop->s.pos.trBase, bs->goalPosition);
@@ -5115,7 +5115,7 @@ int BotSurfaceNear(bot_state_t* bs)
     fwd[1] = bs->origin[1] + (fwd[1] * 64);
     fwd[2] = bs->origin[2] + (fwd[2] * 64);
 
-    trap->Trace(&tr, bs->origin, nullptr, nullptr, fwd, bs->client, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, bs->origin, nullptr, nullptr, fwd, bs->client, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction != 1) {
         return 1;

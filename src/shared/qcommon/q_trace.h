@@ -1,0 +1,55 @@
+/*
+===========================================================================
+Copyright (C) 1999 - 2005, Id Software, Inc.
+Copyright (C) 2000 - 2013, Raven Software, Inc.
+Copyright (C) 2001 - 2013, Activision, Inc.
+Copyright (C) 2013 - 2015, OpenJK contributors
+Copyright (C) 2026, ModernJK contributors
+
+This file is part of the OpenJK source code.
+
+OpenJK is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 2 as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; if not, see <http://www.gnu.org/licenses/>.
+===========================================================================
+*/
+
+#pragma once
+
+// q_trace.h -- the result of a trace, a box swept through the world: one definition for the trees and for the collision
+// module (src/shared/collision), which writes it.
+
+#include "q_plane.h"
+#include "q_surfaceflags.h"
+
+#include <cstdint>
+
+// a trace is returned when a box is swept through the world
+typedef struct trace_s {
+    std::uint8_t allsolid;   // if true, plane is not valid
+    std::uint8_t startsolid; // if true, the initial point was in a solid area
+    short entityNum;         // entity the contacted sirface is a part of
+
+    float fraction;              // time completed, 1.0 = didn't hit anything
+    float endpos[3];             // final position (a vec3_t)
+    cplane_t plane;              // surface normal at impact, transformed to world space
+    surfaceFlags_t surfaceFlags; // surface hit
+    contentsFlags_t contents;    // contents on other side of surface hit
+    /*
+    Ghoul2 Insert Start
+    */
+    // rww - removed this for now, it's just wasting space in the trace structure.
+    //	CollisionRecord_t G2CollisionMap[MAX_G2_COLLISIONS];	// map that describes all of the parts of ghoul2 models that got hit
+    /*
+    Ghoul2 Insert End
+    */
+} trace_t;
+static_assert(sizeof(trace_t) == 48);

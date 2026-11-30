@@ -2134,6 +2134,8 @@ CL_ShutdownRef
 */
 static void CL_ShutdownRef(bool restarting)
 {
+    CM_FreeDebugSurface(); // the renderer frees it when r_debugSurface is turned off, which it no longer sees
+
     if (re) {
         if (re->Shutdown) {
             re->Shutdown(true, restarting);
@@ -2394,7 +2396,7 @@ void CL_InitRef(void)
     ri.FS_WriteFile = FS_WriteFile;
     ri.CM_BoxTrace = CM_BoxTrace;
     ri.CM_DrawDebugSurface = CM_DrawDebugSurface;
-    ri.CM_CullWorldBox = CM_CullWorldBox;
+    ri.CM_FreeDebugSurface = CM_FreeDebugSurface;
     ri.CM_ClusterPVS = CM_ClusterPVS;
     ri.CM_LeafArea = CM_LeafArea;
     ri.CM_LeafCluster = CM_LeafCluster;

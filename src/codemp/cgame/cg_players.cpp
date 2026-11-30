@@ -1763,7 +1763,7 @@ static void _PlayerFootStep(const vec3_t origin, const float orientation, const 
     VectorCopy(origin, end);
     end[2] -= FOOTSTEP_DISTANCE;
 
-    trap->CM_Trace(&trace, origin, end, mins, maxs, 0, MASK_PLAYERSOLID, 0);
+    trap->CM_Trace(&trace, origin, end, mins, maxs, 0, MASK_PLAYERSOLID);
 
     // no shadow if too high
     if (trace.fraction >= 1.0f) {
@@ -3045,7 +3045,7 @@ But I don't want to slow it down..
 */
 void CG_Rag_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask)
 {
-    trap->CM_Trace(result, start, end, mins, maxs, 0, mask, 0);
+    trap->CM_Trace(result, start, end, mins, maxs, 0, mask);
     result->entityNum = result->fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
 }
 
@@ -4164,7 +4164,7 @@ static bool CG_PlayerShadow(centity_t* cent, float* shadowPlane)
     if (cg_shadows.integer == 2) { // stencil
         end[2] -= 4096.0f;
 
-        trap->CM_Trace(&trace, cent->lerpOrigin, end, mins, maxs, 0, MASK_PLAYERSOLID, 0);
+        trap->CM_Trace(&trace, cent->lerpOrigin, end, mins, maxs, 0, MASK_PLAYERSOLID);
 
         if (trace.fraction == 1.0 || trace.startsolid || trace.allsolid) {
             trace.endpos[2] = cent->lerpOrigin[2] - 25.0f;
@@ -4173,7 +4173,7 @@ static bool CG_PlayerShadow(centity_t* cent, float* shadowPlane)
     else {
         end[2] -= SHADOW_DISTANCE;
 
-        trap->CM_Trace(&trace, cent->lerpOrigin, end, mins, maxs, 0, MASK_PLAYERSOLID, 0);
+        trap->CM_Trace(&trace, cent->lerpOrigin, end, mins, maxs, 0, MASK_PLAYERSOLID);
 
         // no shadow if too high
         if (trace.fraction == 1.0 || trace.startsolid || trace.allsolid) {
@@ -4248,7 +4248,7 @@ static void CG_PlayerSplash(centity_t* cent)
 
     // trace down to find the surface
     trap->CM_Trace(&trace, start, end, nullptr, nullptr, 0,
-                   (contentsFlags_t::CONTENTS_WATER | contentsFlags_t::CONTENTS_SLIME | contentsFlags_t::CONTENTS_LAVA), 0);
+                   (contentsFlags_t::CONTENTS_WATER | contentsFlags_t::CONTENTS_SLIME | contentsFlags_t::CONTENTS_LAVA));
 
     if (trace.fraction == 1.0) {
         return;

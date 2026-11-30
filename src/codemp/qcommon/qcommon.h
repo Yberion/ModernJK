@@ -808,6 +808,9 @@ void CL_StartHunkUsers(void);
 bool CL_ConnectedToRemoteServer(void);
 // returns true if connected to a server
 
+void CL_RecordCGameTraces(bool record);
+// the cgame's traces recorded for the collision's debug drawing, or no longer
+
 void Key_KeynameCompletion(void (*callback)(const char* s));
 // for keyname autocompletion
 
@@ -825,6 +828,7 @@ void SV_Frame(int msec);
 void SV_PacketEvent(const netadr_t* from, msg_t* msg);
 int SV_FrameMsec(void);
 bool SV_GameCommand(void);
+void SV_RecordGameTraces(bool record); // the game's traces recorded for the collision's debug drawing, or no longer
 
 //
 // UI interface

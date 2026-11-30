@@ -27,11 +27,13 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "q_shared.h"
 #include "qfiles.h"
 
+// the engine's collision: src/shared/collision/engine/cm_engine.cpp, over the collision library
+
 void CM_LoadMap(const char* name, bool clientload, int* checksum);
 
 void CM_ClearMap(void);
 clipHandle_t CM_InlineModel(int index); // 0 = world, 1 + are bmodels
-clipHandle_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs, int capsule);
+clipHandle_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs);
 
 void CM_ModelBounds(clipHandle_t model, vec3_t mins, vec3_t maxs);
 
@@ -42,12 +44,11 @@ char* CM_EntityString(void);
 contentsFlags_t CM_PointContents(const vec3_t p, clipHandle_t model);
 contentsFlags_t CM_TransformedPointContents(const vec3_t p, clipHandle_t model, const vec3_t origin, const vec3_t angles);
 
-void CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model, contentsFlags_t brushmask,
-                 int capsule);
+void CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model, contentsFlags_t brushmask);
 void CM_TransformedBoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
-                            contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles, int capsule);
+                            contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles);
 
-byte* CM_ClusterPVS(int cluster);
+const byte* CM_ClusterPVS(int cluster);
 
 int CM_PointLeafnum(const vec3_t p);
 
@@ -64,19 +65,46 @@ bool CM_AreasConnected(int area1, int area2);
 
 int CM_WriteAreaBits(byte* buffer, int area);
 
-// rwwRMG - added:
-bool CM_GenericBoxCollide(const vec3pair_t abounds, const vec3pair_t bbounds);
-void CM_CalcExtents(const vec3_t start, const vec3_t end, const struct traceWork_s* tw, vec3pair_t bounds);
+// a brush model the renderer draws in the scene, where it draws it
+struct debugDrawModel_t {
+    int inlineModel; // its number in the world's file: "*1" is 1
+    vec3_t origin;
+    matrix3_t axis;
+};
 
-// cm_tag.c
-int CM_LerpTag(orientation_t* tag, clipHandle_t model, int startFrame, int endFrame, float frac, const char* tagName);
+// what the renderer gives the debug drawing at each view while r_debugSurface is set: the view, the brush models it
+// draws, and how to draw
+struct debugDrawView_t {
+    int value; // r_debugSurface's
+    vec3_t origin;
+    vec3_t forward;
+    const debugDrawModel_t* models;
+    int numModels;
+    void (*polygon)(int color, int numPoints, float* points); // the bots' areas: a colour of three bits
+    // a colour is red, green, blue; a face is filled, hidden by what is in front of it, outlined
+    void (*face)(const float* color, int numPoints, const float* points);
+    void (*line)(const float* color, const float* from, const float* to, bool depthTest);
+};
 
-// cm_marks.c
-int CM_MarkFragments(int numPoints, const vec3_t* points, const vec3_t projection, int maxPoints, vec3_t pointBuffer, int maxFragments,
-                     markFragment_t* fragmentBuffer);
+// the debug drawing the renderer asks for: the collision around the view with r_debugSurface 1 (its polygons built
+// when it is turned on, the modules' traces recorded meanwhile), the bots' areas with 2 and above
+void CM_DrawDebugSurface(const debugDrawView_t* view);
+// the collision's debug drawing turned off: its polygons and traces freed, the modules' traces no longer recorded
+void CM_FreeDebugSurface();
+// whether the modules' traces are recorded: a module loaded again records its traces from its start
+bool CM_DebugRecordsTraces();
+// a trace the cgame or the game asked for, recorded while the collision's debug drawing is on: from start to where
+// it stopped
+void CM_DebugRecordTrace(const trace_t* trace, const vec3_t start, const vec3_t mins, const vec3_t maxs);
 
-// cm_patch.c
-void CM_DrawDebugSurface(void (*drawPoly)(int color, int numPoints, float* points));
+// the maps placed in the world by misc_bsp, each its own clip map; their models' handles follow the world's
+int CM_LoadSubBSP(const char* name, bool clientload);
+int CM_FindSubBSP(int modelIndex);
+char* CM_SubBSPEntityString(int index);
+contentsFlags_t CM_ModelContents(clipHandle_t model, int subBSPIndex);
 
-// cm_trace.cpp
-bool CM_CullWorldBox(const cplane_t* frustum, const vec3pair_t bounds);
+// the map's file kept for the renderer after the load, which frees it once read (CM_GetCachedMapDiskImage), freed when
+// the memory runs short; true when something was freed
+extern void* gpvCachedMapDiskImage;
+extern bool gbUsingCachedMapDataRightNow;
+bool CM_DeleteCachedMap(bool bGuaranteedOkToDelete);

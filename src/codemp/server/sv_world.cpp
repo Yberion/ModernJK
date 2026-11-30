@@ -43,13 +43,8 @@ clipHandle_t SV_ClipHandleForEntity(const sharedEntity_t* ent)
         // explicit hulls in the BSP model
         return CM_InlineModel(ent->s.modelindex);
     }
-    if (Any(ent->r.svFlags & svFlags_t::SVF_CAPSULE)) {
-        // create a temp capsule from bounding box sizes
-        return CM_TempBoxModel(ent->r.mins, ent->r.maxs, true);
-    }
-
     // create a temp tree from bounding box sizes
-    return CM_TempBoxModel(ent->r.mins, ent->r.maxs, false);
+    return CM_TempBoxModel(ent->r.mins, ent->r.maxs);
 }
 
 /*
@@ -460,7 +455,6 @@ typedef struct moveclip_s {
 
     int passEntityNum;
     contentsFlags_t contentmask;
-    int capsule;
 
     g2TraceFlags_t traceFlags;
     int useLod;
@@ -476,8 +470,7 @@ SV_ClipToEntity
 
 ====================
 */
-void SV_ClipToEntity(trace_t* trace, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int entityNum, contentsFlags_t contentmask,
-                     int capsule)
+void SV_ClipToEntity(trace_t* trace, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int entityNum, contentsFlags_t contentmask)
 {
     sharedEntity_t* touch;
     clipHandle_t clipHandle;
@@ -504,7 +497,7 @@ void SV_ClipToEntity(trace_t* trace, const vec3_t start, const vec3_t mins, cons
         angles = vec3_origin; // boxes don't rotate
     }
 
-    CM_TransformedBoxTrace(trace, (float*)start, (float*)end, (float*)mins, (float*)maxs, clipHandle, contentmask, origin, angles, capsule);
+    CM_TransformedBoxTrace(trace, (float*)start, (float*)end, (float*)mins, (float*)maxs, clipHandle, contentmask, origin, angles);
 
     if (trace->fraction < 1) {
         trace->entityNum = touch->s.number;
@@ -608,7 +601,7 @@ static void SV_ClipMoveToEntities(moveclip_t* clip)
         }
 
         CM_TransformedBoxTrace(&trace, (float*)clip->start, (float*)clip->end, (float*)clip->mins, (float*)clip->maxs, clipHandle, clip->contentmask, origin,
-                               angles, clip->capsule);
+                               angles);
 
         if (Any(clip->traceFlags & g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE)) { // keep these older variables around for a bit, incase we need to replace them in
                                                                              // the Ghoul2 Collision check
@@ -786,7 +779,7 @@ passEntityNum and entities owned by passEntityNum are explicitly not checked.
 Ghoul2 Insert Start
 */
 void SV_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, contentsFlags_t contentmask,
-              int capsule, g2TraceFlags_t traceFlags, int useLod)
+              g2TraceFlags_t traceFlags, int useLod)
 {
     /*
     Ghoul2 Insert End
@@ -804,7 +797,7 @@ void SV_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec
     Com_Memset(&clip, 0, sizeof(moveclip_t));
 
     // clip to world
-    CM_BoxTrace(&clip.trace, start, end, mins, maxs, 0, contentmask, capsule);
+    CM_BoxTrace(&clip.trace, start, end, mins, maxs, 0, contentmask);
     clip.trace.entityNum = clip.trace.fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
     if (clip.trace.fraction == 0) {
         *results = clip.trace;
@@ -826,7 +819,6 @@ void SV_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec
     clip.mins = mins;
     clip.maxs = maxs;
     clip.passEntityNum = passEntityNum;
-    clip.capsule = capsule;
 
     // create the bounding box of the entire move
     // we can limit it to the part of the move not

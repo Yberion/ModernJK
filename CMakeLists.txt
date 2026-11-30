@@ -83,6 +83,8 @@ add_subdirectory(src)
 
 if(modernjk_BUILD_TOOLS)
 	add_subdirectory(tools/eal_converter)
+	# the collision's recorded calls replayed (plan step 24), a tool of the documents
+	add_subdirectory(docs/modernization/tools/collision/replay)
 endif()
 
 if(BUILD_TESTING)

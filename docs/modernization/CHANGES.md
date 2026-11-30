@@ -1,6 +1,6 @@
 # What this branch changes compared with OpenJK
 
-Last update: 29 November 2026. ModernJK compared with OpenJK `master` at `260c59c29`. Multiplayer only (`src/codemp/` and the shared code it uses), but for the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer (section 40) and the main loop's wait (section 45), which concern the single-player games of Jedi Academy and Jedi Outcast too.
+Last update: 30 November 2026. ModernJK compared with OpenJK `master` at `260c59c29`. Multiplayer only (`src/codemp/` and the shared code it uses), but for the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer (section 40) and the main loop's wait (section 45), which concern the single-player games of Jedi Academy and Jedi Outcast too.
 
 This page lists every change of the branch, with its reason and what it gives. The work follows the goals stated in the [README](README.md): no loss of precision, no compatibility constraint, as few network settings as possible, a netcode other JKA forks can reuse, Windows and Linux. The measurements in full, and the history of each change, are in the step documents of [progress/](progress/README.md).
 
@@ -32,7 +32,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 15. **The sound audited**: the walls heard once behind loops of one sound, the same walls for a player with the reverb off, the fans and beams of three single-player levels sounding again, the mouths following the lines in Force Speed, the sound back when a headset is plugged in after the game started (section [38](#38-the-sound-audited)).
 16. **The frame rate you ask, and a precise wait**: `com_maxfps 144` gives 144 frames a second (166 before), the game wakes within a microsecond of each frame's start, every network packet is dated when it arrives, and a server sends its snapshots more evenly (section [45](#45-the-main-loops-wait-and-the-packets-arrival)).
 17. **The menus' files read without a fault**: a menu a player adds in a pk3 with a keyword of the wrong type of item, or cut in a quote, no longer closes the game; the keyword is refused with a warning (section [47](#47-the-menus-files-read-without-a-fault)).
-18. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+18. **The collision written once, faster, with the same results**: everything that stops a player, a shot or a saber against the map is computed by one library meant for the three games, the multiplayer's first; the server's tick is 12 to 13 % shorter with 16 bots and every result is the same to the bit; `r_debugSurface 1` draws the collision around you (section [48](#48-the-collision-written-once-and-drawn-for-debugging)).
+19. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -1135,8 +1136,11 @@ Removed cvars. A removed cvar keeps the behaviour of its default, except `cg_smo
 | `cl_aviFrameRate`, `cl_aviMotionJpeg`, `cl_avi2GBLimit`, `cl_forceavidemo`, `r_aviMotionJpegQuality`, and the single player's `cl_avidemo` | no video recorder: a player records with a program made for it | 33 |
 | `r_gammaShaders` (the multiplayer's) | the brightness applied by the output stage's pass, to every picture | 42 |
 | `r_overBrightBits` | no overbright, as with the default: the lights at their own scale | 42 |
+| `cm_noCurves`, `cm_playerCurveClip`, `cm_noAreas` | the curved patches collide, those that are player clips stop the players, the doors close their areas | 48 |
+| `cm_extraVerbose`, `com_showtrace` | no message per patch, no count of the traces | 48 |
+| `cm_debugSize`, `r_debugSurfaceUpdate` | the drawing of the last patch hit is gone: `r_debugSurface 1` draws the collision | 48 |
 
-Changed: `cl_shownet` has levels 1, 2 and 3 (section 13). `g_userinfoValidate` has a new default (section 8). `r_ext_compress_textures` defaults to 0: the graphics driver no longer compresses the textures (section 25); a configuration file holds it only where a player had set 0, so nothing is to reset.
+Changed: `r_debugSurface 1` draws the collision around the view instead of the facets of the last curved patch a trace hit; 2 and above still draw the bots' areas (section 48). `cl_shownet` has levels 1, 2 and 3 (section 13). `g_userinfoValidate` has a new default (section 8). `r_ext_compress_textures` defaults to 0: the graphics driver no longer compresses the textures (section 25); a configuration file holds it only where a player had set 0, so nothing is to reset.
 
 Changed: the lagometer (`cg_lagometer 1`) counts in time and shows one more measure. A column was one drawn frame (upper graph) or one snapshot (lower graph): the graph held 0.48 s at 100 frames per second and 0.14 s at 333, so a loss left it before it could be read, sooner for a player at a high frame rate. A column is now 50 ms of real time and shows the worst of what happened in it: 2.4 s for everyone. Every bar is a delay, so a thin graph is a good connection: the usual values are about one pixel high.
 
@@ -1165,6 +1169,7 @@ Added cvars, all for debugging or measuring:
 | `s_musicMult` | client (multiplayer cgame) | the music's level, which the cgame lowers to 0.3 under a short tune (becoming the Jedi Master, dying as the Jedi Master) and raises back over a second; at most 1, back to 1 at a disconnection (section 38) |
 | `s_device` | client, archived, default empty | the output the sound plays on, by its name ("Sound device" in the sound menus); empty, the system's default, followed when it changes (section 36) |
 | `com_debugSeed` | engine (server and client, the three games), cheat-protected | a non-zero value seeds every random number stream at each level's start (the game, the cgame, the UI, the engine, the renderer's weather), each with its own sequence: with `fixedtime` set before the level loads, a run replays the same game and the same sounds (section 37) |
+| `r_debugSurfaceContents` | client, cheat-protected, default 0 | the contents `r_debugSurface 1` draws, a mask of the map's contents bits (1 solid, 2 lava, 4 water, 16 player clip, 32 monster clip, 64 bot clip, 128 shot clip, 131072 slime); 0 draws them all (section 48) |
 
 Added commands. The statistics commands print their counters since the previous call.
 
@@ -2005,5 +2010,42 @@ The work: [progress/step-15-platform.md](progress/step-15-platform.md) section 1
 | The fuzzer | none for the menus | `ui_fuzz_menus` (`src/shared/ui/fuzz/fuzz_menus.cpp`, the fuzz preset) |
 
 The work: [progress/step-15-platform.md](progress/step-15-platform.md) section 20.
+
+</details>
+
+## N. The collision
+
+### 48. The collision written once, and drawn for debugging
+
+**Before.** The collision (the traces of boxes and points through the map, the contents of a point, the visible sets and the areas) was the engine's C code, a copy in each tree, its state in globals, with Quake 3's capsules that no code of Jedi Academy uses. A brush of a map placed in another (`misc_bsp`) took the surface flags of the world's shader of the same number, and a malformed map was read past its arrays. `r_debugSurface 1` drew the facets of the last curved patch a trace hit.
+
+**Now.** One library, `src/shared/collision`, meant for the three games, from which the multiplayer's client and dedicated server are built (the single player's engines follow in a later part of the same step). Every result is the same to the bit as before: the same operations, in the same order and the same types. It is faster. The capsules, the dead code and the collision's settings are gone, each setting's default kept. `r_debugSurface 1` draws the collision around the view: every brush and curved patch within 512 units coloured by its contents, the doors and lifts where they are drawn, the traces of the last 10 ms, and the face at the centre of the screen outlined, with a line in the console that names it (its brush or patch, its contents, surface flags and material in words, its shader, its plane); `r_debugSurfaceContents` keeps some contents alone (16: the player clips).
+
+**Why.** Precision and reactivity first, and one code for the three games: the faster structure of the world's traces and their computation in `double` come next, written once in this library ([progress/step-24-collision.md](progress/step-24-collision.md)). The view shows what the map's collision is where a player gets stuck or slides, as Unreal's "Player Collision" view and Doom 3's `g_showCollisionWorld` do.
+
+**Gain.** Measured on Windows with clang on a quiet machine, 30 November 2026: the collision's calls of games with 16 bots replayed in 0.72 to 0.79 of the time of the code before; the server's tick with 16 bots 11.8 % shorter on `mp/ffa3` (155.3 µs against 176.2) and 13.4 % on `mp/ctf5` (136.1 against 157.2), each pair of servers playing the same game. Cost: none while the view is off (its polygons do not exist, the traces go through exactly the calls of before); turned on, 2.2 MB built in 18 ms on `mp/ffa3`, 3.7 MB and 32 ms at most on the multiplayer's maps, freed when it is turned off.
+
+| fix | before | now |
+|---|---|---|
+| the collision's code | a copy in each tree, C with its state in globals | one library for the three games, the multiplayer's built from it |
+| the time of the collision | the code of before | 0.72 to 0.79 of it on the recorded games; the tick 12 to 13 % shorter with 16 bots |
+| a brush of a map placed in another (`misc_bsp`) | the surface flags of the world's shader of the same number: footsteps and impacts of another texture | its own map's shader (no map of the three games has one) |
+| a malformed map (a side's or a node's plane, a patch's vertices or shader out of the file, a patch's grid past 129 columns, a facet with more than 26 border planes) | read past its arrays | refused with a message naming the element and the index (none of the 102 maps of the three games meets any) |
+| `r_debugSurface 1` | the facets of the last curved patch a trace hit | the collision around the view, the brush models, the target named in the console, the traces |
+| the collision's settings | `cm_noCurves`, `cm_playerCurveClip`, `cm_noAreas`, `cm_extraVerbose`, `cm_debugSize`, `r_debugSurfaceUpdate`, `com_showtrace` | removed, their defaults kept (section 27) |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The files | `src/codemp/qcommon/cm_load.cpp`, `cm_patch.cpp`, `cm_polylib.cpp`, `cm_test.cpp`, `cm_trace.cpp`, `cm_local.h`, `cm_patch.h`, `cm_polylib.h` | the library `modernjk_collision` (`src/shared/collision`, under the C++ Core Guidelines, the strict warnings, clang-tidy at zero) and its engine part `src/shared/collision/engine/cm_engine.cpp`, the engine's `CM_*` functions; the old files kept as they were in `docs/modernization/tools/collision/replay/reference` for the step's comparisons |
+| `trace_t`, `cplane_t`, `contentsFlags_t` | in each tree's headers | one definition for the trees: `src/shared/qcommon/q_trace.h`, `q_plane.h`, `q_surfaceflags.h` (the single player's bit `0x00200000` named `CONTENTS_NOSHOT` in both) |
+| The capsules | `SVF_CAPSULE`, a `capsule` parameter in the game's `Trace` and `EntityContact`, the cgame's `CM_TempModel`, `CM_Trace`, `CM_TransformedTrace` and the renderer's `CM_BoxTrace` | removed (no code set `SVF_CAPSULE`, none of the 7.4 million calls recorded asked for one); `GAME_API_VERSION` 4, `CGAME_API_VERSION` 12, `REF_API_VERSION` 13 |
+| Dead code | `CM_PositionTest` (unreachable: model 0 is always the world, traced through its tree), `CM_TraceToLeaf`, `CM_GenericBoxCollide`, `CM_CalcExtents`, `CM_StoreBrushes`, `CM_CullWorldBox`, `CM_CullBox`, declarations without a definition | removed |
+| The proof | | `collision_replay` (`docs/modernization/tools/collision/replay`): 7,377,932 calls recorded on four maps and calls drawn at random on the 102 maps of the three games give the same bytes, built by clang, GCC 15 and MSVC (the random calls on the 23 multiplayer maps with GCC and MSVC); the 302 scenarios `golden: SAME` |
+| The debug drawing | `CM_DrawDebugSurface(drawPoly)`, the last patch hit kept in globals during the traces | `CM_DrawDebugSurface(const debugDrawView_t*)` with the view, the scene's inline models and the renderer's functions (`R_DebugFace`, `R_DebugLine`), `CM_FreeDebugSurface` once `r_debugSurface` reads 0 after it was drawn; the cgame's `CM_Trace` and `CM_TransformedTrace` and the game's `Trace` swapped in their tables for recording ones while it is on (`CL_RecordCGameTraces`, `SV_RecordGameTraces`) |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 7.
 
 </details>

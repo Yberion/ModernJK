@@ -325,8 +325,7 @@ void pitch_roll_for_slope(gentity_t* forwhom, vec3_t pass_slope)
         startspot[2] += forwhom->r.mins[2] + 4;
         VectorCopy(startspot, endspot);
         endspot[2] -= 300;
-        trap->Trace(&trace, forwhom->r.currentOrigin, vec3_origin, vec3_origin, endspot, forwhom->s.number, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE,
-                    0);
+        trap->Trace(&trace, forwhom->r.currentOrigin, vec3_origin, vec3_origin, endspot, forwhom->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         //		if(trace_fraction>0.05&&forwhom.movetype==MOVETYPE_STEP)
         //			forwhom.flags(-)FL_ONGROUND;
 
@@ -400,7 +399,7 @@ static void DeadThink(void)
         if (NPCS.NPC->r.mins[0] > -32) {
             NPCS.NPC->r.mins[0] -= 1;
             trap->Trace(&trace, NPCS.NPC->r.currentOrigin, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, NPCS.NPC->r.currentOrigin, NPCS.NPC->s.number,
-                        NPCS.NPC->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
             if (trace.allsolid) {
                 NPCS.NPC->r.mins[0] += 1;
             }
@@ -408,7 +407,7 @@ static void DeadThink(void)
         if (NPCS.NPC->r.maxs[0] < 32) {
             NPCS.NPC->r.maxs[0] += 1;
             trap->Trace(&trace, NPCS.NPC->r.currentOrigin, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, NPCS.NPC->r.currentOrigin, NPCS.NPC->s.number,
-                        NPCS.NPC->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
             if (trace.allsolid) {
                 NPCS.NPC->r.maxs[0] -= 1;
             }
@@ -416,7 +415,7 @@ static void DeadThink(void)
         if (NPCS.NPC->r.mins[1] > -32) {
             NPCS.NPC->r.mins[1] -= 1;
             trap->Trace(&trace, NPCS.NPC->r.currentOrigin, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, NPCS.NPC->r.currentOrigin, NPCS.NPC->s.number,
-                        NPCS.NPC->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
             if (trace.allsolid) {
                 NPCS.NPC->r.mins[1] += 1;
             }
@@ -424,7 +423,7 @@ static void DeadThink(void)
         if (NPCS.NPC->r.maxs[1] < 32) {
             NPCS.NPC->r.maxs[1] += 1;
             trap->Trace(&trace, NPCS.NPC->r.currentOrigin, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, NPCS.NPC->r.currentOrigin, NPCS.NPC->s.number,
-                        NPCS.NPC->clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
             if (trace.allsolid) {
                 NPCS.NPC->r.maxs[1] -= 1;
             }
@@ -1576,7 +1575,7 @@ void NPC_CheckInSolid(void)
     VectorCopy(NPCS.NPC->r.currentOrigin, point);
     point[2] -= 0.25;
 
-    trap->Trace(&trace, NPCS.NPC->r.currentOrigin, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, point, NPCS.NPC->s.number, NPCS.NPC->clipmask, false,
+    trap->Trace(&trace, NPCS.NPC->r.currentOrigin, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, point, NPCS.NPC->s.number, NPCS.NPC->clipmask,
                 g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (!trace.startsolid && !trace.allsolid) {
         VectorCopy(NPCS.NPC->r.currentOrigin, NPCS.NPCInfo->lastClearOrigin);

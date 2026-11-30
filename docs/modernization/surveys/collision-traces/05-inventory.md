@@ -18,7 +18,7 @@ Contents: 1. collision module, 2. entity clipping, 3. Ghoul2 collision, 4. calle
 | `cm_test.cpp` | 464 | 661 | point leaf, box leaf list, point contents, PVS, area portals |
 | `cm_trace.cpp` | 1555 | 1000 | box/point traces, position tests, MP capsules, transformed traces, frustum cull |
 | `cm_patch.cpp` / `.h` | 1810 / 99 | 1748 / 97 | curved-patch collision (facets), generation and tests |
-| `cm_polylib.cpp` / `.h` | 270 / 56 | 270 / 56 | windings (only used by MP's `CM_DrawDebugSurface`) |
+| `cm_polylib.cpp` / `.h` | 270 / 56 | 270 / 56 | windings: the patches' generation (`CM_ValidateFacet`, `CM_AddFacetBevels` in both trees) and MP's `CM_DrawDebugSurface` (corrected on 30 November 2026: an earlier version said only the debug drawing) |
 | `shared/qcommon/q_collision.h` | 41 | (shared) | constants: `SURFACE_CLIP_EPSILON = 0.125` (a `double`, :32), `MAX_FACETS 1024` (:34), `MAX_PATCH_PLANES 4096` (:35), `SUBDIVIDE_DISTANCE 16` (:36), `PLANE_TRI_EPSILON 0.1`, `WRAP_POINT_EPSILON 0.1`, `MAX_POINTS_ON_WINDING 64`, `MAX_MAP_BOUNDS 65535` |
 
 No terrain/landscape/RMG collision code remains: only `// rwwRMG` comments (35 in codemp) and `CONTENTS_TERRAIN` in the masks (`codemp/game/bg_public.h:1330-1340`). `CM_LerpTag` and `CM_MarkFragments` are declared in `codemp/qcommon/cm_public.h:72,75` but no `cm_tag`/`cm_marks` file exists in `codemp/qcommon` (marks are done by the renderer).

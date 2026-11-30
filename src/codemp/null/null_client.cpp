@@ -73,6 +73,8 @@ void CL_ForwardCommandToServer(const char* string) {}
 
 void CL_ConsolePrint(const char* txt) {}
 
+void CL_RecordCGameTraces(bool record) {}
+
 void CL_GamepadSticks(float leftX, float leftY, float rightX, float rightY) {}
 
 void CL_InitKeyCommands(void) {}

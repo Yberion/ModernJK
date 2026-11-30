@@ -772,7 +772,7 @@ static bool NPC_ST_InvestigateEvent(int eventID, bool extraSuspicious)
             VectorCopy(NPCS.NPCInfo->investigateGoal, end);
             end[2] -= 512; // FIXME: not always right?  What if it's even higher, somehow?
             trap->Trace(&trace, NPCS.NPCInfo->investigateGoal, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, end, ENTITYNUM_NONE,
-                        ((NPCS.NPC->clipmask & ~contentsFlags_t::CONTENTS_BODY) | contentsFlags_t::CONTENTS_BOTCLIP), false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        ((NPCS.NPC->clipmask & ~contentsFlags_t::CONTENTS_BODY) | contentsFlags_t::CONTENTS_BOTCLIP), g2TraceFlags_t::G2TRFLAG_NONE, 0);
             if (trace.fraction >= 1.0f) { // too high to even bother
                                           // FIXME: look at them???
             }
@@ -1320,7 +1320,7 @@ static void ST_CheckFireState(void)
                     vec3_t forward, end;
                     AngleVectors(NPCS.NPC->client->ps.viewangles, forward, nullptr, nullptr);
                     VectorMA(muzzle, 8192, forward, end);
-                    trap->Trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPCS.NPC->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    trap->Trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
                     VectorCopy(tr.endpos, impactPos);
                 }
 

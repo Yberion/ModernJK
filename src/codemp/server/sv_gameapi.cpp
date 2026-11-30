@@ -375,7 +375,7 @@ static void SV_GameSendServerCommand(int clientNum, const char* text)
     }
 }
 
-static bool SV_EntityContact(const vec3_t mins, const vec3_t maxs, const sharedEntity_t* gEnt, int capsule)
+static bool SV_EntityContact(const vec3_t mins, const vec3_t maxs, const sharedEntity_t* gEnt)
 {
     const float *origin, *angles;
     clipHandle_t ch;
@@ -386,7 +386,7 @@ static bool SV_EntityContact(const vec3_t mins, const vec3_t maxs, const sharedE
     angles = gEnt->r.currentAngles;
 
     ch = SV_ClipHandleForEntity(gEnt);
-    CM_TransformedBoxTrace(&trace, vec3_origin, vec3_origin, mins, maxs, ch, contentsFlags_t::CONTENTS_ALL, origin, angles, capsule);
+    CM_TransformedBoxTrace(&trace, vec3_origin, vec3_origin, mins, maxs, ch, contentsFlags_t::CONTENTS_ALL, origin, angles);
 
     return trace.startsolid;
 }
@@ -439,7 +439,7 @@ static bool SV_inPVSIgnorePortals(const vec3_t p1, const vec3_t p2)
 {
     int leafnum, cluster;
     //	int		area1, area2;
-    byte* mask;
+    const byte* mask;
 
     leafnum = CM_PointLeafnum(p1);
     cluster = CM_LeafCluster(leafnum);
@@ -1952,9 +1952,24 @@ void SV_InitGame(bool restart)
     GVM_InitGame(sv.time, com_debugSeed->integer != 0 ? com_debugSeed->integer : Com_Milliseconds(), restart);
 }
 
+// the engine's functions the game calls; the game keeps a pointer to it, so that the collision's debug drawing can
+// swap its traces for a recording one while it is on (SV_RecordGameTraces)
+static gameImport_t gi;
+
+static void SV_TraceRecorded(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum,
+                             contentsFlags_t contentmask, g2TraceFlags_t traceFlags, int useLod)
+{
+    SV_Trace(results, start, mins, maxs, end, passEntityNum, contentmask, traceFlags, useLod);
+    CM_DebugRecordTrace(results, start, mins, maxs);
+}
+
+void SV_RecordGameTraces(bool record)
+{
+    gi.Trace = record ? SV_TraceRecorded : SV_Trace;
+}
+
 void SV_BindGame(void)
 {
-    static gameImport_t gi;
     gameExport_t* ret;
     GetGameAPI_t GetGameAPI;
     char dllName[MAX_OSPATH] = "jampgame" ARCH_STRING DLL_EXT;
@@ -2272,6 +2287,8 @@ void SV_BindGame(void)
         gi.G2API_CleanEntAttachments = SV_G2API_CleanEntAttachments;
         gi.G2API_OverrideServer = SV_G2API_OverrideServer;
         gi.G2API_GetSurfaceName = SV_G2API_GetSurfaceName;
+
+        SV_RecordGameTraces(CM_DebugRecordsTraces()); // the debug drawing on before the game was loaded again
 
         GetGameAPI = (GetGameAPI_t)gvm->GetModuleAPI;
         ret = GetGameAPI(GAME_API_VERSION, &gi);

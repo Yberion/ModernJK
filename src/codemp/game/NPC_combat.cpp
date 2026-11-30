@@ -1008,7 +1008,7 @@ bool ShotThroughGlass(trace_t* tr, gentity_t* target, vec3_t spot, contentsFlags
         vec3_t muzzle;
 
         VectorCopy(tr->endpos, muzzle);
-        trap->Trace(tr, muzzle, nullptr, nullptr, spot, skip, mask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(tr, muzzle, nullptr, nullptr, spot, skip, mask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         return true;
     }
 
@@ -1033,7 +1033,7 @@ bool CanShoot(gentity_t* ent, gentity_t* shooter)
     CalcEntitySpot(shooter, spot_t::SPOT_WEAPON, muzzle);
     CalcEntitySpot(ent, spot_t::SPOT_ORIGIN, spot); // FIXME preferred target locations for some weapons (feet for R/L)
 
-    trap->Trace(&tr, muzzle, nullptr, nullptr, spot, shooter->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, muzzle, nullptr, nullptr, spot, shooter->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     traceEnt = &g_entities[tr.entityNum];
 
     // point blank, baby!
@@ -1052,7 +1052,7 @@ bool CanShoot(gentity_t* ent, gentity_t* shooter)
     // MCG - Begin
     else { // ok, can't hit them in center, try their head
         CalcEntitySpot(ent, spot_t::SPOT_HEAD, spot);
-        trap->Trace(&tr, muzzle, nullptr, nullptr, spot, shooter->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, muzzle, nullptr, nullptr, spot, shooter->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         traceEnt = &g_entities[tr.entityNum];
         if (traceEnt == ent) {
             return true;
@@ -1861,10 +1861,10 @@ bool NPC_ClearShot(gentity_t* ent)
         vec3_t mins = {-2, -2, -2};
         vec3_t maxs = {2, 2, 2};
 
-        trap->Trace(&tr, muzzle, mins, maxs, ent->r.currentOrigin, NPCS.NPC->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, muzzle, mins, maxs, ent->r.currentOrigin, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     }
     else {
-        trap->Trace(&tr, muzzle, nullptr, nullptr, ent->r.currentOrigin, NPCS.NPC->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, muzzle, nullptr, nullptr, ent->r.currentOrigin, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     }
 
     if (tr.startsolid || tr.allsolid) {
@@ -1901,7 +1901,7 @@ int NPC_ShotEntity(gentity_t* ent, vec3_t impactPos)
         AngleVectors(angles, forward, nullptr, nullptr);
         VectorMA(muzzle, 8, forward, end);
         end[2] += 24;
-        trap->Trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPCS.NPC->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         VectorCopy(tr.endpos, muzzle);
     }
     else {
@@ -1917,10 +1917,10 @@ int NPC_ShotEntity(gentity_t* ent, vec3_t impactPos)
         vec3_t mins = {-2, -2, -2};
         vec3_t maxs = {2, 2, 2};
 
-        trap->Trace(&tr, muzzle, mins, maxs, targ, NPCS.NPC->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, muzzle, mins, maxs, targ, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     }
     else {
-        trap->Trace(&tr, muzzle, nullptr, nullptr, targ, NPCS.NPC->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, muzzle, nullptr, nullptr, targ, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     }
     // FIXME: if using a bouncing weapon like the bowcaster, should we check the reflection of the wall, too?
     if (impactPos) { // they want to know *where* the hit would be, too
@@ -2069,7 +2069,7 @@ bool NPC_CheckCanAttack(float attack_scale, bool stationary)
             // NEW: use actual forward facing
             AngleVectors(NPCS.client->ps.viewangles, forward, nullptr, nullptr);
             VectorMA(muzzle, distanceToEnemy, forward, hitspot);
-            trap->Trace(&tr, muzzle, nullptr, nullptr, hitspot, NPCS.NPC->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, muzzle, nullptr, nullptr, hitspot, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
             ShotThroughGlass(&tr, NPCS.NPC->enemy, hitspot, MASK_SHOT);
             /*
             //OLD: trace regardless of facing
@@ -2494,7 +2494,7 @@ int NPC_FindCombatPoint(const vec3_t position, const vec3_t avoidPosition, vec3_
 
         // Okay, now make sure it's not blocked
         trap->Trace(&tr, level.combatPoints[i].origin, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, level.combatPoints[i].origin, NPCS.NPC->s.number, NPCS.NPC->clipmask,
-                    false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    g2TraceFlags_t::G2TRFLAG_NONE, 0);
         if (tr.allsolid || tr.startsolid) {
             continue;
         }

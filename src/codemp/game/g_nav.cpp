@@ -244,12 +244,12 @@ bool NAV_ClearPathToPoint(gentity_t* self, vec3_t pmins, vec3_t pmaxs, vec3_t po
     if (Any(self->flags & gentityFlags_t::FL_NAVGOAL)) {
         // Trace from point to navgoal
         trap->Trace(&trace, point, mins, maxs, self->r.currentOrigin, self->parent->s.number,
-                    (clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP) & ~contentsFlags_t::CONTENTS_BODY, false,
+                    (clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP) & ~contentsFlags_t::CONTENTS_BODY,
                     g2TraceFlags_t::G2TRFLAG_NONE, 0);
         if (trace.startsolid && Any(trace.contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
             clipmask &= ~contentsFlags_t::CONTENTS_BOTCLIP;
             trap->Trace(&trace, point, mins, maxs, self->r.currentOrigin, self->parent->s.number,
-                        (clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP) & ~contentsFlags_t::CONTENTS_BODY, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        (clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP) & ~contentsFlags_t::CONTENTS_BODY, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         }
 
         if (trace.startsolid || trace.allsolid) {
@@ -285,10 +285,10 @@ bool NAV_ClearPathToPoint(gentity_t* self, vec3_t pmins, vec3_t pmaxs, vec3_t po
     }
     else {
         trap->Trace(&trace, self->r.currentOrigin, mins, maxs, point, self->s.number,
-                    clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         if (trace.startsolid && Any(trace.contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
             clipmask &= ~contentsFlags_t::CONTENTS_BOTCLIP;
-            trap->Trace(&trace, self->r.currentOrigin, mins, maxs, point, self->s.number, clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP, false,
+            trap->Trace(&trace, self->r.currentOrigin, mins, maxs, point, self->s.number, clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP,
                         g2TraceFlags_t::G2TRFLAG_NONE, 0);
         }
 
@@ -470,11 +470,11 @@ bool NAV_CheckAhead(gentity_t* self, vec3_t end, trace_t* trace, contentsFlags_t
     // Offset the step height
     VectorSet(mins, self->r.mins[0], self->r.mins[1], self->r.mins[2] + STEPSIZE);
 
-    trap->Trace(trace, self->r.currentOrigin, mins, self->r.maxs, end, self->s.number, clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(trace, self->r.currentOrigin, mins, self->r.maxs, end, self->s.number, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (trace->startsolid && Any(trace->contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
         clipmask &= ~contentsFlags_t::CONTENTS_BOTCLIP;
-        trap->Trace(trace, self->r.currentOrigin, mins, self->r.maxs, end, self->s.number, clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(trace, self->r.currentOrigin, mins, self->r.maxs, end, self->s.number, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     }
     // Do a simple check
     if ((trace->allsolid == false) && (trace->startsolid == false) && (trace->fraction == 1.0f))
@@ -729,10 +729,10 @@ bool NAV_StackedCanyon(gentity_t* self, gentity_t* blocker, vec3_t pathDir)
 
     VectorMA(blocker->r.currentOrigin, avoidRadius, cross, test);
 
-    trap->Trace(&tr, test, self->r.mins, self->r.maxs, test, self->s.number, self->clipmask | extraClip, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, test, self->r.mins, self->r.maxs, test, self->s.number, self->clipmask | extraClip, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (tr.startsolid && Any(tr.contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
         extraClip &= ~contentsFlags_t::CONTENTS_BOTCLIP;
-        trap->Trace(&tr, test, self->r.mins, self->r.maxs, test, self->s.number, self->clipmask | extraClip, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, test, self->r.mins, self->r.maxs, test, self->s.number, self->clipmask | extraClip, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     }
 
     if (NAVDEBUG_showCollision) {
@@ -749,10 +749,10 @@ bool NAV_StackedCanyon(gentity_t* self, gentity_t* blocker, vec3_t pathDir)
 
     VectorMA(blocker->r.currentOrigin, -avoidRadius, cross, test);
 
-    trap->Trace(&tr, test, self->r.mins, self->r.maxs, test, self->s.number, self->clipmask | extraClip, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, test, self->r.mins, self->r.maxs, test, self->s.number, self->clipmask | extraClip, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (tr.startsolid && Any(tr.contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
         extraClip &= ~contentsFlags_t::CONTENTS_BOTCLIP;
-        trap->Trace(&tr, test, self->r.mins, self->r.maxs, test, self->s.number, self->clipmask | extraClip, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, test, self->r.mins, self->r.maxs, test, self->s.number, self->clipmask | extraClip, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     }
 
     if (tr.startsolid == false && tr.allsolid == false)
@@ -928,11 +928,11 @@ int NAV_TestBestNode(gentity_t* self, int startID, int endID, bool failEdge)
     // Offset the step height
     VectorSet(mins, self->r.mins[0], self->r.mins[1], self->r.mins[2] + STEPSIZE);
 
-    trap->Trace(&trace, self->r.currentOrigin, mins, self->r.maxs, end, self->s.number, clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, self->r.currentOrigin, mins, self->r.maxs, end, self->s.number, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (trace.startsolid && Any(trace.contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
         clipmask &= ~contentsFlags_t::CONTENTS_BOTCLIP;
-        trap->Trace(&trace, self->r.currentOrigin, mins, self->r.maxs, end, self->s.number, clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&trace, self->r.currentOrigin, mins, self->r.maxs, end, self->s.number, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     }
     // Do a simple check
     if ((trace.allsolid == false) && (trace.startsolid == false) && (trace.fraction == 1.0f)) { // it's clear
@@ -1160,8 +1160,8 @@ unsigned int waypoint_testDirection(vec3_t origin, float yaw, unsigned int minDi
     VectorMA(origin, minDist, trace_dir, test_pos);
 
     trap->Trace(&tr, origin, mins, maxs, test_pos, ENTITYNUM_NONE,
-                (contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP), false,
-                g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                (contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP), g2TraceFlags_t::G2TRFLAG_NONE,
+                0);
 
     // return (unsigned int) ( (float) MAX_RADIUS_CHECK * tr.fraction );
     return (unsigned int)((float)minDist * tr.fraction);

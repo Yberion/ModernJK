@@ -33,7 +33,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define MDXABONEDEF
 #include <rd-common/mdx_format.h>
 
-inline constexpr int GAME_API_VERSION = 3;
+inline constexpr int GAME_API_VERSION = 4;
 
 enum class itemType_t;                     // bg_public.h
 enum class variableType_t;                 // icarus/Q3_Registers.h
@@ -66,7 +66,6 @@ enum class svFlags_t {
     SVF_NOSERVERINFO = 0x00000200,       // don't send CS_SERVERINFO updates to this client
                                          // so that it can be updated for ping tools without
                                          // lagging clients
-    SVF_CAPSULE = 0x00000400,            // use capsule for collision detection instead of bbox
     SVF_NOTSINGLECLIENT = 0x00000800,    // send entity to everyone but one client
                                          // (entityShared_t->singleClient)
 
@@ -432,7 +431,7 @@ typedef struct gameImport_s {
     void (*DebugPolygonDelete)(int id);
     void (*DropClient)(int clientNum, const char* reason);
     int (*EntitiesInBox)(const vec3_t mins, const vec3_t maxs, int* list, int maxcount);
-    bool (*EntityContact)(const vec3_t mins, const vec3_t maxs, const sharedEntity_t* ent, int capsule);
+    bool (*EntityContact)(const vec3_t mins, const vec3_t maxs, const sharedEntity_t* ent);
     void (*GetConfigstring)(int num, char* buffer, int bufferSize);
     bool (*GetEntityToken)(char* buffer, int bufferSize);
     void (*GetServerinfo)(char* buffer, int bufferSize);
@@ -452,7 +451,7 @@ typedef struct gameImport_s {
     void (*SiegePersSet)(siegePers_t* pers);
     void (*SiegePersGet)(siegePers_t* pers);
     void (*Trace)(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, contentsFlags_t contentmask,
-                  int capsule, g2TraceFlags_t traceFlags, int useLod);
+                  g2TraceFlags_t traceFlags, int useLod);
     void (*UnlinkEntity)(sharedEntity_t* ent);
 
     // ROFF

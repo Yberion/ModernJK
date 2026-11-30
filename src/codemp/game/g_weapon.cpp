@@ -186,7 +186,7 @@ void W_TraceSetStart(gentity_t* ent, vec3_t start, vec3_t mins, vec3_t maxs)
     VectorCopy(ent->s.pos.trBase, eyePoint);
     eyePoint[2] += ent->client->ps.viewheight;
 
-    trap->Trace(&tr, eyePoint, mins, maxs, start, ent->s.number, MASK_SOLID | contentsFlags_t::CONTENTS_SHOTCLIP, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, eyePoint, mins, maxs, start, ent->s.number, MASK_SOLID | contentsFlags_t::CONTENTS_SHOTCLIP, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.startsolid || tr.allsolid) {
         return;
@@ -521,13 +521,13 @@ static void WP_DisruptorMainFire(gentity_t* ent)
     traces = 0;
     while (traces < 10) { // need to loop this in case we hit a Jedi who dodges the shot
         if (d_projectileGhoul2Collision.integer) {
-            trap->Trace(&tr, start, nullptr, nullptr, end, ignore, MASK_SHOT, false,
+            trap->Trace(&tr, start, nullptr, nullptr, end, ignore, MASK_SHOT,
                         g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_GETSURFINDEX | g2TraceFlags_t::G2TRFLAG_THICK |
                             g2TraceFlags_t::G2TRFLAG_HITCORPSES,
                         g_g2TraceLod.integer);
         }
         else {
-            trap->Trace(&tr, start, nullptr, nullptr, end, ignore, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, start, nullptr, nullptr, end, ignore, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         }
 
         traceEnt = &g_entities[tr.entityNum];
@@ -698,13 +698,13 @@ void WP_DisruptorAltFire(gentity_t* ent)
         VectorMA(start, shotRange, forward, end);
 
         if (d_projectileGhoul2Collision.integer) {
-            trap->Trace(&tr, start, nullptr, nullptr, end, skip, MASK_SHOT, false,
+            trap->Trace(&tr, start, nullptr, nullptr, end, skip, MASK_SHOT,
                         g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_GETSURFINDEX | g2TraceFlags_t::G2TRFLAG_THICK |
                             g2TraceFlags_t::G2TRFLAG_HITCORPSES,
                         g_g2TraceLod.integer);
         }
         else {
-            trap->Trace(&tr, start, nullptr, nullptr, end, skip, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, start, nullptr, nullptr, end, skip, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         }
 
         if (tr.entityNum == ent->s.number) {
@@ -1300,7 +1300,7 @@ static void WP_DEMP2_AltFire(gentity_t* ent)
         damage = 1;
     }
 
-    trap->Trace(&tr, start, nullptr, nullptr, end, ent->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, start, nullptr, nullptr, end, ent->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     missile = G_Spawn();
     G_SetOrigin(missile, tr.endpos);
@@ -1441,8 +1441,8 @@ static void WP_TraceSetStart(gentity_t* ent, vec3_t start, vec3_t mins, vec3_t m
         return;
     }
 
-    trap->Trace(&tr, ent->client->ps.origin, mins, maxs, start, ent->s.number, MASK_SOLID | contentsFlags_t::CONTENTS_SHOTCLIP, false,
-                g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, ent->client->ps.origin, mins, maxs, start, ent->s.number, MASK_SOLID | contentsFlags_t::CONTENTS_SHOTCLIP, g2TraceFlags_t::G2TRFLAG_NONE,
+                0);
 
     if (tr.startsolid || tr.allsolid) {
         return;
@@ -1996,7 +1996,7 @@ bool WP_LobFire(gentity_t* self, vec3_t start, vec3_t target, vec3_t mins, vec3_
                     elapsedTime = Q_floor(travelTime);
                 }
                 BG_EvaluateTrajectory(&tr, level.time + elapsedTime, testPos);
-                trap->Trace(&trace, lastPos, mins, maxs, testPos, ignoreEntNum, clipmask, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&trace, lastPos, mins, maxs, testPos, ignoreEntNum, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
                 if (trace.allsolid || trace.startsolid) {
                     blocked = true;
@@ -2198,7 +2198,7 @@ void laserTrapThink(gentity_t* ent)
 
     // Find the main impact point
     VectorMA(ent->s.pos.trBase, 1024, ent->movedir, end);
-    trap->Trace(&tr, ent->r.currentOrigin, nullptr, nullptr, end, ent->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, ent->r.currentOrigin, nullptr, nullptr, end, ent->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     traceEnt = &g_entities[tr.entityNum];
 
@@ -2807,12 +2807,12 @@ static void WP_FireConcussionAlt(gentity_t* ent)
         // alternately, if you end up hitting an emplaced_gun that has a sitter, just redo this one trace with the "G2_COLLIDE, 10" to see if we it the sitter
         // trap->trace( &tr, start, nullptr, nullptr, end, skip, MASK_SHOT, EG2_Collision::G2_COLLIDE, 10 );//G2_RETURNONHIT, 0 );
         if (d_projectileGhoul2Collision.integer) {
-            trap->Trace(&tr, start, shot_mins, shot_maxs, end, skip, MASK_SHOT, false,
+            trap->Trace(&tr, start, shot_mins, shot_maxs, end, skip, MASK_SHOT,
                         g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_GETSURFINDEX | g2TraceFlags_t::G2TRFLAG_HITCORPSES,
                         g_g2TraceLod.integer);
         }
         else {
-            trap->Trace(&tr, start, shot_mins, shot_maxs, end, skip, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, start, shot_mins, shot_maxs, end, skip, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         }
 
         traceEnt = &g_entities[tr.entityNum];
@@ -3073,7 +3073,7 @@ void WP_FireStunBaton(gentity_t* ent, bool alt_fire)
     VectorSet(maxs, 6, 6, 6);
     VectorScale(maxs, -1, mins);
 
-    trap->Trace(&tr, muzzleStun, mins, maxs, end, ent->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, muzzleStun, mins, maxs, end, ent->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.entityNum >= ENTITYNUM_WORLD) {
         return;
@@ -3150,7 +3150,7 @@ void WP_FireMelee(gentity_t* ent, bool alt_fire)
     VectorSet(maxs, 6, 6, 6);
     VectorScale(maxs, -1, mins);
 
-    trap->Trace(&tr, muzzlePunch, mins, maxs, end, ent->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, muzzlePunch, mins, maxs, end, ent->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.entityNum != ENTITYNUM_NONE) { // hit something
         tr_ent = &g_entities[tr.entityNum];
@@ -3286,7 +3286,7 @@ static void WP_AimPoint(int passEntityNum, const vec3_t from, const vec3_t dir, 
     vec3_t end;
 
     VectorMA(from, g_cullDistance, dir, end);
-    trap->Trace(&tr, from, nullptr, nullptr, end, passEntityNum, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY, false,
+    trap->Trace(&tr, from, nullptr, nullptr, end, passEntityNum, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY,
                 g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE, g_g2TraceLod.integer);
     VectorCopy(tr.endpos, point);
 }
@@ -3317,7 +3317,7 @@ static void WP_AimFromMuzzle(gentity_t* ent)
     trace_t tr;
 
     WP_EyePoint(ent, eyes);
-    trap->Trace(&tr, eyes, nullptr, nullptr, muzzle, ent->s.number, MASK_SOLID | contentsFlags_t::CONTENTS_SHOTCLIP, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, eyes, nullptr, nullptr, muzzle, ent->s.number, MASK_SOLID | contentsFlags_t::CONTENTS_SHOTCLIP, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (tr.fraction < 1.0f && !tr.startsolid && !tr.allsolid) {
         VectorSubtract(muzzle, eyes, forward);
         VectorNormalize(forward);
@@ -3633,7 +3633,7 @@ void G_EstimateCamPos(vec3_t viewAngles, vec3_t cameraFocusLoc, float viewheight
 
     // NOTE: on cgame, this uses the thirdpersontargetdamp value, we ignore that here
     VectorCopy(cameraIdealTarget, cameraCurTarget);
-    trap->Trace(&trace, cameraFocusLoc, cameramins, cameramaxs, cameraCurTarget, ignoreEntNum, MASK_CAMERACLIP, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, cameraFocusLoc, cameramins, cameramaxs, cameraCurTarget, ignoreEntNum, MASK_CAMERACLIP, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (trace.fraction < 1.0) {
         VectorCopy(trace.endpos, cameraCurTarget);
     }
@@ -3641,7 +3641,7 @@ void G_EstimateCamPos(vec3_t viewAngles, vec3_t cameraFocusLoc, float viewheight
     VectorMA(cameraIdealTarget, -(thirdPersonRange), camerafwd, cameraIdealLoc);
     // NOTE: on cgame, this uses the thirdpersoncameradamp value, we ignore that here
     VectorCopy(cameraIdealLoc, cameraCurLoc);
-    trap->Trace(&trace, cameraCurTarget, cameramins, cameramaxs, cameraCurLoc, ignoreEntNum, MASK_CAMERACLIP, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, cameraCurTarget, cameramins, cameramaxs, cameraCurLoc, ignoreEntNum, MASK_CAMERACLIP, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     if (trace.fraction < 1.0) {
         VectorCopy(trace.endpos, cameraCurLoc);
     }
@@ -3761,7 +3761,7 @@ bool WP_VehCheckTraceFromCamPos(gentity_t* ent, const vec3_t shotStart, vec3_t s
             VectorCopy(ent->r.currentOrigin, start);
         }
         VectorMA(start, g_cullDistance, dir, end);
-        trap->Trace(&trace, start, vec3_origin, vec3_origin, end, ent->s.number, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY, false,
+        trap->Trace(&trace, start, vec3_origin, vec3_origin, end, ent->s.number, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY,
                     g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
         if (ent->m_pVehicle->m_pVehicleInfo->type == vehicleType_t::VH_WALKER) { // just use the result of that one trace since walkers don't do the extra trace
@@ -3944,8 +3944,8 @@ void FireVehicleWeapon(gentity_t* ent, bool alt_fire)
                             AngleVectors(ang, fixedDir, nullptr, nullptr);
                             VectorMA(ent->r.currentOrigin, 32768, fixedDir, end);
                             // VectorMA( ent->r.currentOrigin, 8192, dir, end );
-                            trap->Trace(&trace, ent->r.currentOrigin, vec3_origin, vec3_origin, end, ent->s.number, MASK_SHOT, false,
-                                        g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                            trap->Trace(&trace, ent->r.currentOrigin, vec3_origin, vec3_origin, end, ent->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE,
+                                        0);
                             if (trace.fraction < 1.0f && !trace.allsolid && !trace.startsolid) {
                                 vec3_t newEnd;
                                 VectorCopy(trace.endpos, newEnd);
@@ -4527,7 +4527,7 @@ void SP_emplaced_gun(gentity_t* ent)
 
     down[2] -= 1024;
 
-    trap->Trace(&tr, ent->s.origin, ent->r.mins, ent->r.maxs, down, ent->s.number, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, ent->s.origin, ent->r.mins, ent->r.maxs, down, ent->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.fraction != 1 && !tr.allsolid && !tr.startsolid) {
         VectorCopy(tr.endpos, ent->s.origin);

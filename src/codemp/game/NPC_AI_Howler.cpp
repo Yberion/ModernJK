@@ -107,7 +107,7 @@ void Howler_TryDamage(gentity_t* enemy, int damage)
     VectorMA(NPCS.NPC->r.currentOrigin, MIN_DISTANCE, dir, end);
 
     // Should probably trace from the mouth, but, ah well.
-    trap->Trace(&tr, NPCS.NPC->r.currentOrigin, vec3_origin, vec3_origin, end, NPCS.NPC->s.number, MASK_SHOT, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, NPCS.NPC->r.currentOrigin, vec3_origin, vec3_origin, end, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
 
     if (tr.entityNum != ENTITYNUM_WORLD) {
         G_Damage(&g_entities[tr.entityNum], NPCS.NPC, NPCS.NPC, dir, tr.endpos, damage, damageFlags_t::DAMAGE_NO_KNOCKBACK, meansOfDeath_t::MOD_MELEE);

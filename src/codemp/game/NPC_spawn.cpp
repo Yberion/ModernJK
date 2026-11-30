@@ -1212,7 +1212,7 @@ gentity_t* NPC_Spawn_Do(gentity_t* ent)
         VectorCopy(ent->r.currentOrigin, saveOrg);
         VectorCopy(ent->r.currentOrigin, bottom);
         bottom[2] = MIN_WORLD_COORD;
-        trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, bottom, ent->s.number, MASK_NPCSOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, bottom, ent->s.number, MASK_NPCSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
         if (!tr.allsolid && !tr.startsolid && tr.fraction < 1.0) {
             G_SetOrigin(ent, tr.endpos);
         }
@@ -3603,10 +3603,10 @@ gentity_t* NPC_SpawnType(gentity_t* ent, const char* npc_type, char* targetname,
     AngleVectors(ent->client->ps.viewangles, forward, nullptr, nullptr);
     VectorNormalize(forward);
     VectorMA(ent->r.currentOrigin, 64, forward, end);
-    trap->Trace(&trace, ent->r.currentOrigin, nullptr, nullptr, end, 0, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, ent->r.currentOrigin, nullptr, nullptr, end, 0, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     VectorCopy(trace.endpos, end);
     end[2] -= 24;
-    trap->Trace(&trace, trace.endpos, nullptr, nullptr, end, 0, MASK_SOLID, false, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, trace.endpos, nullptr, nullptr, end, 0, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
     VectorCopy(trace.endpos, end);
     end[2] += 24;
     G_SetOrigin(NPCspawner, end);

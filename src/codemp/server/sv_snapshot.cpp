@@ -373,8 +373,8 @@ static void SV_AddEntitiesVisibleFromPoint(vec3_t origin, clientSnapshot_t* fram
     int l;
     int clientarea, clientcluster;
     int leafnum;
-    byte* clientpvs;
-    byte* bitvector;
+    const byte* clientpvs;
+    const byte* bitvector;
     vec3_t difference;
     float length, radius;
 
