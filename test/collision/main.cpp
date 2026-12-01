@@ -35,6 +35,7 @@ int main()
     RunTraceTests();
     RunWorldTests();
     RunDebugTests();
+    RunExactTests();
 
     fmt::println("{} failed check(s)", ::test::failures);
     return ::test::failures;

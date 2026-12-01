@@ -45,6 +45,14 @@ namespace {
 // the points of a cut within this distance of its plane are kept on it
 constexpr float CUT_EPSILON = 0.1f;
 
+// a polygon's points, computed in double, rounded to the floats the renderer draws
+void AppendPoints(std::vector<Vec3>& points, const detail::Winding<double>& w)
+{
+    for (std::size_t i = 0; i < w.numPoints; i++) {
+        points.push_back({static_cast<float>(w.points[i][0]), static_cast<float>(w.points[i][1]), static_cast<float>(w.points[i][2])});
+    }
+}
+
 [[nodiscard]] bool Touches(const Bounds& a, const Bounds& b) noexcept
 {
     return a.mins[0] <= b.maxs[0] && a.mins[1] <= b.maxs[1] && a.mins[2] <= b.maxs[2] && a.maxs[0] >= b.mins[0] && a.maxs[1] >= b.mins[1] &&
@@ -182,7 +190,7 @@ void ClipMap::Primitives(int model, const Bounds& box, contentsFlags_t mask, std
                 continue;
             }
             seenPatches[p] = true;
-            if (Any(g.patches[p].contents & mask) && Touches(g.patches[p].collide.bounds, box)) {
+            if (Any(g.patches[p].contents & mask) && Touches(g.patchCollides[p].bounds, box)) {
                 out.push_back({.kind = Primitive::Kind::PATCH, .index = static_cast<int>(p)});
             }
         }
@@ -224,7 +232,7 @@ void DebugMesh::AddBrush(const detail::Geometry& g, const detail::Brush& brush, 
     for (int i = 0; i < brush.numSides; i++) {
         const std::size_t sideIndex = detail::Index(brush.firstSide, i);
         const cplane_t& plane = g.sides[sideIndex].plane;
-        std::optional<detail::Winding> w = detail::BaseWindingForPlane(plane.normal, plane.dist);
+        std::optional<detail::Winding<double>> w = detail::BaseWindingForPlane(detail::ToReal<double>(plane.normal), static_cast<double>(plane.dist));
 
         // what of the side's plane lies behind every other side is its face
         for (int j = 0; j < brush.numSides && w; j++) {
@@ -232,8 +240,9 @@ void DebugMesh::AddBrush(const detail::Geometry& g, const detail::Brush& brush, 
                 continue;
             }
             const cplane_t& other = g.sides[detail::Index(brush.firstSide, j)].plane;
-            const detail::Plane4 behind{-other.normal[0], -other.normal[1], -other.normal[2], -other.dist};
-            if (detail::ChopWindingInPlace(*w, behind, CUT_EPSILON) != detail::ChopResult::KEPT) {
+            const detail::Plane4D behind{-static_cast<double>(other.normal[0]), -static_cast<double>(other.normal[1]), -static_cast<double>(other.normal[2]),
+                                         -static_cast<double>(other.dist)};
+            if (detail::ChopWindingInPlace(*w, behind, static_cast<double>(CUT_EPSILON)) != detail::ChopResult::KEPT) {
                 w.reset();
             }
         }
@@ -243,31 +252,31 @@ void DebugMesh::AddBrush(const detail::Geometry& g, const detail::Brush& brush, 
 
         faces_.push_back({.firstPoint = static_cast<std::uint32_t>(points_.size()),
                           .numPoints = static_cast<std::uint32_t>(w->numPoints),
-                          .normal = detail::ToVec3(plane.normal),
+                          .normal = {plane.normal[0], plane.normal[1], plane.normal[2]},
                           .dist = plane.dist,
                           .number = i,
                           .shader = sideShaders.empty() ? -1 : sideShaders[sideIndex]});
-        points_.insert(points_.end(), w->points.begin(), std::next(w->points.begin(), static_cast<std::ptrdiff_t>(w->numPoints)));
+        AppendPoints(points_, *w);
     }
 }
 
-void DebugMesh::AddPatch(const detail::PatchCollide& pc, int shader)
+void DebugMesh::AddPatch(const detail::PatchCollide<double>& pc, int shader)
 {
     for (std::size_t f = 0; f < pc.facets.size(); f++) {
         const detail::Facet& facet = pc.facets[f];
-        const std::expected<detail::Winding, detail::FacetPolygonError> w = detail::FacetPolygon(pc.planes, facet);
+        const std::expected<detail::Winding<double>, detail::FacetPolygonError> w = detail::FacetPolygon<double>(pc.planes, facet);
         if (!w || w->numPoints < 3) {
             continue;
         }
-        const detail::Plane4& surface = pc.planes[static_cast<std::size_t>(facet.surfacePlane)].plane;
+        const detail::Plane4D& surface = pc.planes[static_cast<std::size_t>(facet.surfacePlane)].plane;
 
         faces_.push_back({.firstPoint = static_cast<std::uint32_t>(points_.size()),
                           .numPoints = static_cast<std::uint32_t>(w->numPoints),
-                          .normal = detail::ToVec3(detail::Normal(surface)),
-                          .dist = surface[3],
+                          .normal = {static_cast<float>(surface[0]), static_cast<float>(surface[1]), static_cast<float>(surface[2])},
+                          .dist = static_cast<float>(surface[3]),
                           .number = static_cast<int>(f),
                           .shader = shader});
-        points_.insert(points_.end(), w->points.begin(), std::next(w->points.begin(), static_cast<std::ptrdiff_t>(w->numPoints)));
+        AppendPoints(points_, *w);
     }
 }
 
@@ -288,7 +297,7 @@ DebugMesh DebugMesh::Build(const ClipMap& map, std::span<const std::byte> file)
     mesh.patchFirstFace_.reserve(g.patches.size() + 1);
     for (std::size_t p = 0; p < g.patches.size(); p++) {
         mesh.patchFirstFace_.push_back(static_cast<std::uint32_t>(mesh.faces_.size()));
-        mesh.AddPatch(g.patches[p].collide, shaders.patchShaders.empty() ? -1 : shaders.patchShaders[p]);
+        mesh.AddPatch(g.patchCollides[p], shaders.patchShaders.empty() ? -1 : shaders.patchShaders[p]);
     }
     mesh.patchFirstFace_.push_back(static_cast<std::uint32_t>(mesh.faces_.size()));
 

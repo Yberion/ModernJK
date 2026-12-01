@@ -32,7 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <algorithm>
 #include <cstddef>
 
-namespace collision::detail {
+namespace collision_part2::detail {
 
 std::optional<Winding> BaseWindingForPlane(Vec3View normal, float dist) noexcept
 {
@@ -183,4 +183,4 @@ Bounds WindingBounds(const Winding& w) noexcept
     return bounds;
 }
 
-} // namespace collision::detail
+} // namespace collision_part2::detail

@@ -18,15 +18,22 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-// replay.cpp -- every collision call of a recorded game made again, by the collision library (src/shared/collision)
-// and by the engine's collision before it (reference/), each result compared byte for byte with the recorded one,
-// then both timed, pass after pass in turn. The recordings are the prototype's (docs/modernization/tools/collision,
-// TRC1: a header, then 132 bytes per call: the kind of call, its arguments, the trace_t it returned).
+// replay.cpp -- every collision call of a recorded game made again, by the collision library (src/shared/collision,
+// in double since plan step 24's part 3), by the library as it was at part 2's end, in floats (part2/), and by the
+// engine's collision before it (reference/): part 2's results compared byte for byte with the recorded ones, each
+// difference explained by the primitives' own results; the library's compared with part 2's, each difference classed
+// and judged by the oracle of precision (precision.h, __float128) where the compiler has it; then the three timed, pass
+// after pass in turn. The recordings are the prototype's (docs/modernization/tools/collision, TRC1: a header, then
+// 132 bytes per call: the kind of call, its arguments, the trace_t it returned).
 //
 //     collision_replay <map.bsp> <recording.trc> [passes]
 //
 // The map's file is the one the recording was made on (extracted from the game's pk3); run on a quiet core
 // (start /affinity on Windows, taskset on Linux) for the timings.
+
+#include "part2/collision.h"
+#include "part2/oracle.h"
+#include "precision.h"
 
 #include <shared/collision/collision.h>
 #include <shared/collision/debug.h>
@@ -38,6 +45,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -156,8 +164,8 @@ struct Result {
     contentsFlags_t contents = contentsFlags_t::CONTENTS_NONE;
 };
 
-// why the library's trace differs from the recorded one (the engine's walk down the BSP tree, before the hierarchy),
-// told by each brush's and patch's own result
+// why part 2's trace differs from the recorded one (the engine's walk down the BSP tree, before the hierarchy), told by
+// each brush's and patch's own result
 enum class Why : std::uint8_t {
     TIE,             // primitives hit at the same nearest fraction with other results: the rule kept another
     START_IN_SOLID,  // the box starts in a primitive the walk did not reach once a hit at fraction 0 had ended it
@@ -185,12 +193,12 @@ constexpr std::array<const char*, static_cast<std::size_t>(Why::COUNT)> WHY_NAME
     return std::memcmp(&a.plane, &plane, sizeof(cplane_t)) == 0 && a.surfaceFlags == recorded.surfaceFlags && a.contents == recorded.contents;
 }
 
-[[nodiscard]] Why Explain(const trace_t& library, const trace_t& recorded, const std::vector<collision::PrimitiveTrace>& each) noexcept
+template <typename PrimitiveTrace> [[nodiscard]] Why Explain(const trace_t& library, const trace_t& recorded, const std::vector<PrimitiveTrace>& each) noexcept
 {
     if (library.startsolid != recorded.startsolid || library.allsolid != recorded.allsolid) {
         bool startSolid = false;
         bool allSolid = false;
-        for (const collision::PrimitiveTrace& one : each) {
+        for (const PrimitiveTrace& one : each) {
             startSolid = startSolid || one.trace.startsolid != 0;
             allSolid = allSolid || one.trace.allsolid != 0;
         }
@@ -201,14 +209,14 @@ constexpr std::array<const char*, static_cast<std::size_t>(Why::COUNT)> WHY_NAME
             return Why::UNEXPLAINED;
         }
         float nearest = 1.0f;
-        for (const collision::PrimitiveTrace& one : each) {
+        for (const PrimitiveTrace& one : each) {
             nearest = std::min(nearest, one.trace.fraction);
         }
         return library.allsolid != 0 || nearest == library.fraction ? Why::NEARER_HIT : Why::UNEXPLAINED;
     }
     // the same fraction and flags: what was hit differs
     if (library.allsolid != 0) {
-        for (const collision::PrimitiveTrace& one : each) {
+        for (const PrimitiveTrace& one : each) {
             if (one.trace.fraction > 0.0f && one.trace.fraction < 1.0f && SameRecordedHit(one.trace, recorded)) {
                 return Why::ALL_SOLID_PLANE;
             }
@@ -219,7 +227,7 @@ constexpr std::array<const char*, static_cast<std::size_t>(Why::COUNT)> WHY_NAME
     }
     bool recordedAmong = false;
     bool libraryAmong = false;
-    for (const collision::PrimitiveTrace& one : each) {
+    for (const PrimitiveTrace& one : each) {
         if (one.trace.fraction == library.fraction) {
             recordedAmong = recordedAmong || SameRecordedHit(one.trace, recorded);
             libraryAmong = libraryAmong || SameHit(one.trace, library);
@@ -243,10 +251,30 @@ constexpr std::array<const char*, static_cast<std::size_t>(Why::COUNT)> WHY_NAME
     return std::memcmp(&out.trace, &r.result, sizeof(trace_t)) == 0;
 }
 
-// the library through the engine's handles: the world's models, then the temporary box
-struct Library {
-    collision::ClipMap* world = nullptr;
-    collision::BoxModel box;
+// the library's types: today's, in double, and part 2's, in floats
+struct Today {
+    using ClipMap = collision::ClipMap;
+    using BoxModel = collision::BoxModel;
+    using Sweep = collision::Sweep;
+    using Placement = collision::Placement;
+    using Oracle = collision::Oracle;
+};
+
+struct Part2 {
+    using ClipMap = collision_part2::ClipMap;
+    using BoxModel = collision_part2::BoxModel;
+    using Sweep = collision_part2::Sweep;
+    using Placement = collision_part2::Placement;
+    using Oracle = collision_part2::Oracle;
+};
+
+// a library through the engine's handles: the world's models, then the temporary box
+template <typename Api> struct LibraryOf {
+    using Sweep = typename Api::Sweep;
+    using Placement = typename Api::Placement;
+
+    typename Api::ClipMap* world = nullptr;
+    typename Api::BoxModel box;
 
     // what each call gets, as the engine part gives it: a sweep for a trace, a point for the contents
     void Run(const Record& r, Result& out)
@@ -254,13 +282,13 @@ struct Library {
         const bool isBox = r.model == BOX_MODEL_HANDLE;
         switch (r.kind) {
         case Kind::BOX_TRACE: {
-            const collision::Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
+            const Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
             isBox ? this->box.Trace(out.trace, sweep) : world->Trace(out.trace, r.model, sweep);
             break;
         }
         case Kind::TRANSFORMED_TRACE: {
-            const collision::Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
-            const collision::Placement placement{.origin = r.origin, .angles = r.angles};
+            const Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
+            const Placement placement{.origin = r.origin, .angles = r.angles};
             isBox ? this->box.TransformedTrace(out.trace, sweep, placement) : world->TransformedTrace(out.trace, r.model, sweep, placement);
             break;
         }
@@ -268,7 +296,7 @@ struct Library {
             out.contents = isBox ? this->box.PointContents(r.start) : world->PointContents(r.start, r.model);
             break;
         case Kind::TRANSFORMED_CONTENTS: {
-            const collision::Placement placement{.origin = r.origin, .angles = r.angles};
+            const Placement placement{.origin = r.origin, .angles = r.angles};
             out.contents = isBox ? this->box.TransformedPointContents(r.start, placement) : world->TransformedPointContents(r.start, r.model, placement);
             break;
         }
@@ -279,15 +307,141 @@ struct Library {
     }
 
     // each brush's and patch's own result for a trace of the world or of a brush model
-    [[nodiscard]] std::vector<collision::PrimitiveTrace> EachPrimitive(const Record& r) const
+    [[nodiscard]] auto EachPrimitive(const Record& r) const
     {
-        const collision::Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
+        const Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
         if (r.kind == Kind::TRANSFORMED_TRACE) {
-            return collision::Oracle::EachPrimitive(*world, r.model, sweep, collision::Placement{.origin = r.origin, .angles = r.angles});
+            return Api::Oracle::EachPrimitive(*world, r.model, sweep, Placement{.origin = r.origin, .angles = r.angles});
         }
-        return collision::Oracle::EachPrimitive(*world, r.model, sweep, std::nullopt);
+        return Api::Oracle::EachPrimitive(*world, r.model, sweep, std::nullopt);
     }
 };
+
+using Library = LibraryOf<Today>;
+using Part2Library = LibraryOf<Part2>;
+
+// how the library's double result differs from part 2's float one
+enum class Change : std::uint8_t {
+    ROUNDING, // the same flags and the same hit: another fraction or end position
+    FACE,     // the same flags, both hit: another plane, surface or contents
+    HIT,      // one goes the whole way, the other stops
+    SOLID,    // startsolid or allsolid
+    CONTENTS, // the contents of a point
+    COUNT,
+};
+constexpr std::array<const char*, static_cast<std::size_t>(Change::COUNT)> CHANGE_NAMES{"another fraction", "another face", "hit or not", "start in solid",
+                                                                                        "contents"};
+
+// how far a trace's end is from the oracle's, along the move, in the game's units
+[[nodiscard]] double MoveError(const Record& r, const trace_t& trace, const trace_t& oracle) noexcept
+{
+    double length = 0;
+    for (std::size_t i = 0; i < 3; i++) {
+        const double d = static_cast<double>(r.end[i]) - static_cast<double>(r.start[i]);
+        length += d * d;
+    }
+    return collision::detail::RealMath<double>::Sqrt(length) *
+           collision::detail::RealMath<double>::Abs(static_cast<double>(trace.fraction) - static_cast<double>(oracle.fraction));
+}
+
+// the errors of part 2's floats and of the library's doubles against the oracle, over the traces whose two results
+// differ: counted from 10^-6 units by powers of 100, and the largest with its call
+struct Errors {
+    std::array<std::size_t, 4> atLeast{}; // 10^-6, 10^-4, 10^-2, 1 unit
+    double largest = 0;
+    std::size_t largestCall = 0;
+
+    void Add(double error, std::size_t call) noexcept
+    {
+        double bound = 1e-6;
+        for (std::size_t& n : atLeast) {
+            if (error >= bound) {
+                n++;
+            }
+            bound *= 100;
+        }
+        if (error > largest) {
+            largest = error;
+            largestCall = call;
+        }
+    }
+};
+
+[[nodiscard]] bool IsContents(const Record& r) noexcept
+{
+    return r.kind == Kind::POINT_CONTENTS || r.kind == Kind::TRANSFORMED_CONTENTS;
+}
+
+[[nodiscard]] bool SameResult(const Record& r, const Result& a, const Result& b) noexcept
+{
+    if (r.kind == Kind::TEMP_BOX) {
+        return true;
+    }
+    return IsContents(r) ? a.contents == b.contents : std::memcmp(&a.trace, &b.trace, sizeof(trace_t)) == 0;
+}
+
+[[nodiscard]] Change ChangeOf(const Record& r, const trace_t& library, const trace_t& part2) noexcept
+{
+    if (IsContents(r)) {
+        return Change::CONTENTS;
+    }
+    if (library.startsolid != part2.startsolid || library.allsolid != part2.allsolid) {
+        return Change::SOLID;
+    }
+    if ((library.fraction == 1.0f) != (part2.fraction == 1.0f)) {
+        return Change::HIT;
+    }
+    if (library.fraction < 1.0f && !SameHit(library, part2)) {
+        return Change::FACE;
+    }
+    return Change::ROUNDING;
+}
+
+// whether a patch gives the trace's nearest fraction, among each primitive's own results
+template <typename PrimitiveTrace> [[nodiscard]] bool PatchAtNearest(const trace_t& trace, const std::vector<PrimitiveTrace>& each) noexcept
+{
+    for (const PrimitiveTrace& one : each) {
+        if (one.primitive.kind == decltype(one.primitive)::Kind::PATCH && one.trace.fraction == trace.fraction && trace.fraction < 1.0f) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// which of the two results the oracle of precision gives
+enum class Verdict : std::uint8_t {
+    DOUBLE,  // the library's
+    FLOAT,   // part 2's
+    NEITHER, // another one
+    COUNT,
+};
+constexpr std::array<const char*, static_cast<std::size_t>(Verdict::COUNT)> VERDICT_NAMES{"double", "float", "neither"};
+
+// the oracle of precision through the engine's handles, the library's temporary box
+void RunPrecision(const precision::Oracle& oracle, const Library& library, const Record& r, Result& out)
+{
+    const bool isBox = r.model == BOX_MODEL_HANDLE;
+    const collision::Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
+    const collision::Placement placement{.origin = r.origin, .angles = r.angles};
+    switch (r.kind) {
+    case Kind::BOX_TRACE:
+        isBox ? precision::Oracle::BoxTrace(library.box, out.trace, sweep) : oracle.Trace(out.trace, r.model, sweep);
+        break;
+    case Kind::TRANSFORMED_TRACE:
+        isBox ? precision::Oracle::BoxTransformedTrace(library.box, out.trace, sweep, placement)
+              : oracle.TransformedTrace(out.trace, r.model, sweep, placement);
+        break;
+    case Kind::POINT_CONTENTS:
+        out.contents = isBox ? precision::Oracle::BoxTransformedPointContents(library.box, r.start, {}) : oracle.PointContents(r.start, r.model);
+        break;
+    case Kind::TRANSFORMED_CONTENTS:
+        out.contents = isBox ? precision::Oracle::BoxTransformedPointContents(library.box, r.start, placement)
+                             : oracle.TransformedPointContents(r.start, r.model, placement);
+        break;
+    case Kind::TEMP_BOX:
+        break;
+    }
+}
 
 void RunReference(const Record& r, Result& out)
 {
@@ -623,9 +777,11 @@ int main(int argc, char** argv)
         fmt::println(stderr, "       collision_replay <map.bsp> <recording.trc> --profile <samples.txt> [passes]");
         fmt::println(stderr, "       collision_replay <map.bsp> <recording.trc> --library-only [passes]");
         fmt::println(stderr, "       collision_replay <map.bsp> <recording.trc> --compare-builds [passes]");
+        fmt::println(stderr, "       collision_replay <map.bsp> <recording.trc> --call <index>");
         fmt::println(stderr, "       collision_replay <map.bsp> --random <calls> [seed] [passes]");
         fmt::println(stderr, "       collision_replay <map.bsp> --random <calls> <seed> --oracle");
         fmt::println(stderr, "       collision_replay <map.bsp> --debug-mesh");
+        fmt::println(stderr, "       collision_replay <map.bsp> --patches");
         return 1;
     }
     const bool random = std::strcmp(argv[2], "--random") == 0;
@@ -658,6 +814,56 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    // the points of whole coordinates on the axial planes of the BSP tree's nodes, inside the map, where the renderer's
+    // leaf of a view before plan step 24's part 3 (R_PointInLeaf: on a plane, behind it) and the collision's
+    // (CM_PointLeafnum: in front of it) differ, with their clusters
+    if (std::strcmp(argv[2], "--node-planes") == 0) {
+        const collision::detail::Geometry& g = collision::Oracle::GeometryOf(*loaded.map);
+        const auto leafOf = [&](const collision::Vec3& p, bool onPlaneInFront) {
+            int num = 0;
+            while (num >= 0) {
+                const collision::detail::Node& node = g.nodes[static_cast<std::size_t>(num)];
+                const double d = collision::detail::Dot<double>(node.plane.normal, p) - static_cast<double>(node.plane.dist);
+                const bool front = onPlaneInFront ? !(d < 0) : d > 0;
+                num = front ? node.children[0] : node.children[1];
+            }
+            return -1 - num;
+        };
+        const collision::Bounds world = loaded.map->ModelBounds(0);
+        std::size_t onPlane = 0;
+        std::size_t differ = 0;
+        for (const collision::detail::Node& node : g.nodes) {
+            if (node.plane.type >= planeType_t::PLANE_NON_AXIAL) {
+                continue;
+            }
+            const auto axis = static_cast<std::size_t>(PlaneAxis(node.plane.type));
+            const std::size_t u = (axis + 1) % 3;
+            const std::size_t v = (axis + 2) % 3;
+            for (float a = std::ceil(world.mins[u]); a <= world.maxs[u]; a += 64) {
+                for (float b = std::ceil(world.mins[v]); b <= world.maxs[v]; b += 64) {
+                    collision::Vec3 p{};
+                    p[axis] = node.plane.dist;
+                    p[u] = a;
+                    p[v] = b;
+                    const int leaf = leafOf(p, true);
+                    const int cluster = g.leafs[static_cast<std::size_t>(leaf)].cluster;
+                    if (cluster < 0 || p[axis] != std::round(p[axis])) {
+                        continue;
+                    }
+                    onPlane++;
+                    const int other = g.leafs[static_cast<std::size_t>(leafOf(p, false))].cluster;
+                    if (other != cluster && other >= 0) {
+                        if (differ++ < 5) {
+                            fmt::println("({} {} {}): the collision's cluster {}, the renderer's former {}", p[0], p[1], p[2], cluster, other);
+                        }
+                    }
+                }
+            }
+        }
+        fmt::println("{} points on axial node planes in a cluster, every 64 units; {} with another cluster by the renderer's former rule", onPlane, differ);
+        return 0;
+    }
+
     // the debug drawing's polygons of the whole map, built as when r_debugSurface 1 is turned on: their count, their
     // memory and the time they take
     if (std::strcmp(argv[2], "--debug-mesh") == 0) {
@@ -670,6 +876,52 @@ int main(int argc, char** argv)
 
     Library library;
     library.world = &*loaded.map;
+    collision_part2::Loaded loadedPart2 =
+        collision_part2::ClipMap::Load(std::as_bytes(std::span(file)), {.kind = collision_part2::MapKind::WORLD, .hierarchy = {}});
+    if (!loadedPart2.map) {
+        fmt::println(stderr, "{}: part 2: {}", argv[1], loadedPart2.map.error());
+        return 1;
+    }
+    Part2Library part2;
+    part2.world = &*loadedPart2.map;
+
+    // the patches' planes and facets: part 2's, in floats with OpenJK's epsilons of the planes' merge; the library's, in
+    // double with id's; the oracle of precision's, in __float128 with id's: in all, and the most of one patch
+    if (std::strcmp(argv[2], "--patches") == 0) {
+        struct Sizes {
+            std::size_t patches = 0;
+            std::size_t planes = 0;
+            std::size_t facets = 0;
+            std::size_t mostPlanes = 0;
+        };
+        const auto add = [](Sizes& s, std::size_t planes, std::size_t facets) {
+            s.patches++;
+            s.planes += planes;
+            s.facets += facets;
+            s.mostPlanes = std::max(s.mostPlanes, planes);
+        };
+        Sizes floats;
+        Sizes doubles;
+        Sizes quads;
+        for (const auto& patch : collision_part2::Oracle::GeometryOf(*loadedPart2.map).patches) {
+            add(floats, patch.collide.planes.size(), patch.collide.facets.size());
+        }
+        for (const auto& pc : collision::Oracle::GeometryOf(*loaded.map).patchCollides) {
+            add(doubles, pc.planes.size(), pc.facets.size());
+        }
+        const std::unique_ptr<precision::Oracle> quad = precision::Oracle::Make(*loaded.map, std::as_bytes(std::span(file)));
+        if (quad) {
+            for (const precision::Oracle::PatchSize& size : quad->PatchSizes()) {
+                add(quads, size.planes, size.facets);
+            }
+        }
+        fmt::println("{}: {} patches; planes {} (at most {}), facets {} in floats; planes {} (at most {}), facets {} in double; planes {} (at most {}), "
+                     "facets {} in __float128",
+                     argv[1], doubles.patches, floats.planes, floats.mostPlanes, floats.facets, doubles.planes, doubles.mostPlanes, doubles.facets,
+                     quads.planes, quads.mostPlanes, quads.facets);
+        return 0;
+    }
+
     int checksum = 0;
     CM_LoadMap(argv[1], false, &checksum);
 
@@ -706,48 +958,117 @@ int main(int argc, char** argv)
         std::memcpy(records.data(), std::next(recording.data(), sizeof(header)), records.size() * sizeof(Record));
         fmt::println("{}: {} calls recorded on {}", argv[2], records.size(), header.map.data());
     }
+    // one recorded call's primitives, in double and in __float128
+    if (argc > 4 && std::strcmp(argv[3], "--call") == 0) {
+        const auto index = static_cast<std::size_t>(std::strtoull(argv[4], nullptr, 10));
+        const std::unique_ptr<precision::Oracle> quad = precision::Oracle::Make(*loaded.map, std::as_bytes(std::span(file)));
+        if (index >= records.size() || !quad) {
+            return 1;
+        }
+        const Record& r = records[index];
+        fmt::println("call {}: model {}, mask {:#x}, from ({} {} {}) to ({} {} {}), box ({} {} {}) ({} {} {})", index, r.model, r.mask, r.start[0], r.start[1],
+                     r.start[2], r.end[0], r.end[1], r.end[2], r.mins[0], r.mins[1], r.mins[2], r.maxs[0], r.maxs[1], r.maxs[2]);
+        quad->Describe({.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)});
+        return 0;
+    }
+
     std::vector<Class> classes;
     classes.reserve(records.size());
     for (const Record& r : records) {
         classes.push_back(ClassOf(r));
     }
 
-    // every result compared with the recorded one, the library's and the reference's; each difference of the library
-    // explained by the primitives' own results
-    std::array<std::size_t, static_cast<std::size_t>(Class::COUNT)> counts{};
-    std::array<std::size_t, static_cast<std::size_t>(Class::COUNT)> libraryDiffers{};
-    std::array<std::size_t, static_cast<std::size_t>(Class::COUNT)> referenceDiffers{};
-    std::array<std::array<std::size_t, static_cast<std::size_t>(Why::COUNT)>, static_cast<std::size_t>(Class::COUNT)> why{};
+    // the library's passes alone, before any comparison, for an outside profiler (perf, samply)
+    if (libraryOnly) {
+        Result out;
+        for (int pass = 0; pass < passes; pass++) {
+            for (const Record& r : records) {
+                library.Run(r, out);
+            }
+        }
+        fmt::println("{} library passes", passes);
+        return 0;
+    }
+
+    // every result compared with the recorded one, part 2's and the reference's, each difference of part 2 explained by
+    // the primitives' own results; the library's compared with part 2's, each difference classed and judged by the
+    // oracle of precision
+    const std::unique_ptr<precision::Oracle> precisionOracle = precision::Oracle::Make(*loaded.map, std::as_bytes(std::span(file)));
+    fmt::println("the oracle of precision: {}", precisionOracle ? "__float128" : "none in this build");
+    constexpr auto CLASSES = static_cast<std::size_t>(Class::COUNT);
+    constexpr auto CHANGES = static_cast<std::size_t>(Change::COUNT);
+    constexpr auto VERDICTS = static_cast<std::size_t>(Verdict::COUNT);
+    std::array<std::size_t, CLASSES> counts{};
+    std::array<std::size_t, CLASSES> part2Differs{};
+    std::array<std::size_t, CLASSES> libraryDiffers{};
+    std::array<std::size_t, CLASSES> referenceDiffers{};
+    std::array<std::array<std::size_t, static_cast<std::size_t>(Why::COUNT)>, CLASSES> why{};
+    std::array<std::array<std::size_t, CHANGES>, CLASSES> changes{};
+    std::array<std::array<std::size_t, CHANGES>, CLASSES> patchChanges{};
+    std::array<std::array<std::size_t, VERDICTS>, CHANGES> verdicts{};
+    Errors floatErrors;
+    Errors doubleErrors;
     std::size_t shown = 0;
     Result libraryOut;
+    Result part2Out;
     Result referenceOut;
+    Result precisionOut;
     for (std::size_t i = 0; i < records.size(); i++) {
         const Record& r = records[i];
         const auto c = static_cast<std::size_t>(classes[i]);
         counts[c]++;
         library.Run(r, libraryOut);
+        part2.Run(r, part2Out);
         RunReference(r, referenceOut);
-        if (!Same(r, libraryOut)) {
-            libraryDiffers[c]++;
-            const bool trace = r.kind == Kind::BOX_TRACE || r.kind == Kind::TRANSFORMED_TRACE;
-            const Why w = trace && r.model != BOX_MODEL_HANDLE ? Explain(libraryOut.trace, r.result, library.EachPrimitive(r)) : Why::UNEXPLAINED;
+        const bool trace = r.kind == Kind::BOX_TRACE || r.kind == Kind::TRANSFORMED_TRACE;
+        if (!Same(r, part2Out)) {
+            part2Differs[c]++;
+            const Why w = trace && r.model != BOX_MODEL_HANDLE ? Explain(part2Out.trace, r.result, part2.EachPrimitive(r)) : Why::UNEXPLAINED;
             why[c][static_cast<std::size_t>(w)]++;
-            if (differences || (w == Why::UNEXPLAINED && shown++ < 10)) {
+            if (w == Why::UNEXPLAINED && shown++ < 10) {
+                fmt::println("part 2 differs, unexplained, at call {} ({}): fraction {} for {}", i, CLASS_NAMES[c], part2Out.trace.fraction, r.result.fraction);
+            }
+        }
+        if (!SameResult(r, libraryOut, part2Out)) {
+            libraryDiffers[c]++;
+            const Change change = ChangeOf(r, libraryOut.trace, part2Out.trace);
+            changes[c][static_cast<std::size_t>(change)]++;
+            // a patch looked for past the other fractions only: each primitive tested again, twice
+            const bool patch = trace && r.model != BOX_MODEL_HANDLE && change != Change::ROUNDING &&
+                               (PatchAtNearest(libraryOut.trace, library.EachPrimitive(r)) || PatchAtNearest(part2Out.trace, part2.EachPrimitive(r)));
+            if (patch) {
+                patchChanges[c][static_cast<std::size_t>(change)]++;
+            }
+            std::optional<Verdict> verdict;
+            if (precisionOracle) {
+                precisionOut = Result{};
+                RunPrecision(*precisionOracle, library, r, precisionOut);
+                verdict = SameResult(r, precisionOut, libraryOut) ? Verdict::DOUBLE : SameResult(r, precisionOut, part2Out) ? Verdict::FLOAT : Verdict::NEITHER;
+                verdicts[static_cast<std::size_t>(change)][static_cast<std::size_t>(*verdict)]++;
+                if (trace) {
+                    floatErrors.Add(MoveError(r, part2Out.trace, precisionOut.trace), i);
+                    doubleErrors.Add(MoveError(r, libraryOut.trace, precisionOut.trace), i);
+                }
+            }
+            if (differences) {
                 const trace_t& l = libraryOut.trace;
-                const trace_t& e = r.result;
-                fmt::println("{} at call {} ({}): fraction {} for {}, solid {}{} for {}{}, plane ({} {} {}) {} for ({} {} {}) {}, surface {:#x} for {:#x}, "
-                             "contents {:#x} for {:#x}, from ({} {} {}) to ({} {} {})",
-                             WHY_NAMES[static_cast<std::size_t>(w)], i, CLASS_NAMES[c], l.fraction, e.fraction, l.startsolid, l.allsolid, e.startsolid,
-                             e.allsolid, l.plane.normal[0], l.plane.normal[1], l.plane.normal[2], l.plane.dist, e.plane.normal[0], e.plane.normal[1],
-                             e.plane.normal[2], e.plane.dist, std::to_underlying(l.surfaceFlags), std::to_underlying(e.surfaceFlags),
-                             std::to_underlying(trace ? l.contents : libraryOut.contents), std::to_underlying(e.contents), r.start[0], r.start[1], r.start[2],
-                             r.end[0], r.end[1], r.end[2]);
+                const trace_t& f = part2Out.trace;
+                const trace_t& q = precisionOut.trace;
+                fmt::println("{}{} at call {} ({}), {}: fraction {} for {} ({}), solid {}{} for {}{}, plane ({} {} {}) {} for ({} {} {}) {}, "
+                             "contents {:#x} for {:#x}, endpos ({} {} {}) for ({} {} {}), from ({} {} {}) to ({} {} {})",
+                             CHANGE_NAMES[static_cast<std::size_t>(change)], patch ? ", a patch" : "", i, CLASS_NAMES[c],
+                             verdict ? VERDICT_NAMES[static_cast<std::size_t>(*verdict)] : "not judged", l.fraction, f.fraction, q.fraction, l.startsolid,
+                             l.allsolid, f.startsolid, f.allsolid, l.plane.normal[0], l.plane.normal[1], l.plane.normal[2], l.plane.dist, f.plane.normal[0],
+                             f.plane.normal[1], f.plane.normal[2], f.plane.dist, std::to_underlying(trace ? l.contents : libraryOut.contents),
+                             std::to_underlying(trace ? f.contents : part2Out.contents), l.endpos[0], l.endpos[1], l.endpos[2], f.endpos[0], f.endpos[1],
+                             f.endpos[2], r.start[0], r.start[1], r.start[2], r.end[0], r.end[1], r.end[2]);
             }
         }
         if (!Same(r, referenceOut)) {
             referenceDiffers[c]++;
         }
     }
+    std::size_t totalPart2 = 0;
     std::size_t totalLibrary = 0;
     std::size_t totalReference = 0;
     std::size_t unexplained = 0;
@@ -758,13 +1079,34 @@ int main(int argc, char** argv)
                 reasons += fmt::format(", {} {}", WHY_NAMES[w], why[c][w]);
             }
         }
-        fmt::println("  {:<16} {:>9} calls, library differs {:>7}{}, reference differs {:>7}", CLASS_NAMES[c], counts[c], libraryDiffers[c], reasons,
-                     referenceDiffers[c]);
+        std::string kinds;
+        for (std::size_t k = 0; k < CHANGES; k++) {
+            if (changes[c][k] != 0) {
+                kinds += fmt::format(", {} {} ({} a patch)", CHANGE_NAMES[k], changes[c][k], patchChanges[c][k]);
+            }
+        }
+        fmt::println("  {:<16} {:>9} calls, part 2 differs {:>7}{}; the library differs from part 2 {:>7}{}; reference differs {:>7}", CLASS_NAMES[c],
+                     counts[c], part2Differs[c], reasons, libraryDiffers[c], kinds, referenceDiffers[c]);
+        totalPart2 += part2Differs[c];
         totalLibrary += libraryDiffers[c];
         totalReference += referenceDiffers[c];
         unexplained += why[c][static_cast<std::size_t>(Why::UNEXPLAINED)];
     }
-    fmt::println("library: {} differences, {} unexplained; reference identical: {}", totalLibrary, unexplained, totalReference == 0 ? "yes" : "NO");
+    if (precisionOracle) {
+        for (std::size_t k = 0; k < CHANGES; k++) {
+            const auto& v = verdicts[k];
+            if (v[0] + v[1] + v[2] != 0) {
+                fmt::println("  the oracle of precision on \"{}\": double {}, float {}, neither {}", CHANGE_NAMES[k], v[0], v[1], v[2]);
+            }
+        }
+        for (const auto& [name, e] : {std::pair{"part 2's floats", &floatErrors}, std::pair{"the library's doubles", &doubleErrors}}) {
+            fmt::println("  {} against the oracle, along the move: {} traces off by 10^-6 units or more, {} by 10^-4, {} by 10^-2, {} by 1; at most {:.3g} "
+                         "units (call {})",
+                         name, e->atLeast[0], e->atLeast[1], e->atLeast[2], e->atLeast[3], e->largest, e->largestCall);
+        }
+    }
+    fmt::println("part 2: {} differences, {} unexplained; the library: {} differences from part 2; reference identical: {}", totalPart2, unexplained,
+                 totalLibrary, totalReference == 0 ? "yes" : "NO");
     if (differences) {
         return unexplained == 0 && totalReference == 0 ? 0 : 3;
     }
@@ -798,47 +1140,43 @@ int main(int argc, char** argv)
     if (compareBuilds) {
         return CompareBuilds(file, records, classes, passes);
     }
-    if (libraryOnly) {
-        Result out;
-        for (int pass = 0; pass < passes; pass++) {
-            for (const Record& r : records) {
-                library.Run(r, out);
-            }
-        }
-        fmt::println("{} library passes", passes);
-        return 0;
-    }
 
-    // the timings, the two in turn, pass after pass
-    std::array<std::vector<std::uint64_t>, static_cast<std::size_t>(Class::COUNT)> libraryTimes;
-    std::array<std::vector<std::uint64_t>, static_cast<std::size_t>(Class::COUNT)> referenceTimes;
-    std::vector<std::uint64_t> libraryTotals;
-    std::vector<std::uint64_t> referenceTotals;
+    // the timings, the three in turn, pass after pass
+    std::array<std::array<std::vector<std::uint64_t>, static_cast<std::size_t>(Class::COUNT)>, 3> times;
+    std::array<std::vector<std::uint64_t>, 3> totals;
     for (int pass = 0; pass < passes; pass++) {
-        Times lt{};
-        Times rt{};
-        TimePass(records, classes, [&](const Record& r, Result& out) { library.Run(r, out); }, lt);
-        TimePass(records, classes, RunReference, rt);
-        std::uint64_t lsum = 0;
-        std::uint64_t rsum = 0;
-        for (std::size_t c = 0; c < lt.size(); c++) {
-            libraryTimes[c].push_back(lt[c]);
-            referenceTimes[c].push_back(rt[c]);
-            lsum += lt[c];
-            rsum += rt[c];
+        for (std::size_t v = 0; v < 3; v++) {
+            Times t{};
+            if (v == 0) {
+                TimePass(records, classes, [&](const Record& r, Result& out) { library.Run(r, out); }, t);
+            }
+            else if (v == 1) {
+                TimePass(records, classes, [&](const Record& r, Result& out) { part2.Run(r, out); }, t);
+            }
+            else {
+                TimePass(records, classes, RunReference, t);
+            }
+            std::uint64_t sum = 0;
+            for (std::size_t c = 0; c < t.size(); c++) {
+                times[v][c].push_back(t[c]);
+                sum += t[c];
+            }
+            totals[v].push_back(sum);
         }
-        libraryTotals.push_back(lsum);
-        referenceTotals.push_back(rsum);
     }
-    fmt::println("timings (median of {} passes, the processor's ticks; library / reference):", passes);
-    for (std::size_t c = 0; c < libraryTimes.size(); c++) {
-        const std::uint64_t l = Median(libraryTimes[c]);
-        const std::uint64_t r = Median(referenceTimes[c]);
-        fmt::println("  {:<16} library {:>12}, reference {:>12}, ratio {:.3f}", CLASS_NAMES[c], l, r,
-                     r == 0 ? 0.0 : static_cast<double>(l) / static_cast<double>(r));
+    const auto ratio = [](std::uint64_t a, std::uint64_t b) { return b == 0 ? 0.0 : static_cast<double>(a) / static_cast<double>(b); };
+    fmt::println("timings (median of {} passes, the processor's ticks; the ratios to the reference, and the library's to part 2's):", passes);
+    for (std::size_t c = 0; c < static_cast<std::size_t>(Class::COUNT); c++) {
+        const std::uint64_t l = Median(times[0][c]);
+        const std::uint64_t p = Median(times[1][c]);
+        const std::uint64_t e = Median(times[2][c]);
+        fmt::println("  {:<16} library {:>12}, part 2 {:>12}, reference {:>12}, ratio {:.3f}, part 2 {:.3f}, library / part 2 {:.3f}", CLASS_NAMES[c], l, p, e,
+                     ratio(l, e), ratio(p, e), ratio(l, p));
     }
-    const std::uint64_t l = Median(libraryTotals);
-    const std::uint64_t r = Median(referenceTotals);
-    fmt::println("  {:<16} library {:>12}, reference {:>12}, ratio {:.3f}", "all", l, r, r == 0 ? 0.0 : static_cast<double>(l) / static_cast<double>(r));
+    const std::uint64_t l = Median(totals[0]);
+    const std::uint64_t p = Median(totals[1]);
+    const std::uint64_t e = Median(totals[2]);
+    fmt::println("  {:<16} library {:>12}, part 2 {:>12}, reference {:>12}, ratio {:.3f}, part 2 {:.3f}, library / part 2 {:.3f}", "all", l, p, e, ratio(l, e),
+                 ratio(p, e), ratio(l, p));
     return unexplained == 0 && totalReference == 0 ? 0 : 3;
 }

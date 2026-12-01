@@ -75,6 +75,10 @@ double Q_atan2(double y, double x) Q_LIBM_NOEXCEPT;
 double Q_log(double x) Q_LIBM_NOEXCEPT;
 double Q_log2(double x) Q_LIBM_NOEXCEPT;
 double Q_pow(double x, double y) Q_LIBM_NOEXCEPT;
+// sin( pi * x ) and cos( pi * x ) in double: exact at multiples of 90 degrees, as Q_sinpif; x reduced exactly to a
+// remainder within an eighth of a turn and the quarter turns, then Q_sin or Q_cos of pi times the remainder
+double Q_sinpi(double x) Q_LIBM_NOEXCEPT;
+double Q_cospi(double x) Q_LIBM_NOEXCEPT;
 
 // Text to numbers, correctly rounded and the same on every platform (the UCRT's strtof and sscanf %f round a decimal
 // exactly halfway between two floats away from even). As strtof and strtod: white space skipped first, *end set

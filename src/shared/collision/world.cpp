@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // areas the doors connect, which decide what a snapshot carries and what a sound reaches.
 
 #include "collision.h"
+#include "exact.h"
 #include "hierarchy.h"
 #include "trace_work.h"
 
@@ -46,6 +47,8 @@ namespace detail {
 
 namespace {
 
+// the leaf of a point: down the tree, in front of a node's plane or on it, behind it when its distance, computed in
+// double, is below zero (the renderer's R_PointInLeaf takes the same side)
 [[nodiscard]] int PointLeaf(const Geometry& g, const Vec3& p) noexcept
 {
     int num = 0;
@@ -53,12 +56,12 @@ namespace {
         const Node& node = g.nodes[static_cast<std::size_t>(num)];
         const cplane_t& plane = node.plane;
 
-        float d = 0;
+        double d = 0;
         if (plane.type < planeType_t::PLANE_NON_AXIAL) {
-            d = p[static_cast<std::size_t>(PlaneAxis(plane.type))] - plane.dist;
+            d = static_cast<double>(p[static_cast<std::size_t>(PlaneAxis(plane.type))]) - static_cast<double>(plane.dist);
         }
         else {
-            d = Dot(plane.normal, p) - plane.dist;
+            d = Dot<double>(plane.normal, p) - static_cast<double>(plane.dist);
         }
         num = d < 0 ? node.children[1] : node.children[0];
     }
@@ -66,42 +69,54 @@ namespace {
     return -1 - num;
 }
 
-// a point, each coordinate in the four lanes
+// a point, each coordinate in the two lanes of a double
 struct PointLanes {
-    Lanes x{};
-    Lanes y{};
-    Lanes z{};
+#if defined(__x86_64__) || defined(_M_X64)
+    __m128d x{};
+    __m128d y{};
+    __m128d z{};
+#else
+    float64x2_t x{};
+    float64x2_t y{};
+    float64x2_t z{};
+#endif
 };
 
 // what the walk calls is always inlined into it, so that the AVX2 walk compiles it with AVX2's encoding: an SSE function
 // called from it would run with the upper halves of the registers in use, which some processors pay for at each
 // instruction
-[[nodiscard]] COLLISION_ALWAYS_INLINE PointLanes BroadcastPoint(const Vec3& p) noexcept
+[[nodiscard]] COLLISION_ALWAYS_INLINE PointLanes BroadcastPoint(const Vec3D& p) noexcept
 {
 #if defined(__x86_64__) || defined(_M_X64)
-    return {.x = _mm_set1_ps(p[0]), .y = _mm_set1_ps(p[1]), .z = _mm_set1_ps(p[2])};
+    return {.x = _mm_set1_pd(p[0]), .y = _mm_set1_pd(p[1]), .z = _mm_set1_pd(p[2])};
 #else
-    return {.x = vdupq_n_f32(p[0]), .y = vdupq_n_f32(p[1]), .z = vdupq_n_f32(p[2])};
+    return {.x = vdupq_n_f64(p[0]), .y = vdupq_n_f64(p[1]), .z = vdupq_n_f64(p[2])};
 #endif
 }
 
 // whether the point is in the brush: behind or on each of its sides' planes, four sides at once (Geometry::planeGroups,
-// whose unused lanes, zeros, are never in front), each lane's dot product the scalar one's, (x0 * y0 + x1 * y1) + x2 * y2
+// whose unused lanes, zeros, are never in front), two by two in double, each lane exact.h's InBrush,
+// (x0 * y0 + x1 * y1) + x2 * y2 compared with the plane's distance
 [[nodiscard]] COLLISION_ALWAYS_INLINE bool InBrush(const Geometry& g, const Brush& b, const PointLanes& p) noexcept
 {
     for (int k = 0; k < (b.numSides + 3) / 4; k++) {
         const PlaneGroup& group = g.planeGroups[Index(b.firstGroup, k)];
 #if defined(__x86_64__) || defined(_M_X64)
-        const Lanes d = _mm_add_ps(_mm_add_ps(_mm_mul_ps(p.x, _mm_loadu_ps(group.normalX.data())), _mm_mul_ps(p.y, _mm_loadu_ps(group.normalY.data()))),
-                                   _mm_mul_ps(p.z, _mm_loadu_ps(group.normalZ.data())));
-        if (_mm_movemask_ps(_mm_cmpgt_ps(d, _mm_loadu_ps(group.dist.data()))) != 0) {
-            return false;
+        for (std::size_t half = 0; half < 2; half++) {
+            const auto at = [half](const std::array<double, 4>& v) noexcept { return _mm_loadu_pd(std::span(v).subspan(half * 2, 2).data()); };
+            const __m128d d =
+                _mm_add_pd(_mm_add_pd(_mm_mul_pd(p.x, at(group.normalX)), _mm_mul_pd(p.y, at(group.normalY))), _mm_mul_pd(p.z, at(group.normalZ)));
+            if (_mm_movemask_pd(_mm_cmpgt_pd(d, at(group.dist))) != 0) {
+                return false;
+            }
         }
 #else
-        const Lanes d = vaddq_f32(vaddq_f32(vmulq_f32(p.x, vld1q_f32(group.normalX.data())), vmulq_f32(p.y, vld1q_f32(group.normalY.data()))),
-                                  vmulq_f32(p.z, vld1q_f32(group.normalZ.data())));
-        if (vmaxvq_u32(vcgtq_f32(d, vld1q_f32(group.dist.data()))) != 0) {
-            return false;
+        for (std::size_t half = 0; half < 2; half++) {
+            const auto at = [half](const std::array<double, 4>& v) noexcept { return vld1q_f64(std::span(v).subspan(half * 2, 2).data()); };
+            const float64x2_t d = vaddq_f64(vaddq_f64(vmulq_f64(p.x, at(group.normalX)), vmulq_f64(p.y, at(group.normalY))), vmulq_f64(p.z, at(group.normalZ)));
+            if (vmaxvq_u32(vreinterpretq_u32_u64(vcgtq_f64(d, at(group.dist)))) != 0) {
+                return false;
+            }
         }
 #endif
     }
@@ -127,7 +142,7 @@ struct PointLanes {
 
 // the walk down the hierarchy to the leaves whose box, widened by the margin, holds the point, the nodes tested by the
 // ray given (SSE2 or NEON's four lanes, or AVX2's eight)
-template <typename Ray> COLLISION_ALWAYS_INLINE contentsFlags_t WalkPointContents(const Geometry& g, const Vec3& p, const Ray& ray) noexcept
+template <typename Ray> COLLISION_ALWAYS_INLINE contentsFlags_t WalkPointContents(const Geometry& g, const Vec3D& p, const Ray& ray) noexcept
 {
     const Hierarchy& h = g.hierarchy;
     const PointLanes point = BroadcastPoint(p);
@@ -156,7 +171,7 @@ template <typename Ray> COLLISION_ALWAYS_INLINE contentsFlags_t WalkPointContent
 
 #if defined(__x86_64__) || defined(_M_X64)
 // the walk with AVX2's eight lanes, on a processor that has them (Hierarchy::avx2)
-COLLISION_TARGET_AVX2 [[nodiscard]] contentsFlags_t WalkPointContentsAvx2(const Geometry& g, const Vec3& p, const RayValues& ray) noexcept
+COLLISION_TARGET_AVX2 [[nodiscard]] contentsFlags_t WalkPointContentsAvx2(const Geometry& g, const Vec3D& p, const RayValues& ray) noexcept
 {
     return WalkPointContents(g, p, BroadcastWide(ray));
 }
@@ -165,28 +180,24 @@ COLLISION_TARGET_AVX2 [[nodiscard]] contentsFlags_t WalkPointContentsAvx2(const 
 // the contents of the world's brushes that hold the point, found through the hierarchy: the leaves whose box, widened
 // by the margin, holds it (a brush whose box does not hold it is in front of one of its axial sides); the patches have
 // no volume and count for nothing, as in the BSP's leaf
-[[nodiscard]] contentsFlags_t WorldPointContents(const Geometry& g, const Vec3& p) noexcept
+[[nodiscard]] contentsFlags_t WorldPointContents(const Geometry& g, const Vec3D& p) noexcept
 {
     const Hierarchy& h = g.hierarchy;
-    TraceWork tw;
-    tw.start = p;
-    tw.end = p;
-    const std::optional<float> magnitude = Magnitude(tw);
-    if (!magnitude || h.nodes.empty()) {
+    const std::optional<RayValues> ray = MakeRay({.start = p, .end = p, .extents = {}}, h.magnitude);
+    if (!ray || h.nodes.empty()) {
         // a coordinate that is not finite or beyond the limit, or no node: every brush
         return LeafContents(g, BroadcastPoint(p), 0, h.primitives.size());
     }
 
-    const RayValues ray = MakeRay(tw, *magnitude, h.magnitude);
 #if defined(__x86_64__) || defined(_M_X64)
     if (h.avx2) {
-        return WalkPointContentsAvx2(g, p, ray);
+        return WalkPointContentsAvx2(g, p, *ray);
     }
 #endif
-    return WalkPointContents(g, p, Broadcast(ray));
+    return WalkPointContents(g, p, Broadcast(*ray));
 }
 
-[[nodiscard]] contentsFlags_t PointContents(const Geometry& g, const Model& model, const Vec3& p) noexcept
+[[nodiscard]] contentsFlags_t PointContents(const Geometry& g, const Model& model, const Vec3D& p) noexcept
 {
     if (model.usesTree) {
         return WorldPointContents(g, p);
@@ -201,23 +212,6 @@ COLLISION_TARGET_AVX2 [[nodiscard]] contentsFlags_t WalkPointContentsAvx2(const 
         }
     }
     return contents;
-}
-
-// the point moved by the model's origin and turned into its frame, as the traces turn their segment
-[[nodiscard]] Vec3 ToModelFrame(const Vec3& p, const Placement& placement, bool mayRotate) noexcept
-{
-    Vec3 local = Subtract(p, placement.origin);
-
-    const Vec3& angles = placement.angles;
-    if (mayRotate && (angles[0] != 0 || angles[1] != 0 || angles[2] != 0)) {
-        const auto [forward, right, up] = AngleVectors(angles);
-
-        const Vec3 temp = local;
-        local[0] = Dot(temp, forward);
-        local[1] = -Dot(temp, right);
-        local[2] = Dot(temp, up);
-    }
-    return local;
 }
 
 struct LeafList {
@@ -297,12 +291,13 @@ contentsFlags_t ClipMap::ModelContents(int model) const noexcept
 contentsFlags_t ClipMap::PointContents(const Vec3& point, int model) const noexcept
 {
     assert(model >= 0 && model < NumModels());
-    return detail::PointContents(geometry_, geometry_.models[static_cast<std::size_t>(model)], point);
+    return detail::PointContents(geometry_, geometry_.models[static_cast<std::size_t>(model)], detail::ToReal<double>(point));
 }
 
 contentsFlags_t ClipMap::TransformedPointContents(const Vec3& point, int model, const Placement& placement) const noexcept
 {
-    return PointContents(detail::ToModelFrame(point, placement, true), model);
+    assert(model >= 0 && model < NumModels());
+    return detail::PointContents(geometry_, geometry_.models[static_cast<std::size_t>(model)], detail::ToModelFrame<double>(point, placement, true));
 }
 
 int ClipMap::PointLeaf(const Vec3& point) const noexcept
@@ -428,12 +423,12 @@ int ClipMap::WriteAreaBits(std::span<std::uint8_t> buffer, int area) const noexc
 
 contentsFlags_t BoxModel::PointContents(const Vec3& point) const noexcept
 {
-    return detail::PointContents(geometry_, geometry_.models[0], point);
+    return detail::PointContents(geometry_, geometry_.models[0], detail::ToReal<double>(point));
 }
 
 contentsFlags_t BoxModel::TransformedPointContents(const Vec3& point, const Placement& placement) const noexcept
 {
-    return PointContents(detail::ToModelFrame(point, placement, false));
+    return detail::PointContents(geometry_, geometry_.models[0], detail::ToModelFrame<double>(point, placement, false));
 }
 
 } // namespace collision

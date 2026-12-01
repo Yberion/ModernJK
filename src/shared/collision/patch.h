@@ -26,8 +26,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // patch.h -- the curved patches: a patch's control points subdivided into a grid of points on the curve (never more
 // than 16 units from it), each quad of the grid a facet (one plane) or two (two triangles), each facet closed by its
-// border planes and bevels so that a box can be swept against it as against a brush. The loader generates them
-// (load.cpp), the traces test them (trace.cpp).
+// border planes and bevels so that a box can be swept against it as against a brush. All of it computed in Real from
+// the control points' floats (vector.h): double for the games, which the loader generates (load.cpp) and the traces
+// test (exact.h); the definitions are in patch_impl.h, instantiated for double in patch.cpp, and for the replay
+// tool's oracle of precision there.
 
 #include "collision.h"
 #include "geometry.h"
@@ -51,7 +53,7 @@ struct GridSize {
 };
 
 // the patch's generation reuses its arrays from one patch to the next of a map
-class PatchBuilder {
+template <typename Real> class PatchBuilder {
 public:
     explicit PatchBuilder(std::vector<Message>& messages);
     PatchBuilder(const PatchBuilder&) = delete;
@@ -61,7 +63,7 @@ public:
     ~PatchBuilder();
 
     // the facets of a patch of size control points; or why the patch is refused
-    [[nodiscard]] std::expected<PatchCollide, std::string> Generate(GridSize size, std::span<const Vec3> points);
+    [[nodiscard]] std::expected<PatchCollide<Real>, std::string> Generate(GridSize size, std::span<const Vec3> points);
 
 private:
     struct Work;
@@ -77,21 +79,28 @@ enum class FacetPolygonError {
 
 // a facet's surface plane as a polygon of the map's size, cut by its borders in their order but its surface plane (the
 // facet's back, last once the facet is generated): the facet itself; the planes are its patch's
-[[nodiscard]] std::expected<Winding, FacetPolygonError> FacetPolygon(std::span<const PatchPlane> planes, const Facet& facet) noexcept;
+template <typename Real>
+[[nodiscard]] std::expected<Winding<Real>, FacetPolygonError> FacetPolygon(std::span<const PatchPlane<Real>> planes, const Facet& facet) noexcept;
 
 // a patch's facet a trace hits: where, through which plane (a point: the facet's surface; a box: the plane entered,
 // moved out by the box), and which facet
-struct PatchContact {
-    float fraction = 1.0f;
-    Plane4 plane{};
+template <typename Real> struct PatchContact {
+    Real fraction = 1;
+    Plane4T<Real> plane{};
     std::size_t facet = 0; // in PatchCollide::facets
 };
 
 // the box swept against the patch's facets on its own, as if nothing were hit before it, so that its result does not
 // depend on what the trace tested first: the nearest facet hit (the first of the facets hit at the same fraction)
-[[nodiscard]] std::optional<PatchContact> TraceThroughPatchCollide(const TraceWork& tw, const PatchCollide& pc) noexcept;
+template <typename Real>
+[[nodiscard]] std::optional<PatchContact<Real>> TraceThroughPatchCollide(const TraceWork<Real>& tw, const PatchCollide<Real>& pc) noexcept;
 
 // whether the box at the start is inside one of the patch's facets
-[[nodiscard]] bool PositionTestInPatchCollide(const TraceWork& tw, const PatchCollide& pc) noexcept;
+template <typename Real> [[nodiscard]] bool PositionTestInPatchCollide(const TraceWork<Real>& tw, const PatchCollide<Real>& pc) noexcept;
+
+extern template class PatchBuilder<double>;
+extern template std::expected<Winding<double>, FacetPolygonError> FacetPolygon(std::span<const PatchPlane<double>> planes, const Facet& facet) noexcept;
+extern template std::optional<PatchContact<double>> TraceThroughPatchCollide(const TraceWork<double>& tw, const PatchCollide<double>& pc) noexcept;
+extern template bool PositionTestInPatchCollide(const TraceWork<double>& tw, const PatchCollide<double>& pc) noexcept;
 
 } // namespace collision::detail

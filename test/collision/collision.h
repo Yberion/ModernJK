@@ -48,3 +48,4 @@ void RunLoadTests();
 void RunTraceTests();
 void RunWorldTests();
 void RunDebugTests();
+void RunExactTests();

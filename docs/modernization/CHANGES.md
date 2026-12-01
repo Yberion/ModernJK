@@ -34,7 +34,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 17. **The menus' files read without a fault**: a menu a player adds in a pk3 with a keyword of the wrong type of item, or cut in a quote, no longer closes the game; the keyword is refused with a warning (section [47](#47-the-menus-files-read-without-a-fault)).
 18. **The collision written once, faster, with the same results**: everything that stops a player, a shot or a saber against the map is computed by one library meant for the three games, the multiplayer's first; the server's tick is 12 to 13 % shorter with 16 bots and every result is the same to the bit; `r_debugSurface 1` draws the collision around you (section [48](#48-the-collision-written-once-and-drawn-for-debugging)).
 19. **The world's collision through a hierarchy, the same whatever the map's order**: the traces of the map find the brushes and curved patches they may hit through a hierarchy of boxes instead of the walk down the BSP tree, the server's tick 15 to 38 % shorter with 16 bots than the original code's (15 to 31 % on a Linux server); of two brushes hit at the same distance (a floor of two materials, a clip brush over a wall), the one under the box's centre gives the footsteps, the impact and the slide, no longer the one the map's compiler listed first; a box starting in a brush is always said to (section [49](#49-the-worlds-collision-through-a-hierarchy)).
-20. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+20. **The collision computed in double**: the distances to the map's faces, the fractions, the nearest contact, the end position and the curved patches computed in double from the map's floats, the trace rounded to floats once when it is written, as Quake3e did to find the x87 builds' ramps and ledges again; a box sliding along a slope or a wall touches it or not by the exact answer, no longer by the floats' rounding, and the server and the renderer agree on the view's cluster; the collision's calls 9 to 15 % longer than section 49's with clang and GCC, within 4 % with MSVC, under 2 % of the server's tick (section [50](#50-the-collision-computed-in-double)).
+21. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2085,5 +2086,43 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | The proof | | `collision_replay`: every world trace gives the bytes of every primitive tested (`--oracle`) on the 7.4 million recorded calls and 10.2 million drawn at random on the 102 maps of the three games, every difference from the original code explained by the primitives' own results (a tie, a start in solid, a nearer hit, a patch's plane); the same with GCC 15 and MSVC on the recordings and on 200,000 calls per multiplayer map, the SSE2 and AVX2 walks the same bytes; two libFuzzer targets (`src/shared/collision/fuzz`), the traces against the oracle and the loader; the 302 scenarios, one line different (above) |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 8.
+
+</details>
+
+### 50. The collision computed in double
+
+**Before.** The collision computed in floats, as the 64-bit builds of every Quake 3 engine since the x87 left them: the distance from a box to a brush's plane is the difference of two numbers near the box's coordinates, which floats hold to about 10^-4 units at 1,000 units from the map's origin, so that a box sliding along a surface 0.125 units from it crossed it or not by that rounding, and a player's ground test on a slope far from the origin could stop at 0.4 of its way where the exact answer is 0.49775. The curved patches were generated in floats too, their planes placed up to 8 × 10^-4 units from where an exact computation puts them, and OpenJK widened the epsilons that merge their planes (0.0001 to 0.00015, 0.02 to 0.0235) because the floats split planes the x87 builds had found equal and some maps passed the limit of planes per patch. The renderer and the collision did not take the same side of a node's plane for a view lying on it, so that the two could put the view in two clusters.
+
+**Now.** Everything of the collision is computed in double from the map's floats (the distances, the fractions, the choice of the nearest contact, the end position, the turned doors, the contents of a point, the leaves of the visible sets, the patches' generation), and the trace is rounded to floats once, when it is written; the game's positions and the network stay floats. The patches merge their planes with id's epsilons again. Two contacts at the same place to the float the trace is written in are told apart by section 49's rule (the face under the box's centre, then the brush, then the lowest number), so that a patch laid on a wall no longer wins or loses by its generation's rounding. The renderer finds the view's leaf with the collision's test.
+
+**Why.** Precision and equality, as Quake3e did to find the x87 builds' ramps and ledges again (computing the distances in double, `USE_FIXED_PRECISION`): measured against an oracle computing the same tests in `__float128`, the floats' result was not the exact one written in floats in 6 to 8 % of the world's traces of games with 16 bots (mostly in their last bits), up to 20 units away along a move, the doubles' in a few traces in a million, all on a patch's facet at the epsilon's boundary ([progress/step-24-collision.md](progress/step-24-collision.md) sections 2.3 and 9).
+
+**Gain.** The precision above, for a cost measured on a quiet machine on 1 December 2026: the collision's calls of games with 16 bots replayed in 1.09 to 1.13 times section 49's time with clang on Windows, 1.13 to 1.15 with GCC 15 on Linux, 0.99 to 1.04 with MSVC, so still 0.31 to 0.65 of the original code's time with clang, 0.35 to 0.82 with GCC, 0.31 to 0.63 with MSVC. The server's tick with 16 bots against section 49's server: +1.7 % on `mp/ffa3`, +1.2 % on `mp/ctf5`, -6.0 % on `mp/ffa2` with clang on Windows, +5.3 %, +0.8 % and -7.9 % on a Linux server built by GCC 15; the two servers' results differ, so their games diverge and these numbers mix the collision's cost (about 2 µs of a tick of 110 to 160) with other games. Memory: the brushes' planes copied in double four by four (144 bytes per group instead of 80, 2.7 to 4.9 MB on `mp/ctf3`), the patches' planes in double.
+
+| fix | before | now |
+|---|---|---|
+| a box sliding along a surface 0.125 units from it | crossed it or stopped on it by the floats' rounding (264 traces of bots running down a slope of `mp/ffa3`; up to 20.6 units off along a move on `mp/ctf5`) | the exact answer, as the oracle in `__float128` gives it (603 of 604 such traces on `mp/ffa3`); the bots' end places 10^-5 units apart, the next trace correcting the floats' misses |
+| a player's ground test on a slope far from the origin | 0.4 of its way where the exact answer is 0.49775 | 0.49775416 |
+| a curved patch's planes | up to 8 × 10^-4 units from their exact place, 541,969 planes on the 102 maps of the three games with OpenJK's wider epsilons | placed as in `__float128`, 460,103 planes with id's; a player thrown onto the curved slopes near the spawn of `mp/ffa3` slides elsewhere (3 scenarios, [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) section 3.6) |
+| a patch laid on a wall | equal to the wall's face in floats, the rule gave the wall | the same in double, though its generation moves it by 10^-12 units: same float, same place, the rule |
+| a view exactly on a node's plane | in front for the server, behind for the renderer: two clusters (as (-1024 -1953 1072) on `mp/ffa3`) | in front for both |
+| a door turned by 90 degrees | its matrix in floats | in double, exact at multiples of 90 degrees (`Q_sinpi`, `Q_cospi`) |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The numbers | floats, with the engine's conversions to double where its constants were doubles | `Real`, `double` in the games: the exact tests written once as templates (`src/shared/collision/exact.h`, `patch_impl.h`, `winding.h`), each float of the map or of the game converted exactly where it is used, the result rounded to floats once (`WriteTrace`); a fraction just below 1 written as the float below 1, never 1 |
+| The brushes' planes four at once | four float lanes | copies in double four by four (`PlaneGroup`, 1 to 3 % faster than converting the map's floats in the registers with clang and GCC), two double lanes at a time (SSE2, NEON), each lane the scalar test's operations (tested bit for bit); the four lanes of AVX2 for them measured and not kept (no faster with GCC, slower with MSVC) |
+| The hierarchy | floats | floats still (it only chooses the primitives tested, with a margin of 1 unit); the trace's points rounded to floats for its ray, the nearest contact's bound rounded up |
+| A trace's preparation | | each axis computed in scalars and the work built where it is returned (`MakeTraceWork`), the ray filled in place (`MakeRay`), the swept box's sides and the absolute values by `std::min` and `std::max` with the conditions' bits: GCC filled arrays on the stack and copied them by wider loads the processor cannot forward from the stores; GCC 1.26 to 1.38 of section 49's time before, 1.13 to 1.15 after, profiled with `perf` |
+| The ties | the same float fraction | the same float fraction: two contacts whose double fractions give the same float |
+| The patches | generated in floats, OpenJK's epsilons 0.00015 and 0.0235 | generated in double and kept in double, id's 0.0001 and 0.02; their boxes rounded outward to floats |
+| The leaf of a point | `d < 0` behind, in floats; the renderer `d > 0` in front | both `d < 0` behind, in double |
+| `q_libm.h` | `Q_sinpif`, `Q_cospif` | `Q_sinpi`, `Q_cospi` in double: exact reduction to an eighth of a turn, then `Q_sin` or `Q_cos` |
+| The proof | | `collision_replay` with section 49's library copied beside it (`part2/`) and an oracle of precision in `__float128` (`precision.cpp`): section 49's code against the recordings as before, every difference of the library from it classed and judged by the oracle, the two results' distance from it along the move; the 7.4 million recorded calls and 10.2 million drawn at random on the 102 maps; `--patches`, the patches' counts in the three precisions; the scenarios' `move`, bots on the slopes and walls; the tests of the lanes, the roundings and `Q_sinpi`; the trace's fuzzer |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 9.
 
 </details>

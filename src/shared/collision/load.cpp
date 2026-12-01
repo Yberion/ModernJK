@@ -368,7 +368,7 @@ struct Loader {
 
         surfacePatch.assign(surfaces->size(), 0);
         surfaceIsPatch.assign(surfaces->size(), false);
-        detail::PatchBuilder builder(*messages);
+        detail::PatchBuilder<double> builder(*messages);
         std::vector<Vec3> points;
 
         // scan through all the surfaces, but only load patches, not planar faces
@@ -404,7 +404,8 @@ struct Loader {
             const ShaderInfo& shader = shaders[static_cast<std::size_t>(surface.shaderNum)];
             surfacePatch[i] = static_cast<int>(map.geometry_.patches.size());
             surfaceIsPatch[i] = true;
-            map.geometry_.patches.push_back({.surfaceFlags = shader.surfaceFlags, .contents = shader.contents, .collide = std::move(*collide)});
+            map.geometry_.patches.push_back({.surfaceFlags = shader.surfaceFlags, .contents = shader.contents});
+            map.geometry_.patchCollides.push_back(std::move(*collide));
         }
         return {};
     }
@@ -489,10 +490,10 @@ void BuildPlaneGroups(Geometry& g)
             }
             PlaneGroup& group = g.planeGroups.back();
             const cplane_t& plane = g.sides[Index(brush.firstSide, i)].plane;
-            group.normalX[lane] = plane.normal[0];
-            group.normalY[lane] = plane.normal[1];
-            group.normalZ[lane] = plane.normal[2];
-            group.dist[lane] = plane.dist;
+            group.normalX[lane] = static_cast<double>(plane.normal[0]);
+            group.normalY[lane] = static_cast<double>(plane.normal[1]);
+            group.normalZ[lane] = static_cast<double>(plane.normal[2]);
+            group.dist[lane] = static_cast<double>(plane.dist);
             group.signbits[lane] = plane.signbits;
         }
     }
@@ -555,7 +556,7 @@ void BoxModel::SetBounds(const Vec3& mins, const Vec3& maxs) noexcept
     g.sides[4].plane.dist = maxs[2];
     g.sides[5].plane.dist = -mins[2];
     for (std::size_t i = 0; i < 6; i++) {
-        g.planeGroups[i / 4].dist[i % 4] = g.sides[i].plane.dist;
+        g.planeGroups[i / 4].dist[i % 4] = static_cast<double>(g.sides[i].plane.dist);
     }
 
     g.brushes[0].bounds = {.mins = mins, .maxs = maxs};

@@ -1426,10 +1426,12 @@ static void R_RecursiveWorldNode(mnode_t* node, int planeBits, int dlightBits)
 R_PointInLeaf
 ===============
 */
+// the same test as the collision's leaf of a point (CM_PointLeafnum), so that the renderer and the server put the view
+// in one cluster: the distance in double, a point on a node's plane in front of it
 static mnode_t* R_PointInLeaf(const vec3_t p)
 {
     mnode_t* node;
-    float d;
+    double d;
     cplane_t* plane;
 
     if (!tr.world) {
@@ -1442,12 +1444,13 @@ static mnode_t* R_PointInLeaf(const vec3_t p)
             break;
         }
         plane = node->plane;
-        d = DotProduct(p, plane->normal) - plane->dist;
-        if (d > 0) {
-            node = node->children[0];
+        d = ((static_cast<double>(p[0]) * static_cast<double>(plane->normal[0])) + (static_cast<double>(p[1]) * static_cast<double>(plane->normal[1]))) +
+            (static_cast<double>(p[2]) * static_cast<double>(plane->normal[2])) - static_cast<double>(plane->dist);
+        if (d < 0) {
+            node = node->children[1];
         }
         else {
-            node = node->children[1];
+            node = node->children[0];
         }
     }
 

@@ -5,7 +5,7 @@
 # <out>_mp.dump, <out>_ja.dump, <out>_jo.dump. Two builds' dumps are then compared with diff.
 # usage: dump_sessions.sh <bin folder> <out prefix> [scratch folder]
 # example: dump_sessions.sh /e/Git/jka/ModernJK/build/windows-clang-release/bin new
-#          dump_sessions.sh /e/Git/jka/ModernJK_s3ref/build/windows-clang-release/bin ref
+#          dump_sessions.sh <reference worktree>/build/windows-clang-release/bin ref
 #          for g in mp ja jo; do diff ref_$g.dump new_$g.dump; done
 set -e
 BIN=$1

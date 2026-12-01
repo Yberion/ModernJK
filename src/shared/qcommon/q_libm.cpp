@@ -142,6 +142,61 @@ double Q_cos(double x) noexcept
 {
     return LIBC_NAMESPACE::shared::cos(x);
 }
+
+namespace {
+
+// x = k / 2 + remainder, the remainder within 1/4 and exact (x - k / 2 subtracts two doubles within a factor 2 of each
+// other, or k is 0), quarter the last two bits of k
+struct HalfTurns {
+    double remainder;
+    unsigned quarter;
+};
+
+HalfTurns ReduceHalfTurns(double x) noexcept
+{
+    const double twice = 2.0 * x;
+    if (!(Q_fabs(twice) < 0x1p53)) {
+        // x is an integer (or not finite: the remainder a NaN), even from 2^53 on; below, its parity: x - 2 floor(x / 2)
+        const double odd = Q_fabs(x) < 0x1p53 ? x - (2.0 * Q_floor(0.5 * x)) : 0.0;
+        return {.remainder = 0.0 * x, .quarter = odd != 0.0 ? 2U : 0U};
+    }
+    const double k = Q_round(twice);
+    return {.remainder = x - (0.5 * k), .quarter = static_cast<unsigned>(static_cast<long long>(k) & 3)};
+}
+
+} // namespace
+
+double Q_sinpi(double x) noexcept
+{
+    const HalfTurns turns = ReduceHalfTurns(x);
+    const double angle = Q_PI * turns.remainder;
+    switch (turns.quarter) {
+    case 0:
+        return Q_sin(angle);
+    case 1:
+        return Q_cos(angle);
+    case 2:
+        return -Q_sin(angle);
+    default:
+        return -Q_cos(angle);
+    }
+}
+
+double Q_cospi(double x) noexcept
+{
+    const HalfTurns turns = ReduceHalfTurns(x);
+    const double angle = Q_PI * turns.remainder;
+    switch (turns.quarter) {
+    case 0:
+        return Q_cos(angle);
+    case 1:
+        return -Q_sin(angle);
+    case 2:
+        return -Q_cos(angle);
+    default:
+        return Q_sin(angle);
+    }
+}
 double Q_tan(double x) noexcept
 {
     return LIBC_NAMESPACE::shared::tan(x);

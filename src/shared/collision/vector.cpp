@@ -23,7 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 // vector.cpp -- the collision's vector operations that are not inline (vector.h): the engine's q_math.cpp ones, the
-// same operations in the same order.
+// same operations in the same order, in double.
 
 #include "vector.h"
 
@@ -31,28 +31,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 namespace collision::detail {
 
-float Normalize(std::span<float, 3> v) noexcept
+double RealMath<double>::Sqrt(double x) noexcept
 {
-    const double length = Q_sqrt(ExactSquare(v[0]) + ExactSquare(v[1]) + ExactSquare(v[2]));
-
-    if (length != 0) {
-        v[0] = static_cast<float>(static_cast<double>(v[0]) / length);
-        v[1] = static_cast<float>(static_cast<double>(v[1]) / length);
-        v[2] = static_cast<float>(static_cast<double>(v[2]) / length);
-    }
-
-    return static_cast<float>(length);
-}
-
-Vec3 Normalized(Vec3View v) noexcept
-{
-    const double length = Q_sqrt(ExactSquare(v[0]) + ExactSquare(v[1]) + ExactSquare(v[2]));
-
-    if (length == 0) {
-        return {};
-    }
-    return {static_cast<float>(static_cast<double>(v[0]) / length), static_cast<float>(static_cast<double>(v[1]) / length),
-            static_cast<float>(static_cast<double>(v[2]) / length)};
+    return Q_sqrt(x);
 }
 
 Axes AngleVectors(Vec3View angles) noexcept
@@ -62,19 +43,19 @@ Axes AngleVectors(Vec3View angles) noexcept
     constexpr std::size_t ROLL = 2;
 
     // through half turns (degrees / 180): exact at multiples of 90 degrees, one rounding fewer than radians
-    float angle = angles[YAW] / 180.0f;
-    const float sy = Q_sinpif(angle);
-    const float cy = Q_cospif(angle);
-    angle = angles[PITCH] / 180.0f;
-    const float sp = Q_sinpif(angle);
-    const float cp = Q_cospif(angle);
-    angle = angles[ROLL] / 180.0f;
-    const float sr = Q_sinpif(angle);
-    const float cr = Q_cospif(angle);
+    double angle = static_cast<double>(angles[YAW]) / 180.0;
+    const double sy = Q_sinpi(angle);
+    const double cy = Q_cospi(angle);
+    angle = static_cast<double>(angles[PITCH]) / 180.0;
+    const double sp = Q_sinpi(angle);
+    const double cp = Q_cospi(angle);
+    angle = static_cast<double>(angles[ROLL]) / 180.0;
+    const double sr = Q_sinpi(angle);
+    const double cr = Q_cospi(angle);
 
     Axes axes;
     axes.forward = {cp * cy, cp * sy, -sp};
-    axes.right = {((-1.0f * sr * sp * cy) + (-1.0f * cr * -sy)), ((-1.0f * sr * sp * sy) + (-1.0f * cr * cy)), -1.0f * sr * cp};
+    axes.right = {((-1.0 * sr * sp * cy) + (-1.0 * cr * -sy)), ((-1.0 * sr * sp * sy) + (-1.0 * cr * cy)), -1.0 * sr * cp};
     axes.up = {((cr * sp * cy) + (-sr * -sy)), ((cr * sp * sy) + (-sr * cy)), cr * cp};
     return axes;
 }
@@ -92,17 +73,6 @@ planeType_t PlaneTypeForNormal(Vec3View normal) noexcept
     }
 
     return planeType_t::PLANE_NON_AXIAL;
-}
-
-std::uint8_t SignbitsForNormal(Vec3View normal) noexcept
-{
-    unsigned bits = 0;
-    for (std::size_t j = 0; j < 3; j++) {
-        if (normal[j] < 0) {
-            bits |= 1U << j;
-        }
-    }
-    return static_cast<std::uint8_t>(bits);
 }
 
 BoxSide BoxOnPlaneSide(const Bounds& box, const cplane_t& p) noexcept
@@ -123,17 +93,17 @@ BoxSide BoxOnPlaneSide(const Bounds& box, const cplane_t& p) noexcept
     }
 
     // general case
-    std::array<float, 2> dist{};
+    std::array<double, 2> dist{};
     if (p.signbits < 8) { // >= 8: the original code's default case (dist[0] = dist[1] = 0)
         for (std::size_t i = 0; i < 3; i++) {
             const std::size_t b = (static_cast<unsigned>(p.signbits) >> i) & 1U;
-            dist[b] += p.normal[i] * maxs[i];
-            dist[b ^ 1U] += p.normal[i] * mins[i];
+            dist[b] += static_cast<double>(p.normal[i]) * static_cast<double>(maxs[i]);
+            dist[b ^ 1U] += static_cast<double>(p.normal[i]) * static_cast<double>(mins[i]);
         }
     }
 
-    const bool front = dist[0] >= p.dist;
-    const bool back = dist[1] < p.dist;
+    const bool front = dist[0] >= static_cast<double>(p.dist);
+    const bool back = dist[1] < static_cast<double>(p.dist);
     if (front && back) {
         return BoxSide::ACROSS;
     }

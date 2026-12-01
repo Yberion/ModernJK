@@ -21,7 +21,7 @@
 # (<shared/collision/collision.h>). Without the engines' headers but q_libm.h: its vector operations are its own
 # (vector.h, the engines' operations to the bit). The engines' definitions are needed by q_libm.h's q_platform.h
 # (ARCH_STRING outside Windows), in its source files only
-add_library(modernjk_collision STATIC debug.cpp hierarchy.cpp load.cpp patch.cpp trace.cpp vector.cpp winding.cpp world.cpp)
+add_library(modernjk_collision STATIC debug.cpp hierarchy.cpp load.cpp patch.cpp trace.cpp vector.cpp world.cpp)
 target_include_directories(modernjk_collision PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(modernjk_collision PUBLIC qlibm PRIVATE modernjk_options modernjk_defines netcodec_warnings vendored::fmt)
 # clean under its own clang-tidy checks (.clang-tidy here), so their findings are errors in the clang-tidy preset

@@ -53,7 +53,7 @@ The lines added over the parts, each time with every scenario of before checked 
 
 ## 3. The differences between the two files
 
-278 lines in 85 scenarios, from four changes: the weapons' charge (section 3.1), the names of the last events (section 3.2), since part 10b the shots towards the point the eyes aim at (section 3.3), which also changes 27 lines of 18 scenarios of the first two, and since plan step 24 part 2 the collision's tie rule (section 3.5).
+278 lines in 85 scenarios, from four changes: the weapons' charge (section 3.1), the names of the last events (section 3.2), since part 10b the shots towards the point the eyes aim at (section 3.3), which also changes 27 lines of 18 scenarios of the first two, since plan step 24 part 2 the collision's tie rule (section 3.5), and since part 3 the collision in double (section 3.6), which changes 4 lines that already differed for the first three.
 
 ### 3.1 The weapons' charge
 
@@ -120,6 +120,19 @@ Three views of the scenarios aimed from the muzzle point, along which the shots 
 One line, `saber_staff_cartwheel`'s scenario statistics: the attacker's distance moved over the 48 repetitions, 12,095 units at the old commit, 12,092 since the world's traces go through the hierarchy with the tie rule (30 November 2026; [../../progress/step-24-collision.md](../../progress/step-24-collision.md) sections 2.2 and 8.3). At each repetition the cartwheeling attacker's box touches, at fraction 0, two brushes at once: a vertical wall (the plane (0, -1, 0) at 800, then (0, 1, 0) at -992) and a slanted face of another brush leaning over it ((0, -0.894, -0.447) at 600.16, then (0, 0.894, -0.447) at -1002.65). The BSP walk kept the slanted face, the brush its leaf listed first; the rule keeps the wall, whose face holds the box's centre there. The movement slides along the plane the trace reports, so the attacker slides along the wall instead of the slanted face, 0.06 units less a repetition.
 
 Found by recording the scenario's server (`saber_staff_moves`) with the old engine (the prototype's recorder, plan step 24 part 0) and replaying it with `collision_replay <map> <recording> --differences`: 1,385,349 calls, 2,193 differences, all explained; during the cartwheel's repetitions only three traces differ at each repetition (the two walls above, and a hit on the wall at -992 whose surface flags come from a brush with `SURF_NOIMPACT | SURF_NOMARKS` covering it, which changes no movement) and one trace all in solid, which no longer reports the plane of a farther hit.
+
+### 3.6 The collision in double (plan step 24 part 3)
+
+Four lines, the same before and after decision 41 (1 December 2026; [../../progress/step-24-collision.md](../../progress/step-24-collision.md) sections 2.3 and 9.4), each a scenario statistics line:
+
+| scenario | part 2 | part 3 | why |
+|---|---|---|---|
+| `weapon_5_1` | defender: off the ground 370, distance 5,416, end place 4,604 139 -1,952 | 373, 5,421, 4,609 140 -1,952 | the defender, thrown onto the curved slopes near the bots' spawn of `mp/ffa3`, slides on a patch whose planes the generation in double places as the generation in `__float128` does, up to 8 × 10^-4 units from where the floats placed them: (0.2847 0.1356 0.9490) -207.136, (0.2786 0.2453 0.9286) -306.411, (0.2425 0 0.9701) -42.929 |
+| `weapon_8_0` | defender: off the ground 368, distance 5,244, end place 4,429 140 -1,907 | 372, 5,287, 4,468 137 -1,921 | the same patch |
+| `weapon_9_0` | defender: distance 6,382, end place 5,520 0 -2,208 | 6,180, 5,328 -48 -2,160 | the same patch: the DEMP2's push ends each repetition about 4 units elsewhere |
+| `siege_vehicle_atst_vehicle_destroy_640_rep6000` | attacker: distance 37,200 | 37,199 | the AT-ST's walk on `mp/siege_korriban`, its box traces' fractions in double, 1 unit in 48 repetitions |
+
+Found by recording each scenario's server with the original engine (the prototype's recorder) and replaying it with `collision_replay <map> <recording> --differences`: in the three weapons' scenarios 8,196 to 12,304 traces "another face" on that patch, each judged for the doubles by the oracle of precision; in the AT-ST's, 2,306 "another fraction" of its box traces and 51 patch faces, all for the doubles too.
 
 ## 4. Names given twice
 

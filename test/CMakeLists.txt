@@ -45,6 +45,15 @@ if(MINGW)
 endif()
 add_test(NAME modernjk.rand COMMAND modernjk_test_rand)
 
+# The tests of src/shared/qcommon/q_libm.h's Q_sinpi and Q_cospi
+add_executable(modernjk_test_libm qcommon/q_libm.cpp)
+target_include_directories(modernjk_test_libm PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(modernjk_test_libm PRIVATE qlibm modernjk_options modernjk_warnings modernjk_defines vendored::fmt)
+if(MINGW)
+	target_link_options(modernjk_test_libm PRIVATE -static)
+endif()
+add_test(NAME modernjk.libm COMMAND modernjk_test_libm)
+
 # The tests of src/shared/qcommon/q_pacing.h: the main loop's frame deadlines
 add_executable(modernjk_test_pacing qcommon/q_pacing.cpp)
 target_include_directories(modernjk_test_pacing PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
@@ -81,7 +90,8 @@ endif()
 add_test(NAME modernjk.client COMMAND modernjk_test_client)
 
 # The tests of src/shared/collision, on a map built in memory
-add_executable(modernjk_test_collision collision/main.cpp collision/map.cpp collision/load.cpp collision/trace.cpp collision/world.cpp collision/debug.cpp)
+add_executable(modernjk_test_collision collision/main.cpp collision/map.cpp collision/load.cpp collision/trace.cpp collision/world.cpp collision/debug.cpp collision/exact.cpp
+	"${PROJECT_SOURCE_DIR}/src/shared/qcommon/q_rand.cpp")
 target_include_directories(modernjk_test_collision PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(modernjk_test_collision PRIVATE modernjk_collision modernjk_options modernjk_warnings modernjk_defines vendored::fmt)
 if(MINGW)

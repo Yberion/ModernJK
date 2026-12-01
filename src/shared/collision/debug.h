@@ -85,7 +85,7 @@ public:
 
 private:
     void AddBrush(const detail::Geometry& g, const detail::Brush& brush, std::span<const int> sideShaders);
-    void AddPatch(const detail::PatchCollide& pc, int shader);
+    void AddPatch(const detail::PatchCollide<double>& pc, int shader);
 
     std::vector<Vec3> points_;
     std::vector<Face> faces_;

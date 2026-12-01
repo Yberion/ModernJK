@@ -51,6 +51,12 @@ struct Oracle {
     // turned when a placement is given, as ClipMap::TransformedTrace
     [[nodiscard]] static std::vector<PrimitiveTrace> EachPrimitive(const ClipMap& map, int model, const Sweep& sweep,
                                                                    const std::optional<Placement>& placement);
+    // the world's brushes and patches the hierarchy finds for the sweep with no contact to stop it: every one the sweep
+    // may hit, whatever the precision of their tests, so that the oracle of precision tests those alone
+    [[nodiscard]] static std::vector<Primitive> Candidates(const ClipMap& map, const Sweep& sweep);
+    // what the traces test, for the replay tool's oracle of precision, which tests it in a wider type than double
+    [[nodiscard]] static const detail::Geometry& GeometryOf(const ClipMap& map) noexcept { return map.geometry_; }
+    [[nodiscard]] static const detail::Geometry& GeometryOf(const BoxModel& box) noexcept { return box.geometry_; }
 };
 
 } // namespace collision

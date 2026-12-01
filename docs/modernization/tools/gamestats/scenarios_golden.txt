@@ -291,7 +291,7 @@ weapon_5_1: damage statistics (health taken from clients and deaths, by cause): 
 weapon_5_1: shot statistics (primary and alternate fire, by weapon number): w5 0 336
 weapon_5_1: saber style statistics (attacks started, moves bounced or deflected):
 weapon_5_1: saber special move statistics (moves started):
-weapon_5_1: scenario statistics: health gained and lost, force gained and spent, instants off the ground, knocked down, mind tricked and in a saber lock, distance moved, end place against the start, by role: attacker 0 0 0 0 96 0 0 0 432 0 0 -432, defender 0 2626 0 0 370 0 0 0 5416 4604 139 -1952
+weapon_5_1: scenario statistics: health gained and lost, force gained and spent, instants off the ground, knocked down, mind tricked and in a saber lock, distance moved, end place against the start, by role: attacker 0 0 0 0 96 0 0 0 432 0 0 -432, defender 0 2626 0 0 373 0 0 0 5421 4609 140 -1952
 weapon_5_1: score statistics: score and captures gained by role, red and blue team scores gained: attacker 0 0, defender 0 0, teams 0 0
 weapon_5_1: team statistics: team changes, instants as a free spectator and distance moved, instants following the attacker, the defender and the ally, distance from the player followed, by role: attacker 0 0 0 0 0 0 0, defender 0 0 0 0 0 0 0
 weapon_5_1: item statistics: items picked up:; health taken from what is not a client, by cause:; armour gained and lost, ammunition gained and spent, instants cloaked, flying a jetpack and zoomed in, by role: attacker 0 0 0 1008 0 0 0, defender 0 0 0 0 0 0 0
@@ -366,7 +366,7 @@ weapon_8_0: damage statistics (health taken from clients and deaths, by cause): 
 weapon_8_0: shot statistics (primary and alternate fire, by weapon number): w8 480 0
 weapon_8_0: saber style statistics (attacks started, moves bounced or deflected):
 weapon_8_0: saber special move statistics (moves started):
-weapon_8_0: scenario statistics: health gained and lost, force gained and spent, instants off the ground, knocked down, mind tricked and in a saber lock, distance moved, end place against the start, by role: attacker 0 0 0 0 96 0 0 0 432 0 0 -432, defender 0 2592 0 0 368 0 0 0 5244 4429 140 -1907
+weapon_8_0: scenario statistics: health gained and lost, force gained and spent, instants off the ground, knocked down, mind tricked and in a saber lock, distance moved, end place against the start, by role: attacker 0 0 0 0 96 0 0 0 432 0 0 -432, defender 0 2592 0 0 372 0 0 0 5287 4468 137 -1921
 weapon_8_0: score statistics: score and captures gained by role, red and blue team scores gained: attacker 0 0, defender 0 0, teams 0 0
 weapon_8_0: team statistics: team changes, instants as a free spectator and distance moved, instants following the attacker, the defender and the ally, distance from the player followed, by role: attacker 0 0 0 0 0 0 0, defender 0 0 0 0 0 0 0
 weapon_8_0: item statistics: items picked up:; health taken from what is not a client, by cause:; armour gained and lost, ammunition gained and spent, instants cloaked, flying a jetpack and zoomed in, by role: attacker 0 0 0 480 0 0 0, defender 0 0 0 0 0 0 0
@@ -396,7 +396,7 @@ weapon_9_0: damage statistics (health taken from clients and deaths, by cause): 
 weapon_9_0: shot statistics (primary and alternate fire, by weapon number): w9 96 0
 weapon_9_0: saber style statistics (attacks started, moves bounced or deflected):
 weapon_9_0: saber special move statistics (moves started):
-weapon_9_0: scenario statistics: health gained and lost, force gained and spent, instants off the ground, knocked down, mind tricked and in a saber lock, distance moved, end place against the start, by role: attacker 0 0 0 0 96 0 0 0 432 0 0 -432, defender 0 720 0 0 432 0 0 0 6382 5520 0 -2208
+weapon_9_0: scenario statistics: health gained and lost, force gained and spent, instants off the ground, knocked down, mind tricked and in a saber lock, distance moved, end place against the start, by role: attacker 0 0 0 0 96 0 0 0 432 0 0 -432, defender 0 720 0 0 432 0 0 0 6180 5328 -48 -2160
 weapon_9_0: score statistics: score and captures gained by role, red and blue team scores gained: attacker 0 0, defender 0 0, teams 0 0
 weapon_9_0: team statistics: team changes, instants as a free spectator and distance moved, instants following the attacker, the defender and the ally, distance from the player followed, by role: attacker 0 0 0 0 0 0 0, defender 0 0 0 0 0 0 0
 weapon_9_0: item statistics: items picked up:; health taken from what is not a client, by cause:; armour gained and lost, ammunition gained and spent, instants cloaked, flying a jetpack and zoomed in, by role: attacker 0 0 0 768 0 0 0, defender 0 0 0 0 0 0 0
@@ -4326,7 +4326,7 @@ siege_vehicle_atst_vehicle_destroy_640_rep6000: damage statistics (health taken 
 siege_vehicle_atst_vehicle_destroy_640_rep6000: shot statistics (primary and alternate fire, by weapon number): w11 48 0
 siege_vehicle_atst_vehicle_destroy_640_rep6000: saber style statistics (attacks started, moves bounced or deflected):
 siege_vehicle_atst_vehicle_destroy_640_rep6000: saber special move statistics (moves started):
-siege_vehicle_atst_vehicle_destroy_640_rep6000: scenario statistics: health gained and lost, force gained and spent, instants off the ground, knocked down, mind tricked and in a saber lock, distance moved, end place against the start, by role: attacker 0 6672 0 0 4752 0 0 0 37200 1488 960 -432, defender 0 0 0 0 96 0 0 0 432 0 0 -432
+siege_vehicle_atst_vehicle_destroy_640_rep6000: scenario statistics: health gained and lost, force gained and spent, instants off the ground, knocked down, mind tricked and in a saber lock, distance moved, end place against the start, by role: attacker 0 6672 0 0 4752 0 0 0 37199 1488 960 -432, defender 0 0 0 0 96 0 0 0 432 0 0 -432
 siege_vehicle_atst_vehicle_destroy_640_rep6000: score statistics: score and captures gained by role, red and blue team scores gained: attacker -48 0, defender 48 0, teams 0 0
 siege_vehicle_atst_vehicle_destroy_640_rep6000: team statistics: team changes, instants as a free spectator and distance moved, instants following the attacker, the defender and the ally, distance from the player followed, by role: attacker 0 0 0 0 0 0 0, defender 0 0 0 0 0 0 0
 siege_vehicle_atst_vehicle_destroy_640_rep6000: item statistics: items picked up:; health taken from what is not a client, by cause: MOD_SUICIDE 41501; armour gained and lost, ammunition gained and spent, instants cloaked, flying a jetpack and zoomed in, by role: attacker 0 0 0 0 0 0 0, defender 0 0 0 48 0 0 0

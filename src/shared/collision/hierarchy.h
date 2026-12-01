@@ -29,7 +29,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // the order they are tested in, it depends neither on the tree nor on the path. For example, the children of the root a
 // trace enters:
 //
-//     const RayValues ray = MakeRay(tw, *Magnitude(tw), g.hierarchy.magnitude);
+//     const SweptBox box{.start = tw.start, .end = tw.end, .extents = tw.size[1]};
+//     const RayValues ray = *MakeRay(box, g.hierarchy.magnitude);
 //     const ChildHits hits = HitChildren(g.hierarchy.nodes[0], Broadcast(ray), 1.0f); // hits.mask: a bit per child
 //
 // The tree is built the same on every compiler and system: the same float operations, a stable partition, ties broken
@@ -100,12 +101,18 @@ struct RayValues {
     Vec3 inverse{}; // 1 / the move, at most INVERSE_LIMIT: never infinite
 };
 
-// the largest magnitude of the trace's coordinates (its start, its end, its box's half extents); none when one is
-// beyond HIERARCHY_COORDINATE_LIMIT or not finite
-[[nodiscard]] std::optional<float> Magnitude(const TraceWork& tw) noexcept;
+// what the walk needs of a trace: the box's centre at the start and at the end, and its corner around the centre (its
+// half extents; negative along an axis for a box given with a corner past the other)
+struct SweptBox {
+    Vec3D start{};
+    Vec3D end{};
+    Vec3D extents{};
+};
 
-// the ray of a trace of that magnitude, for a tree whose boxes' coordinates are of treeMagnitude
-[[nodiscard]] RayValues MakeRay(const TraceWork& tw, float magnitude, float treeMagnitude) noexcept;
+// the ray of a trace, for a tree whose boxes' coordinates are of treeMagnitude: its coordinates (its start, its end, its
+// box's half extents) rounded to floats, its margin from the largest of them; none when one is beyond
+// HIERARCHY_COORDINATE_LIMIT or not finite
+[[nodiscard]] std::optional<RayValues> MakeRay(const SweptBox& box, float treeMagnitude) noexcept;
 
 // the children of a node the segment enters: a bit per child (child i: bit i), and where it enters each, as a fraction
 // of the trace, below 0 when it starts inside

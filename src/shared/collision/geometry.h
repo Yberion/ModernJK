@@ -82,21 +82,23 @@ struct Brush {
     int firstGroup = 0; // its sides' planes four by four, in Geometry::planeGroups
 };
 
-// four sides' planes of a brush, a lane each, as the traces test them four at once (trace.cpp): the brush's sides in
-// their order, the last group's unused lanes zeros
+// four sides' planes of a brush, a lane each, as the traces test them four at once (exact.h): the brush's sides in
+// their order, the last group's unused lanes zeros; the map's floats held as doubles, which the tests load as they are
+// (faster than converting the floats in the registers with clang and GCC, the same with MSVC; 144 bytes a group)
 struct PlaneGroup {
-    std::array<float, 4> normalX{};
-    std::array<float, 4> normalY{};
-    std::array<float, 4> normalZ{};
-    std::array<float, 4> dist{};
+    std::array<double, 4> normalX{};
+    std::array<double, 4> normalY{};
+    std::array<double, 4> normalZ{};
+    std::array<double, 4> dist{};
     std::array<std::uint32_t, 4> signbits{}; // the plane's: the box's corner that meets it first
 };
 
 // a facet's planes: up to 4 borders, 6 axial bevels and 16 edge bevels
 inline constexpr int MAX_FACET_BORDERS = 4 + 6 + 16;
 
-struct PatchPlane {
-    Plane4 plane{};
+// computed from the patch's control points (patch.h), in Real
+template <typename Real> struct PatchPlane {
+    Plane4T<Real> plane{};
     int signbits = 0; // the signs of the normal's components: the box's corner that reaches the plane first
 };
 
@@ -108,16 +110,16 @@ struct Facet {
     std::array<bool, MAX_FACET_BORDERS> borderInward{}; // the plane's normal points into the facet: tested flipped
 };
 
-struct PatchCollide {
-    Bounds bounds; // the grid's points, widened by 1 unit
-    std::vector<PatchPlane> planes;
+template <typename Real> struct PatchCollide {
+    Bounds bounds; // the grid's points, widened by 1 unit, rounded outward to floats
+    std::vector<PatchPlane<Real>> planes;
     std::vector<Facet> facets;
 };
 
+// its facets in Geometry::patchCollides, at the same index
 struct Patch {
     surfaceFlags_t surfaceFlags = surfaceFlags_t::SURF_NONE;
     contentsFlags_t contents = contentsFlags_t::CONTENTS_NONE;
-    PatchCollide collide;
 };
 
 struct Leaf {
@@ -205,7 +207,8 @@ struct Geometry {
     std::vector<PlaneGroup> planeGroups; // each brush's sides' planes, four by four
     std::vector<int> leafBrushes;        // the brushes of each leaf, in its order
     std::vector<Patch> patches;
-    std::vector<int> leafPatches; // the patches of each leaf, in its order
+    std::vector<PatchCollide<double>> patchCollides; // each patch's facets, beside patches
+    std::vector<int> leafPatches;                    // the patches of each leaf, in its order
     std::vector<Node> nodes;
     std::vector<Leaf> leafs;
     std::vector<Model> models;

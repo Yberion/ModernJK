@@ -84,6 +84,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //   the NPC (its name in ext_data/npcs: rancor, wampa, stormtrooper, reborn) spawned at every reset in the defender's
 //   place and role, facing the attacker, with its own AI, which finds the attacker itself and attacks it; the attacker
 //   stands, its saber in hand, facing the NPC
+// scenario move <reps> <forward|back|left|right> [distance] x=<x> y=<y> z=<z> yaw=<degrees>
+//   the attacker placed at that point, facing yaw, not at a spawn point, runs that way for hold= ms (1000), the
+//   defender standing at distance (-96: behind it) along the attacker's view: a slope, a ledge or a step against the
+//   movement, its instants off the ground, distance moved and end place counted
 // scenario off
 // Options after the arguments: hold=<ms>, rep=<ms> (a repetition, 2000; the scripts read it to wait for the end);
 // pickup=<units> (the game types: in a holocron game a holocron of the force scenario's power, in a Jedi
@@ -153,7 +157,8 @@ enum class scenarioType_t {
     SCN_HOLDABLE,
     SCN_ITEM,
     SCN_VEHICLE,
-    SCN_NPC
+    SCN_NPC,
+    SCN_MOVE
 };
 
 // what the bots do in a vehicle scenario
@@ -221,11 +226,13 @@ static struct {
     gentity_t* ownFlag;    // pickup= in CTF and CTY: the attacker's flag, as far behind it
     vec3_t flagSpot[2];    // the two flags' places, the enemy's then the attacker's
     flagMode_t flagMode;
-    gentity_t* objective; // the siege objective the attacker completes
-    bool actionDone;      // the repetition's one action done (the objective completed, the team changed)
-    bool away;            // the defender turned away from the attacker
-    aimFrom_t aimFrom;    // aim=: where the attacker of a weapon scenario aims from
-    bool aimChest;        // at=chest: the defender's chest aimed at, else its head
+    gentity_t* objective;    // the siege objective the attacker completes
+    bool actionDone;         // the repetition's one action done (the objective completed, the team changed)
+    bool away;               // the defender turned away from the attacker
+    signed char moveForward; // a move scenario's forward and side moves
+    signed char moveRight;
+    aimFrom_t aimFrom; // aim=: where the attacker of a weapon scenario aims from
+    bool aimChest;     // at=chest: the defender's chest aimed at, else its head
     spectatorMode_t spectatorMode;
     spectateMode_t spectateMode;
     holdable_t holdable;         // the holdable item of a holdable scenario
@@ -786,6 +793,11 @@ static void G_ScenarioEndRepetition(void)
         for (int k = 0; k < 3; k++) {
             scnStats.end[n][k] += (int)Q_roundf(ent->client->ps.origin[k] - scnStats.start[n][k]);
         }
+    }
+    if (scn.type == scenarioType_t::SCN_MOVE) { // the attacker's place to the float, which the counts round to units
+        const playerState_t& ps = g_entities[scn.client[0]].client->ps;
+        Q_Println("scenario move: repetition {} ends at ({} {} {}), velocity ({} {} {})", scn.rep, ps.origin[0], ps.origin[1], ps.origin[2], ps.velocity[0],
+                  ps.velocity[1], ps.velocity[2]);
     }
 }
 
@@ -1965,6 +1977,13 @@ bool G_ScenarioCommand(int clientNum, int t, usercmd_t* ucmd)
         }
         return true;
     }
+    if (scn.type == scenarioType_t::SCN_MOVE) { // the attacker runs, the defender stands
+        if (attacker && phase < scn.hold) {
+            ucmd->forwardmove = scn.moveForward;
+            ucmd->rightmove = scn.moveRight;
+        }
+        return true;
+    }
     if (scn.pickupDist) { // the attacker walks onto the holocron or the Jedi Master's saber, then the script starts
         if (attacker && phase < SCN_PICKUP_WALK_MSEC) {
             ucmd->forwardmove = 127;
@@ -2494,8 +2513,23 @@ void Svcmd_Scenario_f(void)
         scn.dist = (float)G_ScenarioArgInt(4, 256);
         scn.type = scenarioType_t::SCN_NPC;
     }
+    else if (!Q_stricmp(type, "move")) {
+        char x[MAX_TOKEN_CHARS];
+
+        G_ScenarioOptString("x", x, sizeof(x));
+        if (!x[0]) {
+            Q_Println("scenario move: needs x=, y=, z= and yaw=");
+            return;
+        }
+        scn.moveForward = !Q_stricmp(arg, "forward") ? 127 : !Q_stricmp(arg, "back") ? -127 : 0;
+        scn.moveRight = !Q_stricmp(arg, "right") ? 127 : !Q_stricmp(arg, "left") ? -127 : 0;
+        scn.dist = (float)G_ScenarioArgInt(4, -96);
+        VectorSet(scn.origin, (float)G_ScenarioOpt("x", 0), (float)G_ScenarioOpt("y", 0), (float)G_ScenarioOpt("z", 0));
+        scn.yaw = (float)G_ScenarioOpt("yaw", 0);
+        scn.type = scenarioType_t::SCN_MOVE;
+    }
     else {
-        Q_Println("scenario: saber, force, weapon, turret, flag, objective, team, spectate, holdable, item, vehicle, npc or off");
+        Q_Println("scenario: saber, force, weapon, turret, flag, objective, team, spectate, holdable, item, vehicle, npc, move or off");
         return;
     }
     if (scn.type != scenarioType_t::SCN_ITEM) {
@@ -2529,7 +2563,7 @@ void Svcmd_Scenario_f(void)
         scn.type = scenarioType_t::SCN_NONE;
         return;
     }
-    if (!G_ScenarioFindPlace()) {
+    if (scn.type != scenarioType_t::SCN_MOVE && !G_ScenarioFindPlace()) { // a move's place is given
         Q_Println("scenario: no open spawn point for a distance of {:.0f}{}", scn.dist,
                   (scn.type == scenarioType_t::SCN_VEHICLE) ? ", the vehicle between the bots"
                   : scn.npcType[0]                          ? ", the NPC's box clear of the attacker's and of the world (or no such NPC)"

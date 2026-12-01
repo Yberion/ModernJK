@@ -33,6 +33,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <array>
 #include <cassert>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <optional>
 #include <utility>
@@ -403,7 +404,7 @@ Hierarchy BuildHierarchy(const Geometry& g, const HierarchyOptions& options)
     }
     for (std::size_t p = 0; p < g.patches.size(); p++) {
         if (patchInWorld[p]) {
-            add(g.patches[p].collide.bounds, {.kind = Primitive::Kind::PATCH, .index = static_cast<int>(p)}, g.patches[p].contents);
+            add(g.patchCollides[p].bounds, {.kind = Primitive::Kind::PATCH, .index = static_cast<int>(p)}, g.patches[p].contents);
         }
     }
     Hierarchy h = Builder(std::move(items)).Build();
@@ -440,32 +441,46 @@ bool ProcessorHasAvx2() noexcept
 #endif
 }
 
-std::optional<float> Magnitude(const TraceWork& tw) noexcept
+std::optional<RayValues> MakeRay(const SweptBox& box, float treeMagnitude) noexcept
 {
+    // the ray built where it is returned, one object on every path: a ray filled apart and copied into the optional
+    // would be stored a value at a time and read back by wider loads (GCC), which the processor cannot forward
+    std::optional<RayValues> ray;
+
+    // the trace's points rounded to floats once (a double beyond the largest float an infinity): one rounding more,
+    // under the margin's 2^-19 of the largest coordinate; then, in a straight line, their largest magnitude and whether
+    // every one is within the limit (false for a NaN, as for an infinity)
+    Vec3 start{};
+    Vec3 end{};
+    Vec3 size{};
     float magnitude = 0.0f;
-    for (const Vec3* v : {&tw.start, &tw.end, &tw.size[1]}) {
-        for (const float x : *v) {
-            if (!WithinLimit(x)) {
-                return std::nullopt;
-            }
-            magnitude = std::max(magnitude, x < 0.0f ? -x : x);
+    unsigned within = 1;
+    for (std::size_t i = 0; i < 3; i++) {
+        start[i] = static_cast<float>(box.start[i]);
+        end[i] = static_cast<float>(box.end[i]);
+        size[i] = static_cast<float>(box.extents[i]);
+        for (const float x : {start[i], end[i], size[i]}) {
+            // x < 0 ? -x : x to the bit (the sign of -0 and a NaN kept), in one maximum, which GCC does not find from
+            // the condition
+            const float a = std::max(x, -x);
+            within &= static_cast<unsigned>(a <= HIERARCHY_COORDINATE_LIMIT);
+            magnitude = std::max(magnitude, a);
         }
     }
-    return magnitude;
-}
+    if (within == 0) {
+        return ray;
+    }
 
-RayValues MakeRay(const TraceWork& tw, float magnitude, float treeMagnitude) noexcept
-{
     const float margin = HIERARCHY_MARGIN + (std::max(magnitude, treeMagnitude) * HIERARCHY_MARGIN_PER_UNIT);
-    RayValues ray;
+    RayValues& values = ray.emplace();
     for (std::size_t i = 0; i < 3; i++) {
-        const float move = tw.end[i] - tw.start[i];
+        const float move = end[i] - start[i];
         const float inverse = move != 0.0f ? std::clamp(1.0f / move, -INVERSE_LIMIT, INVERSE_LIMIT) : INVERSE_LIMIT;
         // a box given with a corner past the other has a negative half extent: its magnitude is how far it reaches
-        const float reach = (tw.size[1][i] < 0.0f ? -tw.size[1][i] : tw.size[1][i]) + margin;
-        ray.low[i] = -reach - tw.start[i];
-        ray.high[i] = reach - tw.start[i];
-        ray.inverse[i] = inverse;
+        const float reach = std::max(size[i], -size[i]) + margin;
+        values.low[i] = -reach - start[i];
+        values.high[i] = reach - start[i];
+        values.inverse[i] = inverse;
     }
     return ray;
 }

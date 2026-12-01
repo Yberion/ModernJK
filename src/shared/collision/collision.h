@@ -206,6 +206,8 @@ public:
 
 private:
     detail::Geometry geometry_;
+
+    friend struct Oracle;
 };
 
 } // namespace collision

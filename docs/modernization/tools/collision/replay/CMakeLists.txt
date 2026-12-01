@@ -25,8 +25,16 @@ target_include_directories(collision_reference PRIVATE "${PROJECT_SOURCE_DIR}/sr
 	"${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(collision_reference PRIVATE modernjk_shared_common modernjk_version modernjk_options modernjk_warnings modernjk_defines)
 
-add_executable(collision_replay replay.cpp)
-target_link_libraries(collision_replay PRIVATE modernjk_collision collision_reference modernjk_options netcodec_warnings vendored::fmt)
+# the collision library as it was at the end of plan step 24's part 2, in floats (part2/, the namespace collision_part2,
+# copied unchanged but for its name and an accessor of its geometry in oracle.h): what the library computed in double
+# since part 3 is compared with
+add_library(collision_part2 STATIC part2/debug.cpp part2/hierarchy.cpp part2/load.cpp part2/patch.cpp part2/trace.cpp part2/vector.cpp
+	part2/winding.cpp part2/world.cpp)
+target_include_directories(collision_part2 PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(collision_part2 PUBLIC qlibm PRIVATE modernjk_options modernjk_defines netcodec_warnings vendored::fmt)
+
+add_executable(collision_replay replay.cpp precision.cpp)
+target_link_libraries(collision_replay PRIVATE modernjk_collision collision_part2 collision_reference modernjk_options netcodec_warnings vendored::fmt)
 if(WIN32)
 	# windows.h (its sampler) defines min and max as macros, which break std::min and std::max
 	target_compile_definitions(collision_replay PRIVATE NOMINMAX)
