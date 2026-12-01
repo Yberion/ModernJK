@@ -24,6 +24,8 @@ A scratch worktree of the commit of the day (`git worktree add --detach ../Moder
 | `replay.sh` | a dedicated server loading a map and running replay commands |
 | `tickbench.sh` | the server's tick per walk, three servers each, one batch |
 | `bspinfo.py` | a brush of a map's file, its sides and leaves |
+| `portal_doors.py` | the brush-model entities whose linked box touches two areas without an opaque brush (step 24's decision 51): `python -I portal_doors.py build/collision/mp-maps-lf.txt build/collision/ja-maps.txt build/collision/jo-maps.txt` from the repository's root (the triggers, which never touch a portal, are listed too) |
+| `model_counts.py` | the maps with the most models (step 24's decision 55), the same lists as arguments |
 
 ## The replay (`replay/`, plan step 24 part 1)
 

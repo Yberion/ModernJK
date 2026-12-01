@@ -590,9 +590,16 @@ Depends on: step 24. Added on 30 November 2026, from step 24's survey ([surveys/
 - Its costs, to measure first: its speed on the recorded traces of step 24 against step 24's hierarchy (not measured; step 24's hierarchy takes 0.32 to 0.68 of today's collision time); the broad phase's order of results, not deterministic by its documentation (ties again); about 114,500 lines; the models' collision (Ghoul2) only through capsules per bone or a mesh rebuilt at each step (its meshes cannot be refitted), Ghoul2 keeping the animation.
 - Check (if taken): the movement redesigned and tuned by hand, the scenarios' goldens recorded again with every difference explained, the server's tick time measured against step 24's.
 
+### ⏳ Step 33: the client's prediction and interpolation reviewed again (M to L)
+
+Depends on: step 24 (the collision the client and the server share, and its part 6, which compares their traces). Added on 1 December 2026, from step 24's inventory ([progress/step-24-collision.md](progress/step-24-collision.md) decisions 56 and 61), right after step 24 and before step 25: step 14's review of the prediction (part 10, 14 November 2026) read the player state, the clocks, the snapshots' transition and the predicted events, but not the clipping against the other entities, where the client takes another box than the server's, and not the vehicles' prediction.
+
+- What it takes: the client's side read again whole, as the server computes it: the local player's prediction (the player state it starts from, the movement code's inputs, the movers, the vehicles, the predicted events), the interpolation of the other players and entities between two snapshots (their places, angles and animations), the client's traces after step 24's part 6, the clocks; every difference from the server's result listed, shown before and after, removed where the client has the data, nothing guessed.
+- Check: `predictmiss` (step 14 part 10) across scripted sessions with bots, movers and vehicles, every word that still differs explained; the scenarios; the delays measured; a session tried by hand.
+
 ## 3. Order at a glance
 
-Order of work (10 November 2026): step 14 comes right after step 11, before steps 12 (encryption, not wanted for now) and 13 (retraining on recordings of this build). Then (15 November 2026): steps 17, 18 and 19, in that order, before step 15. Step 20 (18 November 2026) comes between steps 18 and 19. Step 21 (19 November 2026), the sound taken out of step 15, comes between steps 19 and 15. Step 22 (20 November 2026), the printing functions on {fmt}, comes right after step 19, before step 21 (21 November 2026). Step 23 (21 November 2026), the warnings, taken out of step 19, comes last, after steps 22, 21 and 15. Steps 24 (the map's BSP and the traces), 25 (a Vulkan renderer) and 26 (the fonts and Unicode), added on 21 November 2026, come after step 15, in that order, and step 23 stays last, after them (decided the same day). Step 27 (the logs, 22 November 2026) comes at the end, perhaps after step 28 (decided 22 November 2026). Step 28 (the game under the sanitizers, 22 November 2026) has its place decided at its start. Step 29 (the folder `test` renamed `tests`, 23 November 2026) comes at the very end, after every other step (decided the same day). Step 30 (the single player's random numbers as the multiplayer's, 24 November 2026) comes right after step 21, before step 15 (decided the same day). Step 32 (the collision on Jolt Physics, 30 November 2026) is hypothetical: in no order, taken only if decided.
+Order of work (10 November 2026): step 14 comes right after step 11, before steps 12 (encryption, not wanted for now) and 13 (retraining on recordings of this build). Then (15 November 2026): steps 17, 18 and 19, in that order, before step 15. Step 20 (18 November 2026) comes between steps 18 and 19. Step 21 (19 November 2026), the sound taken out of step 15, comes between steps 19 and 15. Step 22 (20 November 2026), the printing functions on {fmt}, comes right after step 19, before step 21 (21 November 2026). Step 23 (21 November 2026), the warnings, taken out of step 19, comes last, after steps 22, 21 and 15. Steps 24 (the map's BSP and the traces), 25 (a Vulkan renderer) and 26 (the fonts and Unicode), added on 21 November 2026, come after step 15, in that order, and step 23 stays last, after them (decided the same day). Step 27 (the logs, 22 November 2026) comes at the end, perhaps after step 28 (decided 22 November 2026). Step 28 (the game under the sanitizers, 22 November 2026) has its place decided at its start. Step 29 (the folder `test` renamed `tests`, 23 November 2026) comes at the very end, after every other step (decided the same day). Step 30 (the single player's random numbers as the multiplayer's, 24 November 2026) comes right after step 21, before step 15 (decided the same day). Step 32 (the collision on Jolt Physics, 30 November 2026) is hypothetical: in no order, taken only if decided. Step 33 (the client's prediction and interpolation reviewed again, 1 December 2026) comes right after step 24, before step 25 (decided the same day).
 
 | step | what | depends on | effort | state |
 |---|---|---|---|---|
@@ -620,7 +627,7 @@ Order of work (10 November 2026): step 14 comes right after step 11, before step
 | 22 | the printing functions on {fmt} (right after step 19, before step 21) | 19 | M | ✅ |
 | 23 | the warnings (last, after steps 22, 21, 15, 24, 25 and 26) | 19 | L | ⏳ |
 | 24 | the map's BSP and the traces (after step 15) | 19 | L | ⏳ |
-| 25 | a Vulkan renderer for the single player and the multiplayer (after step 24) | 15 | L | ⏳ |
+| 25 | a Vulkan renderer for the single player and the multiplayer (after steps 24 and 33) | 15 | L | ⏳ |
 | 26 | the fonts and Unicode (after step 25) | 15, 25 | M to L | ⏳ |
 | 27 | the logs (at the end, perhaps after step 28) | 22 | M | ⏳ |
 | 28 | the game under the sanitizers (its place decided at its start) | 19 | M | ⏳ |
@@ -628,6 +635,7 @@ Order of work (10 November 2026): step 14 comes right after step 11, before step
 | 30 | the single player's random numbers as the multiplayer's (right after step 21, before step 15) | 18 | S | ✅ |
 | 31 | the Windows programs started without a debugger (its place decided at its start, perhaps with step 28) | 19 | S to M | ⏳ |
 | 32 | the collision on Jolt Physics, a new feel of the movement (hypothetical, in no order) | 24 | L | ⏳ |
+| 33 | the client's prediction and interpolation reviewed again (right after step 24, before step 25) | 24 | M to L | ⏳ |
 
 ## 4. Test matrix
 
