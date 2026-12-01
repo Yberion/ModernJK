@@ -2541,7 +2541,7 @@ saber_staff_cartwheel: damage statistics (health taken from clients and deaths, 
 saber_staff_cartwheel: shot statistics (primary and alternate fire, by weapon number):
 saber_staff_cartwheel: saber style statistics (attacks started, moves bounced or deflected): staff 48 0
 saber_staff_cartwheel: saber special move statistics (moves started): ButterflyLeft 24 ButterflyRight 24
-saber_staff_cartwheel: scenario statistics: health gained and lost, force gained and spent, instants off the ground, knocked down, mind tricked and in a saber lock, distance moved, end place against the start, by role: attacker 0 0 0 480 1464 0 0 0 12095 0 768 1536, defender 0 0 0 0 96 0 0 0 432 0 0 -432
+saber_staff_cartwheel: scenario statistics: health gained and lost, force gained and spent, instants off the ground, knocked down, mind tricked and in a saber lock, distance moved, end place against the start, by role: attacker 0 0 0 480 1464 0 0 0 12092 0 768 1536, defender 0 0 0 0 96 0 0 0 432 0 0 -432
 saber_staff_cartwheel: score statistics: score and captures gained by role, red and blue team scores gained: attacker 0 0, defender 0 0, teams 0 0
 saber_staff_cartwheel: team statistics: team changes, instants as a free spectator and distance moved, instants following the attacker, the defender and the ally, distance from the player followed, by role: attacker 0 0 0 0 0 0 0, defender 0 0 0 0 0 0 0
 saber_staff_cartwheel: item statistics: items picked up:; health taken from what is not a client, by cause:; armour gained and lost, ammunition gained and spent, instants cloaked, flying a jetpack and zoomed in, by role: attacker 0 0 0 0 0 0 0, defender 0 0 0 0 0 0 0

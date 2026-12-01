@@ -124,6 +124,39 @@ struct ShaderTable {
 
 } // namespace
 
+void ClipMap::HierarchyBoxes(const Bounds& box, std::vector<HierarchyBox>& out) const
+{
+    const detail::Hierarchy& h = geometry_.hierarchy;
+    if (h.nodes.empty()) {
+        return;
+    }
+    struct Pending {
+        int node = 0;
+        int depth = 0;
+    };
+    std::vector<Pending> pending{{.node = 0, .depth = 1}};
+    while (!pending.empty()) {
+        const Pending at = pending.back();
+        pending.pop_back();
+        const detail::HierarchyNode& node = h.nodes[static_cast<std::size_t>(at.node)];
+        for (std::size_t lane = 0; lane < detail::HIERARCHY_WIDTH; lane++) {
+            const detail::ChildKind kind = detail::KindOf(node.children[lane]);
+            if (kind == detail::ChildKind::EMPTY) {
+                continue;
+            }
+            const Bounds bounds{.mins = {node.min[0][lane], node.min[1][lane], node.min[2][lane]},
+                                .maxs = {node.max[0][lane], node.max[1][lane], node.max[2][lane]}};
+            if (!Touches(bounds, box)) {
+                continue;
+            }
+            out.push_back({.bounds = bounds, .depth = at.depth, .leaf = kind == detail::ChildKind::LEAF});
+            if (kind == detail::ChildKind::NODE) {
+                pending.push_back({.node = detail::IndexOf(node.children[lane]), .depth = at.depth + 1});
+            }
+        }
+    }
+}
+
 void ClipMap::Primitives(int model, const Bounds& box, contentsFlags_t mask, std::vector<Primitive>& out) const
 {
     assert(model >= 0 && model < NumModels());

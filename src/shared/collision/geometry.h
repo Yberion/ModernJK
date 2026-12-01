@@ -25,9 +25,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #pragma once
 
 // geometry.h -- what the collision tests: the brushes and their sides (each with a copy of its plane), the curved patches cut into facets,
-// the BSP tree's nodes and leaves, and the models (the world and the brush models: doors, movers). A map's clip map
-// (collision.h) holds one, the temporary box another; the traces and the contents read them (trace.cpp, world.cpp).
-// Every reference is an index into the arrays of the same Geometry.
+// the BSP tree's nodes and leaves, the models (the world and the brush models: doors, movers), and the world's brushes
+// and patches in a hierarchy of boxes (hierarchy.h). A map's clip map (collision.h) holds one, the temporary box
+// another; the traces and the contents read them (trace.cpp, world.cpp). Every reference is an index into the arrays
+// of the same Geometry.
 
 #include "vector.h"
 
@@ -37,7 +38,30 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <utility>
 #include <vector>
+
+namespace collision {
+
+// a brush or a curved patch of a clip map, by its number: the debug drawing names what it draws by it (debug.h), the
+// world's hierarchy lists its leaves' by it, and the tie rule of the traces ranks by it (the brushes first)
+struct Primitive {
+    enum class Kind {
+        BRUSH,
+        PATCH,
+    };
+    Kind kind = Kind::BRUSH;
+    int index = 0;
+
+    [[nodiscard]] friend bool operator==(const Primitive&, const Primitive&) noexcept = default;
+};
+
+struct HierarchyOptions {
+    bool allowAvx2 = true; // false: the SSE2 walk on any processor, for the tools to measure and compare the two
+};
+
+} // namespace collision
 
 namespace collision::detail {
 
@@ -55,7 +79,17 @@ struct Brush {
     Bounds bounds;
     int firstSide = 0;
     int numSides = 0;
-    int checkcount = 0; // the trace that tested it last: a brush listed in several leaves is tested once per trace
+    int firstGroup = 0; // its sides' planes four by four, in Geometry::planeGroups
+};
+
+// four sides' planes of a brush, a lane each, as the traces test them four at once (trace.cpp): the brush's sides in
+// their order, the last group's unused lanes zeros
+struct PlaneGroup {
+    std::array<float, 4> normalX{};
+    std::array<float, 4> normalY{};
+    std::array<float, 4> normalZ{};
+    std::array<float, 4> dist{};
+    std::array<std::uint32_t, 4> signbits{}; // the plane's: the box's corner that meets it first
 };
 
 // a facet's planes: up to 4 borders, 6 axial bevels and 16 edge bevels
@@ -84,7 +118,6 @@ struct Patch {
     surfaceFlags_t surfaceFlags = surfaceFlags_t::SURF_NONE;
     contentsFlags_t contents = contentsFlags_t::CONTENTS_NONE;
     PatchCollide collide;
-    int checkcount = 0; // as a brush's
 };
 
 struct Leaf {
@@ -102,24 +135,85 @@ struct Node {
     std::array<int, 2> children{}; // in front of the plane, behind it: a node, or -1 - a leaf's number
 };
 
-// the world, traced through the BSP tree from node 0, or a brush model, its brushes and patches listed in its own leaf
+// the world, its brushes and patches those of the BSP tree's leaves from node 0, traced through the hierarchy; or a
+// brush model, its brushes and patches listed in its own leaf
 struct Model {
     Bounds bounds; // spread by a unit on each side
     Leaf leaf;
     bool usesTree = false;
 };
 
+// what a child of a hierarchy's node is
+enum class ChildKind : std::uint8_t { // two bits of a child's reference
+    EMPTY,                            // a node with fewer children than its width
+    NODE,
+    LEAF,
+};
+
+// a child of a hierarchy's node in 32 bits: its kind (2 bits), a leaf's number of primitives (4 bits), the index of the
+// node, or of the leaf's first primitive in Hierarchy::primitives (26 bits)
+inline constexpr int MAX_LEAF_PRIMITIVES = 15;
+inline constexpr std::uint32_t MAX_CHILD_INDEX = (1U << 26U) - 1U;
+
+[[nodiscard]] constexpr std::uint32_t PackChild(ChildKind kind, int count, int index) noexcept
+{
+    return (static_cast<std::uint32_t>(std::to_underlying(kind)) << 30U) | (static_cast<std::uint32_t>(count) << 26U) | static_cast<std::uint32_t>(index);
+}
+
+[[nodiscard]] constexpr ChildKind KindOf(std::uint32_t child) noexcept
+{
+    return static_cast<ChildKind>(child >> 30U);
+}
+
+[[nodiscard]] constexpr int CountOf(std::uint32_t child) noexcept
+{
+    return static_cast<int>((child >> 26U) & 15U);
+}
+
+[[nodiscard]] constexpr int IndexOf(std::uint32_t child) noexcept
+{
+    return static_cast<int>(child & MAX_CHILD_INDEX);
+}
+
+// the children of a node of the world's hierarchy
+inline constexpr std::size_t HIERARCHY_WIDTH = 8;
+
+// a node of the world's hierarchy, whole cache lines: its children's boxes, each coordinate of the eight in a row, which
+// the traces test four or eight at once, as floats (16-bit coordinates on a grid were measured slower: the tree stays in
+// the processor's second-level cache, and decoding them cost more than the memory they save), and its children
+struct alignas(64) HierarchyNode {
+    std::array<std::array<float, HIERARCHY_WIDTH>, 3> min{}; // per axis x, y, z: the children's lowest coordinates
+    std::array<std::array<float, HIERARCHY_WIDTH>, 3> max{}; // and their highest
+    std::array<std::uint32_t, HIERARCHY_WIDTH> children{};   // PackChild
+    std::array<std::uint32_t, HIERARCHY_WIDTH> unused{};     // the last cache line's rest, written out: MSVC warns of padding added by alignas (C4324)
+};
+static_assert(sizeof(HierarchyNode) == 32 * HIERARCHY_WIDTH);
+
+// the world's brushes and patches in a bounding volume hierarchy, each once (hierarchy.h)
+struct Hierarchy {
+    std::vector<HierarchyNode> nodes;      // node 0 the root; none when there is no primitive, or a coordinate beyond the limit
+    std::vector<Primitive> primitives;     // the leaves' primitives, in the tree's order
+    std::vector<contentsFlags_t> contents; // each primitive's, beside it: a trace's mask tested without reading the brush
+    float magnitude = 0.0f;                // the largest magnitude of the boxes' coordinates
+    int depth = 0;                         // the nodes from the root to the deepest leaf
+    bool avx2 = false;                     // walked with AVX2: the processor has it, and the options allow it
+};
+
 struct Geometry {
     std::vector<BrushSide> sides;
     std::vector<Brush> brushes;
-    std::vector<int> leafBrushes; // the brushes of each leaf, in its order
+    std::vector<PlaneGroup> planeGroups; // each brush's sides' planes, four by four
+    std::vector<int> leafBrushes;        // the brushes of each leaf, in its order
     std::vector<Patch> patches;
     std::vector<int> leafPatches; // the patches of each leaf, in its order
     std::vector<Node> nodes;
     std::vector<Leaf> leafs;
     std::vector<Model> models;
-    int checkcount = 0; // incremented by each trace
+    Hierarchy hierarchy; // the world's, when model 0 is the world
 };
+
+// each brush's sides' planes copied four by four into planeGroups (load.cpp), once its sides are read
+void BuildPlaneGroups(Geometry& g);
 
 // the index of the k-th element of a list that starts at first, both widened before they are added
 [[nodiscard]] constexpr std::size_t Index(int first, int k) noexcept

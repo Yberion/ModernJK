@@ -158,7 +158,98 @@ std::vector<std::byte> Build(int version, bool shortShaders)
     return file;
 }
 
+// a box brush of the rules' map
+struct BoxBrush {
+    std::array<float, 3> mins{};
+    std::array<float, 3> maxs{};
+    std::int32_t shader = 0;
+};
+
+std::vector<std::byte> BuildRules(PatchSide slab)
+{
+    std::array<std::vector<std::byte>, std::to_underlying(bspLump_t::HEADER_LUMPS)> lumps;
+    const auto lump = [&](bspLump_t which) -> std::vector<std::byte>& { return lumps[static_cast<std::size_t>(std::to_underlying(which))]; };
+
+    Append(lump(bspLump_t::LUMP_ENTITIES), '\0');
+    Append(lump(bspLump_t::LUMP_SHADERS), MakeShader("textures/metal", static_cast<std::uint32_t>(surfaceFlags_t::SURF_METALSTEPS), SOLID));
+    Append(lump(bspLump_t::LUMP_SHADERS), MakeShader("textures/nomarks", static_cast<std::uint32_t>(surfaceFlags_t::SURF_NOMARKS),
+                                                     static_cast<std::uint32_t>(contentsFlags_t::CONTENTS_PLAYERCLIP)));
+
+    // 0: the floor's west half, 1: its east half, 2: a box on the floor, 3: a slab just past the patch's surface
+    const std::array<BoxBrush, 4> brushes{
+        {{.mins = {-512, -512, -64}, .maxs = {0, 512, 0}, .shader = 0},
+         {.mins = {0, -512, -64}, .maxs = {512, 512, 0}, .shader = 1},
+         {.mins = {200, -20, 0}, .maxs = {240, 20, 40}, .shader = 0},
+         {.mins = {0, 0, slab == PatchSide::FRONT_UP ? 190.0f : 200.05f}, .maxs = {64, 64, slab == PatchSide::FRONT_UP ? 199.95f : 210.0f}, .shader = 1}}};
+    for (std::size_t b = 0; b < brushes.size(); b++) {
+        AppendBoxPlanes(lump(bspLump_t::LUMP_PLANES), brushes[b].mins, brushes[b].maxs);
+        for (std::int32_t i = 0; i < 6; i++) {
+            BrushSide side;
+            side.planeNum = static_cast<std::int32_t>(b * 6) + i;
+            side.shaderNum = brushes[b].shader;
+            Append(lump(bspLump_t::LUMP_BRUSHSIDES), side);
+        }
+        Append(lump(bspLump_t::LUMP_BRUSHES), Brush{.firstSide = static_cast<std::int32_t>(b * 6), .numSides = 6, .shaderNum = brushes[b].shader});
+        Append(lump(bspLump_t::LUMP_LEAFBRUSHES), static_cast<std::int32_t>(b));
+    }
+
+    // the node far below: everything in leaf 0, in front of it
+    Plane below;
+    below.normal = {0, 0, 1};
+    below.dist = -1000;
+    Append(lump(bspLump_t::LUMP_PLANES), below);
+    Node node;
+    node.planeNum = static_cast<std::int32_t>(brushes.size() * 6);
+    node.children = {-1, -2};
+    Append(lump(bspLump_t::LUMP_NODES), node);
+    Leaf front;
+    front.numLeafBrushes = static_cast<std::int32_t>(brushes.size());
+    front.numLeafSurfaces = 1;
+    Append(lump(bspLump_t::LUMP_LEAFS), front);
+    Leaf back;
+    back.cluster = -1;
+    Append(lump(bspLump_t::LUMP_LEAFS), back);
+    Append(lump(bspLump_t::LUMP_LEAFSURFACES), std::int32_t{0});
+
+    Model world;
+    world.mins = {-512, -512, -64};
+    world.maxs = {512, 512, 264};
+    world.numBrushes = static_cast<std::int32_t>(brushes.size());
+    Append(lump(bspLump_t::LUMP_MODELS), world);
+
+    // the test map's patch: 3 by 3 points at z = 200 over x and y from 0 to 64, the metal's shader
+    Surface patch;
+    patch.surfaceType = SurfaceType::PATCH;
+    patch.patchWidth = 3;
+    patch.patchHeight = 3;
+    patch.numVerts = 9;
+    Append(lump(bspLump_t::LUMP_SURFACES), patch);
+    for (int row = 0; row < 3; row++) {
+        for (int column = 0; column < 3; column++) {
+            DrawVert vertex;
+            vertex.xyz = {static_cast<float>(column * 32), static_cast<float>(row * 32), 200};
+            Append(lump(bspLump_t::LUMP_DRAWVERTS), vertex);
+        }
+    }
+
+    Header header;
+    std::memcpy(&header.ident, "RBSP", 4);
+    header.version = BSP_VERSION;
+    std::vector<std::byte> file(sizeof(Header));
+    for (std::size_t i = 0; i < lumps.size(); i++) {
+        header.lumps[i] = {.fileofs = static_cast<std::int32_t>(file.size()), .filelen = static_cast<std::int32_t>(lumps[i].size())};
+        file.insert(file.end(), lumps[i].begin(), lumps[i].end());
+    }
+    std::memcpy(file.data(), &header, sizeof(header));
+    return file;
+}
+
 } // namespace
+
+std::vector<std::byte> RulesMap(PatchSide slab)
+{
+    return BuildRules(slab);
+}
 
 std::vector<std::byte> TestMap()
 {

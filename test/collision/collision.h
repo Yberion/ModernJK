@@ -32,6 +32,18 @@ std::vector<std::byte> TestMap();
 std::vector<std::byte> TestMapWithVersion(int version);
 std::vector<std::byte> TestMapWithShortShaders();
 
+// which side of the patch faces the way a point is stopped from
+enum class PatchSide {
+    FRONT_UP,
+    FRONT_DOWN,
+};
+
+// the traces' rules' map: the floor in two brushes meeting at x = 0 (brush 0 west, its shader SURF_METALSTEPS and
+// solid; brush 1 east, SURF_NOMARKS and player clip), a box on the floor (brush 2, from 200 to 240 in x, -20 to 20 in
+// y, 0 to 40 in z, the metal's), the test map's patch (the metal's) and a player clip slab under its surface by 0.05
+// units when its front faces up, over it when its front faces down (brush 3, over x and y from 0 to 64)
+std::vector<std::byte> RulesMap(PatchSide slab);
+
 void RunLoadTests();
 void RunTraceTests();
 void RunWorldTests();

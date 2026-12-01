@@ -34,8 +34,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "trace_work.h"
 #include "winding.h"
 
+#include <cstddef>
 #include <expected>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -77,9 +79,17 @@ enum class FacetPolygonError {
 // facet's back, last once the facet is generated): the facet itself; the planes are its patch's
 [[nodiscard]] std::expected<Winding, FacetPolygonError> FacetPolygon(std::span<const PatchPlane> planes, const Facet& facet) noexcept;
 
-// the box swept against the patch's facets: trace.fraction and trace.plane's normal and distance lowered when a facet
-// is hit before
-void TraceThroughPatchCollide(const TraceWork& tw, trace_t& trace, const PatchCollide& pc) noexcept;
+// a patch's facet a trace hits: where, through which plane (a point: the facet's surface; a box: the plane entered,
+// moved out by the box), and which facet
+struct PatchContact {
+    float fraction = 1.0f;
+    Plane4 plane{};
+    std::size_t facet = 0; // in PatchCollide::facets
+};
+
+// the box swept against the patch's facets on its own, as if nothing were hit before it, so that its result does not
+// depend on what the trace tested first: the nearest facet hit (the first of the facets hit at the same fraction)
+[[nodiscard]] std::optional<PatchContact> TraceThroughPatchCollide(const TraceWork& tw, const PatchCollide& pc) noexcept;
 
 // whether the box at the start is inside one of the patch's facets
 [[nodiscard]] bool PositionTestInPatchCollide(const TraceWork& tw, const PatchCollide& pc) noexcept;

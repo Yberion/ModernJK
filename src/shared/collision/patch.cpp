@@ -1049,7 +1049,7 @@ std::expected<PatchCollide, std::string> PatchBuilder::Generate(GridSize size, s
 namespace {
 
 // a point swept against the facets: their surfaces have no volume, so each plane is crossed once
-void TracePointThroughPatchCollide(const TraceWork& tw, trace_t& trace, const PatchCollide& pc) noexcept
+[[nodiscard]] std::optional<PatchContact> TracePointThroughPatchCollide(const TraceWork& tw, const PatchCollide& pc) noexcept
 {
     // every plane is written before it is read: left uninitialised, for speed (two arrays of MAX_PATCH_PLANES)
     std::array<bool, MAX_PATCH_PLANES> frontFacing;   // NOLINT(cppcoreguidelines-pro-type-member-init)
@@ -1073,8 +1073,11 @@ void TracePointThroughPatchCollide(const TraceWork& tw, trace_t& trace, const Pa
         }
     }
 
-    // see if any of the surface planes are intersected
-    for (const Facet& facet : pc.facets) {
+    // see if any of the surface planes are intersected; the nearest facet hit so far, from the whole move
+    std::optional<PatchContact> contact;
+    float fraction = 1.0f;
+    for (std::size_t f = 0; f < pc.facets.size(); f++) {
+        const Facet& facet = pc.facets[f];
         const auto surface = static_cast<std::size_t>(facet.surfacePlane);
         if (!frontFacing[surface]) {
             continue;
@@ -1083,7 +1086,7 @@ void TracePointThroughPatchCollide(const TraceWork& tw, trace_t& trace, const Pa
         if (intersect < 0) {
             continue; // surface is behind the starting point
         }
-        if (intersect > trace.fraction) {
+        if (intersect > fraction) {
             continue; // already hit something closer
         }
         int j = 0;
@@ -1108,17 +1111,14 @@ void TracePointThroughPatchCollide(const TraceWork& tw, trace_t& trace, const Pa
             const float offset = Dot(tw.offsets[static_cast<std::size_t>(plane.signbits)], Normal(plane.plane));
             const float d1 = Dot(tw.start, Normal(plane.plane)) - plane.plane[3] + offset;
             const float d2 = Dot(tw.end, Normal(plane.plane)) - plane.plane[3] + offset;
-            trace.fraction = static_cast<float>((static_cast<double>(d1) - SURFACE_CLIP_EPSILON) / static_cast<double>(d1 - d2));
+            fraction = static_cast<float>((static_cast<double>(d1) - SURFACE_CLIP_EPSILON) / static_cast<double>(d1 - d2));
 
-            trace.fraction = std::max(trace.fraction, 0.0f); // 0 when below
+            fraction = std::max(fraction, 0.0f); // 0 when below
 
-            // only the normal and the distance: the plane's type and sign bits stay those of an earlier hit
-            trace.plane.normal[0] = plane.plane[0];
-            trace.plane.normal[1] = plane.plane[1];
-            trace.plane.normal[2] = plane.plane[2];
-            trace.plane.dist = plane.plane[3];
+            contact = PatchContact{.fraction = fraction, .plane = plane.plane, .facet = f};
         }
     }
+    return contact;
 }
 
 // false when the segment is in front of the plane: it misses the whole facet
@@ -1157,22 +1157,25 @@ void TracePointThroughPatchCollide(const TraceWork& tw, trace_t& trace, const Pa
 
 } // namespace
 
-void TraceThroughPatchCollide(const TraceWork& tw, trace_t& trace, const PatchCollide& pc) noexcept
+std::optional<PatchContact> TraceThroughPatchCollide(const TraceWork& tw, const PatchCollide& pc) noexcept
 {
     for (std::size_t i = 0; i < 3; i++) {
         if (tw.bounds.mins[i] > pc.bounds.maxs[i] || tw.bounds.maxs[i] < pc.bounds.mins[i]) {
-            return;
+            return std::nullopt;
         }
     }
 
     if (tw.isPoint) {
-        TracePointThroughPatchCollide(tw, trace, pc);
-        return;
+        return TracePointThroughPatchCollide(tw, pc);
     }
 
     // the plane of the last facet's hit: a facet hit through no plane of its own keeps it
     Plane4 bestplane{};
-    for (const Facet& facet : pc.facets) {
+    // the nearest facet hit so far, from the whole move
+    std::optional<PatchContact> contact;
+    float fraction = 1.0f;
+    for (std::size_t f = 0; f < pc.facets.size(); f++) {
+        const Facet& facet = pc.facets[f];
         float enterFrac = -1.0f;
         float leaveFrac = 1.0f;
         int hitnum = -1;
@@ -1219,14 +1222,12 @@ void TraceThroughPatchCollide(const TraceWork& tw, trace_t& trace, const PatchCo
             continue;
         }
 
-        if (enterFrac < leaveFrac && enterFrac >= 0 && enterFrac < trace.fraction) {
-            trace.fraction = enterFrac;
-            trace.plane.normal[0] = bestplane[0];
-            trace.plane.normal[1] = bestplane[1];
-            trace.plane.normal[2] = bestplane[2];
-            trace.plane.dist = bestplane[3];
+        if (enterFrac < leaveFrac && enterFrac >= 0 && enterFrac < fraction) {
+            fraction = enterFrac;
+            contact = PatchContact{.fraction = enterFrac, .plane = bestplane, .facet = f};
         }
     }
+    return contact;
 }
 
 bool PositionTestInPatchCollide(const TraceWork& tw, const PatchCollide& pc) noexcept

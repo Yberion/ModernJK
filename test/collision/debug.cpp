@@ -117,6 +117,24 @@ void TestPrimitives(const collision::ClipMap& map)
     CHECK(list.empty());
 }
 
+// the world's hierarchy around a box: the floor's and the patch's leaves, the root's children (depth 1); none far away
+void TestHierarchyBoxes(const collision::ClipMap& map)
+{
+    std::vector<collision::HierarchyBox> boxes;
+    map.HierarchyBoxes({.mins = {-600, -600, -100}, .maxs = {600, 600, 300}}, boxes);
+    CHECK(!boxes.empty());
+    CHECK(std::ranges::all_of(boxes, [](const collision::HierarchyBox& box) { return box.depth >= 1; }));
+    CHECK(std::ranges::any_of(boxes, [](const collision::HierarchyBox& box) { return box.leaf && box.depth == 1; }));
+    // the floor's box among them, as its leaf's
+    CHECK(std::ranges::any_of(boxes, [](const collision::HierarchyBox& box) {
+        return box.leaf && box.bounds.mins[0] <= -512 && box.bounds.maxs[0] >= 512 && box.bounds.mins[2] <= -64;
+    }));
+
+    boxes.clear();
+    map.HierarchyBoxes({.mins = {5000, 5000, 5000}, .maxs = {5100, 5100, 5100}}, boxes);
+    CHECK(boxes.empty());
+}
+
 void TestHits(collision::ClipMap& map, const std::vector<std::byte>& file)
 {
     const collision::DebugMesh mesh = collision::DebugMesh::Build(map, file);
@@ -152,5 +170,6 @@ void RunDebugTests()
     collision::ClipMap map = std::move(*loaded.map);
     TestMesh(map, file);
     TestPrimitives(map);
+    TestHierarchyBoxes(map);
     TestHits(map, file);
 }

@@ -30,6 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/collision/collision.h>
 #include <shared/collision/debug.h>
+#include <shared/collision/oracle.h>
 #include <shared/qcommon/q_rand.h>
 
 #include <fmt/format.h>
@@ -155,6 +156,78 @@ struct Result {
     contentsFlags_t contents = contentsFlags_t::CONTENTS_NONE;
 };
 
+// why the library's trace differs from the recorded one (the engine's walk down the BSP tree, before the hierarchy),
+// told by each brush's and patch's own result
+enum class Why : std::uint8_t {
+    TIE,             // primitives hit at the same nearest fraction with other results: the rule kept another
+    START_IN_SOLID,  // the box starts in a primitive the walk did not reach once a hit at fraction 0 had ended it
+    ALL_SOLID_PLANE, // all in solid: the walk kept the plane of a hit beyond fraction 0 it had tested first
+    NEARER_HIT,      // a primitive hit nearer than the walk found
+    PATCH_PLANE,     // a patch hit, its plane's type and sign bits now its own
+    UNEXPLAINED,
+    COUNT,
+};
+constexpr std::array<const char*, static_cast<std::size_t>(Why::COUNT)> WHY_NAMES{"tie",        "start in solid", "all solid plane",
+                                                                                  "nearer hit", "patch plane",    "UNEXPLAINED"};
+
+// what a trace reports of what it hit
+[[nodiscard]] bool SameHit(const trace_t& a, const trace_t& b) noexcept
+{
+    return std::memcmp(&a.plane, &b.plane, sizeof(cplane_t)) == 0 && a.surfaceFlags == b.surfaceFlags && a.contents == b.contents;
+}
+
+// the same against a recorded hit, whose plane's type and sign bits a patch left from an earlier hit
+[[nodiscard]] bool SameRecordedHit(const trace_t& a, const trace_t& recorded) noexcept
+{
+    cplane_t plane = recorded.plane;
+    plane.type = a.plane.type;
+    plane.signbits = a.plane.signbits;
+    return std::memcmp(&a.plane, &plane, sizeof(cplane_t)) == 0 && a.surfaceFlags == recorded.surfaceFlags && a.contents == recorded.contents;
+}
+
+[[nodiscard]] Why Explain(const trace_t& library, const trace_t& recorded, const std::vector<collision::PrimitiveTrace>& each) noexcept
+{
+    if (library.startsolid != recorded.startsolid || library.allsolid != recorded.allsolid) {
+        bool startSolid = false;
+        bool allSolid = false;
+        for (const collision::PrimitiveTrace& one : each) {
+            startSolid = startSolid || one.trace.startsolid != 0;
+            allSolid = allSolid || one.trace.allsolid != 0;
+        }
+        return (library.startsolid != 0) == startSolid && (library.allsolid != 0) == allSolid ? Why::START_IN_SOLID : Why::UNEXPLAINED;
+    }
+    if (library.fraction != recorded.fraction) {
+        if (library.fraction > recorded.fraction) {
+            return Why::UNEXPLAINED;
+        }
+        float nearest = 1.0f;
+        for (const collision::PrimitiveTrace& one : each) {
+            nearest = std::min(nearest, one.trace.fraction);
+        }
+        return library.allsolid != 0 || nearest == library.fraction ? Why::NEARER_HIT : Why::UNEXPLAINED;
+    }
+    // the same fraction and flags: what was hit differs
+    if (library.allsolid != 0) {
+        for (const collision::PrimitiveTrace& one : each) {
+            if (one.trace.fraction > 0.0f && one.trace.fraction < 1.0f && SameRecordedHit(one.trace, recorded)) {
+                return Why::ALL_SOLID_PLANE;
+            }
+        }
+    }
+    if (SameRecordedHit(library, recorded)) {
+        return Why::PATCH_PLANE;
+    }
+    bool recordedAmong = false;
+    bool libraryAmong = false;
+    for (const collision::PrimitiveTrace& one : each) {
+        if (one.trace.fraction == library.fraction) {
+            recordedAmong = recordedAmong || SameRecordedHit(one.trace, recorded);
+            libraryAmong = libraryAmong || SameHit(one.trace, library);
+        }
+    }
+    return recordedAmong && libraryAmong ? Why::TIE : Why::UNEXPLAINED;
+}
+
 [[nodiscard]] bool Same(const Record& r, const Result& out) noexcept
 {
     switch (r.kind) {
@@ -203,6 +276,16 @@ struct Library {
             this->box.SetBounds(r.mins, r.maxs);
             break;
         }
+    }
+
+    // each brush's and patch's own result for a trace of the world or of a brush model
+    [[nodiscard]] std::vector<collision::PrimitiveTrace> EachPrimitive(const Record& r) const
+    {
+        const collision::Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
+        if (r.kind == Kind::TRANSFORMED_TRACE) {
+            return collision::Oracle::EachPrimitive(*world, r.model, sweep, collision::Placement{.origin = r.origin, .angles = r.angles});
+        }
+        return collision::Oracle::EachPrimitive(*world, r.model, sweep, std::nullopt);
     }
 };
 
@@ -450,15 +533,98 @@ int Profile(Library& library, const std::vector<Record>& records, int passes, co
 #endif
 }
 
+// the walks of the world's hierarchy timed against each other, in turn pass after pass with the engine's code before
+// the library: the SSE2 walk and the AVX2 one; the second's results checked the same as the first's (a result does not
+// depend on the walk)
+int CompareBuilds(const std::vector<char>& file, const std::vector<Record>& records, const std::vector<Class>& classes, int passes)
+{
+    struct Variant {
+        const char* name = "";
+        collision::HierarchyOptions options;
+    };
+    constexpr std::array<Variant, 2> VARIANTS{{
+        {.name = "SSE2", .options = {.allowAvx2 = false}},
+        {.name = "AVX2", .options = {.allowAvx2 = true}},
+    }};
+    std::vector<collision::ClipMap> maps;
+    maps.reserve(VARIANTS.size());
+    for (const Variant& variant : VARIANTS) {
+        const auto start = std::chrono::steady_clock::now();
+        collision::Loaded loaded = collision::ClipMap::Load(std::as_bytes(std::span(file)), {.kind = collision::MapKind::WORLD, .hierarchy = variant.options});
+        const std::chrono::duration<double, std::milli> took = std::chrono::steady_clock::now() - start;
+        if (!loaded.map) {
+            fmt::println(stderr, "{}: {}", variant.name, loaded.map.error());
+            return 1;
+        }
+        fmt::println("{}: loaded in {:.1f} ms", variant.name, took.count());
+        maps.push_back(std::move(*loaded.map));
+    }
+    std::vector<Library> libraries(VARIANTS.size());
+    for (std::size_t v = 0; v < VARIANTS.size(); v++) {
+        libraries[v].world = &maps[v];
+    }
+
+    std::size_t mismatches = 0;
+    Result first;
+    Result other;
+    for (const Record& r : records) {
+        libraries[0].Run(r, first);
+        for (std::size_t v = 1; v < VARIANTS.size(); v++) {
+            libraries[v].Run(r, other);
+            const bool contents = r.kind == Kind::POINT_CONTENTS || r.kind == Kind::TRANSFORMED_CONTENTS;
+            if (contents ? first.contents != other.contents : std::memcmp(&first.trace, &other.trace, sizeof(trace_t)) != 0) {
+                mismatches++;
+            }
+        }
+    }
+    fmt::println("the variants' results differ from the first's in {} calls", mismatches);
+
+    std::vector<std::array<std::vector<std::uint64_t>, static_cast<std::size_t>(Class::COUNT)>> times(VARIANTS.size() + 1);
+    std::vector<std::vector<std::uint64_t>> totals(VARIANTS.size() + 1);
+    for (int pass = 0; pass < passes; pass++) {
+        for (std::size_t v = 0; v <= VARIANTS.size(); v++) {
+            Times t{};
+            if (v < VARIANTS.size()) {
+                TimePass(records, classes, [&](const Record& r, Result& out) { libraries[v].Run(r, out); }, t);
+            }
+            else {
+                TimePass(records, classes, RunReference, t);
+            }
+            std::uint64_t sum = 0;
+            for (std::size_t c = 0; c < t.size(); c++) {
+                times[v][c].push_back(t[c]);
+                sum += t[c];
+            }
+            totals[v].push_back(sum);
+        }
+    }
+    const std::size_t reference = VARIANTS.size();
+    const auto ratio = [&](std::size_t v, std::optional<Class> c) {
+        const std::uint64_t mine = c ? Median(times[v][static_cast<std::size_t>(*c)]) : Median(totals[v]);
+        const std::uint64_t theirs = c ? Median(times[reference][static_cast<std::size_t>(*c)]) : Median(totals[reference]);
+        return theirs == 0 ? 0.0 : static_cast<double>(mine) / static_cast<double>(theirs);
+    };
+    fmt::println("timings (median of {} passes), the ratio to the engine's code before the library:", passes);
+    for (std::size_t v = 0; v < VARIANTS.size(); v++) {
+        fmt::println("  {:<18} all {:.3f}, world point {:.3f}, world box {:.3f}, contents world {:.3f}", VARIANTS[v].name, ratio(v, std::nullopt),
+                     ratio(v, Class::WORLD_POINT), ratio(v, Class::WORLD_BOX), ratio(v, Class::CONTENTS_WORLD));
+    }
+    return mismatches == 0 ? 0 : 3;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
 {
     if (argc < 3) {
         fmt::println(stderr, "usage: collision_replay <map.bsp> <recording.trc> [passes]");
+        fmt::println(stderr, "       collision_replay <map.bsp> <recording.trc> --oracle");
+        fmt::println(stderr, "       collision_replay <map.bsp> <recording.trc> --differences");
         fmt::println(stderr, "       collision_replay <map.bsp> <recording.trc> --profile <samples.txt> [passes]");
         fmt::println(stderr, "       collision_replay <map.bsp> <recording.trc> --library-only [passes]");
+        fmt::println(stderr, "       collision_replay <map.bsp> <recording.trc> --compare-builds [passes]");
         fmt::println(stderr, "       collision_replay <map.bsp> --random <calls> [seed] [passes]");
+        fmt::println(stderr, "       collision_replay <map.bsp> --random <calls> <seed> --oracle");
         fmt::println(stderr, "       collision_replay <map.bsp> --debug-mesh");
         return 1;
     }
@@ -470,12 +636,18 @@ int main(int argc, char** argv)
     const bool profile = !random && argc > 4 && std::strcmp(argv[3], "--profile") == 0;
     // the library's passes alone, for an outside profiler (samply)
     const bool libraryOnly = !random && argc > 3 && std::strcmp(argv[3], "--library-only") == 0;
-    const int passesArg = random ? 5 : profile ? 5 : libraryOnly ? 4 : 3;
+    // the hierarchy's traces against every primitive tested, then no timing
+    const bool oracle = (argc > 3 && std::strcmp(argv[argc - 1], "--oracle") == 0);
+    // every difference of the library listed with its cause, then no timing
+    const bool differences = (argc > 3 && std::strcmp(argv[argc - 1], "--differences") == 0);
+    // the ways of building the world's hierarchy timed against each other
+    const bool compareBuilds = !random && argc > 3 && std::strcmp(argv[3], "--compare-builds") == 0;
+    const int passesArg = random ? 5 : profile ? 5 : (libraryOnly || compareBuilds) ? 4 : 3;
     const int passes = argc > passesArg ? std::max(1, std::atoi(argv[passesArg])) : 5;
 
     // the map, by the library and by the reference
     const std::vector<char> file = ReadFile(argv[1]);
-    collision::Loaded loaded = collision::ClipMap::Load(std::as_bytes(std::span(file)), {.kind = collision::MapKind::WORLD});
+    collision::Loaded loaded = collision::ClipMap::Load(std::as_bytes(std::span(file)), {.kind = collision::MapKind::WORLD, .hierarchy = {}});
     for (const collision::Message& message : loaded.messages) {
         if (message.level != collision::MessageLevel::DEVELOPER) {
             fmt::println("library: {}", message.text);
@@ -540,10 +712,12 @@ int main(int argc, char** argv)
         classes.push_back(ClassOf(r));
     }
 
-    // every result compared with the recorded one, the library's and the reference's
+    // every result compared with the recorded one, the library's and the reference's; each difference of the library
+    // explained by the primitives' own results
     std::array<std::size_t, static_cast<std::size_t>(Class::COUNT)> counts{};
     std::array<std::size_t, static_cast<std::size_t>(Class::COUNT)> libraryDiffers{};
     std::array<std::size_t, static_cast<std::size_t>(Class::COUNT)> referenceDiffers{};
+    std::array<std::array<std::size_t, static_cast<std::size_t>(Why::COUNT)>, static_cast<std::size_t>(Class::COUNT)> why{};
     std::size_t shown = 0;
     Result libraryOut;
     Result referenceOut;
@@ -555,9 +729,19 @@ int main(int argc, char** argv)
         RunReference(r, referenceOut);
         if (!Same(r, libraryOut)) {
             libraryDiffers[c]++;
-            if (shown++ < 10) {
-                fmt::println("library differs at call {} ({}): fraction {} for {}, contents {:#x} for {:#x}", i, CLASS_NAMES[c], libraryOut.trace.fraction,
-                             r.result.fraction, std::to_underlying(libraryOut.contents), std::to_underlying(r.result.contents));
+            const bool trace = r.kind == Kind::BOX_TRACE || r.kind == Kind::TRANSFORMED_TRACE;
+            const Why w = trace && r.model != BOX_MODEL_HANDLE ? Explain(libraryOut.trace, r.result, library.EachPrimitive(r)) : Why::UNEXPLAINED;
+            why[c][static_cast<std::size_t>(w)]++;
+            if (differences || (w == Why::UNEXPLAINED && shown++ < 10)) {
+                const trace_t& l = libraryOut.trace;
+                const trace_t& e = r.result;
+                fmt::println("{} at call {} ({}): fraction {} for {}, solid {}{} for {}{}, plane ({} {} {}) {} for ({} {} {}) {}, surface {:#x} for {:#x}, "
+                             "contents {:#x} for {:#x}, from ({} {} {}) to ({} {} {})",
+                             WHY_NAMES[static_cast<std::size_t>(w)], i, CLASS_NAMES[c], l.fraction, e.fraction, l.startsolid, l.allsolid, e.startsolid,
+                             e.allsolid, l.plane.normal[0], l.plane.normal[1], l.plane.normal[2], l.plane.dist, e.plane.normal[0], e.plane.normal[1],
+                             e.plane.normal[2], e.plane.dist, std::to_underlying(l.surfaceFlags), std::to_underlying(e.surfaceFlags),
+                             std::to_underlying(trace ? l.contents : libraryOut.contents), std::to_underlying(e.contents), r.start[0], r.start[1], r.start[2],
+                             r.end[0], r.end[1], r.end[2]);
             }
         }
         if (!Same(r, referenceOut)) {
@@ -566,15 +750,53 @@ int main(int argc, char** argv)
     }
     std::size_t totalLibrary = 0;
     std::size_t totalReference = 0;
+    std::size_t unexplained = 0;
     for (std::size_t c = 0; c < counts.size(); c++) {
-        fmt::println("  {:<16} {:>9} calls, library differs {:>7}, reference differs {:>7}", CLASS_NAMES[c], counts[c], libraryDiffers[c], referenceDiffers[c]);
+        std::string reasons;
+        for (std::size_t w = 0; w < why[c].size(); w++) {
+            if (why[c][w] != 0) {
+                reasons += fmt::format(", {} {}", WHY_NAMES[w], why[c][w]);
+            }
+        }
+        fmt::println("  {:<16} {:>9} calls, library differs {:>7}{}, reference differs {:>7}", CLASS_NAMES[c], counts[c], libraryDiffers[c], reasons,
+                     referenceDiffers[c]);
         totalLibrary += libraryDiffers[c];
         totalReference += referenceDiffers[c];
+        unexplained += why[c][static_cast<std::size_t>(Why::UNEXPLAINED)];
     }
-    fmt::println("identical: library {}, reference {}", totalLibrary == 0 ? "yes" : "NO", totalReference == 0 ? "yes" : "NO");
+    fmt::println("library: {} differences, {} unexplained; reference identical: {}", totalLibrary, unexplained, totalReference == 0 ? "yes" : "NO");
+    if (differences) {
+        return unexplained == 0 && totalReference == 0 ? 0 : 3;
+    }
+
+    // the world's traces against the oracle, every brush and patch tested without the hierarchy: the same bytes
+    if (oracle) {
+        std::size_t world = 0;
+        std::size_t mismatches = 0;
+        for (std::size_t i = 0; i < records.size(); i++) {
+            const Record& r = records[i];
+            if (r.kind != Kind::BOX_TRACE || r.model != 0) {
+                continue;
+            }
+            world++;
+            const collision::Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
+            trace_t hierarchy{};
+            trace_t every{};
+            library.world->Trace(hierarchy, 0, sweep);
+            collision::Oracle::TraceEveryPrimitive(*library.world, every, sweep);
+            if (std::memcmp(&hierarchy, &every, sizeof(trace_t)) != 0 && mismatches++ < 10) {
+                fmt::println("oracle differs at call {}: fraction {} for {}", i, hierarchy.fraction, every.fraction);
+            }
+        }
+        fmt::println("oracle: {} world traces, the hierarchy differs from every primitive tested in {}", world, mismatches);
+        return unexplained == 0 && mismatches == 0 && totalReference == 0 ? 0 : 3;
+    }
 
     if (profile) {
         return Profile(library, records, passes, argv[4]);
+    }
+    if (compareBuilds) {
+        return CompareBuilds(file, records, classes, passes);
     }
     if (libraryOnly) {
         Result out;
@@ -618,5 +840,5 @@ int main(int argc, char** argv)
     const std::uint64_t l = Median(libraryTotals);
     const std::uint64_t r = Median(referenceTotals);
     fmt::println("  {:<16} library {:>12}, reference {:>12}, ratio {:.3f}", "all", l, r, r == 0 ? 0.0 : static_cast<double>(l) / static_cast<double>(r));
-    return totalLibrary == 0 ? 0 : 3;
+    return unexplained == 0 && totalReference == 0 ? 0 : 3;
 }

@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "bsp_file.h"
 #include "collision.h"
+#include "hierarchy.h"
 #include "patch.h"
 
 #include <fmt/format.h>
@@ -403,8 +404,7 @@ struct Loader {
             const ShaderInfo& shader = shaders[static_cast<std::size_t>(surface.shaderNum)];
             surfacePatch[i] = static_cast<int>(map.geometry_.patches.size());
             surfaceIsPatch[i] = true;
-            map.geometry_.patches.push_back(
-                {.surfaceFlags = shader.surfaceFlags, .contents = shader.contents, .collide = std::move(*collide), .checkcount = 0});
+            map.geometry_.patches.push_back({.surfaceFlags = shader.surfaceFlags, .contents = shader.contents, .collide = std::move(*collide)});
         }
         return {};
     }
@@ -466,10 +466,39 @@ struct Loader {
             }
         }
         LinkPatches();
+        detail::BuildPlaneGroups(map.geometry_);
         map.FloodAreaConnections();
+        if (options.kind == MapKind::WORLD) {
+            map.geometry_.hierarchy = detail::BuildHierarchy(map.geometry_, options.hierarchy);
+        }
         return {};
     }
 };
+
+namespace detail {
+
+void BuildPlaneGroups(Geometry& g)
+{
+    g.planeGroups.clear();
+    for (Brush& brush : g.brushes) {
+        brush.firstGroup = static_cast<int>(g.planeGroups.size());
+        for (int i = 0; i < brush.numSides; i++) {
+            const auto lane = static_cast<std::size_t>(i % 4);
+            if (lane == 0) {
+                g.planeGroups.emplace_back();
+            }
+            PlaneGroup& group = g.planeGroups.back();
+            const cplane_t& plane = g.sides[Index(brush.firstSide, i)].plane;
+            group.normalX[lane] = plane.normal[0];
+            group.normalY[lane] = plane.normal[1];
+            group.normalZ[lane] = plane.normal[2];
+            group.dist[lane] = plane.dist;
+            group.signbits[lane] = plane.signbits;
+        }
+    }
+}
+
+} // namespace detail
 
 Loaded ClipMap::Load(std::span<const std::byte> file, const LoadOptions& options)
 {
@@ -504,13 +533,14 @@ BoxModel::BoxModel()
         g.sides.push_back({.plane = plane, .surfaceFlags = surfaceFlags_t::SURF_NONE});
     }
 
-    g.brushes.push_back({.contents = Contents(), .bounds = {}, .firstSide = 0, .numSides = 6, .checkcount = 0});
+    g.brushes.push_back({.contents = Contents(), .bounds = {}, .firstSide = 0, .numSides = 6, .firstGroup = 0});
     g.leafBrushes.push_back(0);
 
     detail::Model model;
     model.leaf.firstBrush = 0;
     model.leaf.numBrushes = 1;
     g.models.push_back(model);
+    detail::BuildPlaneGroups(g);
 }
 
 void BoxModel::SetBounds(const Vec3& mins, const Vec3& maxs) noexcept
@@ -524,6 +554,9 @@ void BoxModel::SetBounds(const Vec3& mins, const Vec3& maxs) noexcept
     g.sides[3].plane.dist = -mins[1];
     g.sides[4].plane.dist = maxs[2];
     g.sides[5].plane.dist = -mins[2];
+    for (std::size_t i = 0; i < 6; i++) {
+        g.planeGroups[i / 4].dist[i % 4] = g.sides[i].plane.dist;
+    }
 
     g.brushes[0].bounds = {.mins = mins, .maxs = maxs};
 }

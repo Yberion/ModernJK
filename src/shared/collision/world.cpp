@@ -23,16 +23,22 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 // world.cpp -- what a clip map tells besides the traces (collision.h): the leaf of a point and the leaves of a box,
-// the contents of a point, the potentially visible sets of the clusters, and the areas the doors connect, which decide
-// what a snapshot carries and what a sound reaches.
+// the contents of a point (the world's through its hierarchy), the potentially visible sets of the clusters, and the
+// areas the doors connect, which decide what a snapshot carries and what a sound reaches.
 
 #include "collision.h"
+#include "hierarchy.h"
+#include "trace_work.h"
 
 #include <shared/qcommon/q_enum.h>
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 
 namespace collision {
 
@@ -60,29 +66,140 @@ namespace {
     return -1 - num;
 }
 
-[[nodiscard]] contentsFlags_t PointContents(const Geometry& g, const Model& model, const Vec3& p) noexcept
+// a point, each coordinate in the four lanes
+struct PointLanes {
+    Lanes x{};
+    Lanes y{};
+    Lanes z{};
+};
+
+// what the walk calls is always inlined into it, so that the AVX2 walk compiles it with AVX2's encoding: an SSE function
+// called from it would run with the upper halves of the registers in use, which some processors pay for at each
+// instruction
+[[nodiscard]] COLLISION_ALWAYS_INLINE PointLanes BroadcastPoint(const Vec3& p) noexcept
 {
-    const Leaf& leaf = model.usesTree ? g.leafs[static_cast<std::size_t>(PointLeaf(g, p))] : model.leaf;
+#if defined(__x86_64__) || defined(_M_X64)
+    return {.x = _mm_set1_ps(p[0]), .y = _mm_set1_ps(p[1]), .z = _mm_set1_ps(p[2])};
+#else
+    return {.x = vdupq_n_f32(p[0]), .y = vdupq_n_f32(p[1]), .z = vdupq_n_f32(p[2])};
+#endif
+}
 
+// whether the point is in the brush: behind or on each of its sides' planes, four sides at once (Geometry::planeGroups,
+// whose unused lanes, zeros, are never in front), each lane's dot product the scalar one's, (x0 * y0 + x1 * y1) + x2 * y2
+[[nodiscard]] COLLISION_ALWAYS_INLINE bool InBrush(const Geometry& g, const Brush& b, const PointLanes& p) noexcept
+{
+    for (int k = 0; k < (b.numSides + 3) / 4; k++) {
+        const PlaneGroup& group = g.planeGroups[Index(b.firstGroup, k)];
+#if defined(__x86_64__) || defined(_M_X64)
+        const Lanes d = _mm_add_ps(_mm_add_ps(_mm_mul_ps(p.x, _mm_loadu_ps(group.normalX.data())), _mm_mul_ps(p.y, _mm_loadu_ps(group.normalY.data()))),
+                                   _mm_mul_ps(p.z, _mm_loadu_ps(group.normalZ.data())));
+        if (_mm_movemask_ps(_mm_cmpgt_ps(d, _mm_loadu_ps(group.dist.data()))) != 0) {
+            return false;
+        }
+#else
+        const Lanes d = vaddq_f32(vaddq_f32(vmulq_f32(p.x, vld1q_f32(group.normalX.data())), vmulq_f32(p.y, vld1q_f32(group.normalY.data()))),
+                                  vmulq_f32(p.z, vld1q_f32(group.normalZ.data())));
+        if (vmaxvq_u32(vcgtq_f32(d, vld1q_f32(group.dist.data()))) != 0) {
+            return false;
+        }
+#endif
+    }
+    return true;
+}
+
+// the contents of the brushes listed in the world's hierarchy from k that hold the point
+[[nodiscard]] COLLISION_ALWAYS_INLINE contentsFlags_t LeafContents(const Geometry& g, const PointLanes& p, std::size_t first, std::size_t count) noexcept
+{
+    const Hierarchy& h = g.hierarchy;
     auto contents = contentsFlags_t::CONTENTS_NONE;
-    for (int k = 0; k < leaf.numBrushes; k++) {
-        const Brush& b = g.brushes[static_cast<std::size_t>(g.leafBrushes[Index(leaf.firstBrush, k)])];
-
-        // see if the point is in the brush
-        int i = 0;
-        for (; i < b.numSides; i++) {
-            const cplane_t& plane = g.sides[Index(b.firstSide, i)].plane;
-            const float d = Dot(p, plane.normal);
-            if (d > plane.dist) {
-                break;
+    for (std::size_t k = first; k < first + count; k++) {
+        const Primitive primitive = h.primitives[k];
+        if (primitive.kind == Primitive::Kind::BRUSH) {
+            const Brush& b = g.brushes[static_cast<std::size_t>(primitive.index)];
+            if (InBrush(g, b, p)) {
+                contents |= b.contents;
             }
         }
+    }
+    return contents;
+}
 
-        if (i == b.numSides) {
+// the walk down the hierarchy to the leaves whose box, widened by the margin, holds the point, the nodes tested by the
+// ray given (SSE2 or NEON's four lanes, or AVX2's eight)
+template <typename Ray> COLLISION_ALWAYS_INLINE contentsFlags_t WalkPointContents(const Geometry& g, const Vec3& p, const Ray& ray) noexcept
+{
+    const Hierarchy& h = g.hierarchy;
+    const PointLanes point = BroadcastPoint(p);
+    auto contents = contentsFlags_t::CONTENTS_NONE;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): 1 KB written before it is read, not cleared at each call
+    std::array<std::uint32_t, HIERARCHY_STACK> stack;
+    std::size_t top = 0;
+    stack[top++] = PackChild(ChildKind::NODE, 0, 0);
+    while (top > 0) {
+        const std::uint32_t child = stack[--top];
+        if (KindOf(child) == ChildKind::LEAF) {
+            contents |= LeafContents(g, point, static_cast<std::size_t>(IndexOf(child)), static_cast<std::size_t>(CountOf(child)));
+            continue;
+        }
+        const HierarchyNode& node = h.nodes[static_cast<std::size_t>(IndexOf(child))];
+        for (unsigned mask = HitChildren(node, ray, 1.0f).mask; mask != 0; mask &= mask - 1) {
+            const std::uint32_t hit = node.children[static_cast<std::size_t>(std::countr_zero(mask))];
+            if (KindOf(hit) != ChildKind::EMPTY) {
+                assert(top < stack.size());
+                stack[top++] = hit;
+            }
+        }
+    }
+    return contents;
+}
+
+#if defined(__x86_64__) || defined(_M_X64)
+// the walk with AVX2's eight lanes, on a processor that has them (Hierarchy::avx2)
+COLLISION_TARGET_AVX2 [[nodiscard]] contentsFlags_t WalkPointContentsAvx2(const Geometry& g, const Vec3& p, const RayValues& ray) noexcept
+{
+    return WalkPointContents(g, p, BroadcastWide(ray));
+}
+#endif
+
+// the contents of the world's brushes that hold the point, found through the hierarchy: the leaves whose box, widened
+// by the margin, holds it (a brush whose box does not hold it is in front of one of its axial sides); the patches have
+// no volume and count for nothing, as in the BSP's leaf
+[[nodiscard]] contentsFlags_t WorldPointContents(const Geometry& g, const Vec3& p) noexcept
+{
+    const Hierarchy& h = g.hierarchy;
+    TraceWork tw;
+    tw.start = p;
+    tw.end = p;
+    const std::optional<float> magnitude = Magnitude(tw);
+    if (!magnitude || h.nodes.empty()) {
+        // a coordinate that is not finite or beyond the limit, or no node: every brush
+        return LeafContents(g, BroadcastPoint(p), 0, h.primitives.size());
+    }
+
+    const RayValues ray = MakeRay(tw, *magnitude, h.magnitude);
+#if defined(__x86_64__) || defined(_M_X64)
+    if (h.avx2) {
+        return WalkPointContentsAvx2(g, p, ray);
+    }
+#endif
+    return WalkPointContents(g, p, Broadcast(ray));
+}
+
+[[nodiscard]] contentsFlags_t PointContents(const Geometry& g, const Model& model, const Vec3& p) noexcept
+{
+    if (model.usesTree) {
+        return WorldPointContents(g, p);
+    }
+
+    const PointLanes point = BroadcastPoint(p);
+    auto contents = contentsFlags_t::CONTENTS_NONE;
+    for (int k = 0; k < model.leaf.numBrushes; k++) {
+        const Brush& b = g.brushes[static_cast<std::size_t>(g.leafBrushes[Index(model.leaf.firstBrush, k)])];
+        if (InBrush(g, b, point)) {
             contents |= b.contents;
         }
     }
-
     return contents;
 }
 

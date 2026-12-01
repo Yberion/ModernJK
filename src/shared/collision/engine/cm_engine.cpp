@@ -113,6 +113,7 @@ struct DebugDrawing {
     bool on = false;
     collision::DebugMesh mesh;
     std::vector<collision::Primitive> primitives; // the view's, reused from one view to the next
+    std::vector<collision::HierarchyBox> boxes;   // the world's hierarchy around the view, reused too
     std::vector<float> points;                    // a face's, for the renderer
     std::vector<RecordedTrace> traces;            // a ring
     std::size_t nextTrace = 0;
@@ -255,7 +256,7 @@ void PrintMessages(const std::vector<collision::Message>& messages)
     }
 
     const std::span<const std::byte> file(static_cast<const std::byte*>(buffer.get()), static_cast<std::size_t>(length));
-    collision::Loaded loaded = collision::ClipMap::Load(file, {.kind = kind});
+    collision::Loaded loaded = collision::ClipMap::Load(file, {.kind = kind, .hierarchy = {}});
     PrintMessages(loaded.messages);
 
     // the world's file kept for the renderer, which frees it after it has read it; else freed here
@@ -497,6 +498,25 @@ void DrawBox(const debugDrawView_t& view, const Rgb& color, const collision::Bou
     }
 }
 
+// the boxes of the world's hierarchy that touch the zone, their edges, a colour for each depth from the root's
+// children (red) through the rainbow, again after the sixth
+void DrawHierarchy(const debugDrawView_t& view, DebugDrawing& debug, const collision::ClipMap& world, const collision::Bounds& zone)
+{
+    static constexpr std::array<Rgb, 6> DEPTH_COLORS{{
+        {1.0f, 0.25f, 0.25f},
+        {1.0f, 0.6f, 0.15f},
+        {1.0f, 1.0f, 0.3f},
+        {0.35f, 1.0f, 0.35f},
+        {0.3f, 0.9f, 1.0f},
+        {0.55f, 0.45f, 1.0f},
+    }};
+    debug.boxes.clear();
+    world.HierarchyBoxes(zone, debug.boxes);
+    for (const collision::HierarchyBox& box : debug.boxes) {
+        DrawBox(view, DEPTH_COLORS[static_cast<std::size_t>(box.depth - 1) % DEPTH_COLORS.size()], box.bounds);
+    }
+}
+
 void DrawTraces(const debugDrawView_t& view, const DebugDrawing& debug, const collision::Bounds& zone)
 {
     constexpr Rgb MISSED{0.2f, 1.0f, 0.2f};
@@ -533,7 +553,7 @@ struct TargetTrace {
 };
 
 // a point traced from the eye along the view through the world and the brush models drawn, the nearest hit kept
-[[nodiscard]] TargetTrace TraceTarget(const debugDrawView_t& view, collision::ClipMap& world, contentsFlags_t mask)
+[[nodiscard]] TargetTrace TraceTarget(const debugDrawView_t& view, const collision::ClipMap& world, contentsFlags_t mask)
 {
     const collision::Vec3 origin{view.origin[0], view.origin[1], view.origin[2]};
     const collision::Vec3 end = Along(origin, DEBUG_TARGET_LENGTH, collision::Vec3{view.forward[0], view.forward[1], view.forward[2]});
@@ -576,7 +596,7 @@ void PrintTarget(const DebugDrawing& debug, const TargetTrace& traced, const std
 
 // the face the view's centre hits drawn over with its normal, seen through what is in front, and told in the console
 // when it changes
-void DrawTarget(const debugDrawView_t& view, DebugDrawing& debug, collision::ClipMap& world, contentsFlags_t mask)
+void DrawTarget(const debugDrawView_t& view, DebugDrawing& debug, const collision::ClipMap& world, contentsFlags_t mask)
 {
     constexpr Rgb TARGET{1.0f, 1.0f, 0.2f};
     const TargetTrace traced = TraceTarget(view, world, mask);
@@ -610,7 +630,7 @@ void DrawTarget(const debugDrawView_t& view, DebugDrawing& debug, collision::Cli
     }
 }
 
-void DrawCollision(const debugDrawView_t& view, collision::ClipMap& world, DebugDrawing& debug)
+void DrawCollision(const debugDrawView_t& view, const collision::ClipMap& world, DebugDrawing& debug)
 {
     auto mask = static_cast<contentsFlags_t>(static_cast<std::uint32_t>(debug.contents->integer));
     if (mask == contentsFlags_t::CONTENTS_NONE) {
@@ -622,6 +642,7 @@ void DrawCollision(const debugDrawView_t& view, collision::ClipMap& world, Debug
     debug.primitives.clear();
     world.Primitives(0, zone, mask, debug.primitives);
     DrawPrimitives(view, debug, world, nullptr);
+    DrawHierarchy(view, debug, world, zone);
 
     // the brush models whose bounds, turned any way, reach the box
     for (const debugDrawModel_t& model : std::span(view.models, static_cast<std::size_t>(view.numModels))) {
@@ -866,7 +887,7 @@ void CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const v
         return;
     }
 
-    Maps& maps = State();
+    const Maps& maps = State();
     if (!maps.world) { // map not loaded: nothing hit
         *results = trace_t{};
         results->fraction = 1;
@@ -886,7 +907,7 @@ void CM_TransformedBoxTrace(trace_t* results, const vec3_t start, const vec3_t e
         return;
     }
 
-    Maps& maps = State();
+    const Maps& maps = State();
     if (!maps.world) { // map not loaded: nothing hit
         *results = trace_t{};
         results->fraction = 1;

@@ -8,7 +8,10 @@
 #    presentation only (every target compiler supports #pragma once);
 #  - enum size: Enum.7 of the C++ Core Guidelines asks for an enumeration's underlying type only when necessary,
 #    and none here is stored in numbers that would make it so;
-#  - identifier length, trailing return types, cognitive complexity, trailing commas: style only.
+#  - identifier length, trailing return types, cognitive complexity, trailing commas: style only;
+#  - SIMD intrinsics: the hierarchy's and the brushes' tests are written for SSE2 and NEON, each path where it applies,
+#    the same operations per lane as the scalar tests; std::experimental::simd, which the check suggests, is in none of
+#    the three compilers' standard libraries alike (MSVC has none).
 Checks: >
   -*,
   bugprone-*,
@@ -28,6 +31,7 @@ Checks: >
   -performance-enum-size,
   portability-*,
   -portability-avoid-pragma-once,
+  -portability-simd-intrinsics,
   readability-*,
   -readability-magic-numbers,
   -readability-identifier-length,

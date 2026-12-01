@@ -53,7 +53,7 @@ The lines added over the parts, each time with every scenario of before checked 
 
 ## 3. The differences between the two files
 
-277 lines in 84 scenarios, from three changes: the weapons' charge (section 3.1), the names of the last events (section 3.2), and since part 10b the shots towards the point the eyes aim at (section 3.3), which also changes 27 lines of 18 scenarios of the first two.
+278 lines in 85 scenarios, from four changes: the weapons' charge (section 3.1), the names of the last events (section 3.2), since part 10b the shots towards the point the eyes aim at (section 3.3), which also changes 27 lines of 18 scenarios of the first two, and since plan step 24 part 2 the collision's tie rule (section 3.5).
 
 ### 3.1 The weapons' charge
 
@@ -113,6 +113,13 @@ The concussion rifle's beam aimed level (`weapon_15_1`) hits as before: traced f
 ### 3.4 The scenarios' views from the eyes (part 10b, ported)
 
 Three views of the scenarios aimed from the muzzle point, along which the shots flew until part 10: the defender's rocket at the flag's carrier, the rocket at a vehicle to destroy, the bot's weapon at an NPC (`G_ScenarioAimMuzzle`). Since the fix they aim from the eyes, as a player does (`G_ScenarioLookAt`), and the carrier is aimed at its head (aimed at the middle of its body from the eyes, the rocket hit an arm held before it and the carrier survived, found with the first version of the fix). Ported to the old commit, where they change 28 lines of 5 scenarios of `scenarios_golden_step14.txt`: the carrier hit on the left arm (85) and not killed, so no flag returned (the defender's 1,488 points gone); the swoop's rider hit on the left leg by the rocket and the swoop destroyed by its splash; the AT-ST's rider's splash and the bryar against the trooper (its left leg), in other numbers. The option `aim=muzzle` keeps the muzzle point's view: it shows where a shot aimed that way now goes.
+
+
+### 3.5 The collision's tie rule (plan step 24 part 2)
+
+One line, `saber_staff_cartwheel`'s scenario statistics: the attacker's distance moved over the 48 repetitions, 12,095 units at the old commit, 12,092 since the world's traces go through the hierarchy with the tie rule (30 November 2026; [../../progress/step-24-collision.md](../../progress/step-24-collision.md) sections 2.2 and 8.3). At each repetition the cartwheeling attacker's box touches, at fraction 0, two brushes at once: a vertical wall (the plane (0, -1, 0) at 800, then (0, 1, 0) at -992) and a slanted face of another brush leaning over it ((0, -0.894, -0.447) at 600.16, then (0, 0.894, -0.447) at -1002.65). The BSP walk kept the slanted face, the brush its leaf listed first; the rule keeps the wall, whose face holds the box's centre there. The movement slides along the plane the trace reports, so the attacker slides along the wall instead of the slanted face, 0.06 units less a repetition.
+
+Found by recording the scenario's server (`saber_staff_moves`) with the old engine (the prototype's recorder, plan step 24 part 0) and replaying it with `collision_replay <map> <recording> --differences`: 1,385,349 calls, 2,193 differences, all explained; during the cartwheel's repetitions only three traces differ at each repetition (the two walls above, and a hit on the wall at -992 whose surface flags come from a brush with `SURF_NOIMPACT | SURF_NOMARKS` covering it, which changes no movement) and one trace all in solid, which no longer reports the plane of a farther hit.
 
 ## 4. Names given twice
 

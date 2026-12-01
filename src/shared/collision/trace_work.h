@@ -31,6 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "vector.h"
 
 #include <array>
+#include <cstddef>
 
 namespace collision::detail {
 
@@ -39,18 +40,16 @@ struct TraceWork {
     Vec3 end{};
     std::array<Vec3, 2> size{};    // the box's corners around its centre: size[0] = -size[1]
     std::array<Vec3, 8> offsets{}; // [a plane's signbits]: the corner of the box that meets the plane first
-    Vec3 extents{};                // size[1], or zero for a point
     contentsFlags_t contents = contentsFlags_t::CONTENTS_NONE;
     bool isPoint = false;
     Bounds bounds; // the box swept from start to end
 
     // the brush being tested
-    float enterFrac = 0.0f; // where the box enters it
-    float leaveFrac = 0.0f; // where it leaves it
-    const BrushSide* leadside = nullptr;
-    const cplane_t* clipplane = nullptr;
-    bool startout = false; // the start is in front of a plane: outside the brush
-    bool getout = false;   // the end is in front of a plane
+    float enterFrac = 0.0f;   // where the box enters it
+    float leaveFrac = 0.0f;   // where it leaves it
+    std::size_t leadSide = 0; // the side it enters through, in Geometry::sides, once enterFrac is above -1
+    bool startout = false;    // the start is in front of a plane: outside the brush
+    bool getout = false;      // the end is in front of a plane
 };
 
 } // namespace collision::detail

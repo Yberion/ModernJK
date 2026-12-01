@@ -96,6 +96,8 @@ The licence must be compatible with the GPL version 2 only: MIT, BSD, zlib, Boos
 | Jolt 5.7.0 | MIT | ray, box, capsule and hull casts; cross-platform determinism documented and tested (`CROSS_PLATFORM_DETERMINISTIC`) | a full replacement that changes the results (another narrow phase) |
 | Bullet 3 | zlib | box casts on a quantized tree, refit of deforming meshes | no determinism guarantee, releases stopped in 2022 |
 
+The search done for part 2's decisions (building four children per node, the binned SAH, the order of the children hit, eight children with AVX2, choosing AVX2 at run time, the players' processors, prefetching) is in [../progress/step-24-collision.md](../progress/step-24-collision.md) section 8.1.
+
 The prototype of section 5 uses a hierarchy written here (about 300 lines for the build and the two traversals): the narrow phase must stay the engine's, the traversal is small, and the libraries' trees would bring code paths the project does not need (a library's traversal can replace it later if it measures faster). Skinning needs no library: the engine already skins Ghoul2 meshes on the processor; a hierarchy over the skinned triangles would replace the triangle loop.
 
 ## 5. The prototype: every collision call recorded and replayed (29 and 30 November 2026)

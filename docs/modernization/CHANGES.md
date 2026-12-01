@@ -33,7 +33,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 16. **The frame rate you ask, and a precise wait**: `com_maxfps 144` gives 144 frames a second (166 before), the game wakes within a microsecond of each frame's start, every network packet is dated when it arrives, and a server sends its snapshots more evenly (section [45](#45-the-main-loops-wait-and-the-packets-arrival)).
 17. **The menus' files read without a fault**: a menu a player adds in a pk3 with a keyword of the wrong type of item, or cut in a quote, no longer closes the game; the keyword is refused with a warning (section [47](#47-the-menus-files-read-without-a-fault)).
 18. **The collision written once, faster, with the same results**: everything that stops a player, a shot or a saber against the map is computed by one library meant for the three games, the multiplayer's first; the server's tick is 12 to 13 % shorter with 16 bots and every result is the same to the bit; `r_debugSurface 1` draws the collision around you (section [48](#48-the-collision-written-once-and-drawn-for-debugging)).
-19. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+19. **The world's collision through a hierarchy, the same whatever the map's order**: the traces of the map find the brushes and curved patches they may hit through a hierarchy of boxes instead of the walk down the BSP tree, the server's tick 15 to 38 % shorter with 16 bots than the original code's (15 to 31 % on a Linux server); of two brushes hit at the same distance (a floor of two materials, a clip brush over a wall), the one under the box's centre gives the footsteps, the impact and the slide, no longer the one the map's compiler listed first; a box starting in a brush is always said to (section [49](#49-the-worlds-collision-through-a-hierarchy)).
+20. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2047,5 +2048,42 @@ The work: [progress/step-15-platform.md](progress/step-15-platform.md) section 2
 | The debug drawing | `CM_DrawDebugSurface(drawPoly)`, the last patch hit kept in globals during the traces | `CM_DrawDebugSurface(const debugDrawView_t*)` with the view, the scene's inline models and the renderer's functions (`R_DebugFace`, `R_DebugLine`), `CM_FreeDebugSurface` once `r_debugSurface` reads 0 after it was drawn; the cgame's `CM_Trace` and `CM_TransformedTrace` and the game's `Trace` swapped in their tables for recording ones while it is on (`CL_RecordCGameTraces`, `SV_RecordGameTraces`) |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 7.
+
+</details>
+
+### 49. The world's collision through a hierarchy
+
+**Before.** A trace through the map walked down its BSP tree to the leaves its box crossed and tested the brushes and curved patches each leaf listed, in that order, and its result depended on that order. Of two brushes hit at the same distance, the one listed first gave the plane the movement slides along, the surface flags (the footsteps' material, the impact effect, the marks) and the contents: on the seam of a floor made of two brushes of other materials, or a wall a clip brush covers, it was whichever the map's compiler had put first. A trace stopped at the first hit at distance 0, so a brush the box started in, listed later, was not seen: the trace did not say the box started in solid. A shot's test of a curved patch skipped a facet nearer than a brush already hit, and returned the brush's farther hit. A patch hit reported its plane's type and sign bits from an earlier hit; a trace wholly in solid could report the plane of a farther hit. A point exactly on a brush's face was inside it, unless a plane of the BSP passed there.
+
+**Now.** The world's brushes and patches are in a hierarchy of boxes, eight per node, which a trace walks nearest first, testing the eight boxes at once with AVX2 (four at a time on a processor without it, with the same results); each brush and patch is tested on its own, from the whole move, and the trace keeps the nearest by a rule that does not depend on any order: of those hit at the same distance, the one whose face holds the box's centre there, then the lowest number. The box starts in solid if it starts in any brush. A patch is tested as if nothing were hit before it, and reports its own plane. The contents of a point go through the hierarchy too, a point on a brush's face inside it everywhere. Faster: the world's traces take 0.19 to 0.63 of the original code's time.
+
+**Why.** Precision and equality: a trace's result now depends on the map's geometry only, not on the order a compiler wrote its leaves in; the structure is the one recent engines and physics libraries use (DarkPlaces since 2010, Apex Legends' tree of four children per node, Jolt's, Box3D's), written here so that the tests of the brushes and patches keep Quake 3's arithmetic to the bit ([progress/step-24-collision.md](progress/step-24-collision.md) section 2.2).
+
+**Gain.** Measured on a quiet machine, 30 November and 1 December 2026: the collision's calls of games with 16 bots replayed in 0.28 to 0.59 of the original code's time with clang on Windows (0.33 to 0.70 on a processor without AVX2; 0.72 to 0.79 with section 48's library alone), 0.30 to 0.70 with GCC 15 on Linux (0.34 to 0.81), 0.31 to 0.62 with MSVC (0.33 to 0.68), each against the original code built by the same compiler; the server's tick with 16 bots 37.8 % shorter on `mp/ffa3` (106.6 µs against 171.4), 32.4 % on `mp/ctf5` (110.2 against 162.9), 17.7 % on `mp/ffa2` (105.4 against 128.0) with clang on Windows, and on a Linux server built by GCC 15 (one virtual core of an AMD EPYC) 30.7 % (158.4 µs against 228.5), 21.3 % (157.9 against 200.7) and 15.4 % (142.2 against 168.1). Cost: 256 bytes per node of the hierarchy and a copy of each brush's planes four by four, built in about 6 ms when a map is loaded.
+
+| fix | before | now |
+|---|---|---|
+| two brushes hit at the same distance (a floor of two materials, a clip brush over a wall) | the one the map's compiler listed first gives the plane, the footsteps, the impact and the contents | the one whose face holds the box's centre there, then the lowest number: on a seam, the brush under the player (5,210 of the 1,102,246 world traces of a game of 16 bots on `mp/ffa3` change) |
+| a box starting in a brush after a hit at distance 0 | not said to start in solid when the brush was listed later | always (3 to 35 traces of such games) |
+| a point traced through a curved patch near a brush | a facet nearer than the brush's hit skipped: the shot stops on the brush behind (95 traces on `mp/ctf5`) | the patch's facet hit |
+| a patch hit | the plane's type and sign bits of an earlier hit | its own |
+| a trace wholly in solid | could report the plane, surface and contents of a farther hit | only a hit at distance 0 |
+| a point on a brush's face where a BSP plane passes | outside | inside, as everywhere else |
+| `r_debugSurface 1` | the collision around the view (section 48) | the same, and the boxes of the world's hierarchy around it, a colour per depth |
+| a cartwheel next to a wall and a slanted brush (scenario `saber_staff_cartwheel`) | slides along the slanted face, which the walk listed first | along the wall under the box's centre: 3 units less over 48 repetitions ([tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) section 3.5) |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The world's traces | the BSP walk (`TraceThroughTree`), the brushes and patches of each leaf crossed, a stamp per brush against a second test | a bounding volume hierarchy (`src/shared/collision/hierarchy.h`): built by the surface area heuristic over 32 bins, eight children per node split directly as Embree does, leaves of at most 8 primitives, the same on every compiler and system; nodes of 256 bytes, their boxes tested four at once with SSE2 or NEON, the eight in one with AVX2 where the processor has it (chosen when the map is read, a function compiled for AVX2 alone, no fused multiply-add), widened by the box and a margin of 1 unit plus 2^-19 of the largest coordinate, the nearest child taken first; each primitive's contents beside the leaves' list; a trace with a coordinate beyond 2^30 units or not finite tests every primitive |
+| The brushes' test | plane by plane | the planes' distances four at once in SIMD, the same operations per lane as the scalar test, its logic plane by plane in order |
+| A brush model's trace | its brushes in order, a stop at a hit at distance 0 | all of them, by the same rule |
+| The world's point contents | the brushes of the BSP leaf holding the point | the brushes of the hierarchy's leaves whose box holds it, their sides tested four at once with the same operations per lane, inlined into the walk so that the AVX2 walk runs no SSE code |
+| A contact at a fraction of exactly 1 (a rounding of huge coordinates) | refused by the test against the trace's fraction | refused explicitly |
+| The proof | | `collision_replay`: every world trace gives the bytes of every primitive tested (`--oracle`) on the 7.4 million recorded calls and 10.2 million drawn at random on the 102 maps of the three games, every difference from the original code explained by the primitives' own results (a tie, a start in solid, a nearer hit, a patch's plane); the same with GCC 15 and MSVC on the recordings and on 200,000 calls per multiplayer map, the SSE2 and AVX2 walks the same bytes; two libFuzzer targets (`src/shared/collision/fuzz`), the traces against the oracle and the loader; the 302 scenarios, one line different (above) |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 8.
 
 </details>

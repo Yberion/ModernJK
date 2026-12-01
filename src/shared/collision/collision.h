@@ -78,6 +78,7 @@ enum class MapKind {
 
 struct LoadOptions {
     MapKind kind = MapKind::WORLD;
+    HierarchyOptions hierarchy; // the world's (geometry.h)
 };
 
 enum class MessageLevel {
@@ -91,16 +92,12 @@ struct Message {
     std::string text;
 };
 
-// a brush or a curved patch of a clip map, by its number; the debug drawing names what it draws by it (debug.h)
-struct Primitive {
-    enum class Kind {
-        BRUSH,
-        PATCH,
-    };
-    Kind kind = Kind::BRUSH;
-    int index = 0;
-
-    [[nodiscard]] friend bool operator==(const Primitive&, const Primitive&) noexcept = default;
+// a box of the world's hierarchy, for the debug drawing: a child of a node, its depth (1: the root's children), and
+// whether it is a leaf of brushes and patches
+struct HierarchyBox {
+    Bounds bounds;
+    int depth = 0;
+    bool leaf = false;
 };
 
 struct BoxLeafsResult {
@@ -122,12 +119,14 @@ public:
     // the entities' text of the file, as it is written there
     [[nodiscard]] std::string_view EntityString() const noexcept { return entityString_; }
 
-    // the box swept through a model: the world's model 0 through its BSP tree, the others through their brushes;
-    // a sweep that starts where it ends, as a point, tests whether the point is inside
-    void Trace(trace_t& trace, int model, const Sweep& sweep) noexcept;
+    // the box swept through a model: the world's model 0 through its hierarchy, the others through their brushes;
+    // a sweep that starts where it ends, as a point, tests whether the point is inside. Of the brushes and patches hit
+    // at the same nearest fraction, the one whose face holds the box's centre there wins, then the lowest number; the
+    // box starts in solid if it starts in any of them: the result never depends on the order they are tested in
+    void Trace(trace_t& trace, int model, const Sweep& sweep) const noexcept;
     // the same through a model placed and turned: the segment is turned into the model's frame, the box is not
     // (turning it would make the brushes' bevels wrong), and the plane hit is turned back
-    void TransformedTrace(trace_t& trace, int model, const Sweep& sweep, const Placement& placement) noexcept;
+    void TransformedTrace(trace_t& trace, int model, const Sweep& sweep, const Placement& placement) const noexcept;
 
     // the contents of every brush of a model that holds the point
     [[nodiscard]] contentsFlags_t PointContents(const Vec3& point, int model) const noexcept;
@@ -156,6 +155,9 @@ public:
     // mask, each once (the world's through its BSP tree, the others from their own list), appended to out
     void Primitives(int model, const Bounds& box, contentsFlags_t mask, std::vector<Primitive>& out) const;
     [[nodiscard]] contentsFlags_t PrimitiveContents(Primitive primitive) const noexcept;
+    // for the debug drawing: the boxes of the world's hierarchy that touch the box, every node's children with their
+    // depth, appended to out
+    void HierarchyBoxes(const Bounds& box, std::vector<HierarchyBox>& out) const;
 
 private:
     struct Area {
@@ -178,6 +180,7 @@ private:
 
     friend struct Loader;
     friend class DebugMesh;
+    friend struct Oracle;
 };
 
 // a map read: the clip map or why the file was refused, and what was said on the way
@@ -195,9 +198,9 @@ public:
     [[nodiscard]] Bounds GetBounds() const noexcept { return geometry_.models[0].bounds; }
     [[nodiscard]] static contentsFlags_t Contents() noexcept { return contentsFlags_t::CONTENTS_BODY; }
 
-    void Trace(trace_t& trace, const Sweep& sweep) noexcept;
+    void Trace(trace_t& trace, const Sweep& sweep) const noexcept;
     // the box is never turned: only its origin counts
-    void TransformedTrace(trace_t& trace, const Sweep& sweep, const Placement& placement) noexcept;
+    void TransformedTrace(trace_t& trace, const Sweep& sweep, const Placement& placement) const noexcept;
     [[nodiscard]] contentsFlags_t PointContents(const Vec3& point) const noexcept;
     [[nodiscard]] contentsFlags_t TransformedPointContents(const Vec3& point, const Placement& placement) const noexcept;
 

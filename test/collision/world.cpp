@@ -43,8 +43,8 @@ void TestContents(const collision::ClipMap& map)
 {
     CHECK(map.PointContents({0, 0, -10}, 0) == contentsFlags_t::CONTENTS_SOLID);
     CHECK(map.PointContents({0, 0, 10}, 0) == contentsFlags_t::CONTENTS_NONE);
-    // on the floor's top, the node's plane: the point goes to the leaf in front, which does not list the floor
-    CHECK(map.PointContents({0, 0, 0}, 0) == contentsFlags_t::CONTENTS_NONE);
+    // on the floor's top, which is the node's plane too: a point on a brush's face is inside, as for a brush model's
+    CHECK(map.PointContents({0, 0, 0}, 0) == contentsFlags_t::CONTENTS_SOLID);
     // the door's model lists its brush itself: a point on its face is inside
     CHECK(map.PointContents({100, 0, 32}, 1) == contentsFlags_t::CONTENTS_SOLID);
     CHECK(map.PointContents({110, 0, 32}, 1) == contentsFlags_t::CONTENTS_SOLID);

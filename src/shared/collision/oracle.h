@@ -1,0 +1,56 @@
+/*
+===========================================================================
+Copyright (C) 2026, ModernJK contributors
+
+This file is part of the ModernJK source code.
+
+ModernJK is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 2 as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; if not, see <http://www.gnu.org/licenses/>.
+===========================================================================
+*/
+
+#pragma once
+
+// oracle.h -- what the collision's tools and tests check the traces against: the world traced with every brush and
+// patch tested, without the hierarchy, which must give the hierarchy's result to the byte (no hit lost by its culling,
+// no result that depends on the order); and each primitive's own result, which tells why a trace differs from the
+// engine's before the hierarchy (a tie, a start in solid, a nearer hit the BSP walk missed). For example:
+//
+//     trace_t everything;
+//     collision::Oracle::TraceEveryPrimitive(world, everything, sweep); // the same bytes as world.Trace(trace, 0, sweep)
+//     for (const collision::PrimitiveTrace& one : collision::Oracle::EachPrimitive(world, 0, sweep, std::nullopt)) {
+//         // one.trace.fraction: where one.primitive alone stops the sweep
+//     }
+
+#include "collision.h"
+
+#include <optional>
+#include <vector>
+
+namespace collision {
+
+// a brush's or a patch's own result for a trace
+struct PrimitiveTrace {
+    Primitive primitive;
+    trace_t trace{};
+};
+
+struct Oracle {
+    // the world's trace with every brush and patch tested, in the reverse of the hierarchy's order
+    static void TraceEveryPrimitive(const ClipMap& map, trace_t& trace, const Sweep& sweep) noexcept;
+    // each brush and patch of a model that the sweep hits or starts in, tested alone; through the model placed and
+    // turned when a placement is given, as ClipMap::TransformedTrace
+    [[nodiscard]] static std::vector<PrimitiveTrace> EachPrimitive(const ClipMap& map, int model, const Sweep& sweep,
+                                                                   const std::optional<Placement>& placement);
+};
+
+} // namespace collision
