@@ -69,8 +69,8 @@ struct Placement {
     Vec3 angles{};
 };
 
-// how a file's model 0 is read: the world, traced through the BSP tree, or a model as the others (a sub-BSP, a map
-// placed in another by misc_bsp, whose model 0 is part of the architecture)
+// how a file's model 0 is read: the world, the brushes and patches of the BSP tree, or a sub-BSP's (a map placed in
+// another by misc_bsp, whose model 0 is part of the architecture), those it lists; both traced through a hierarchy
 enum class MapKind {
     WORLD,
     SUB_BSP,
@@ -78,7 +78,7 @@ enum class MapKind {
 
 struct LoadOptions {
     MapKind kind = MapKind::WORLD;
-    HierarchyOptions hierarchy; // the world's (geometry.h)
+    HierarchyOptions hierarchy; // model 0's (geometry.h)
 };
 
 enum class MessageLevel {
@@ -92,7 +92,7 @@ struct Message {
     std::string text;
 };
 
-// a box of the world's hierarchy, for the debug drawing: a child of a node, its depth (1: the root's children), and
+// a box of model 0's hierarchy, for the debug drawing: a child of a node, its depth (1: the root's children), and
 // whether it is a leaf of brushes and patches
 struct HierarchyBox {
     Bounds bounds;
@@ -119,7 +119,8 @@ public:
     // the entities' text of the file, as it is written there
     [[nodiscard]] std::string_view EntityString() const noexcept { return entityString_; }
 
-    // the box swept through a model: the world's model 0 through its hierarchy, the others through their brushes;
+    // the box swept through a model: model 0 (the world, or a sub-BSP's architecture) through its hierarchy, the
+    // others through their brushes;
     // a sweep that starts where it ends, as a point, tests whether the point is inside. Of the brushes and patches hit
     // at the same nearest fraction, the one whose face holds the box's centre there wins, then the lowest number; the
     // box starts in solid if it starts in any of them: the result never depends on the order they are tested in
@@ -155,7 +156,7 @@ public:
     // mask, each once (the world's through its BSP tree, the others from their own list), appended to out
     void Primitives(int model, const Bounds& box, contentsFlags_t mask, std::vector<Primitive>& out) const;
     [[nodiscard]] contentsFlags_t PrimitiveContents(Primitive primitive) const noexcept;
-    // for the debug drawing: the boxes of the world's hierarchy that touch the box, every node's children with their
+    // for the debug drawing: the boxes of model 0's hierarchy that touch the box, every node's children with their
     // depth, appended to out
     void HierarchyBoxes(const Bounds& box, std::vector<HierarchyBox>& out) const;
 

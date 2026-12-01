@@ -35,7 +35,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 18. **The collision written once, faster, with the same results**: everything that stops a player, a shot or a saber against the map is computed by one library meant for the three games, the multiplayer's first; the server's tick is 12 to 13 % shorter with 16 bots and every result is the same to the bit; `r_debugSurface 1` draws the collision around you (section [48](#48-the-collision-written-once-and-drawn-for-debugging)).
 19. **The world's collision through a hierarchy, the same whatever the map's order**: the traces of the map find the brushes and curved patches they may hit through a hierarchy of boxes instead of the walk down the BSP tree, the server's tick 15 to 38 % shorter with 16 bots than the original code's (15 to 31 % on a Linux server); of two brushes hit at the same distance (a floor of two materials, a clip brush over a wall), the one under the box's centre gives the footsteps, the impact and the slide, no longer the one the map's compiler listed first; a box starting in a brush is always said to (section [49](#49-the-worlds-collision-through-a-hierarchy)).
 20. **The collision computed in double**: the distances to the map's faces, the fractions, the nearest contact, the end position and the curved patches computed in double from the map's floats, the trace rounded to floats once when it is written, as Quake3e did to find the x87 builds' ramps and ledges again; a box sliding along a slope or a wall touches it or not by the exact answer, no longer by the floats' rounding, and the server and the renderer agree on the view's cluster; the collision's calls 9 to 15 % longer than section 49's with clang and GCC, within 4 % with MSVC, under 2 % of the server's tick (section [50](#50-the-collision-computed-in-double)).
-21. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+21. **A malformed map refused, never read past its arrays**: every index of a map's file the collision reads is checked before it is followed, and a map from any pk3 (or downloaded from a server) that names an element out of its arrays, or whose tree loops, is refused with a message naming what; a crafted map that could corrupt the memory of the server or the client when it was read no longer can; the maps `misc_bsp` places in another get the world's hierarchy (section [51](#51-the-maps-loader-checked-and-the-sub-bsps-hierarchy)).
+22. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2124,5 +2125,40 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | The proof | | `collision_replay` with section 49's library copied beside it (`part2/`) and an oracle of precision in `__float128` (`precision.cpp`): section 49's code against the recordings as before, every difference of the library from it classed and judged by the oracle, the two results' distance from it along the move; the 7.4 million recorded calls and 10.2 million drawn at random on the 102 maps; `--patches`, the patches' counts in the three precisions; the scenarios' `move`, bots on the slopes and walls; the tests of the lanes, the roundings and `Q_sinpi`; the trace's fuzzer |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 9.
+
+</details>
+
+### 51. The map's loader checked, and the sub-BSPs' hierarchy
+
+**Before.** The collision read a map's file trusting most of its numbers: a leaf's list of brushes, a node's children, a model's brushes and surfaces, a leaf's cluster and area, the visibility's rows were followed without a check, so that a map from a pk3 a server or a player adds (and a client downloads from a server) could make the server or the client read or write outside its arrays, or loop for ever on a tree whose node is its own child. A map of 2^31 areas made the server allocate a table of 2^62 counters. The temporary box an entity is traced as took the handle 511, the 512th model's, though a map of 512 models was accepted, and the maps `misc_bsp` places in another could pass the 512 models the cgame keeps, which it then wrote past its table. A map placed by `misc_bsp` was traced brush by brush, and the view of the collision did not draw it.
+
+**Now.** Every index the collision reads is checked before anything follows it, the BSP tree is checked to be a tree (each node the child of one node, at most 1,024 deep), the areas within the 256 a snapshot carries, and a malformed map is refused with a message naming the element, its number, the value and the array (`leaf brush 0 names brush 2, out of the map's 2`). The temporary box's handle is past the models'; a map placed by `misc_bsp` that brings the models past 512 is refused with its message. A placed map is traced through its own hierarchy, as the world, and drawn by `r_debugSurface 1` with its hierarchy's boxes, turned as it is placed, the target named with its map (`sub-BSP 1 model 0, brush 60`).
+
+**Why.** A map is data from outside the game, which any pk3 brings (decision 15 of the step). The loader's fuzzer, seeded with the tests' map of 1,790 bytes, found in seconds a map that made the hierarchy's build write outside its table of bins (a scale grown infinite between two brushes' centres closer than a float's step), there since section 49; fixed.
+
+**Gain.** Robustness, for no cost measured: none of the 102 maps of the three games refused, every trace of the recorded games and of the calls drawn at random on the 102 maps the same bytes as section 50's, the maps loaded in the same time (6.6 ms against 6.7 on `mp/ffa3`, 7.2 against 7.4 on `mp/ctf5`, clang on a quiet machine, 1 December 2026), the collision's calls of the recorded games in the same time (+0.7 to +1.1 % in the replay, whose own resolution of the placed maps' handles costs 1 to 2 %), the server's tick with 16 bots 1.5 to 2.4 % shorter than section 50's on `mp/ffa3`, `mp/ctf5` and `mp/ffa2`, within the servers' spread, the 302 scenarios `golden: SAME`.
+
+| fix | before | now |
+|---|---|---|
+| a map's index out of its arrays (a leaf's brushes or surfaces, a node's child, a model's brushes or surfaces, a leaf's cluster or area, the visibility's rows) | followed: memory read or written outside the arrays | refused with a message naming the element, its number, the value and the array |
+| a BSP tree whose node is its own child, or a node two nodes share | the loader and the traces walked it for ever, or twice at each level | refused |
+| a map of more than 256 areas | a table of areas × areas counters allocated; the snapshot's area bits written past their 32 bytes | refused |
+| two brushes' centres closer than a float's step in a crafted map | the hierarchy's build wrote outside its table of bins (since section 49) | the last bin taken: no write outside |
+| the temporary box's handle | 511, the 512th model's in a map of 512 models | 512, past every model's |
+| maps placed by `misc_bsp` past 512 models in all | the cgame wrote past its table of drawn models | the placed map refused: `CM_LoadSubBSP: maps/t3_stamp.bsp: its 227 models and the 343 loaded before it are more than the 512 a game may have` |
+| a brush of fewer than six sides | its bounds read from the next brush's sides | refused (none in the 102 maps) |
+| a map placed by `misc_bsp` | traced brush by brush, not drawn by `r_debugSurface 1` | traced through its own hierarchy, drawn with its boxes, its brushes named (no map of the three games has one) |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The loader | `load.cpp` checked the indices it followed itself (a side's plane, a node's plane, a patch's vertices and shader), warned of a leaf's or a model's surfaces out of the map | every index the collision reads checked where its array is known, each lump read after those its indices name (the surfaces before the models); a node's children in range, each node the child of one node at most, node 0 of none, 1,024 nodes deep at most (90 on the 102 maps); a leaf's cluster from -1 below the visibility's count, its area from -1 to 255; the visibility's rows within its lump; a patch's size checked before its product; 2^26 brushes and patches at most (a hierarchy's child numbers); the warnings refusals |
+| The models | `usesTree`: the world's model 0 through the hierarchy, every other model through its list | `ModelKind`: the world (its tree's brushes and patches), a placed world (a sub-BSP's model 0, its list), a brush model; the first two through their clip map's hierarchy (`BuildHierarchy` takes the model) |
+| The engine part | `BOX_MODEL_HANDLE` 511, resolved before the sub-BSPs' handles | 512 (`MAX_SUBMODELS`), resolved after them; `CM_LoadSubBSP` refuses a sub-BSP past 512 models in all; the debug drawing's `debugDrawModel_t::subBsp`, given by the renderer from its model's name (`*k-i`), each sub-BSP's polygons built once it is loaded |
+| The proof | | the tests (`test/collision/load.cpp`): 28 malformed maps refused with their messages, read as a world and as a sub-BSP, the test map read as a sub-BSP traced through its hierarchy with the world's results; `collision_replay` on a copy of `mp/ffa3` placing `mp/duel3` (`compose_misc_bsp.py`): the placed map's hierarchy the bytes of every primitive tested, every difference from the code before the library explained, the same results with clang, GCC 15 and MSVC; the 23 multiplayer maps loaded by the dedicated server (`load_maps.sh`); the loader's fuzzer 2 minutes from the test map, the traces' fuzzer 2 minutes on four maps, no defect |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 10.
 
 </details>

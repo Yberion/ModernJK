@@ -1397,11 +1397,15 @@ void R_DebugGraphics(void)
                 continue;
             }
             const model_t* model = R_GetModelByHandle(e.hModel);
-            if (model->type != modtype_t::MOD_BRUSH || model->bspInstance) {
+            if (model->type != modtype_t::MOD_BRUSH) {
                 continue;
             }
+            // "*1": the world's model 1; "*2-1": the second sub-BSP's model 1, the sub-BSPs counted in the order the
+            // collision loaded them
             debugDrawModel_t entry{};
-            entry.inlineModel = atoi(model->name + 1); // "*1"
+            const char* dash = strchr(model->name + 1, '-');
+            entry.subBsp = model->bspInstance ? atoi(model->name + 1) : 0;
+            entry.inlineModel = atoi(model->bspInstance && dash != nullptr ? dash + 1 : model->name + 1);
             VectorCopy(e.origin, entry.origin);
             AxisCopy(e.axis, entry.axis);
             models.push_back(entry);

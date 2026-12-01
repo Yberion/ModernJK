@@ -29,7 +29,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //     collision_replay <map.bsp> <recording.trc> [passes]
 //
 // The map's file is the one the recording was made on (extracted from the game's pk3); run on a quiet core
-// (start /affinity on Windows, taskset on Linux) for the timings.
+// (start /affinity on Windows, taskset on Linux) for the timings. The maps its misc_bsp entities place (their
+// "bspmodel", in the maps' folder the map is in) are loaded after it, their models' handles after the world's, as the
+// engine numbers them; the calls drawn at random trace them where the entities place them.
 
 #include "part2/collision.h"
 #include "part2/oracle.h"
@@ -38,6 +40,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/collision/collision.h>
 #include <shared/collision/debug.h>
 #include <shared/collision/oracle.h>
+#include <shared/qcommon/q_libm.h>
 #include <shared/qcommon/q_rand.h>
 
 #include <fmt/format.h>
@@ -78,10 +81,70 @@ contentsFlags_t CM_TransformedPointContents(Vec3Arg p, int model, Vec3Arg origin
 void CM_BoxTrace(trace_t* results, Vec3Arg start, Vec3Arg end, Vec3Arg mins, Vec3Arg maxs, int model, contentsFlags_t brushmask, int capsule);
 void CM_TransformedBoxTrace(trace_t* results, Vec3Arg start, Vec3Arg end, Vec3Arg mins, Vec3Arg maxs, int model, contentsFlags_t brushmask, Vec3Arg origin,
                             Vec3Arg angles, int capsule);
+int CM_LoadSubBSP(const char* name, bool clientload);
 
 namespace {
 
+// the temporary box's handle in the recordings and in the engine's code before the library
 constexpr int BOX_MODEL_HANDLE = collision::MAX_SUBMODELS - 1;
+
+// a map a misc_bsp entity places in the world: its file, where it is and its turn about the vertical, the only one
+// misc_bsp gives; its models' handles from its model 0's, after the world's models and the sub-BSPs before it
+struct PlacedMap {
+    std::string path;
+    collision::Vec3 origin{};
+    float yaw = 0;
+    int firstHandle = 0;
+};
+
+// the misc_bsp entities of a map's text, their maps' files in mapsFolder
+[[nodiscard]] std::vector<PlacedMap> MiscBsps(std::string_view entities, const std::string& mapsFolder)
+{
+    std::vector<PlacedMap> placed;
+    for (std::size_t open = entities.find('{'); open != std::string_view::npos; open = entities.find('{', open + 1)) {
+        const std::size_t close = entities.find('}', open);
+        if (close == std::string_view::npos) {
+            break;
+        }
+        // the entity's quoted strings, a key then its value
+        std::vector<std::string> quoted;
+        for (std::size_t q = entities.find('"', open); q < close; q = entities.find('"', q + 1)) {
+            const std::size_t end = entities.find('"', q + 1);
+            if (end == std::string_view::npos || end > close) {
+                break;
+            }
+            quoted.emplace_back(entities.substr(q + 1, end - q - 1));
+            q = end;
+        }
+        const auto value = [&](std::string_view key) -> std::string {
+            for (std::size_t k = 0; k + 1 < quoted.size(); k += 2) {
+                if (quoted[k] == key) {
+                    return quoted[k + 1];
+                }
+            }
+            return {};
+        };
+        if (value("classname") == "misc_bsp" && !value("bspmodel").empty()) {
+            PlacedMap map{.path = mapsFolder + value("bspmodel") + ".bsp", .origin = {}, .yaw = std::strtof(value("angle").c_str(), nullptr), .firstHandle = 0};
+            std::string origin = value("origin");
+            char* at = origin.data();
+            for (float& coordinate : map.origin) {
+                coordinate = std::strtof(at, &at);
+            }
+            placed.push_back(map);
+        }
+        open = close;
+    }
+    return placed;
+}
+
+// a point of a placed map's frame in the world: turned by its yaw, then moved to its origin
+[[nodiscard]] collision::Vec3 InWorld(const PlacedMap& placed, const collision::Vec3& p) noexcept
+{
+    const float c = Q_cospif(placed.yaw / 180.0f);
+    const float s = Q_sinpif(placed.yaw / 180.0f);
+    return {placed.origin[0] + ((p[0] * c) - (p[1] * s)), placed.origin[1] + ((p[0] * s) + (p[1] * c)), placed.origin[2] + p[2]};
+}
 
 enum class Kind : std::uint8_t {
     BOX_TRACE,
@@ -126,17 +189,40 @@ enum class Class : std::uint8_t {
     CONTENTS_WORLD,
     CONTENTS_MODEL,
     TEMP_BOX_MODEL,
+    SUB_BSP_WORLD, // a placed map's model 0, its architecture
+    SUB_BSP_MODEL, // a placed map's brush models
     COUNT,
 };
-constexpr std::array<const char*, static_cast<std::size_t>(Class::COUNT)> CLASS_NAMES{"world point", "world box",      "world position", "inline model",
-                                                                                      "temp box",    "contents world", "contents model", "temp box model"};
+constexpr std::array<const char*, static_cast<std::size_t>(Class::COUNT)> CLASS_NAMES{"world point",   "world box",      "world position", "inline model",
+                                                                                      "temp box",      "contents world", "contents model", "temp box model",
+                                                                                      "sub-BSP world", "sub-BSP model"};
+
+[[nodiscard]] bool IsSubBspClass(std::size_t c) noexcept
+{
+    return c == static_cast<std::size_t>(Class::SUB_BSP_WORLD) || c == static_cast<std::size_t>(Class::SUB_BSP_MODEL);
+}
 
 [[nodiscard]] bool IsZero(const collision::Vec3& v) noexcept
 {
     return v[0] == 0 && v[1] == 0 && v[2] == 0;
 }
 
-[[nodiscard]] Class ClassOf(const Record& r) noexcept
+// the placed map a handle is of, if any
+[[nodiscard]] const PlacedMap* PlacedOf(int handle, int worldModels, const std::vector<PlacedMap>& placed) noexcept
+{
+    if (handle < worldModels || handle == BOX_MODEL_HANDLE) {
+        return nullptr;
+    }
+    const PlacedMap* of = nullptr;
+    for (const PlacedMap& p : placed) {
+        if (handle >= p.firstHandle) {
+            of = &p;
+        }
+    }
+    return of;
+}
+
+[[nodiscard]] Class ClassOf(const Record& r, int worldModels, const std::vector<PlacedMap>& placed) noexcept
 {
     switch (r.kind) {
     case Kind::BOX_TRACE:
@@ -147,6 +233,9 @@ constexpr std::array<const char*, static_cast<std::size_t>(Class::COUNT)> CLASS_
                 return Class::WORLD_POSITION;
             }
             return point ? Class::WORLD_POINT : Class::WORLD_BOX;
+        }
+        if (const PlacedMap* p = PlacedOf(r.model, worldModels, placed)) {
+            return r.model == p->firstHandle ? Class::SUB_BSP_WORLD : Class::SUB_BSP_MODEL;
         }
         return r.model == BOX_MODEL_HANDLE ? Class::TEMP_BOX_TRACE : Class::INLINE_MODEL;
     case Kind::POINT_CONTENTS:
@@ -172,11 +261,12 @@ enum class Why : std::uint8_t {
     ALL_SOLID_PLANE, // all in solid: the walk kept the plane of a hit beyond fraction 0 it had tested first
     NEARER_HIT,      // a primitive hit nearer than the walk found
     PATCH_PLANE,     // a patch hit, its plane's type and sign bits now its own
+    SUB_BSP_SHADER,  // a placed map's brush hit, its surface flags its own shader's, not the world's shader of the same number
     UNEXPLAINED,
     COUNT,
 };
-constexpr std::array<const char*, static_cast<std::size_t>(Why::COUNT)> WHY_NAMES{"tie",        "start in solid", "all solid plane",
-                                                                                  "nearer hit", "patch plane",    "UNEXPLAINED"};
+constexpr std::array<const char*, static_cast<std::size_t>(Why::COUNT)> WHY_NAMES{"tie",         "start in solid", "all solid plane", "nearer hit",
+                                                                                  "patch plane", "sub-BSP shader", "UNEXPLAINED"};
 
 // what a trace reports of what it hit
 [[nodiscard]] bool SameHit(const trace_t& a, const trace_t& b) noexcept
@@ -184,17 +274,27 @@ constexpr std::array<const char*, static_cast<std::size_t>(Why::COUNT)> WHY_NAME
     return std::memcmp(&a.plane, &b.plane, sizeof(cplane_t)) == 0 && a.surfaceFlags == b.surfaceFlags && a.contents == b.contents;
 }
 
-// the same against a recorded hit, whose plane's type and sign bits a patch left from an earlier hit
-[[nodiscard]] bool SameRecordedHit(const trace_t& a, const trace_t& recorded) noexcept
+// the same against a recorded hit, whose plane's type and sign bits a patch left from an earlier hit; on a placed map, whatever its
+// surface flags, which the engine's code before the library took from the world's shaders
+[[nodiscard]] bool SameRecordedHit(const trace_t& a, const trace_t& recorded, bool subBsp) noexcept
 {
     cplane_t plane = recorded.plane;
     plane.type = a.plane.type;
     plane.signbits = a.plane.signbits;
-    return std::memcmp(&a.plane, &plane, sizeof(cplane_t)) == 0 && a.surfaceFlags == recorded.surfaceFlags && a.contents == recorded.contents;
+    return std::memcmp(&a.plane, &plane, sizeof(cplane_t)) == 0 && (subBsp || a.surfaceFlags == recorded.surfaceFlags) && a.contents == recorded.contents;
 }
 
-template <typename PrimitiveTrace> [[nodiscard]] Why Explain(const trace_t& library, const trace_t& recorded, const std::vector<PrimitiveTrace>& each) noexcept
+template <typename PrimitiveTrace>
+[[nodiscard]] Why Explain(const trace_t& library, const trace_t& recorded, const std::vector<PrimitiveTrace>& each, bool subBsp) noexcept
 {
+    // the engine's code before the library took a placed map's brush's surface flags from the world's shaders
+    if (subBsp && library.surfaceFlags != recorded.surfaceFlags) {
+        trace_t own = recorded;
+        own.surfaceFlags = library.surfaceFlags;
+        if (std::memcmp(&own, &library, sizeof(trace_t)) == 0) {
+            return Why::SUB_BSP_SHADER;
+        }
+    }
     if (library.startsolid != recorded.startsolid || library.allsolid != recorded.allsolid) {
         bool startSolid = false;
         bool allSolid = false;
@@ -217,19 +317,19 @@ template <typename PrimitiveTrace> [[nodiscard]] Why Explain(const trace_t& libr
     // the same fraction and flags: what was hit differs
     if (library.allsolid != 0) {
         for (const PrimitiveTrace& one : each) {
-            if (one.trace.fraction > 0.0f && one.trace.fraction < 1.0f && SameRecordedHit(one.trace, recorded)) {
+            if (one.trace.fraction > 0.0f && one.trace.fraction < 1.0f && SameRecordedHit(one.trace, recorded, subBsp)) {
                 return Why::ALL_SOLID_PLANE;
             }
         }
     }
-    if (SameRecordedHit(library, recorded)) {
+    if (SameRecordedHit(library, recorded, subBsp)) {
         return Why::PATCH_PLANE;
     }
     bool recordedAmong = false;
     bool libraryAmong = false;
     for (const PrimitiveTrace& one : each) {
         if (one.trace.fraction == library.fraction) {
-            recordedAmong = recordedAmong || SameRecordedHit(one.trace, recorded);
+            recordedAmong = recordedAmong || SameRecordedHit(one.trace, recorded, subBsp);
             libraryAmong = libraryAmong || SameHit(one.trace, library);
         }
     }
@@ -268,36 +368,66 @@ struct Part2 {
     using Oracle = collision_part2::Oracle;
 };
 
-// a library through the engine's handles: the world's models, then the temporary box
+// a handle's map among the world (index 0) and the placed maps (from 1), and its model there: the world's models, then
+// each placed map's
+struct Handle {
+    std::size_t map = 0;
+    int model = 0;
+};
+
+[[nodiscard]] Handle Resolve(int handle, const std::vector<PlacedMap>& placed) noexcept
+{
+    Handle h{.map = 0, .model = handle};
+    for (std::size_t k = 0; k < placed.size(); k++) {
+        if (handle >= placed[k].firstHandle) {
+            h = {.map = k + 1, .model = handle - placed[k].firstHandle};
+        }
+    }
+    return h;
+}
+
+// a library through the engine's handles: the world's models, the placed maps', then the temporary box
 template <typename Api> struct LibraryOf {
     using Sweep = typename Api::Sweep;
     using Placement = typename Api::Placement;
 
     typename Api::ClipMap* world = nullptr;
+    std::vector<typename Api::ClipMap*> placedMaps; // each PlacedMap's
+    const std::vector<PlacedMap>* placed = nullptr; // not null when placedMaps is not empty
     typename Api::BoxModel box;
+
+    [[nodiscard]] std::pair<typename Api::ClipMap*, int> MapOf(int handle) const noexcept
+    {
+        if (placedMaps.empty()) {
+            return {world, handle};
+        }
+        const Handle h = Resolve(handle, *placed);
+        return {h.map == 0 ? world : placedMaps[h.map - 1], h.model};
+    }
 
     // what each call gets, as the engine part gives it: a sweep for a trace, a point for the contents
     void Run(const Record& r, Result& out)
     {
         const bool isBox = r.model == BOX_MODEL_HANDLE;
+        const auto [map, model] = MapOf(r.model);
         switch (r.kind) {
         case Kind::BOX_TRACE: {
             const Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
-            isBox ? this->box.Trace(out.trace, sweep) : world->Trace(out.trace, r.model, sweep);
+            isBox ? this->box.Trace(out.trace, sweep) : map->Trace(out.trace, model, sweep);
             break;
         }
         case Kind::TRANSFORMED_TRACE: {
             const Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
             const Placement placement{.origin = r.origin, .angles = r.angles};
-            isBox ? this->box.TransformedTrace(out.trace, sweep, placement) : world->TransformedTrace(out.trace, r.model, sweep, placement);
+            isBox ? this->box.TransformedTrace(out.trace, sweep, placement) : map->TransformedTrace(out.trace, model, sweep, placement);
             break;
         }
         case Kind::POINT_CONTENTS:
-            out.contents = isBox ? this->box.PointContents(r.start) : world->PointContents(r.start, r.model);
+            out.contents = isBox ? this->box.PointContents(r.start) : map->PointContents(r.start, model);
             break;
         case Kind::TRANSFORMED_CONTENTS: {
             const Placement placement{.origin = r.origin, .angles = r.angles};
-            out.contents = isBox ? this->box.TransformedPointContents(r.start, placement) : world->TransformedPointContents(r.start, r.model, placement);
+            out.contents = isBox ? this->box.TransformedPointContents(r.start, placement) : map->TransformedPointContents(r.start, model, placement);
             break;
         }
         case Kind::TEMP_BOX:
@@ -306,14 +436,15 @@ template <typename Api> struct LibraryOf {
         }
     }
 
-    // each brush's and patch's own result for a trace of the world or of a brush model
+    // each brush's and patch's own result for a trace of the world, of a placed map or of a brush model
     [[nodiscard]] auto EachPrimitive(const Record& r) const
     {
+        const auto [map, model] = MapOf(r.model);
         const Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
         if (r.kind == Kind::TRANSFORMED_TRACE) {
-            return Api::Oracle::EachPrimitive(*world, r.model, sweep, Placement{.origin = r.origin, .angles = r.angles});
+            return Api::Oracle::EachPrimitive(*map, model, sweep, Placement{.origin = r.origin, .angles = r.angles});
         }
-        return Api::Oracle::EachPrimitive(*world, r.model, sweep, std::nullopt);
+        return Api::Oracle::EachPrimitive(*map, model, sweep, std::nullopt);
     }
 };
 
@@ -417,26 +548,30 @@ enum class Verdict : std::uint8_t {
 };
 constexpr std::array<const char*, static_cast<std::size_t>(Verdict::COUNT)> VERDICT_NAMES{"double", "float", "neither"};
 
-// the oracle of precision through the engine's handles, the library's temporary box
-void RunPrecision(const precision::Oracle& oracle, const Library& library, const Record& r, Result& out)
+// the oracle of precision through the engine's handles, the library's temporary box: oracles[0] the world's, then each
+// placed map's
+void RunPrecision(const std::vector<std::unique_ptr<precision::Oracle>>& oracles, const std::vector<PlacedMap>& placed, const Library& library, const Record& r,
+                  Result& out)
 {
     const bool isBox = r.model == BOX_MODEL_HANDLE;
+    const Handle h = Resolve(r.model, placed);
+    const precision::Oracle& oracle = *oracles[h.map];
     const collision::Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
     const collision::Placement placement{.origin = r.origin, .angles = r.angles};
     switch (r.kind) {
     case Kind::BOX_TRACE:
-        isBox ? precision::Oracle::BoxTrace(library.box, out.trace, sweep) : oracle.Trace(out.trace, r.model, sweep);
+        isBox ? precision::Oracle::BoxTrace(library.box, out.trace, sweep) : oracle.Trace(out.trace, h.model, sweep);
         break;
     case Kind::TRANSFORMED_TRACE:
         isBox ? precision::Oracle::BoxTransformedTrace(library.box, out.trace, sweep, placement)
-              : oracle.TransformedTrace(out.trace, r.model, sweep, placement);
+              : oracle.TransformedTrace(out.trace, h.model, sweep, placement);
         break;
     case Kind::POINT_CONTENTS:
-        out.contents = isBox ? precision::Oracle::BoxTransformedPointContents(library.box, r.start, {}) : oracle.PointContents(r.start, r.model);
+        out.contents = isBox ? precision::Oracle::BoxTransformedPointContents(library.box, r.start, {}) : oracle.PointContents(r.start, h.model);
         break;
     case Kind::TRANSFORMED_CONTENTS:
         out.contents = isBox ? precision::Oracle::BoxTransformedPointContents(library.box, r.start, placement)
-                             : oracle.TransformedPointContents(r.start, r.model, placement);
+                             : oracle.TransformedPointContents(r.start, h.model, placement);
         break;
     case Kind::TEMP_BOX:
         break;
@@ -547,9 +682,39 @@ constexpr std::array<std::uint32_t, 6> MASKS{0x1, 0x11, 0x111, 0x301, 0x20007, 0
     return r;
 }
 
+// a call on a placed map's model where its misc_bsp entity places it: its architecture (model 0) more often than its
+// brush models, traced placed and turned (a box moving or at rest), its contents, or traced in its own frame
+[[nodiscard]] Record PlacedCall(Random& random, const PlacedMap& placed, const collision::ClipMap& map) noexcept
+{
+    const int model = map.NumModels() < 2 || random.Unit() < 0.6f ? 0 : 1 + static_cast<int>(random.Below(static_cast<std::size_t>(map.NumModels() - 1)));
+    collision::Bounds b = map.ModelBounds(model);
+    for (std::size_t i = 0; i < 3; i++) {
+        b.mins[i] -= 64;
+        b.maxs[i] += 64;
+    }
+    const float which = random.Unit();
+    const Kind kind = which < 0.8f ? Kind::TRANSFORMED_TRACE : which < 0.9f ? Kind::TRANSFORMED_CONTENTS : Kind::BOX_TRACE;
+    Record r = RandomRecord(random, kind, placed.firstHandle + model);
+    const collision::Vec3 local = random.In(b);
+    const collision::Vec3 move = random.Move(model == 0 && which < 0.4f ? 2048.0f : 256.0f);
+    const bool still = which >= 0.7f && which < 0.8f;
+    const collision::Vec3 end{local[0] + move[0], local[1] + move[1], local[2] + move[2]};
+    if (kind == Kind::BOX_TRACE) {
+        r.start = local;
+        r.end = end;
+        return r;
+    }
+    r.origin = placed.origin;
+    r.angles = {0, placed.yaw, 0};
+    r.start = InWorld(placed, local);
+    r.end = still ? r.start : InWorld(placed, end);
+    return r;
+}
+
 // calls over the whole map: the world's traces (points, boxes, positions), its contents, its brush models placed and
-// turned, the temporary box
-[[nodiscard]] std::vector<Record> RandomCalls(const collision::ClipMap& map, std::size_t calls, std::uint64_t seed)
+// turned, the temporary box; and the maps misc_bsp places, where it places them, in 3 calls of 10
+[[nodiscard]] std::vector<Record> RandomCalls(const collision::ClipMap& map, std::size_t calls, std::uint64_t seed, const std::vector<PlacedMap>& placed,
+                                              const std::vector<collision::ClipMap*>& placedMaps)
 {
     Random random(seed);
     const collision::Bounds world = map.ModelBounds(0);
@@ -557,6 +722,12 @@ constexpr std::array<std::uint32_t, 6> MASKS{0x1, 0x11, 0x111, 0x301, 0x20007, 0
     std::vector<Record> records;
     records.reserve(calls + 3);
     while (records.size() < calls) {
+        // a map with no misc_bsp draws no number more: its calls are those of before
+        if (!placed.empty() && random.Unit() < 0.3f) {
+            const std::size_t k = random.Below(placed.size());
+            records.push_back(PlacedCall(random, placed[k], *placedMaps[k]));
+            continue;
+        }
         const float pick = random.Unit();
         if (pick < 0.55f || (pick >= 0.77f && pick < 0.93f && models < 2)) {
             // a world trace, a point or a box
@@ -885,6 +1056,42 @@ int main(int argc, char** argv)
     Part2Library part2;
     part2.world = &*loadedPart2.map;
 
+    // the maps the world's misc_bsp entities place, from the maps' folder the world's file is in; their models'
+    // handles after the world's, by the library, part 2 and below by the engine's code before the library
+    std::string worldPath(argv[1]);
+    std::ranges::replace(worldPath, '\\', '/');
+    const std::size_t mapsAt = worldPath.rfind("maps/");
+    std::vector<PlacedMap> placed = MiscBsps(loaded.map->EntityString(), mapsAt == std::string::npos ? std::string() : worldPath.substr(0, mapsAt + 5));
+    std::vector<std::vector<char>> placedFiles;
+    std::vector<collision::ClipMap> placedLibrary;
+    std::vector<collision_part2::ClipMap> placedPart2;
+    placedFiles.reserve(placed.size());
+    placedLibrary.reserve(placed.size());
+    placedPart2.reserve(placed.size());
+    int handles = loaded.map->NumModels();
+    for (PlacedMap& p : placed) {
+        placedFiles.push_back(ReadFile(p.path.c_str()));
+        const std::span<const std::byte> bytes = std::as_bytes(std::span(placedFiles.back()));
+        collision::Loaded sub = collision::ClipMap::Load(bytes, {.kind = collision::MapKind::SUB_BSP, .hierarchy = {}});
+        collision_part2::Loaded subPart2 = collision_part2::ClipMap::Load(bytes, {.kind = collision_part2::MapKind::SUB_BSP, .hierarchy = {}});
+        if (!sub.map || !subPart2.map) {
+            fmt::println(stderr, "{}: {}", p.path, sub.map ? subPart2.map.error() : sub.map.error());
+            return 1;
+        }
+        p.firstHandle = handles;
+        handles += sub.map->NumModels();
+        fmt::println("misc_bsp: {} at ({} {} {}) turned {}, {} models from handle {}", p.path, p.origin[0], p.origin[1], p.origin[2], p.yaw,
+                     sub.map->NumModels(), p.firstHandle);
+        placedLibrary.push_back(std::move(*sub.map));
+        placedPart2.push_back(std::move(*subPart2.map));
+    }
+    for (std::size_t k = 0; k < placed.size(); k++) {
+        library.placedMaps.push_back(&placedLibrary[k]);
+        part2.placedMaps.push_back(&placedPart2[k]);
+    }
+    library.placed = &placed;
+    part2.placed = &placed;
+
     // the patches' planes and facets: part 2's, in floats with OpenJK's epsilons of the planes' merge; the library's, in
     // double with id's; the oracle of precision's, in __float128 with id's: in all, and the most of one patch
     if (std::strcmp(argv[2], "--patches") == 0) {
@@ -906,8 +1113,12 @@ int main(int argc, char** argv)
         for (const auto& patch : collision_part2::Oracle::GeometryOf(*loadedPart2.map).patches) {
             add(floats, patch.collide.planes.size(), patch.collide.facets.size());
         }
+        int mostBorders = 0; // of a facet, in double
         for (const auto& pc : collision::Oracle::GeometryOf(*loaded.map).patchCollides) {
             add(doubles, pc.planes.size(), pc.facets.size());
+            for (const collision::detail::Facet& facet : pc.facets) {
+                mostBorders = std::max(mostBorders, facet.numBorders);
+            }
         }
         const std::unique_ptr<precision::Oracle> quad = precision::Oracle::Make(*loaded.map, std::as_bytes(std::span(file)));
         if (quad) {
@@ -916,21 +1127,27 @@ int main(int argc, char** argv)
             }
         }
         fmt::println("{}: {} patches; planes {} (at most {}), facets {} in floats; planes {} (at most {}), facets {} in double; planes {} (at most {}), "
-                     "facets {} in __float128",
+                     "facets {} in __float128; at most {} borders of a facet in double, of {}",
                      argv[1], doubles.patches, floats.planes, floats.mostPlanes, floats.facets, doubles.planes, doubles.mostPlanes, doubles.facets,
-                     quads.planes, quads.mostPlanes, quads.facets);
+                     quads.planes, quads.mostPlanes, quads.facets, mostBorders, collision::detail::MAX_FACET_BORDERS);
         return 0;
     }
 
     int checksum = 0;
     CM_LoadMap(argv[1], false, &checksum);
+    for (const PlacedMap& p : placed) {
+        if (CM_LoadSubBSP(p.path.c_str(), false) != p.firstHandle) {
+            fmt::println(stderr, "{}: the engine's code before the library numbers its models otherwise", p.path);
+            return 1;
+        }
+    }
 
     // the calls: recorded, or drawn at random over the map with the results of the reference
     std::vector<Record> records;
     if (random) {
         const auto calls = static_cast<std::size_t>(std::max(1, std::atoi(argv[3])));
         const std::uint64_t seed = argc > 4 ? std::strtoull(argv[4], nullptr, 10) : 1;
-        records = RandomCalls(*loaded.map, calls, seed);
+        records = RandomCalls(*loaded.map, calls, seed, placed, library.placedMaps);
         Result out;
         for (Record& r : records) {
             out = Result{};
@@ -975,7 +1192,7 @@ int main(int argc, char** argv)
     std::vector<Class> classes;
     classes.reserve(records.size());
     for (const Record& r : records) {
-        classes.push_back(ClassOf(r));
+        classes.push_back(ClassOf(r, loaded.map->NumModels(), placed));
     }
 
     // the library's passes alone, before any comparison, for an outside profiler (perf, samply)
@@ -993,7 +1210,12 @@ int main(int argc, char** argv)
     // every result compared with the recorded one, part 2's and the reference's, each difference of part 2 explained by
     // the primitives' own results; the library's compared with part 2's, each difference classed and judged by the
     // oracle of precision
-    const std::unique_ptr<precision::Oracle> precisionOracle = precision::Oracle::Make(*loaded.map, std::as_bytes(std::span(file)));
+    std::vector<std::unique_ptr<precision::Oracle>> oracles;
+    oracles.push_back(precision::Oracle::Make(*loaded.map, std::as_bytes(std::span(file))));
+    for (std::size_t k = 0; k < placed.size(); k++) {
+        oracles.push_back(precision::Oracle::Make(placedLibrary[k], std::as_bytes(std::span(placedFiles[k]))));
+    }
+    const bool precisionOracle = std::ranges::all_of(oracles, [](const auto& o) { return o != nullptr; });
     fmt::println("the oracle of precision: {}", precisionOracle ? "__float128" : "none in this build");
     constexpr auto CLASSES = static_cast<std::size_t>(Class::COUNT);
     constexpr auto CHANGES = static_cast<std::size_t>(Change::COUNT);
@@ -1023,10 +1245,18 @@ int main(int argc, char** argv)
         const bool trace = r.kind == Kind::BOX_TRACE || r.kind == Kind::TRANSFORMED_TRACE;
         if (!Same(r, part2Out)) {
             part2Differs[c]++;
-            const Why w = trace && r.model != BOX_MODEL_HANDLE ? Explain(part2Out.trace, r.result, part2.EachPrimitive(r)) : Why::UNEXPLAINED;
+            const bool subBsp = PlacedOf(r.model, loaded.map->NumModels(), placed) != nullptr;
+            const Why w = trace && r.model != BOX_MODEL_HANDLE ? Explain(part2Out.trace, r.result, part2.EachPrimitive(r), subBsp) : Why::UNEXPLAINED;
             why[c][static_cast<std::size_t>(w)]++;
             if (w == Why::UNEXPLAINED && shown++ < 10) {
-                fmt::println("part 2 differs, unexplained, at call {} ({}): fraction {} for {}", i, CLASS_NAMES[c], part2Out.trace.fraction, r.result.fraction);
+                const trace_t& p = part2Out.trace;
+                const trace_t& e = r.result;
+                fmt::println(
+                    "part 2 differs, unexplained, at call {} ({}): fraction {} for {}, solid {}{} for {}{}, contents {:#x} for {:#x}, surface {:#x} for "
+                    "{:#x}, plane ({} {} {}) {} for ({} {} {}) {}",
+                    i, CLASS_NAMES[c], p.fraction, e.fraction, p.startsolid, p.allsolid, e.startsolid, e.allsolid, std::to_underlying(p.contents),
+                    std::to_underlying(e.contents), std::to_underlying(p.surfaceFlags), std::to_underlying(e.surfaceFlags), p.plane.normal[0],
+                    p.plane.normal[1], p.plane.normal[2], p.plane.dist, e.plane.normal[0], e.plane.normal[1], e.plane.normal[2], e.plane.dist);
             }
         }
         if (!SameResult(r, libraryOut, part2Out)) {
@@ -1042,7 +1272,7 @@ int main(int argc, char** argv)
             std::optional<Verdict> verdict;
             if (precisionOracle) {
                 precisionOut = Result{};
-                RunPrecision(*precisionOracle, library, r, precisionOut);
+                RunPrecision(oracles, placed, library, r, precisionOut);
                 verdict = SameResult(r, precisionOut, libraryOut) ? Verdict::DOUBLE : SameResult(r, precisionOut, part2Out) ? Verdict::FLOAT : Verdict::NEITHER;
                 verdicts[static_cast<std::size_t>(change)][static_cast<std::size_t>(*verdict)]++;
                 if (trace) {
@@ -1073,6 +1303,9 @@ int main(int argc, char** argv)
     std::size_t totalReference = 0;
     std::size_t unexplained = 0;
     for (std::size_t c = 0; c < counts.size(); c++) {
+        if (placed.empty() && IsSubBspClass(c)) {
+            continue; // a map with no misc_bsp: the lines of before
+        }
         std::string reasons;
         for (std::size_t w = 0; w < why[c].size(); w++) {
             if (why[c][w] != 0) {
@@ -1131,6 +1364,37 @@ int main(int argc, char** argv)
             }
         }
         fmt::println("oracle: {} world traces, the hierarchy differs from every primitive tested in {}", world, mismatches);
+
+        // the placed maps' architecture, in their own frame or placed and turned, through their own hierarchy
+        if (!placed.empty()) {
+            std::size_t placedTraces = 0;
+            std::size_t placedMismatches = 0;
+            for (std::size_t i = 0; i < records.size(); i++) {
+                const Record& r = records[i];
+                if (classes[i] != Class::SUB_BSP_WORLD) {
+                    continue;
+                }
+                placedTraces++;
+                const collision::ClipMap& map = *library.placedMaps[Resolve(r.model, placed).map - 1];
+                const collision::Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
+                const collision::Placement placement{.origin = r.origin, .angles = r.angles};
+                trace_t hierarchy{};
+                trace_t every{};
+                if (r.kind == Kind::TRANSFORMED_TRACE) {
+                    map.TransformedTrace(hierarchy, 0, sweep, placement);
+                    collision::Oracle::TraceEveryPrimitive(map, every, sweep, placement);
+                }
+                else {
+                    map.Trace(hierarchy, 0, sweep);
+                    collision::Oracle::TraceEveryPrimitive(map, every, sweep);
+                }
+                if (std::memcmp(&hierarchy, &every, sizeof(trace_t)) != 0 && placedMismatches++ < 10) {
+                    fmt::println("oracle differs at call {} (sub-BSP world): fraction {} for {}", i, hierarchy.fraction, every.fraction);
+                }
+            }
+            fmt::println("oracle: {} sub-BSP world traces, the hierarchy differs from every primitive tested in {}", placedTraces, placedMismatches);
+            mismatches += placedMismatches;
+        }
         return unexplained == 0 && mismatches == 0 && totalReference == 0 ? 0 : 3;
     }
 
@@ -1167,6 +1431,9 @@ int main(int argc, char** argv)
     const auto ratio = [](std::uint64_t a, std::uint64_t b) { return b == 0 ? 0.0 : static_cast<double>(a) / static_cast<double>(b); };
     fmt::println("timings (median of {} passes, the processor's ticks; the ratios to the reference, and the library's to part 2's):", passes);
     for (std::size_t c = 0; c < static_cast<std::size_t>(Class::COUNT); c++) {
+        if (placed.empty() && IsSubBspClass(c)) {
+            continue;
+        }
         const std::uint64_t l = Median(times[0][c]);
         const std::uint64_t p = Median(times[1][c]);
         const std::uint64_t e = Median(times[2][c]);

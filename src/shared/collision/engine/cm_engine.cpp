@@ -55,7 +55,9 @@ void BotDrawDebugPolygons(void (*drawPoly)(int color, int numPoints, float* poin
 
 namespace {
 
-constexpr int BOX_MODEL_HANDLE = collision::MAX_SUBMODELS - 1;
+// the temporary box's handle, past the models': the world's and the sub-BSPs' together are MAX_SUBMODELS at most, as
+// many as the cgame keeps (cgs.inlineDrawModel)
+constexpr int BOX_MODEL_HANDLE = collision::MAX_SUBMODELS;
 
 // the engine's zone memory, freed by its owner
 struct ZoneFree {
@@ -71,6 +73,7 @@ using FileBuffer = std::unique_ptr<void, FileFree>;
 
 struct SubBsp {
     std::string name; // empty when the client loaded it: it is loaded again when asked again
+    std::string file; // the file it was read from, read again for the debug drawing
     collision::ClipMap map;
     std::string entityString;
 };
@@ -102,6 +105,7 @@ struct RecordedTrace {
 // what the debug drawing's target is, to tell it in the console when it changes
 struct DebugTarget {
     int model = -1; // -1: nothing hit
+    int subBsp = 0; // 0: the world's file; k: the k-th map misc_bsp placed
     collision::Primitive primitive;
     int face = -1; // -1: no face on the plane hit (a bevel)
 
@@ -112,6 +116,7 @@ struct DebugTarget {
 struct DebugDrawing {
     bool on = false;
     collision::DebugMesh mesh;
+    std::vector<collision::DebugMesh> subMeshes;  // each sub-BSP's, in their order, built once it is loaded
     std::vector<collision::Primitive> primitives; // the view's, reused from one view to the next
     std::vector<collision::HierarchyBox> boxes;   // the world's hierarchy around the view, reused too
     std::vector<float> points;                    // a face's, for the renderer
@@ -148,11 +153,8 @@ struct Target {
 [[nodiscard]] Target Resolve(clipHandle_t handle)
 {
     Maps& maps = State();
-    if (handle < 0) {
-        Q_Error(errorParm_t::ERR_DROP, "CM_ClipHandleToModel: bad handle {}", handle);
-    }
     const int worldModels = maps.world ? maps.world->NumModels() : 0;
-    if (maps.world && handle < worldModels) {
+    if (maps.world && handle >= 0 && handle < worldModels) {
         return {.map = &*maps.world, .model = handle};
     }
     if (handle == BOX_MODEL_HANDLE) {
@@ -161,17 +163,12 @@ struct Target {
 
     int count = worldModels;
     for (SubBsp& sub : maps.subBsps) {
-        if (handle < count + sub.map.NumModels()) {
+        if (handle >= count && handle < count + sub.map.NumModels()) {
             return {.map = &sub.map, .model = handle - count};
         }
         count += sub.map.NumModels();
     }
-
-    if (handle < collision::MAX_SUBMODELS) {
-        Q_Error(errorParm_t::ERR_DROP, "CM_ClipHandleToModel: bad handle (count: {}) < (handle: {}) < (max: {})", worldModels, handle,
-                collision::MAX_SUBMODELS);
-    }
-    Q_Error(errorParm_t::ERR_DROP, "CM_ClipHandleToModel: bad handle {}", handle + collision::MAX_SUBMODELS);
+    Q_Error(errorParm_t::ERR_DROP, "CM_ClipHandleToModel: bad handle {}: {} models loaded, the temporary box {}", handle, count, BOX_MODEL_HANDLE);
 }
 
 // a vec3_t of the engine, or zero for none
@@ -430,19 +427,23 @@ template <FlagEnum Flags, std::size_t N> [[nodiscard]] std::string FlagNames(Fla
     return p[0] >= box.mins[0] && p[1] >= box.mins[1] && p[2] >= box.mins[2] && p[0] <= box.maxs[0] && p[1] <= box.maxs[1] && p[2] <= box.maxs[2];
 }
 
-void TurnDebugOn(const collision::ClipMap& world, const std::string& worldFile, DebugDrawing& debug)
+// a map's polygons; the shaders' names are read from its file again: the clip map does not keep them
+[[nodiscard]] collision::DebugMesh BuildMesh(const collision::ClipMap& map, const std::string& fileName)
 {
-    const int start = Sys_Milliseconds();
-
-    // the shaders' names are read from the map's file again: the clip map does not keep them
     void* read = nullptr;
-    const long length = FS_ReadFile(worldFile.c_str(), &read);
+    const long length = FS_ReadFile(fileName.c_str(), &read);
     const FileBuffer buffer(read);
     std::span<const std::byte> file;
     if (buffer != nullptr && length > 0) {
         file = std::span(static_cast<const std::byte*>(buffer.get()), static_cast<std::size_t>(length));
     }
-    debug.mesh = collision::DebugMesh::Build(world, file);
+    return collision::DebugMesh::Build(map, file);
+}
+
+void TurnDebugOn(const collision::ClipMap& world, const std::string& worldFile, DebugDrawing& debug)
+{
+    const int start = Sys_Milliseconds();
+    debug.mesh = BuildMesh(world, worldFile);
 
     debug.traces.assign(DEBUG_MAX_TRACES, RecordedTrace{});
     debug.contents = Cvar_Get("r_debugSurfaceContents", "0", cvarFlags_t::CVAR_CHEAT,
@@ -456,10 +457,11 @@ void TurnDebugOn(const collision::ClipMap& world, const std::string& worldFile, 
 }
 
 // a face, moved where the renderer draws its model, filled with its contents' colour
-void DrawFace(const debugDrawView_t& view, DebugDrawing& debug, const collision::DebugMesh::Face& face, const Rgb& color, const debugDrawModel_t* model)
+void DrawFace(const debugDrawView_t& view, DebugDrawing& debug, const collision::DebugMesh& mesh, const collision::DebugMesh::Face& face, const Rgb& color,
+              const debugDrawModel_t* model)
 {
     debug.points.clear();
-    for (const collision::Vec3& p : debug.mesh.Points(face)) {
+    for (const collision::Vec3& p : mesh.Points(face)) {
         const collision::Vec3 q = model != nullptr ? ToWorld(*model, p) : p;
         debug.points.insert(debug.points.end(), q.begin(), q.end());
     }
@@ -467,12 +469,13 @@ void DrawFace(const debugDrawView_t& view, DebugDrawing& debug, const collision:
     view.face(shaded.data(), static_cast<int>(face.numPoints), debug.points.data());
 }
 
-void DrawPrimitives(const debugDrawView_t& view, DebugDrawing& debug, const collision::ClipMap& map, const debugDrawModel_t* model)
+void DrawPrimitives(const debugDrawView_t& view, DebugDrawing& debug, const collision::DebugMesh& mesh, const collision::ClipMap& map,
+                    const debugDrawModel_t* model)
 {
     for (const collision::Primitive primitive : debug.primitives) {
         const Rgb color = ContentsColor(map.PrimitiveContents(primitive));
-        for (const collision::DebugMesh::Face& face : debug.mesh.Faces(primitive)) {
-            DrawFace(view, debug, face, color, model);
+        for (const collision::DebugMesh::Face& face : mesh.Faces(primitive)) {
+            DrawFace(view, debug, mesh, face, color, model);
         }
     }
 }
@@ -482,12 +485,13 @@ void DrawLine(const debugDrawView_t& view, const Rgb& color, const collision::Ve
     view.line(color.data(), from.data(), to.data(), depthTest);
 }
 
-// the twelve edges of a box
-void DrawBox(const debugDrawView_t& view, const Rgb& color, const collision::Bounds& box)
+// the twelve edges of a box, moved where the renderer draws its model when it has one
+void DrawBox(const debugDrawView_t& view, const Rgb& color, const collision::Bounds& box, const debugDrawModel_t* model)
 {
     const auto corner = [&](unsigned bits) {
-        return collision::Vec3{(bits & 1U) != 0 ? box.maxs[0] : box.mins[0], (bits & 2U) != 0 ? box.maxs[1] : box.mins[1],
-                               (bits & 4U) != 0 ? box.maxs[2] : box.mins[2]};
+        const collision::Vec3 p{(bits & 1U) != 0 ? box.maxs[0] : box.mins[0], (bits & 2U) != 0 ? box.maxs[1] : box.mins[1],
+                                (bits & 4U) != 0 ? box.maxs[2] : box.mins[2]};
+        return model != nullptr ? ToWorld(*model, p) : p;
     };
     for (unsigned bits = 0; bits < 8; bits++) {
         for (unsigned axis = 1; axis < 8; axis <<= 1U) {
@@ -498,9 +502,10 @@ void DrawBox(const debugDrawView_t& view, const Rgb& color, const collision::Bou
     }
 }
 
-// the boxes of the world's hierarchy that touch the zone, their edges, a colour for each depth from the root's
-// children (red) through the rainbow, again after the sixth
-void DrawHierarchy(const debugDrawView_t& view, DebugDrawing& debug, const collision::ClipMap& world, const collision::Bounds& zone)
+// the boxes of a map's hierarchy that touch the zone (in the map's frame), their edges, a colour for each depth from
+// the root's children (red) through the rainbow, again after the sixth; moved where the renderer draws a sub-BSP
+void DrawHierarchy(const debugDrawView_t& view, DebugDrawing& debug, const collision::ClipMap& world, const collision::Bounds& zone,
+                   const debugDrawModel_t* model)
 {
     static constexpr std::array<Rgb, 6> DEPTH_COLORS{{
         {1.0f, 0.25f, 0.25f},
@@ -513,7 +518,7 @@ void DrawHierarchy(const debugDrawView_t& view, DebugDrawing& debug, const colli
     debug.boxes.clear();
     world.HierarchyBoxes(zone, debug.boxes);
     for (const collision::HierarchyBox& box : debug.boxes) {
-        DrawBox(view, DEPTH_COLORS[static_cast<std::size_t>(box.depth - 1) % DEPTH_COLORS.size()], box.bounds);
+        DrawBox(view, DEPTH_COLORS[static_cast<std::size_t>(box.depth - 1) % DEPTH_COLORS.size()], box.bounds, model);
     }
 }
 
@@ -537,7 +542,7 @@ void DrawTraces(const debugDrawView_t& view, const DebugDrawing& debug, const co
         }
         DrawLine(view, color, trace.start, trace.end, true);
         if (trace.mins != trace.maxs) {
-            DrawBox(view, color, {.mins = Plus(trace.end, trace.mins), .maxs = Plus(trace.end, trace.maxs)});
+            DrawBox(view, color, {.mins = Plus(trace.end, trace.mins), .maxs = Plus(trace.end, trace.maxs)}, nullptr);
         }
         if (trace.hit && !trace.startSolid) {
             DrawLine(view, NORMAL, trace.end, Along(trace.end, DEBUG_NORMAL_LENGTH, trace.normal), true);
@@ -545,50 +550,78 @@ void DrawTraces(const debugDrawView_t& view, const DebugDrawing& debug, const co
     }
 }
 
+// a brush model the renderer draws, found in the clip maps: its map, that map's polygons, its number there
+struct DrawnModel {
+    const collision::ClipMap* map = nullptr;
+    const collision::DebugMesh* mesh = nullptr;
+    int model = 0;
+};
+
+[[nodiscard]] std::optional<DrawnModel> FindDrawnModel(const collision::ClipMap& world, const std::vector<SubBsp>& subBsps, const DebugDrawing& debug,
+                                                       const debugDrawModel_t& drawn)
+{
+    if (drawn.subBsp == 0) {
+        if (drawn.inlineModel <= 0 || drawn.inlineModel >= world.NumModels()) {
+            return std::nullopt;
+        }
+        return DrawnModel{.map = &world, .mesh = &debug.mesh, .model = drawn.inlineModel};
+    }
+    const auto k = static_cast<std::size_t>(drawn.subBsp - 1);
+    if (drawn.subBsp < 0 || k >= debug.subMeshes.size() || drawn.inlineModel < 0 || drawn.inlineModel >= subBsps[k].map.NumModels()) {
+        return std::nullopt;
+    }
+    return DrawnModel{.map = &subBsps[k].map, .mesh = &debug.subMeshes[k], .model = drawn.inlineModel};
+}
+
 // what the view's centre hits: the trace in its model's frame, the model, where the renderer draws it (none: the world)
 struct TargetTrace {
     trace_t trace{};
-    int model = 0;
+    DrawnModel drawn;
+    int subBsp = 0;
     const debugDrawModel_t* placement = nullptr;
 };
 
 // a point traced from the eye along the view through the world and the brush models drawn, the nearest hit kept
-[[nodiscard]] TargetTrace TraceTarget(const debugDrawView_t& view, const collision::ClipMap& world, contentsFlags_t mask)
+[[nodiscard]] TargetTrace TraceTarget(const debugDrawView_t& view, const collision::ClipMap& world, const std::vector<SubBsp>& subBsps,
+                                      const DebugDrawing& debug, contentsFlags_t mask)
 {
     const collision::Vec3 origin{view.origin[0], view.origin[1], view.origin[2]};
     const collision::Vec3 end = Along(origin, DEBUG_TARGET_LENGTH, collision::Vec3{view.forward[0], view.forward[1], view.forward[2]});
 
-    TargetTrace best;
+    TargetTrace best{.trace = {}, .drawn = {.map = &world, .mesh = &debug.mesh, .model = 0}, .subBsp = 0, .placement = nullptr};
     world.Trace(best.trace, 0, {.start = origin, .end = end, .mins = {}, .maxs = {}, .mask = mask});
     for (const debugDrawModel_t& model : std::span(view.models, static_cast<std::size_t>(view.numModels))) {
-        if (model.inlineModel <= 0 || model.inlineModel >= world.NumModels()) {
+        const std::optional<DrawnModel> drawn = FindDrawnModel(world, subBsps, debug, model);
+        if (!drawn) {
             continue;
         }
         trace_t trace{};
-        world.Trace(trace, model.inlineModel, {.start = ToModel(model, origin), .end = ToModel(model, end), .mins = {}, .maxs = {}, .mask = mask});
+        drawn->map->Trace(trace, drawn->model, {.start = ToModel(model, origin), .end = ToModel(model, end), .mins = {}, .maxs = {}, .mask = mask});
         if (trace.fraction < best.trace.fraction) {
-            best = {.trace = trace, .model = model.inlineModel, .placement = &model};
+            best = {.trace = trace, .drawn = *drawn, .subBsp = model.subBsp, .placement = &model};
         }
     }
     return best;
 }
 
 // the target's line in the console
-void PrintTarget(const DebugDrawing& debug, const TargetTrace& traced, const std::optional<collision::DebugMesh::Hit>& hit)
+void PrintTarget(const TargetTrace& traced, const std::optional<collision::DebugMesh::Hit>& hit)
 {
     const trace_t& trace = traced.trace;
     const cplane_t& plane = trace.plane;
+    const std::string model =
+        traced.subBsp == 0 ? fmt::format("model {}", traced.drawn.model) : fmt::format("sub-BSP {} model {}", traced.subBsp, traced.drawn.model);
     if (trace.fraction >= 1.0f) {
         Q_Println("collision target: nothing within {} units", DEBUG_TARGET_LENGTH);
     }
     else if (!hit) {
-        Q_Println("collision target: model {}, no face on the plane hit ({} {} {}) {} (a bevel); {}", traced.model, plane.normal[0], plane.normal[1],
-                  plane.normal[2], plane.dist, DescribeHit(trace));
+        Q_Println("collision target: {}, no face on the plane hit ({} {} {}) {} (a bevel); {}", model, plane.normal[0], plane.normal[1], plane.normal[2],
+                  plane.dist, DescribeHit(trace));
     }
     else {
         const bool brush = hit->primitive.kind == collision::Primitive::Kind::BRUSH;
-        const std::string_view shader = debug.mesh.ShaderName(hit->face->shader);
-        Q_Println("collision target: model {}, {} {}, {} {}; {}; shader {}; plane ({} {} {}) {}", traced.model, brush ? "brush" : "patch", hit->primitive.index,
+        const std::string_view shader = traced.drawn.mesh->ShaderName(hit->face->shader);
+        Q_Println("collision target: {}, {} {}, {} {}; {}; shader {}; plane ({} {} {}) {}", model, brush ? "brush" : "patch", hit->primitive.index,
                   brush ? "side" : "facet", hit->face->number, DescribeHit(trace), shader.empty() ? std::string_view("unknown") : shader, plane.normal[0],
                   plane.normal[1], plane.normal[2], plane.dist);
     }
@@ -596,15 +629,15 @@ void PrintTarget(const DebugDrawing& debug, const TargetTrace& traced, const std
 
 // the face the view's centre hits drawn over with its normal, seen through what is in front, and told in the console
 // when it changes
-void DrawTarget(const debugDrawView_t& view, DebugDrawing& debug, const collision::ClipMap& world, contentsFlags_t mask)
+void DrawTarget(const debugDrawView_t& view, const collision::ClipMap& world, const std::vector<SubBsp>& subBsps, DebugDrawing& debug, contentsFlags_t mask)
 {
     constexpr Rgb TARGET{1.0f, 1.0f, 0.2f};
-    const TargetTrace traced = TraceTarget(view, world, mask);
-    const std::optional<collision::DebugMesh::Hit> hit = debug.mesh.FindHit(world, traced.model, traced.trace, mask);
+    const TargetTrace traced = TraceTarget(view, world, subBsps, debug, mask);
+    const std::optional<collision::DebugMesh::Hit> hit = traced.drawn.mesh->FindHit(*traced.drawn.map, traced.drawn.model, traced.trace, mask);
 
     if (hit) {
         const auto toWorld = [&](const collision::Vec3& p) { return traced.placement != nullptr ? ToWorld(*traced.placement, p) : p; };
-        const std::span<const collision::Vec3> points = debug.mesh.Points(*hit->face);
+        const std::span<const collision::Vec3> points = traced.drawn.mesh->Points(*hit->face);
         for (std::size_t i = 0; i < points.size(); i++) {
             DrawLine(view, TARGET, toWorld(points[i]), toWorld(points[(i + 1) % points.size()]), false);
         }
@@ -618,7 +651,8 @@ void DrawTarget(const debugDrawView_t& view, DebugDrawing& debug, const collisio
 
     DebugTarget target;
     if (traced.trace.fraction < 1.0f) {
-        target.model = traced.model;
+        target.model = traced.drawn.model;
+        target.subBsp = traced.subBsp;
         if (hit) {
             target.primitive = hit->primitive;
             target.face = hit->face->number;
@@ -626,30 +660,38 @@ void DrawTarget(const debugDrawView_t& view, DebugDrawing& debug, const collisio
     }
     if (target != debug.target) {
         debug.target = target;
-        PrintTarget(debug, traced, hit);
+        PrintTarget(traced, hit);
     }
 }
 
-void DrawCollision(const debugDrawView_t& view, const collision::ClipMap& world, DebugDrawing& debug)
+void DrawCollision(const debugDrawView_t& view, const collision::ClipMap& world, const std::vector<SubBsp>& subBsps, DebugDrawing& debug)
 {
     auto mask = static_cast<contentsFlags_t>(static_cast<std::uint32_t>(debug.contents->integer));
     if (mask == contentsFlags_t::CONTENTS_NONE) {
         mask = contentsFlags_t::CONTENTS_ALL;
     }
 
-    const collision::Bounds zone{.mins = {view.origin[0] - DEBUG_REACH, view.origin[1] - DEBUG_REACH, view.origin[2] - DEBUG_REACH},
-                                 .maxs = {view.origin[0] + DEBUG_REACH, view.origin[1] + DEBUG_REACH, view.origin[2] + DEBUG_REACH}};
+    // the polygons of the maps misc_bsp placed, each built once it is loaded
+    while (debug.subMeshes.size() < subBsps.size()) {
+        const SubBsp& sub = subBsps[debug.subMeshes.size()];
+        debug.subMeshes.push_back(BuildMesh(sub.map, sub.file));
+    }
+
+    const collision::Vec3 origin{view.origin[0], view.origin[1], view.origin[2]};
+    const collision::Bounds zone{.mins = Plus(origin, {-DEBUG_REACH, -DEBUG_REACH, -DEBUG_REACH}),
+                                 .maxs = Plus(origin, {DEBUG_REACH, DEBUG_REACH, DEBUG_REACH})};
     debug.primitives.clear();
     world.Primitives(0, zone, mask, debug.primitives);
-    DrawPrimitives(view, debug, world, nullptr);
-    DrawHierarchy(view, debug, world, zone);
+    DrawPrimitives(view, debug, debug.mesh, world, nullptr);
+    DrawHierarchy(view, debug, world, zone, nullptr);
 
     // the brush models whose bounds, turned any way, reach the box
     for (const debugDrawModel_t& model : std::span(view.models, static_cast<std::size_t>(view.numModels))) {
-        if (model.inlineModel <= 0 || model.inlineModel >= world.NumModels()) {
+        const std::optional<DrawnModel> drawn = FindDrawnModel(world, subBsps, debug, model);
+        if (!drawn) {
             continue;
         }
-        const collision::Bounds bounds = world.ModelBounds(model.inlineModel);
+        const collision::Bounds bounds = drawn->map->ModelBounds(drawn->model);
         collision::Vec3 middle{};
         float diagonal = 0;
         for (std::size_t i = 0; i < 3; i++) {
@@ -662,12 +704,21 @@ void DrawCollision(const debugDrawView_t& view, const collision::ClipMap& world,
         if (!Inside(reach, center)) {
             continue;
         }
+        // a door or a mover whole; a placed map's architecture around the view, as the world's, with its hierarchy: the
+        // box in its frame holds the zone turned any way (half a diagonal of the cube, sqrt(3) times its half side)
+        collision::Bounds box = bounds;
+        if (model.subBsp != 0 && drawn->model == 0) {
+            const collision::Vec3 local = ToModel(model, origin);
+            constexpr float TURNED = DEBUG_REACH * 1.75f;
+            box = {.mins = Plus(local, {-TURNED, -TURNED, -TURNED}), .maxs = Plus(local, {TURNED, TURNED, TURNED})};
+            DrawHierarchy(view, debug, *drawn->map, box, &model);
+        }
         debug.primitives.clear();
-        world.Primitives(model.inlineModel, bounds, mask, debug.primitives);
-        DrawPrimitives(view, debug, world, &model);
+        drawn->map->Primitives(drawn->model, box, mask, debug.primitives);
+        DrawPrimitives(view, debug, *drawn->mesh, *drawn->map, &model);
     }
 
-    DrawTarget(view, debug, world, mask);
+    DrawTarget(view, world, subBsps, debug, mask);
     DrawTraces(view, debug, zone);
 }
 
@@ -760,9 +811,13 @@ int CM_LoadSubBSP(const char* name, bool clientload)
 
     int checksum = 0;
     collision::ClipMap map = LoadClipMap(name, collision::MapKind::SUB_BSP, &checksum);
+    if (maps.totalSubModels + map.NumModels() > collision::MAX_SUBMODELS) {
+        Q_Error(errorParm_t::ERR_DROP, "CM_LoadSubBSP: {}: its {} models and the {} loaded before it are more than the {} a game may have", name,
+                map.NumModels(), maps.totalSubModels, collision::MAX_SUBMODELS);
+    }
     std::string entities = EntityString(name, map);
     maps.totalSubModels += map.NumModels();
-    maps.subBsps.push_back({.name = clientload ? std::string() : std::string(name), .map = std::move(map), .entityString = std::move(entities)});
+    maps.subBsps.push_back({.name = clientload ? std::string() : std::string(name), .file = name, .map = std::move(map), .entityString = std::move(entities)});
 
     return count;
 }
@@ -1002,7 +1057,7 @@ void CM_DrawDebugSurface(const debugDrawView_t* view)
     if (!maps.debug.on) {
         TurnDebugOn(*maps.world, maps.worldFile, maps.debug);
     }
-    DrawCollision(*view, *maps.world, maps.debug);
+    DrawCollision(*view, *maps.world, maps.subBsps, maps.debug);
 }
 
 void CM_FreeDebugSurface()

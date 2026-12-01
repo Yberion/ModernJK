@@ -67,7 +67,8 @@ int CM_WriteAreaBits(byte* buffer, int area);
 
 // a brush model the renderer draws in the scene, where it draws it
 struct debugDrawModel_t {
-    int inlineModel; // its number in the world's file: "*1" is 1
+    int inlineModel; // its number in its file: "*1" is the world's model 1, "*2-1" the second sub-BSP's model 1
+    int subBsp;      // 0: the world's file; k: the k-th map misc_bsp placed
     vec3_t origin;
     matrix3_t axis;
 };

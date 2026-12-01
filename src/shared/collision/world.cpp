@@ -199,7 +199,7 @@ COLLISION_TARGET_AVX2 [[nodiscard]] contentsFlags_t WalkPointContentsAvx2(const 
 
 [[nodiscard]] contentsFlags_t PointContents(const Geometry& g, const Model& model, const Vec3D& p) noexcept
 {
-    if (model.usesTree) {
+    if (UsesHierarchy(model)) {
         return WorldPointContents(g, p);
     }
 

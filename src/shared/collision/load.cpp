@@ -22,18 +22,23 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-// load.cpp -- a map's clip map read from its file (collision.h): the lumps the collision needs, in the engine's order,
-// the curved patches cut into facets; and the temporary box's brush. An index the reading itself follows (a side's
-// plane, a patch's vertices) is checked, and the map refused when it is out of the file's arrays.
+// load.cpp -- a map's clip map read from its file (collision.h): the lumps the collision needs, the curved patches cut
+// into facets, model 0's hierarchy; and the temporary box's brush. Every index of the file the collision reads is
+// checked before anything follows it (a leaf's brushes, a node's children, a model's surfaces, a leaf's cluster and
+// area), the BSP tree's shape too (no loop, no node shared, a bounded depth), and the map refused with which element
+// names what, out of which array: a map comes from any pk3 a server or a player adds.
 
 #include "bsp_file.h"
 #include "collision.h"
 #include "hierarchy.h"
 #include "patch.h"
 
+#include <shared/qcommon/q_limits.h>
+
 #include <fmt/format.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <optional>
 #include <string_view>
@@ -45,12 +50,28 @@ namespace {
 
 constexpr int MAX_PATCH_VERTS = 1024;
 constexpr int VIS_HEADER = 8;
+// the areas a snapshot's bits can carry
+constexpr int MAX_AREAS = MAX_MAP_AREA_BYTES * 8;
+// the deepest leaf of the BSP tree, in nodes from node 0: the walk of a box's leaves is recursive (the deepest of the
+// 102 maps of the three games: 90, Jedi Outcast's yavin_canyon)
+constexpr int MAX_TREE_DEPTH = 1024;
 
 using detail::bsp::ReadRecords;
 
 [[nodiscard]] bool InRange(int first, int count, std::size_t size) noexcept
 {
     return first >= 0 && count >= 0 && static_cast<std::size_t>(first) + static_cast<std::size_t>(count) <= size;
+}
+
+// why a map is refused: an element whose list reaches past an array, or which names an element past it
+[[nodiscard]] std::string ListOutOfMap(std::string_view element, std::size_t index, std::string_view what, int first, int count, std::size_t size)
+{
+    return fmt::format("{} {} lists {} {} from {}, out of the map's {}", element, index, count, what, first, size);
+}
+
+[[nodiscard]] std::string NameOutOfMap(std::string_view element, std::size_t index, std::string_view what, int value, std::size_t size)
+{
+    return fmt::format("{} {} names {} {}, out of the map's {}", element, index, what, value, size);
 }
 
 } // namespace
@@ -119,7 +140,15 @@ struct Loader {
         int numAreas = 0;
         map.geometry_.leafs.reserve(in->size());
         leafSurfaceList.reserve(in->size());
-        for (const detail::bsp::Leaf& leaf : *in) {
+        for (std::size_t i = 0; i < in->size(); i++) {
+            const detail::bsp::Leaf& leaf = (*in)[i];
+            if (leaf.cluster < -1) {
+                return std::unexpected(fmt::format("leaf {} names cluster {}: -1 is none, the others count from 0", i, leaf.cluster));
+            }
+            if (leaf.area < -1 || leaf.area >= MAX_AREAS) {
+                return std::unexpected(
+                    fmt::format("leaf {} names area {}: the areas go from -1 (none) to {}, as many as a snapshot carries", i, leaf.area, MAX_AREAS - 1));
+            }
             map.geometry_.leafs.push_back({.cluster = leaf.cluster,
                                            .area = leaf.area,
                                            .firstBrush = leaf.firstLeafBrush,
@@ -147,6 +176,12 @@ struct Loader {
         if (!in) {
             return std::unexpected(in.error());
         }
+        const std::vector<detail::Leaf>& leafs = map.geometry_.leafs;
+        for (std::size_t i = 0; i < leafs.size(); i++) {
+            if (!InRange(leafs[i].firstBrush, leafs[i].numBrushes, in->size())) {
+                return std::unexpected(ListOutOfMap("leaf", i, "leaf brushes", leafs[i].firstBrush, leafs[i].numBrushes, in->size()));
+            }
+        }
         map.geometry_.leafBrushes.assign(in->begin(), in->end());
         return {};
     }
@@ -156,6 +191,11 @@ struct Loader {
         auto in = ReadRecords<std::int32_t>(file, LumpOf(bspLump_t::LUMP_LEAFSURFACES), "CMod_LoadLeafSurfaces");
         if (!in) {
             return std::unexpected(in.error());
+        }
+        for (std::size_t i = 0; i < leafSurfaceList.size(); i++) {
+            if (!InRange(leafSurfaceList[i].first, leafSurfaceList[i].count, in->size())) {
+                return std::unexpected(ListOutOfMap("leaf", i, "leaf surfaces", leafSurfaceList[i].first, leafSurfaceList[i].count, in->size()));
+            }
         }
         leafSurfaces.assign(in->begin(), in->end());
         return {};
@@ -198,12 +238,13 @@ struct Loader {
         }
 
         map.geometry_.sides.reserve(in->size());
-        for (const detail::bsp::BrushSide& side : *in) {
+        for (std::size_t i = 0; i < in->size(); i++) {
+            const detail::bsp::BrushSide& side = (*in)[i];
             if (!InRange(side.planeNum, 1, planes.size())) {
-                return std::unexpected(fmt::format("CMod_LoadBrushSides: bad planeNum: {}", side.planeNum));
+                return std::unexpected(NameOutOfMap("brush side", i, "plane", side.planeNum, planes.size()));
             }
             if (!InRange(side.shaderNum, 1, shaders.size())) {
-                return std::unexpected(fmt::format("CMod_LoadBrushSides: bad shaderNum: {}", side.shaderNum));
+                return std::unexpected(NameOutOfMap("brush side", i, "shader", side.shaderNum, shaders.size()));
             }
             map.geometry_.sides.push_back(
                 {.plane = planes[static_cast<std::size_t>(side.planeNum)], .surfaceFlags = shaders[static_cast<std::size_t>(side.shaderNum)].surfaceFlags});
@@ -220,13 +261,17 @@ struct Loader {
 
         detail::Geometry& g = map.geometry_;
         g.brushes.reserve(in->size());
-        for (const detail::bsp::Brush& brush : *in) {
+        for (std::size_t i = 0; i < in->size(); i++) {
+            const detail::bsp::Brush& brush = (*in)[i];
             if (!InRange(brush.shaderNum, 1, shaders.size())) {
-                return std::unexpected(fmt::format("CMod_LoadBrushes: bad shaderNum: {}", brush.shaderNum));
+                return std::unexpected(NameOutOfMap("brush", i, "shader", brush.shaderNum, shaders.size()));
+            }
+            if (!InRange(brush.firstSide, brush.numSides, g.sides.size())) {
+                return std::unexpected(ListOutOfMap("brush", i, "sides", brush.firstSide, brush.numSides, g.sides.size()));
             }
             // the bounds are read from the six axial sides
-            if (!InRange(brush.firstSide, brush.numSides, g.sides.size()) || !InRange(brush.firstSide, 6, g.sides.size())) {
-                return std::unexpected(fmt::format("CMod_LoadBrushes: bad sides: {} from {}", brush.numSides, brush.firstSide));
+            if (brush.numSides < 6) {
+                return std::unexpected(fmt::format("brush {} has {} sides: the six axial ones come first", i, brush.numSides));
             }
 
             detail::Brush out;
@@ -244,6 +289,13 @@ struct Loader {
             out.bounds.maxs[2] = side(5);
             g.brushes.push_back(out);
         }
+
+        // the leaves' lists, read before the brushes
+        for (std::size_t k = 0; k < g.leafBrushes.size(); k++) {
+            if (!InRange(g.leafBrushes[k], 1, g.brushes.size())) {
+                return std::unexpected(NameOutOfMap("leaf brush", k, "brush", g.leafBrushes[k], g.brushes.size()));
+            }
+        }
         return {};
     }
 
@@ -257,7 +309,7 @@ struct Loader {
             return std::unexpected(std::string("Map with no models"));
         }
         if (in->size() > static_cast<std::size_t>(MAX_SUBMODELS)) {
-            return std::unexpected(std::string("MAX_SUBMODELS exceeded"));
+            return std::unexpected(fmt::format("{} models, more than the {} a map may have", in->size(), MAX_SUBMODELS));
         }
 
         detail::Geometry& g = map.geometry_;
@@ -265,20 +317,28 @@ struct Loader {
         modelSurfaceList.reserve(in->size());
         for (std::size_t i = 0; i < in->size(); i++) {
             const detail::bsp::Model& model = (*in)[i];
+            if (!InRange(model.firstBrush, model.numBrushes, g.brushes.size())) {
+                return std::unexpected(ListOutOfMap("model", i, "brushes", model.firstBrush, model.numBrushes, g.brushes.size()));
+            }
+            if (!InRange(model.firstSurface, model.numSurfaces, surfaceIsPatch.size())) {
+                return std::unexpected(ListOutOfMap("model", i, "surfaces", model.firstSurface, model.numSurfaces, surfaceIsPatch.size()));
+            }
+
             detail::Model out;
             for (std::size_t j = 0; j < 3; j++) { // spread the mins / maxs by a pixel
                 out.bounds.mins[j] = model.mins[j] - 1;
                 out.bounds.maxs[j] = model.maxs[j] + 1;
             }
 
-            // the world's model 0 is traced through the tree; a sub-BSP's model 0 can be real architecture, a model as
-            // the others
+            // the world's model 0 is traced through the tree's brushes and patches; a sub-BSP's model 0 is real
+            // architecture, its own list, traced through the hierarchy too
             if (i == 0 && options.kind == MapKind::WORLD) {
-                out.usesTree = true;
+                out.kind = detail::ModelKind::WORLD;
                 g.models.push_back(out);
                 modelSurfaceList.push_back({});
                 continue;
             }
+            out.kind = i == 0 ? detail::ModelKind::PLACED_WORLD : detail::ModelKind::BRUSH_MODEL;
 
             // make a "leaf" just to hold the model's brushes and surfaces
             out.leaf.firstBrush = static_cast<int>(g.leafBrushes.size());
@@ -306,12 +366,53 @@ struct Loader {
             return std::unexpected(std::string("Map has no nodes"));
         }
 
-        map.geometry_.nodes.reserve(in->size());
-        for (const detail::bsp::Node& node : *in) {
+        detail::Geometry& g = map.geometry_;
+        g.nodes.reserve(in->size());
+        // each node the child of one node at most, node 0 of none: from node 0, a tree, which every walk ends
+        std::vector<int> parent(in->size(), -1);
+        for (std::size_t i = 0; i < in->size(); i++) {
+            const detail::bsp::Node& node = (*in)[i];
             if (!InRange(node.planeNum, 1, planes.size())) {
-                return std::unexpected(fmt::format("CMod_LoadNodes: bad planeNum: {}", node.planeNum));
+                return std::unexpected(NameOutOfMap("node", i, "plane", node.planeNum, planes.size()));
             }
-            map.geometry_.nodes.push_back({.plane = planes[static_cast<std::size_t>(node.planeNum)], .children = {node.children[0], node.children[1]}});
+            for (const std::int32_t child : node.children) {
+                if (child < 0) {
+                    if (!InRange(-1 - child, 1, g.leafs.size())) {
+                        return std::unexpected(NameOutOfMap("node", i, "leaf", -1 - child, g.leafs.size()));
+                    }
+                    continue;
+                }
+                if (!InRange(child, 1, in->size())) {
+                    return std::unexpected(NameOutOfMap("node", i, "node", child, in->size()));
+                }
+                if (child == 0) {
+                    return std::unexpected(fmt::format("node {} names node 0, the tree's root, as its child", i));
+                }
+                int& first = parent[static_cast<std::size_t>(child)];
+                if (first >= 0) {
+                    return std::unexpected(fmt::format("node {} is the child of node {} and of node {}", child, first, i));
+                }
+                first = static_cast<int>(i);
+            }
+            g.nodes.push_back({.plane = planes[static_cast<std::size_t>(node.planeNum)], .children = {node.children[0], node.children[1]}});
+        }
+
+        struct Pending {
+            int node = 0;
+            int depth = 1;
+        };
+        std::vector<Pending> pending{{.node = 0, .depth = 1}};
+        while (!pending.empty()) {
+            const Pending p = pending.back();
+            pending.pop_back();
+            if (p.depth > MAX_TREE_DEPTH) {
+                return std::unexpected(fmt::format("node {} lies {} nodes deep in the tree, more than {}", p.node, p.depth, MAX_TREE_DEPTH));
+            }
+            for (const int child : g.nodes[static_cast<std::size_t>(p.node)].children) {
+                if (child >= 0) {
+                    pending.push_back({.node = child, .depth = p.depth + 1});
+                }
+            }
         }
         return {};
     }
@@ -347,6 +448,22 @@ struct Loader {
         std::int32_t clusterBytes = 0;
         std::memcpy(&numClusters, in->data(), sizeof(numClusters));
         std::memcpy(&clusterBytes, std::span(*in).subspan(4).data(), sizeof(clusterBytes));
+        // a row holds a bit for each cluster, and the rows fit in the lump
+        if (numClusters < 0 || clusterBytes < (numClusters / 8) + (numClusters % 8 != 0 ? 1 : 0)) {
+            return std::unexpected(fmt::format("the visibility's rows of {} bytes cannot hold {} clusters", clusterBytes, numClusters));
+        }
+        const std::int64_t rows = std::int64_t{numClusters} * std::int64_t{clusterBytes};
+        const std::size_t rowBytes = in->size() - std::size_t{VIS_HEADER};
+        if (std::cmp_greater(rows, rowBytes)) {
+            return std::unexpected(
+                fmt::format("the visibility's {} rows of {} bytes need {} bytes, its lump has {}", numClusters, clusterBytes, rows, rowBytes));
+        }
+        const std::vector<detail::Leaf>& leafs = map.geometry_.leafs;
+        for (std::size_t i = 0; i < leafs.size(); i++) {
+            if (leafs[i].cluster >= numClusters) {
+                return std::unexpected(NameOutOfMap("leaf", i, "cluster", leafs[i].cluster, static_cast<std::size_t>(numClusters)));
+            }
+        }
         map.numClusters_ = numClusters;
         map.clusterBytes_ = clusterBytes;
         // as long as the lump, the rows followed by 8 zeros, as the engine kept them
@@ -366,6 +483,13 @@ struct Loader {
             return std::unexpected(verts.error());
         }
 
+        // the leaves' lists, read before the surfaces
+        for (std::size_t k = 0; k < leafSurfaces.size(); k++) {
+            if (!InRange(leafSurfaces[k], 1, surfaces->size())) {
+                return std::unexpected(NameOutOfMap("leaf surface", k, "surface", leafSurfaces[k], surfaces->size()));
+            }
+        }
+
         surfacePatch.assign(surfaces->size(), 0);
         surfaceIsPatch.assign(surfaces->size(), false);
         detail::PatchBuilder<double> builder(*messages);
@@ -380,15 +504,17 @@ struct Loader {
 
             const int width = surface.patchWidth;
             const int height = surface.patchHeight;
-            const int c = width * height;
-            if (c > MAX_PATCH_VERTS) {
-                return std::unexpected(std::string("ParseMesh: MAX_PATCH_VERTS"));
+            // both widened before their product, which can pass an int's range
+            if (width < 0 || height < 0 || std::int64_t{width} * std::int64_t{height} > MAX_PATCH_VERTS) {
+                return std::unexpected(
+                    fmt::format("surface {} is a patch of {} by {} points: {} points at most, no size negative", i, width, height, MAX_PATCH_VERTS));
             }
+            const int c = width * height;
             if (!InRange(surface.firstVert, c, verts->size())) {
-                return std::unexpected(fmt::format("ParseMesh: bad vertices: {} from {}", c, surface.firstVert));
+                return std::unexpected(ListOutOfMap("surface", i, "vertices", surface.firstVert, c, verts->size()));
             }
             if (!InRange(surface.shaderNum, 1, shaders.size())) {
-                return std::unexpected(fmt::format("ParseMesh: bad shaderNum: {}", surface.shaderNum));
+                return std::unexpected(NameOutOfMap("surface", i, "shader", surface.shaderNum, shaders.size()));
             }
 
             points.clear();
@@ -398,7 +524,7 @@ struct Loader {
 
             auto collide = builder.Generate({.width = width, .height = height}, points);
             if (!collide) {
-                return std::unexpected(collide.error());
+                return std::unexpected(fmt::format("surface {}: {}", i, collide.error()));
             }
 
             const ShaderInfo& shader = shaders[static_cast<std::size_t>(surface.shaderNum)];
@@ -410,25 +536,17 @@ struct Loader {
         return {};
     }
 
-    // a leaf's surfaces turned into its patches, in the same order: the others have no collision
-    void AppendPatches(detail::Leaf& leaf, std::span<const int> surfaces, const SurfaceList& list, std::string_view owner, std::size_t ownerIndex)
+    // a leaf's surfaces turned into its patches, in the same order: the others have no collision; every list and
+    // surface number checked when it was read
+    void AppendPatches(detail::Leaf& leaf, std::span<const int> surfaces, const SurfaceList& list)
     {
         detail::Geometry& g = map.geometry_;
         leaf.firstPatch = static_cast<int>(g.leafPatches.size());
         leaf.numPatches = 0;
-        if (!InRange(list.first, list.count, surfaces.size())) {
-            messages->push_back({.level = MessageLevel::WARNING,
-                                 .text = fmt::format("{} {} lists surfaces out of the map: {} from {}", owner, ownerIndex, list.count, list.first)});
-            return;
-        }
         for (int k = 0; k < list.count; k++) {
-            const int surface = surfaces[detail::Index(list.first, k)];
-            if (!InRange(surface, 1, surfaceIsPatch.size())) {
-                messages->push_back({.level = MessageLevel::WARNING, .text = fmt::format("{} {} lists surface {} out of the map", owner, ownerIndex, surface)});
-                continue;
-            }
-            if (surfaceIsPatch[static_cast<std::size_t>(surface)]) {
-                g.leafPatches.push_back(surfacePatch[static_cast<std::size_t>(surface)]);
+            const auto surface = static_cast<std::size_t>(surfaces[detail::Index(list.first, k)]);
+            if (surfaceIsPatch[surface]) {
+                g.leafPatches.push_back(surfacePatch[surface]);
                 leaf.numPatches++;
             }
         }
@@ -438,11 +556,11 @@ struct Loader {
     {
         detail::Geometry& g = map.geometry_;
         for (std::size_t i = 0; i < g.leafs.size(); i++) {
-            AppendPatches(g.leafs[i], leafSurfaces, leafSurfaceList[i], "leaf", i);
+            AppendPatches(g.leafs[i], leafSurfaces, leafSurfaceList[i]);
         }
         for (std::size_t i = 0; i < g.models.size(); i++) {
-            if (!g.models[i].usesTree) {
-                AppendPatches(g.models[i].leaf, modelSurfaces, modelSurfaceList[i], "model", i);
+            if (g.models[i].kind != detail::ModelKind::WORLD) {
+                AppendPatches(g.models[i].leaf, modelSurfaces, modelSurfaceList[i]);
             }
         }
     }
@@ -457,21 +575,26 @@ struct Loader {
             return std::unexpected(fmt::format("has wrong version number ({} should be {})", header.version, BSP_VERSION));
         }
 
-        // in the engine's order: the leaves before the visibility, which can replace their number of clusters
+        // each lump after those its indices name: the leaves before the visibility, which can replace their number of
+        // clusters; the surfaces before the models, which list them
         for (const auto step :
              {&Loader::LoadShaders, &Loader::LoadLeafs, &Loader::LoadLeafBrushes, &Loader::LoadLeafSurfaces, &Loader::LoadPlanes, &Loader::LoadBrushSides,
-              &Loader::LoadBrushes, &Loader::LoadSubmodels, &Loader::LoadNodes, &Loader::LoadEntityString, &Loader::LoadVisibility, &Loader::LoadPatches}) {
+              &Loader::LoadBrushes, &Loader::LoadPatches, &Loader::LoadSubmodels, &Loader::LoadNodes, &Loader::LoadEntityString, &Loader::LoadVisibility}) {
             auto loaded = (this->*step)();
             if (!loaded) {
                 return loaded;
             }
         }
-        LinkPatches();
-        detail::BuildPlaneGroups(map.geometry_);
-        map.FloodAreaConnections();
-        if (options.kind == MapKind::WORLD) {
-            map.geometry_.hierarchy = detail::BuildHierarchy(map.geometry_, options.hierarchy);
+        // a hierarchy's child numbers its primitives in 26 bits
+        detail::Geometry& g = map.geometry_;
+        if (g.brushes.size() + g.patches.size() > detail::MAX_CHILD_INDEX) {
+            return std::unexpected(
+                fmt::format("{} brushes and {} patches, more than the {} a hierarchy numbers", g.brushes.size(), g.patches.size(), detail::MAX_CHILD_INDEX));
         }
+        LinkPatches();
+        detail::BuildPlaneGroups(g);
+        map.FloodAreaConnections();
+        g.hierarchy = detail::BuildHierarchy(g, g.models[0], options.hierarchy);
         return {};
     }
 };

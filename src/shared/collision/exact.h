@@ -655,11 +655,11 @@ template <typename Real, typename S, typename WalkWorld>
 [[nodiscard]] TraceResult<Real> TraceModel(const Shapes<Real>& s, const Model& model, const S& sweep, WalkWorld walkWorld) noexcept
 {
     TraceWork<Real> tw = MakeTraceWork<Real>(sweep);
-    if (!model.usesTree && IsPositionTest(tw, sweep)) {
+    if (!UsesHierarchy(model) && IsPositionTest(tw, sweep)) {
         return TestInLeaf(tw, s, model.leaf);
     }
     Nearest<Real> nearest;
-    if (!model.usesTree) {
+    if (!UsesHierarchy(model)) {
         TraceThroughLeaf(tw, nearest, s, model.leaf);
     }
     else {

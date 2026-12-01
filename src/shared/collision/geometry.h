@@ -137,13 +137,25 @@ struct Node {
     std::array<int, 2> children{}; // in front of the plane, behind it: a node, or -1 - a leaf's number
 };
 
-// the world, its brushes and patches those of the BSP tree's leaves from node 0, traced through the hierarchy; or a
-// brush model, its brushes and patches listed in its own leaf
+// where a model's brushes and patches come from, and how a trace finds them
+enum class ModelKind {
+    WORLD,        // a map's model 0: the BSP tree's leaves from node 0, traced through the hierarchy; its leaf lists none
+    PLACED_WORLD, // a sub-BSP's model 0, a whole map misc_bsp places in another: its leaf's list, traced through the hierarchy
+    BRUSH_MODEL,  // a door, a mover: its leaf's list, each brush and patch tested
+};
+
+// the world, a sub-BSP's architecture or a brush model
 struct Model {
     Bounds bounds; // spread by a unit on each side
     Leaf leaf;
-    bool usesTree = false;
+    ModelKind kind = ModelKind::BRUSH_MODEL;
 };
+
+// whether the model is traced through its clip map's hierarchy (Geometry::hierarchy)
+[[nodiscard]] constexpr bool UsesHierarchy(const Model& model) noexcept
+{
+    return model.kind != ModelKind::BRUSH_MODEL;
+}
 
 // what a child of a hierarchy's node is
 enum class ChildKind : std::uint8_t { // two bits of a child's reference
@@ -191,7 +203,7 @@ struct alignas(64) HierarchyNode {
 };
 static_assert(sizeof(HierarchyNode) == 32 * HIERARCHY_WIDTH);
 
-// the world's brushes and patches in a bounding volume hierarchy, each once (hierarchy.h)
+// model 0's brushes and patches in a bounding volume hierarchy, each once (hierarchy.h)
 struct Hierarchy {
     std::vector<HierarchyNode> nodes;      // node 0 the root; none when there is no primitive, or a coordinate beyond the limit
     std::vector<Primitive> primitives;     // the leaves' primitives, in the tree's order
@@ -212,7 +224,7 @@ struct Geometry {
     std::vector<Node> nodes;
     std::vector<Leaf> leafs;
     std::vector<Model> models;
-    Hierarchy hierarchy; // the world's, when model 0 is the world
+    Hierarchy hierarchy; // model 0's: the world, or a sub-BSP's architecture
 };
 
 // each brush's sides' planes copied four by four into planeGroups (load.cpp), once its sides are read

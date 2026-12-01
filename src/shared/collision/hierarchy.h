@@ -86,9 +86,9 @@ inline constexpr int HIERARCHY_MAX_DEPTH = static_cast<int>((HIERARCHY_STACK - 1
 // the largest float, so that a slab's test never multiplies zero by an infinity (a NaN)
 inline constexpr float INVERSE_LIMIT = 0x1p96f;
 
-// the hierarchy over the brushes and patches of the world's BSP tree (the leaves reached from node 0: the file's brush
-// models have leaves of their own, outside it)
-[[nodiscard]] Hierarchy BuildHierarchy(const Geometry& g, const HierarchyOptions& options);
+// the hierarchy over a map's model 0: the world's, the brushes and patches of its BSP tree (the leaves reached from
+// node 0: the file's brush models have leaves of their own, outside it); a sub-BSP's, those its leaf lists
+[[nodiscard]] Hierarchy BuildHierarchy(const Geometry& g, const Model& model, const HierarchyOptions& options);
 
 // whether the processor and the system run AVX2's instructions
 [[nodiscard]] bool ProcessorHasAvx2() noexcept;

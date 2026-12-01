@@ -224,7 +224,7 @@ void Trace(const Geometry& g, trace_t& trace, const Model& model, const Sweep& s
 // a model's brushes and patches: the world's, or a brush model's list
 [[nodiscard]] std::vector<Primitive> PrimitivesOf(const Geometry& g, const Model& model)
 {
-    if (model.usesTree) {
+    if (UsesHierarchy(model)) {
         return g.hierarchy.primitives;
     }
     std::vector<Primitive> list;
@@ -273,9 +273,16 @@ void BoxModel::TransformedTrace(trace_t& trace, const Sweep& sweep, const Placem
     });
 }
 
-void Oracle::TraceEveryPrimitive(const ClipMap& map, trace_t& trace, const Sweep& sweep) noexcept
+void Oracle::TraceEveryPrimitive(const ClipMap& map, trace_t& trace, const Sweep& sweep, const std::optional<Placement>& placement) noexcept
 {
-    detail::Trace(map.geometry_, trace, map.geometry_.models[0], sweep, detail::Walk::EVERY_PRIMITIVE);
+    const detail::Model& m = map.geometry_.models[0];
+    if (!placement) {
+        detail::Trace(map.geometry_, trace, m, sweep, detail::Walk::EVERY_PRIMITIVE);
+        return;
+    }
+    detail::TransformedTrace<double>(trace, true, sweep, *placement, [&](const detail::SweepT<double>& local) {
+        return detail::TraceInModel(map.geometry_, m, local, detail::Walk::EVERY_PRIMITIVE);
+    });
 }
 
 std::vector<Primitive> Oracle::Candidates(const ClipMap& map, const Sweep& sweep)

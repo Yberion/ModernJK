@@ -67,8 +67,19 @@ void AppendBoxPlanes(std::vector<std::byte>& lump, std::array<float, 3> mins, st
     }
 }
 
-std::vector<std::byte> Build(int version, bool shortShaders)
+// what the tests change in the test map
+struct Changes {
+    int version = BSP_VERSION;
+    bool shortShaders = false;
+    std::vector<NodeChildren> nodes;      // each on the ground's plane; none: the one node
+    int models = 2;                       // the world, then the door as many times as needed
+    std::vector<std::uint8_t> visibility; // the lump as it is; none: no visibility
+};
+
+std::vector<std::byte> Build(const Changes& changes)
 {
+    const int version = changes.version;
+    const bool shortShaders = changes.shortShaders;
     std::array<std::vector<std::byte>, std::to_underlying(bspLump_t::HEADER_LUMPS)> lumps;
     const auto lump = [&](bspLump_t which) -> std::vector<std::byte>& { return lumps[static_cast<std::size_t>(std::to_underlying(which))]; };
 
@@ -92,10 +103,12 @@ std::vector<std::byte> Build(int version, bool shortShaders)
     Append(lump(bspLump_t::LUMP_PLANES), ground);
 
     // the node: leaf 0 above the ground, leaf 1 below it
-    Node node;
-    node.planeNum = 12;
-    node.children = {-1, -2};
-    Append(lump(bspLump_t::LUMP_NODES), node);
+    for (const NodeChildren& children : changes.nodes.empty() ? std::vector<NodeChildren>{NodeChildren{-1, -2}} : changes.nodes) {
+        Node node;
+        node.planeNum = 12;
+        node.children = children;
+        Append(lump(bspLump_t::LUMP_NODES), node);
+    }
 
     Leaf above;
     above.firstLeafSurface = 0;
@@ -118,10 +131,12 @@ std::vector<std::byte> Build(int version, bool shortShaders)
     Append(lump(bspLump_t::LUMP_BRUSHES), Brush{.firstSide = 0, .numSides = 6, .shaderNum = 0});
     Append(lump(bspLump_t::LUMP_BRUSHES), Brush{.firstSide = 6, .numSides = 6, .shaderNum = 1});
 
+    // the world lists its brush and patch, as the map compiler writes them; a world's clip map reads its tree's
     Model world;
     world.mins = {-512, -512, -64};
     world.maxs = {512, 512, 264};
     world.numBrushes = 1;
+    world.numSurfaces = 1;
     Append(lump(bspLump_t::LUMP_MODELS), world);
     Model door;
     door.mins = {100, -16, 0};
@@ -129,7 +144,13 @@ std::vector<std::byte> Build(int version, bool shortShaders)
     door.firstBrush = 1;
     door.numBrushes = 1;
     door.firstSurface = 1; // no surface: past the patch
-    Append(lump(bspLump_t::LUMP_MODELS), door);
+    for (int i = 1; i < changes.models; i++) {
+        Append(lump(bspLump_t::LUMP_MODELS), door);
+    }
+
+    for (const std::uint8_t byte : changes.visibility) {
+        Append(lump(bspLump_t::LUMP_VISIBILITY), byte);
+    }
 
     // the patch: 3 by 3 control points, row after row, flat
     Surface patch;
@@ -253,15 +274,40 @@ std::vector<std::byte> RulesMap(PatchSide slab)
 
 std::vector<std::byte> TestMap()
 {
-    return Build(BSP_VERSION, false);
+    return Build({});
 }
 
 std::vector<std::byte> TestMapWithVersion(int version)
 {
-    return Build(version, false);
+    return Build({.version = version});
 }
 
 std::vector<std::byte> TestMapWithShortShaders()
 {
-    return Build(BSP_VERSION, true);
+    return Build({.shortShaders = true});
+}
+
+std::vector<std::byte> TestMapWithValue(bspLump_t which, std::size_t offset, std::int32_t value)
+{
+    std::vector<std::byte> file = Build({});
+    Header header;
+    std::memcpy(&header, file.data(), sizeof(header));
+    const Lump& lump = header.lumps[static_cast<std::size_t>(std::to_underlying(which))];
+    std::memcpy(std::span(file).subspan(static_cast<std::size_t>(lump.fileofs) + offset, sizeof(value)).data(), &value, sizeof(value));
+    return file;
+}
+
+std::vector<std::byte> TestMapWithNodes(std::span<const NodeChildren> nodes)
+{
+    return Build({.nodes = {nodes.begin(), nodes.end()}});
+}
+
+std::vector<std::byte> TestMapWithModels(int count)
+{
+    return Build({.models = count});
+}
+
+std::vector<std::byte> TestMapWithVisibility(std::span<const std::uint8_t> lump)
+{
+    return Build({.visibility = {lump.begin(), lump.end()}});
 }

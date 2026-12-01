@@ -196,7 +196,7 @@ void ClipMap::Primitives(int model, const Bounds& box, contentsFlags_t mask, std
         }
     };
 
-    if (!m.usesTree) {
+    if (m.kind != detail::ModelKind::WORLD) {
         addLeaf(m.leaf);
         return;
     }

@@ -34,7 +34,8 @@ target_include_directories(collision_part2 PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(collision_part2 PUBLIC qlibm PRIVATE modernjk_options modernjk_defines netcodec_warnings vendored::fmt)
 
 add_executable(collision_replay replay.cpp precision.cpp)
-target_link_libraries(collision_replay PRIVATE modernjk_collision collision_part2 collision_reference modernjk_options netcodec_warnings vendored::fmt)
+target_link_libraries(collision_replay PRIVATE modernjk_collision collision_part2 collision_reference modernjk_options modernjk_defines netcodec_warnings
+	vendored::fmt)
 if(WIN32)
 	# windows.h (its sampler) defines min and max as macros, which break std::min and std::max
 	target_compile_definitions(collision_replay PRIVATE NOMINMAX)

@@ -116,7 +116,10 @@ struct Binning {
 
 [[nodiscard]] int BinOf(const Item& item, const Binning& binning) noexcept
 {
-    return std::min(BINS - 1, static_cast<int>((item.centre[binning.axis] - binning.low) * binning.scale));
+    // the last bin for the centre at the far end, and for an infinity or a NaN, which a crafted map's centres closer than
+    // a float's step give (the scale infinite): never converted to an int
+    const float bin = (item.centre[binning.axis] - binning.low) * binning.scale;
+    return bin < static_cast<float>(BINS - 1) ? static_cast<int>(bin) : BINS - 1;
 }
 
 [[nodiscard]] Binning BinningOf(const Bounds& centres, std::size_t axis) noexcept
@@ -364,27 +367,34 @@ private:
 
 } // namespace
 
-Hierarchy BuildHierarchy(const Geometry& g, const HierarchyOptions& options)
+Hierarchy BuildHierarchy(const Geometry& g, const Model& model, const HierarchyOptions& options)
 {
-    // the leaves of the world's tree, from node 0
     std::vector<bool> brushInWorld(g.brushes.size());
     std::vector<bool> patchInWorld(g.patches.size());
-    std::vector<int> pending{0};
-    while (!pending.empty()) {
-        const int num = pending.back();
-        pending.pop_back();
-        if (num >= 0) {
-            const Node& node = g.nodes[static_cast<std::size_t>(num)];
-            pending.push_back(node.children[0]);
-            pending.push_back(node.children[1]);
-            continue;
-        }
-        const Leaf& leaf = g.leafs[static_cast<std::size_t>(-1 - num)];
+    const auto addLeaf = [&](const Leaf& leaf) {
         for (int k = 0; k < leaf.numBrushes; k++) {
             brushInWorld[static_cast<std::size_t>(g.leafBrushes[Index(leaf.firstBrush, k)])] = true;
         }
         for (int k = 0; k < leaf.numPatches; k++) {
             patchInWorld[static_cast<std::size_t>(g.leafPatches[Index(leaf.firstPatch, k)])] = true;
+        }
+    };
+    if (model.kind != ModelKind::WORLD) {
+        addLeaf(model.leaf);
+    }
+    else {
+        // the leaves of the world's tree, from node 0
+        std::vector<int> pending{0};
+        while (!pending.empty()) {
+            const int num = pending.back();
+            pending.pop_back();
+            if (num >= 0) {
+                const Node& node = g.nodes[static_cast<std::size_t>(num)];
+                pending.push_back(node.children[0]);
+                pending.push_back(node.children[1]);
+                continue;
+            }
+            addLeaf(g.leafs[static_cast<std::size_t>(-1 - num)]);
         }
     }
 

@@ -45,8 +45,9 @@ struct PrimitiveTrace {
 };
 
 struct Oracle {
-    // the world's trace with every brush and patch tested, in the reverse of the hierarchy's order
-    static void TraceEveryPrimitive(const ClipMap& map, trace_t& trace, const Sweep& sweep) noexcept;
+    // model 0's trace (the world, or a sub-BSP's architecture) with every brush and patch tested, in the reverse of the
+    // hierarchy's order; through the model placed and turned when a placement is given, as ClipMap::TransformedTrace
+    static void TraceEveryPrimitive(const ClipMap& map, trace_t& trace, const Sweep& sweep, const std::optional<Placement>& placement = std::nullopt) noexcept;
     // each brush and patch of a model that the sweep hits or starts in, tested alone; through the model placed and
     // turned when a placement is given, as ClipMap::TransformedTrace
     [[nodiscard]] static std::vector<PrimitiveTrace> EachPrimitive(const ClipMap& map, int model, const Sweep& sweep,

@@ -85,7 +85,7 @@ using namespace collision::detail; // NOLINT(google-build-using-namespace): the 
 [[nodiscard]] contentsFlags_t ContentsAt(const Geometry& g, const Model& model, const Vec3T<Quad>& p,
                                          const std::vector<collision::Primitive>& candidates) noexcept
 {
-    if (!model.usesTree) {
+    if (!UsesHierarchy(model)) {
         return LeafPointContents(g, model.leaf, p);
     }
     auto contents = contentsFlags_t::CONTENTS_NONE;
