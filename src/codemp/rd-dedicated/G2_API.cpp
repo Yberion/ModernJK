@@ -179,105 +179,6 @@ int G2API_GetTime(int argTime) // this may or may not return arg depending on gh
 }
 // rww - RAGDOLL_END
 
-// rww - Stuff to allow association of ghoul2 instances to entity numbers.
-// This way, on listen servers when both the client and server are doing
-// ghoul2 operations, we can copy relevant data off the client instance
-// directly onto the server instance and slash the transforms and whatnot
-// right in half.
-#ifdef _G2_LISTEN_SERVER_OPT
-CGhoul2Info_v* g2ClientAttachments[MAX_GENTITIES];
-#endif
-
-void G2API_AttachInstanceToEntNum(CGhoul2Info_v& ghoul2, int entityNum, bool server)
-{ // Assign the pointers in the arrays
-#ifdef _G2_LISTEN_SERVER_OPT
-    if (server) {
-        ghoul2[0].entityNum = entityNum;
-    }
-    else {
-        g2ClientAttachments[entityNum] = &ghoul2;
-    }
-#endif
-}
-
-void G2API_ClearAttachedInstance(int entityNum)
-{
-#ifdef _G2_LISTEN_SERVER_OPT
-    g2ClientAttachments[entityNum] = nullptr;
-#endif
-}
-
-void G2API_CleanEntAttachments(void)
-{
-#ifdef _G2_LISTEN_SERVER_OPT
-    int i = 0;
-
-    while (i < MAX_GENTITIES) {
-        g2ClientAttachments[i] = nullptr;
-        i++;
-    }
-#endif
-}
-
-#ifdef _G2_LISTEN_SERVER_OPT
-void CopyBoneCache(CBoneCache* to, CBoneCache* from);
-#endif
-
-bool G2API_OverrideServerWithClientData(CGhoul2Info_v& ghoul2, int modelIndex)
-{
-#ifndef _G2_LISTEN_SERVER_OPT
-    return false;
-#else
-    CGhoul2Info* serverInstance = &ghoul2[modelIndex];
-    CGhoul2Info* clientInstance;
-
-    if (G2_Dedicated()) { // No client to get from!
-        return false;
-    }
-
-    if (!g2ClientAttachments[serverInstance->entityNum]) { // No clientside instance is attached to this entity
-        return false;
-    }
-
-    CGhoul2Info_v& g2Ref = *g2ClientAttachments[serverInstance->entityNum];
-    clientInstance = &g2Ref[0];
-
-    int frameNum = G2API_GetTime(0);
-
-    if (clientInstance->mSkelFrameNum != frameNum) { // it has to be constructed already
-        return false;
-    }
-
-    if (!clientInstance->mBoneCache) { // that just won't do
-        return false;
-    }
-
-    // Just copy over the essentials
-    serverInstance->aHeader = clientInstance->aHeader;
-    serverInstance->animModel = clientInstance->animModel;
-    serverInstance->currentAnimModelSize = clientInstance->currentAnimModelSize;
-    serverInstance->currentModel = clientInstance->currentModel;
-    serverInstance->currentModelSize = clientInstance->currentModelSize;
-    serverInstance->mAnimFrameDefault = clientInstance->mAnimFrameDefault;
-    serverInstance->mModel = clientInstance->mModel;
-    serverInstance->mModelindex = clientInstance->mModelindex;
-    serverInstance->mSurfaceRoot = clientInstance->mSurfaceRoot;
-    serverInstance->mTransformedVertsArray = clientInstance->mTransformedVertsArray;
-
-    if (!serverInstance->mBoneCache) { // if this is the case.. I guess we can use the client one instead
-        serverInstance->mBoneCache = clientInstance->mBoneCache;
-    }
-
-    // Copy the contents of the client cache over the contents of the server cache
-    if (serverInstance->mBoneCache != clientInstance->mBoneCache) {
-        CopyBoneCache(serverInstance->mBoneCache, clientInstance->mBoneCache);
-    }
-
-    serverInstance->mSkelFrameNum = clientInstance->mSkelFrameNum;
-    return true;
-#endif
-}
-
 // must be a power of two
 constexpr int MAX_G2_MODELS = 1024;
 constexpr int G2_MODEL_BITS = 10;
@@ -1739,133 +1640,9 @@ static int QDECL QsortDistance(const void* a, const void* b)
     return 1;
 }
 
-static inline bool G2_NeedRetransform(CGhoul2Info* g2, int frameNum)
-{ // see if we need to do another transform
-    size_t i = 0;
-    bool needTrans = false;
-    while (i < g2->mBlist.size()) {
-        float time;
-        boneInfo_t& bone = g2->mBlist[i];
-
-        if (bone.pauseTime) {
-            time = (bone.pauseTime - bone.startTime) / 50.0f;
-        }
-        else {
-            time = (frameNum - bone.startTime) / 50.0f;
-        }
-        int newFrame = bone.startFrame + (time * bone.animSpeed);
-
-        if (newFrame < bone.endFrame || Any(bone.flags & boneFlags_t::BONE_ANIM_OVERRIDE_LOOP) ||
-            Any(bone.flags & boneFlags_t::BONE_NEED_TRANSFORM)) { // ok, we're gonna have to do it. bone is apparently animating.
-            bone.flags &= ~boneFlags_t::BONE_NEED_TRANSFORM;
-            needTrans = true;
-        }
-        i++;
-    }
-
-    return needTrans;
-}
-
-void G2API_CollisionDetectCache(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                vec3_t rayStart, vec3_t rayEnd, vec3_t scale, IHeapAllocator* G2VertSpace, int traceFlags, int useLod, float fRadius)
-{     // this will store off the transformed verts for the next trace - this is slower, but for models that do not animate
-      // frequently it is much much faster. -rww
-#if 0 // UNUSED
-	int *test = ghoul2[0].mTransformedVertsArray;
-#endif
-    if (G2_SetupModelPointers(ghoul2)) {
-        vec3_t transRayStart, transRayEnd;
-
-        int tframeNum = G2API_GetTime(frameNumber);
-        // make sure we have transformed the whole skeletons for each model
-        if (G2_NeedRetransform(&ghoul2[0], tframeNum) ||
-            !ghoul2[0].mTransformedVertsArray) { // optimization, only create new transform space if we need to, otherwise
-            // store it off!
-            int i = 0;
-            while (i < ghoul2.size()) {
-                CGhoul2Info& g2 = ghoul2[i];
-
-                /*
-                if ((g2.mFlags & ghoul2Flags_t::GHOUL2_ZONETRANSALLOC) && g2.mTransformedVertsArray)
-                { //clear it out, yo.
-                    Z_Free(g2.mTransformedVertsArray);
-                    g2.mTransformedVertsArray = 0;
-                }
-                */
-                if (!g2.mTransformedVertsArray || !Any(g2.mFlags & ghoul2Flags_t::GHOUL2_ZONETRANSALLOC)) { // reworked so we only alloc once!
-                    // if we have a pointer, but not a ghoul2_zonetransalloc flag, then that means
-                    // it is a miniheap pointer. Just stomp over it.
-                    int iSize = g2.currentModel->mdxm->numSurfaces * 4;
-                    g2.mTransformedVertsArray = (size_t*)Z_Malloc(iSize, memtag::TAG_GHOUL2, true);
-                }
-
-                g2.mFlags |= ghoul2Flags_t::GHOUL2_ZONETRANSALLOC;
-
-                i++;
-            }
-            G2_ConstructGhoulSkeleton(ghoul2, frameNumber, true, scale);
-            G2VertSpace->ResetHeap();
-
-            // now having done that, time to build the model
-#ifdef _G2_GORE
-            G2_TransformModel(ghoul2, frameNumber, scale, G2VertSpace, useLod, false);
-#else
-            G2_TransformModel(ghoul2, frameNumber, scale, G2VertSpace, useLod);
-#endif
-
-            // don't need to do this anymore now that I am using a flag for zone alloc.
-            /*
-            i = 0;
-            while (i < ghoul2.size())
-            {
-                CGhoul2Info &g2 = ghoul2[i];
-                int iSize = g2.currentModel->mdxm->numSurfaces * 4;
-
-                int *zoneMem = (int *)Z_Malloc(iSize, memtag::TAG_GHOUL2, true);
-                memcpy(zoneMem, g2.mTransformedVertsArray, iSize);
-                g2.mTransformedVertsArray = zoneMem;
-                g2.mFlags |= ghoul2Flags_t::GHOUL2_ZONETRANSALLOC;
-                i++;
-            }
-            */
-        }
-
-        // pre generate the world matrix - used to transform the incoming ray
-        G2_GenerateWorldMatrix(angles, position);
-
-        // model is built. Lets check to see if any triangles are actually hit.
-        // first up, translate the ray to model space
-        TransformAndTranslatePoint(rayStart, transRayStart, &worldMatrixInv);
-        TransformAndTranslatePoint(rayEnd, transRayEnd, &worldMatrixInv);
-
-        // now walk each model and check the ray against each poly - sigh, this is SO expensive. I wish there was a better way to do this.
-#ifdef _G2_GORE
-        G2_TraceModels(ghoul2, transRayStart, transRayEnd, collRecMap, entNum, static_cast<EG2_Collision>(traceFlags), useLod, fRadius, 0, 0, 0, 0, nullptr,
-                       false);
-#else
-        G2_TraceModels(ghoul2, transRayStart, transRayEnd, collRecMap, entNum, static_cast<EG2_Collision>(traceFlags), useLod, fRadius);
-#endif
-        int i;
-        for (i = 0; i < MAX_G2_COLLISIONS && collRecMap[i].mEntityNum != -1; i++)
-            ;
-
-        // now sort the resulting array of collision records so they are distance ordered
-        qsort(collRecMap, i, sizeof(CollisionRecord_t), QsortDistance);
-    }
-}
-
 void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                           vec3_t rayStart, vec3_t rayEnd, vec3_t scale, IHeapAllocator* G2VertSpace, int traceFlags, int useLod, float fRadius)
+                           vec3_t rayStart, vec3_t rayEnd, vec3_t scale, IHeapAllocator* G2VertSpace, int traceFlags, float fRadius)
 {
-    /*
-    if (1)
-    {
-        G2API_CollisionDetectCache(collRecMap, ghoul2, angles, position, frameNumber, entNum,
-            rayStart, rayEnd, scale, G2VertSpace, traceFlags, useLod, fRadius);
-        return;
-    }
-    */
-
     if (G2_SetupModelPointers(ghoul2)) {
         vec3_t transRayStart, transRayEnd;
 
@@ -1876,7 +1653,7 @@ void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2,
         G2_GenerateWorldMatrix(angles, position);
 
         // now having done that, time to build the model: kept for its pose, which the next test of this entity may share
-        G2_TransformModelForTrace(ghoul2, frameNumber, scale, G2VertSpace, useLod);
+        G2_TransformModelForTrace(ghoul2, frameNumber, scale, G2VertSpace);
 
         // model is built. Lets check to see if any triangles are actually hit.
         // first up, translate the ray to model space
@@ -1885,10 +1662,10 @@ void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2,
 
         // now walk each model and check the ray against each poly - sigh, this is SO expensive. I wish there was a better way to do this.
 #ifdef _G2_GORE
-        G2_TraceModels(ghoul2, transRayStart, transRayEnd, collRecMap, entNum, static_cast<EG2_Collision>(traceFlags), useLod, fRadius, 0, 0, 0, 0, nullptr,
-                       false);
+        G2_TraceModels(ghoul2, transRayStart, transRayEnd, collRecMap, entNum, static_cast<EG2_Collision>(traceFlags), G2_TRACE_LOD, fRadius, 0, 0, 0, 0,
+                       nullptr, false);
 #else
-        G2_TraceModels(ghoul2, transRayStart, transRayEnd, collRecMap, entNum, static_cast<EG2_Collision>(traceFlags), useLod, fRadius);
+        G2_TraceModels(ghoul2, transRayStart, transRayEnd, collRecMap, entNum, static_cast<EG2_Collision>(traceFlags), G2_TRACE_LOD, fRadius);
 #endif
         int i;
         for (i = 0; i < MAX_G2_COLLISIONS && collRecMap[i].mEntityNum != -1; i++)

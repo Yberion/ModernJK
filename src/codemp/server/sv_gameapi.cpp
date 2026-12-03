@@ -1636,21 +1636,12 @@ static bool SV_G2API_SetSkin(void* ghoul2, int modelIndex, qhandle_t customSkin,
 }
 
 static void SV_G2API_CollisionDetect(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                     vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, int useLod, float fRadius)
+                                     vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, float fRadius)
 {
     if (!ghoul2)
         return;
     re->G2API_CollisionDetect(collRecMap, *((CGhoul2Info_v*)ghoul2), angles, position, frameNumber, entNum, rayStart, rayEnd, scale, G2VertSpaceServer,
-                              traceFlags, useLod, fRadius);
-}
-
-static void SV_G2API_CollisionDetectCache(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                          vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, int useLod, float fRadius)
-{
-    if (!ghoul2)
-        return;
-    re->G2API_CollisionDetectCache(collRecMap, *((CGhoul2Info_v*)ghoul2), angles, position, frameNumber, entNum, rayStart, rayEnd, scale, G2VertSpaceServer,
-                                   traceFlags, useLod, fRadius);
+                              traceFlags, fRadius);
 }
 
 static void SV_G2API_CleanGhoul2Models(void** ghoul2Ptr)
@@ -1910,27 +1901,6 @@ static bool SV_G2API_RemoveBone(void* ghoul2, const char* boneName, int modelInd
     return re->G2API_RemoveBone(g2, modelIndex, boneName);
 }
 
-static void SV_G2API_AttachInstanceToEntNum(void* ghoul2, int entityNum, bool server)
-{
-    re->G2API_AttachInstanceToEntNum(*((CGhoul2Info_v*)ghoul2), entityNum, server);
-}
-
-static void SV_G2API_ClearAttachedInstance(int entityNum)
-{
-    re->G2API_ClearAttachedInstance(entityNum);
-}
-
-static void SV_G2API_CleanEntAttachments(void)
-{
-    re->G2API_CleanEntAttachments();
-}
-
-static bool SV_G2API_OverrideServer(void* serverInstance)
-{
-    CGhoul2Info_v& g2 = *((CGhoul2Info_v*)serverInstance);
-    return re->G2API_OverrideServerWithClientData(g2, 0);
-}
-
 static void SV_G2API_GetSurfaceName(void* ghoul2, int surfNumber, int modelIndex, char* fillBuf)
 {
     CGhoul2Info_v& g2 = *((CGhoul2Info_v*)ghoul2);
@@ -1964,9 +1934,9 @@ void SV_InitGame(bool restart)
 static gameImport_t gi;
 
 static void SV_TraceRecorded(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum,
-                             contentsFlags_t contentmask, g2TraceFlags_t traceFlags, int useLod)
+                             contentsFlags_t contentmask, g2TraceFlags_t traceFlags)
 {
-    SV_Trace(results, start, mins, maxs, end, passEntityNum, contentmask, traceFlags, useLod);
+    SV_Trace(results, start, mins, maxs, end, passEntityNum, contentmask, traceFlags);
     CM_DebugRecordTrace(results, start, mins, maxs);
 }
 
@@ -2271,7 +2241,6 @@ void SV_BindGame(void)
         gi.G2API_RemoveGhoul2Models = SV_G2API_RemoveGhoul2Models;
         gi.G2API_CleanGhoul2Models = SV_G2API_CleanGhoul2Models;
         gi.G2API_CollisionDetect = SV_G2API_CollisionDetect;
-        gi.G2API_CollisionDetectCache = SV_G2API_CollisionDetectCache;
         gi.G2API_SetRootSurface = SV_G2API_SetRootSurface;
         gi.G2API_SetSurfaceOnOff = SV_G2API_SetSurfaceOnOff;
         gi.G2API_SetNewOrigin = SV_G2API_SetNewOrigin;
@@ -2289,10 +2258,6 @@ void SV_BindGame(void)
         gi.G2API_SetBoneIKState = SV_G2API_SetBoneIKState;
         gi.G2API_IKMove = SV_G2API_IKMove;
         gi.G2API_RemoveBone = SV_G2API_RemoveBone;
-        gi.G2API_AttachInstanceToEntNum = SV_G2API_AttachInstanceToEntNum;
-        gi.G2API_ClearAttachedInstance = SV_G2API_ClearAttachedInstance;
-        gi.G2API_CleanEntAttachments = SV_G2API_CleanEntAttachments;
-        gi.G2API_OverrideServer = SV_G2API_OverrideServer;
         gi.G2API_GetSurfaceName = SV_G2API_GetSurfaceName;
 
         SV_RecordGameTraces(CM_DebugRecordsTraces()); // the debug drawing on before the game was loaded again

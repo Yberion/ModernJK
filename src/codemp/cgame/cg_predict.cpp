@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // It also handles local physics interaction, like fragments bouncing off walls
 
 #include "cg_local.h"
+#include <qcommon/g2_trace.h>
 
 #include <algorithm>
 
@@ -245,7 +246,7 @@ contents of what the box starts in, added to startContents
 ====================
 */
 static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask, trace_t* tr,
-                                  contentsFlags_t* startContents, bool g2Check)
+                                  contentsFlags_t* startContents, g2TraceFlags_t g2Flags)
 {
     int i;
     trace_t trace, oldTrace{};
@@ -314,7 +315,7 @@ static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const v
             continue;
         }
 
-        if (g2Check) {
+        if (Any(g2Flags & g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE)) {
             // keep these older variables around for a bit, incase we need to replace them in the Ghoul2 Collision check
             oldTrace = *tr;
             oldStartEntity = startEntityBefore;
@@ -349,17 +350,15 @@ static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const v
             bestHolds = details.faceHolds;
         }
 
-        if (g2Check) {
-            if (trace.entityNum == ent->number && cent->ghoul2) {
-                CG_G2TraceCollide(&trace, mins, maxs, start, end);
-
-                if (trace.entityNum == ENTITYNUM_NONE) { // g2 trace failed, so put it back where it was.
-                    *tr = oldTrace;
-                    startEntity = oldStartEntity;
-                    startDepth = oldStartDepth;
-                    entityHit = oldEntityHit;
-                    bestHolds = oldBestHolds;
-                }
+        if (G2_TraceTestsModel(g2Flags, Any(ent->eFlags & entityFlags_t::EF_DEAD)) && trace.entityNum == ent->number && cent->ghoul2) {
+            G2Trace_t G2Trace;
+            CG_G2TestModel(G2Trace, cent, start, end, G2_TraceRadius(mins, maxs, g2Flags));
+            // the model's contact, nearer than what the trace had before the entity; else that stays (the server's traces the same)
+            if (!G2_TraceTakeHit(*tr, oldTrace, G2Trace[0], ent->number, g2Flags)) {
+                startEntity = oldStartEntity;
+                startDepth = oldStartDepth;
+                entityHit = oldEntityHit;
+                bestHolds = oldBestHolds;
             }
         }
     }
@@ -372,7 +371,7 @@ static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const v
 
 // the world, then the entities, as the server traces them (SV_Trace)
 static void CG_TraceWorldAndEntities(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber,
-                                     contentsFlags_t mask, bool g2Check)
+                                     contentsFlags_t mask, g2TraceFlags_t g2Flags)
 {
     trace_t t;
     contentsFlags_t startContents = contentsFlags_t::CONTENTS_NONE;
@@ -384,7 +383,7 @@ static void CG_TraceWorldAndEntities(trace_t* result, const vec3_t start, const 
         return; // blocked immediately by the world
     }
     // check all other solid models
-    CG_ClipMoveToEntities(start, mins, maxs, end, skipNumber, mask, &t, &startContents, g2Check);
+    CG_ClipMoveToEntities(start, mins, maxs, end, skipNumber, mask, &t, &startContents, g2Flags);
 
     // the contents of what is hit nearest, and of everything the box starts in
     t.contents |= startContents;
@@ -398,7 +397,7 @@ CG_Trace
 */
 void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask)
 {
-    CG_TraceWorldAndEntities(result, start, mins, maxs, end, skipNumber, mask, false);
+    CG_TraceWorldAndEntities(result, start, mins, maxs, end, skipNumber, mask, g2TraceFlags_t::G2TRFLAG_NONE);
 }
 
 /*
@@ -406,9 +405,10 @@ void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3
 CG_G2Trace
 ================
 */
-void CG_G2Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask)
+void CG_G2Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask,
+                g2TraceFlags_t flags)
 {
-    CG_TraceWorldAndEntities(result, start, mins, maxs, end, skipNumber, mask, true);
+    CG_TraceWorldAndEntities(result, start, mins, maxs, end, skipNumber, mask, flags);
 }
 
 /*

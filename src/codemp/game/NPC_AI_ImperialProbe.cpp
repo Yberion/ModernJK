@@ -183,7 +183,7 @@ void ImperialProbe_Strafe(void)
     dir = (Q_irand(0, 1)) ? -1 : 1;
     VectorMA(NPCS.NPC->r.currentOrigin, HUNTER_STRAFE_DIS * dir, right, end);
 
-    trap->Trace(&tr, NPCS.NPC->r.currentOrigin, nullptr, nullptr, end, NPCS.NPC->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, NPCS.NPC->r.currentOrigin, nullptr, nullptr, end, NPCS.NPC->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
     // Close enough
     if (tr.fraction > 0.9f) {
@@ -409,7 +409,7 @@ void NPC_Probe_Pain(gentity_t* self, gentity_t* attacker, int damage)
         trace_t trace;
 
         VectorSet(endPos, self->r.currentOrigin[0], self->r.currentOrigin[1], self->r.currentOrigin[2] - 128);
-        trap->Trace(&trace, self->r.currentOrigin, nullptr, nullptr, endPos, self->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&trace, self->r.currentOrigin, nullptr, nullptr, endPos, self->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
         if (trace.fraction == 1.0f || mod == meansOfDeath_t::MOD_DEMP2) // demp2 always does this
         {
@@ -529,7 +529,7 @@ void ImperialProbe_Wait(void)
         NPCS.NPCInfo->desiredYaw = AngleNormalize360(NPCS.NPCInfo->desiredYaw + 25);
 
         VectorSet(endPos, NPCS.NPC->r.currentOrigin[0], NPCS.NPC->r.currentOrigin[1], NPCS.NPC->r.currentOrigin[2] - 32);
-        trap->Trace(&trace, NPCS.NPC->r.currentOrigin, nullptr, nullptr, endPos, NPCS.NPC->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&trace, NPCS.NPC->r.currentOrigin, nullptr, nullptr, endPos, NPCS.NPC->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
         if (trace.fraction != 1.0f) {
             G_Damage(NPCS.NPC, NPCS.NPC->enemy, NPCS.NPC->enemy, nullptr, nullptr, 2000, damageFlags_t::DAMAGE_NORMAL, meansOfDeath_t::MOD_UNKNOWN);

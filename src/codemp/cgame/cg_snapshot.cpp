@@ -44,6 +44,7 @@ static void CG_ResetEntity(centity_t* cent)
 
     VectorCopy(cent->currentState.origin, cent->lerpOrigin);
     VectorCopy(cent->currentState.angles, cent->lerpAngles);
+    cent->modelAnglesDrawn = false; // not drawn since it came back
 
     if (Any(cent->currentState.eFlags & entityFlags_t::EF_G2ANIMATING)) { // reset the animation state
         cent->pe.torso.animationNumber = -1;

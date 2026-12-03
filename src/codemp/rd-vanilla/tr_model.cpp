@@ -25,6 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // tr_models.c -- model loading and caching
 
 #include "tr_local.h"
+#include <ghoul2/g2_local.h>
 #include <qcommon/sstring.h> // #include <string>
 
 #include <vector>
@@ -351,6 +352,7 @@ bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel /* = 
 #endif
 
                 if (CachedModel.pModelDiskImage) {
+                    G2_ForgetTriangleTrees(CachedModel.pModelDiskImage);
                     Z_Free(CachedModel.pModelDiskImage);
                     // CachedModel.pModelDiskImage = nullptr;	// REM for reference, erase() call below negates the need for it.
                     bAtLeastoneModelFreed = true;
@@ -400,6 +402,7 @@ static void RE_RegisterModels_DumpNonPure(void)
                 Q_DPrintln("Dumping none pure model \"{}\"", psModelName);
 
                 if (CachedModel.pModelDiskImage) {
+                    G2_ForgetTriangleTrees(CachedModel.pModelDiskImage);
                     Z_Free(CachedModel.pModelDiskImage);
                     // CachedModel.pModelDiskImage = nullptr;	// REM for reference, erase() call below negates the need for it.
                 }
@@ -453,6 +456,7 @@ static void RE_RegisterModels_DeleteAll(void)
         CachedEndianedModelBinary_t& CachedModel = (*itModel).second;
 
         if (CachedModel.pModelDiskImage) {
+            G2_ForgetTriangleTrees(CachedModel.pModelDiskImage);
             Z_Free(CachedModel.pModelDiskImage);
         }
 
@@ -951,6 +955,8 @@ bool ServerLoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlr
         lod = (mdxmLOD_t*)((byte*)lod + lod->ofsEnd);
     }
 
+    // the triangles' trees of the surfaces the traces test, on the rest pose
+    G2_BuildTriangleTrees(mdxm);
     return true;
 }
 

@@ -53,6 +53,7 @@ add_library(rd-vanilla MODULE
 	tr_world.cpp
 	../ghoul2/G2_gore.cpp
 	../ghoul2/G2_skin_cache.cpp
+	../ghoul2/G2_triangle_trees.cpp
 	../qcommon/matcomp.cpp
 	../qcommon/q_shared.cpp
 	../rd-common/tr_font.cpp)

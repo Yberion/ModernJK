@@ -2272,14 +2272,14 @@ int ragTraceCount = 0;
 #endif
 
 void Rag_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int passEntityNum,
-               const contentsFlags_t contentmask, const EG2_Collision eG2TraceType, const int useLod)
+               const contentsFlags_t contentmask, const EG2_Collision eG2TraceType)
 {
 #ifdef _DEBUG
     int ragPreTrace = ri.Milliseconds();
 #endif
     {
         results->entityNum = ENTITYNUM_NONE;
-        // SV_Trace(results, start, mins, maxs, end, passEntityNum, contentmask, eG2TraceType, useLod);
+        // SV_Trace(results, start, mins, maxs, end, passEntityNum, contentmask, eG2TraceType);
         ri.CM_BoxTrace(results, start, end, mins, maxs, 0, contentmask);
         results->entityNum = results->fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
     }
@@ -2307,7 +2307,7 @@ static inline bool G2_BoneOnGround(const vec3_t org, const vec3_t mins, const ve
     VectorCopy(org, gSpot);
     gSpot[2] -= 1.0f; // seems reasonable to me
 
-    Rag_Trace(&tr, org, mins, maxs, gSpot, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+    Rag_Trace(&tr, org, mins, maxs, gSpot, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
 
     if (tr.fraction != 1.0f && !tr.startsolid && !tr.allsolid) { // not in solid, and hit something. Guess it's ground.
         return true;
@@ -2337,7 +2337,7 @@ static inline bool G2_ApplyRealBonePhysics(boneInfo_t& bone, SRagEffector& e, CR
         VectorCopy(e.currentOrigin, ground);
         ground[2] -= 1.0f;
 
-        Rag_Trace(&tr, e.currentOrigin, testMins, testMaxs, ground, params->me, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+        Rag_Trace(&tr, e.currentOrigin, testMins, testMaxs, ground, params->me, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
 
         if (tr.entityNum == ENTITYNUM_NONE) {
             boneOnGround = false;
@@ -2386,7 +2386,7 @@ static inline bool G2_ApplyRealBonePhysics(boneInfo_t& bone, SRagEffector& e, CR
         return true;
     }
 
-    Rag_Trace(&tr, e.currentOrigin, testMins, testMaxs, projectedOrigin, params->me, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+    Rag_Trace(&tr, e.currentOrigin, testMins, testMaxs, projectedOrigin, params->me, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
 
     if (tr.startsolid || tr.allsolid) { // can't go anywhere from here
         return false;
@@ -2478,7 +2478,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
             assert(!Q_isnan(testEnd[1]));
             assert(!Q_isnan(testMins[1]));
             assert(!Q_isnan(testMaxs[1]));
-            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0 /*SV_TRACE_NO_PLAYER*/);
+            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
             if (tr.entityNum == 0) {
                 VectorAdvance(testStart, .5f, testEnd, tr.endpos);
             }
@@ -2533,7 +2533,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         float vertEffectorTraceFraction = 0.0f;
         {
             trace_t tr;
-            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
             if (tr.entityNum == 0) {
                 VectorAdvance(testStart, .5f, testEnd, tr.endpos);
             }
@@ -2545,7 +2545,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
                 else {
                     // lets try higher
                     testStart[2] = groundSpot[2] + 8.0f;
-                    Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+                    Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
                     if (tr.entityNum == 0) {
                         VectorAdvance(testStart, .5f, testEnd, tr.endpos);
                     }
@@ -2618,7 +2618,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         vec3_t HorizontalHitSpot = {0, 0, 0};
         {
             trace_t tr;
-            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
             if (tr.entityNum == 0) {
                 VectorAdvance(testStart, .5f, testEnd, tr.endpos);
             }
@@ -2655,7 +2655,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
                         VectorCopy(groundSpot, testEnd);
 
                         // this can be a line trace, we just want the plane normal
-                        Rag_Trace(&tr, testEnd, 0, 0, testStart, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+                        Rag_Trace(&tr, testEnd, 0, 0, testStart, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
                         if (tr.entityNum == 0) {
                             VectorAdvance(testStart, .5f, testEnd, tr.endpos);
                         }
@@ -2676,7 +2676,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         testEnd[2] = e.currentOrigin[2] - 30.0f;
         {
             trace_t tr;
-            Rag_Trace(&tr, testStart, nullptr, nullptr, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&tr, testStart, nullptr, nullptr, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
             if (tr.entityNum == 0) {
                 VectorAdvance(testStart, .5f, testEnd, tr.endpos);
             }
@@ -2738,7 +2738,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
 
 			if (vSpot[0] || vSpot[1] || vSpot[2])
 			{
-				Rag_Trace(&vtr, goalSpot, testMins, testMaxs, vSpot, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE,0);
+				Rag_Trace(&vtr, goalSpot, testMins, testMaxs, vSpot, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
 				if (vtr.fraction == 1)
 				{
 					VectorCopy(vSpot, goalSpot);
@@ -3097,11 +3097,11 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
 
         // Are we in solid?
         if (hasDaddy) {
-            Rag_Trace(&tr, e.currentOrigin, testMins, testMaxs, parentOrigin, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
-            // Rag_Trace(&tr, parentOrigin, testMins, testMaxs, e.currentOrigin, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&tr, e.currentOrigin, testMins, testMaxs, parentOrigin, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
+            // Rag_Trace(&tr, parentOrigin, testMins, testMaxs, e.currentOrigin, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
         }
         else {
-            Rag_Trace(&tr, e.currentOrigin, testMins, testMaxs, params->position, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&tr, e.currentOrigin, testMins, testMaxs, params->position, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
         }
 
         if (tr.startsolid || tr.allsolid || tr.fraction != 1.0f) { // currently in solid, see what we can do about it
@@ -3143,7 +3143,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
 
             // Trace from the entity origin in the direction between the origin and current bone position to
             // find a good eventual goal position
-            Rag_Trace(&tr, params->position, testMins, testMaxs, goalSpot, params->me, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&tr, params->position, testMins, testMaxs, goalSpot, params->me, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
             VectorCopy(tr.endpos, goalSpot);
         }
         else {

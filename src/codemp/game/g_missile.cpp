@@ -745,8 +745,7 @@ void G_RunMissile(gentity_t* ent)
     if (d_projectileGhoul2Collision.integer) {
         trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, origin, passent, ent->clipmask,
                     g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_GETSURFINDEX | g2TraceFlags_t::G2TRFLAG_THICK |
-                        g2TraceFlags_t::G2TRFLAG_HITCORPSES,
-                    g_g2TraceLod.integer);
+                        g2TraceFlags_t::G2TRFLAG_HITCORPSES);
 
         if (tr.fraction != 1.0 && tr.entityNum < ENTITYNUM_WORLD) {
             gentity_t* g2Hit = &g_entities[tr.entityNum];
@@ -763,12 +762,12 @@ void G_RunMissile(gentity_t* ent)
         }
     }
     else {
-        trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, origin, passent, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, origin, passent, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
     }
 
     if (tr.startsolid || tr.allsolid) {
         // make sure the tr.entityNum is set to the entity we're stuck in
-        trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, ent->r.currentOrigin, passent, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, ent->r.currentOrigin, passent, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
         tr.fraction = 0;
     }
     else {
@@ -789,7 +788,7 @@ void G_RunMissile(gentity_t* ent)
 
         VectorCopy(ent->r.currentOrigin, lowerOrg);
         lowerOrg[2] -= 1;
-        trap->Trace(&trG, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, lowerOrg, passent, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&trG, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, lowerOrg, passent, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
 
         VectorCopy(trG.endpos, groundSpot);
 

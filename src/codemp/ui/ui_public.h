@@ -31,7 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <span>
 
-inline constexpr int UI_API_VERSION = 12;
+inline constexpr int UI_API_VERSION = 13;
 
 enum class fakeAscii_t; // shared/qcommon/q_keycodes.h
 
@@ -182,9 +182,7 @@ typedef struct uiImport_s {
     int (*G2API_InitGhoul2Model)(void** ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
                                  int lodBias);
     void (*G2API_CollisionDetect)(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                  vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, int useLod, float fRadius);
-    void (*G2API_CollisionDetectCache)(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                       vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, int useLod, float fRadius);
+                                  vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, float fRadius);
     void (*G2API_CleanGhoul2Models)(void** ghoul2Ptr);
     bool (*G2API_SetBoneAngles)(void* ghoul2, int modelIndex, const char* boneName, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
                                 const orientations_t right, const orientations_t forward, qhandle_t* modelList, int blendTime, int currentTime);

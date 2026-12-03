@@ -1663,10 +1663,6 @@ void SetupGameGhoul2Model(gentity_t* ent, const char* modelname, const char* ski
         return;
     }
 
-    // Attach the instance to this entity num so we can make use of client-server
-    // shared operations if possible.
-    trap->G2API_AttachInstanceToEntNum(ent->ghoul2, ent->s.number, true);
-
     // The model is now loaded.
 
     GLAName[0] = 0;

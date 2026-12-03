@@ -638,7 +638,7 @@ void G_MoverTouchPushTriggers(gentity_t* ent, vec3_t oldOrg)
 static void SV_PMTrace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum,
                        contentsFlags_t contentMask)
 {
-    trap->Trace(results, start, mins, maxs, end, passEntityNum, contentMask, g2TraceFlags_t::G2TRFLAG_NONE, 10);
+    trap->Trace(results, start, mins, maxs, end, passEntityNum, contentMask, g2TraceFlags_t::G2TRFLAG_NONE);
 }
 
 /*
@@ -2372,9 +2372,9 @@ void ClientThink_real(gentity_t* ent)
                     intendedOrigin[1] = pBoltOrg[1] + vDif[1] * pDif;
                     intendedOrigin[2] = thrower->client->ps.origin[2];
 
-                    trap->Trace(&tr, intendedOrigin, ent->r.mins, ent->r.maxs, intendedOrigin, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    trap->Trace(&tr, intendedOrigin, ent->r.mins, ent->r.maxs, intendedOrigin, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
                     trap->Trace(&tr2, ent->client->ps.origin, ent->r.mins, ent->r.maxs, intendedOrigin, ent->s.number, contentsFlags_t::CONTENTS_SOLID,
-                                g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                                g2TraceFlags_t::G2TRFLAG_NONE);
 
                     if (tr.fraction == 1.0 && !tr.startsolid && tr2.fraction == 1.0 && !tr2.startsolid) {
                         VectorCopy(intendedOrigin, ent->client->ps.origin);

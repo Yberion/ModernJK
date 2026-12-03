@@ -248,7 +248,7 @@ static bool VEH_TurretFindEnemies(Vehicle_t* pVeh, gentity_t* parent, turretStat
 
         VectorCopy(target->r.currentOrigin, org);
 
-        trap->Trace(&tr, org2, nullptr, nullptr, org, parent->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, org2, nullptr, nullptr, org, parent->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
 
         if (tr.entityNum == target->s.number || (!tr.allsolid && !tr.startsolid && tr.fraction == 1.0)) {
             // Only acquire if have a clear shot, Is it in range and closer than our best?
@@ -366,7 +366,7 @@ void VEH_TurretThink(Vehicle_t* pVeh, gentity_t* parent, int turretNum)
                     VectorCopy(pVeh->m_vMuzzlePos[curMuzzle], start);
 
                     VectorCopy(turretEnemy->r.currentOrigin, end);
-                    trap->Trace(&tr, start, nullptr, nullptr, end, parent->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    trap->Trace(&tr, start, nullptr, nullptr, end, parent->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
 
                     if (tr.entityNum == turretEnemy->s.number || (!tr.allsolid && !tr.startsolid)) {
                         doAim = true; // Can see our enemy

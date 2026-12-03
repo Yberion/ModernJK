@@ -663,6 +663,16 @@ typedef struct CollisionRecord_s {
 
 typedef CollisionRecord_t G2Trace_t[MAX_G2_COLLISIONS]; // map that describes all of the parts of ghoul2 models that got hit
 
+// rww - ghoul2 trace flags (the server's traces and the cgame's: qcommon/g2_trace.h)
+enum class g2TraceFlags_t {
+    G2TRFLAG_NONE = 0,
+    G2TRFLAG_DOGHOULTRACE = 0x00000001, // do the ghoul2 trace
+    G2TRFLAG_HITCORPSES = 0x00000002,   // will try g2 collision on the ent even if it's EF_DEAD
+    G2TRFLAG_GETSURFINDEX = 0x00000004, // will replace surfaceFlags with the ghoul2 surface index that was hit, if any.
+    G2TRFLAG_THICK = 0x00000008         // assures that the trace radius will be significantly large regardless of the trace box size.
+};
+template <> inline constexpr bool enableEnumFlags<g2TraceFlags_t> = true;
+
 /*
 Ghoul2 Insert End
 */

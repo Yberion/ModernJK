@@ -1271,13 +1271,13 @@ void SiegeItemThink(gentity_t* ent)
                 // in a wall or something
                 trace_t tr;
                 trap->Trace(&tr, carrier->client->ps.origin, ent->r.mins, ent->r.maxs, carrier->client->ps.origin, ent->s.number, ent->clipmask,
-                            g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                            g2TraceFlags_t::G2TRFLAG_NONE);
 
                 if (tr.startsolid) { // bad spawning area, try again with the trace up a bit.
                     vec3_t TracePoint;
                     VectorCopy(carrier->client->ps.origin, TracePoint);
                     TracePoint[2] += 30;
-                    trap->Trace(&tr, TracePoint, ent->r.mins, ent->r.maxs, TracePoint, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    trap->Trace(&tr, TracePoint, ent->r.mins, ent->r.maxs, TracePoint, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
 
                     if (tr.startsolid) { // hmm, well that didn't work. try one last time with the item back
                         // away from where the dude was facing (in case the carrier was
@@ -1285,7 +1285,7 @@ void SiegeItemThink(gentity_t* ent)
                         vec3_t fwd;
                         AngleVectors(carrier->client->ps.viewangles, fwd, nullptr, nullptr);
                         VectorMA(TracePoint, -30, fwd, TracePoint);
-                        trap->Trace(&tr, TracePoint, ent->r.mins, ent->r.maxs, TracePoint, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        trap->Trace(&tr, TracePoint, ent->r.mins, ent->r.maxs, TracePoint, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
 
                         if (tr.startsolid) {
                             SiegeItemRespawnOnOriginalSpot(ent, carrier);
@@ -1454,11 +1454,11 @@ void SiegeItemUse(gentity_t* ent, gentity_t* other, gentity_t* activator)
             vec3_t TracePoint;
             VectorCopy(targ->r.currentOrigin, TracePoint);
             trap->Trace(&tr, targ->r.currentOrigin, ent->r.mins, ent->r.maxs, targ->r.currentOrigin, targ->s.number, ent->clipmask,
-                        g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        g2TraceFlags_t::G2TRFLAG_NONE);
 
             if (tr.startsolid) { // bad spawning area, try again with the trace up a bit.
                 TracePoint[2] += 30;
-                trap->Trace(&tr, TracePoint, ent->r.mins, ent->r.maxs, TracePoint, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, TracePoint, ent->r.mins, ent->r.maxs, TracePoint, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
 
                 if (tr.startsolid) { // hmm, well that didn't work. try one last time with the item back
                     // away from where the dude was facing (in case the carrier was
@@ -1471,7 +1471,7 @@ void SiegeItemUse(gentity_t* ent, gentity_t* other, gentity_t* activator)
                         AngleVectors(targ->r.currentAngles, fwd, nullptr, nullptr);
                     }
                     VectorMA(TracePoint, -30, fwd, TracePoint);
-                    trap->Trace(&tr, TracePoint, ent->r.mins, ent->r.maxs, TracePoint, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    trap->Trace(&tr, TracePoint, ent->r.mins, ent->r.maxs, TracePoint, ent->s.number, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
 
                     if (tr.startsolid) { // crap, that's all we got.  just spawn at the defualt location.
                         return;

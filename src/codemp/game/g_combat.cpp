@@ -4830,7 +4830,7 @@ bool CanDamage(gentity_t* targ, vec3_t origin)
     VectorScale(midpoint, 0.5, midpoint);
 
     VectorCopy(midpoint, dest);
-    trap->Trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
     if (tr.fraction == 1.0 || tr.entityNum == targ->s.number)
         return true;
 
@@ -4839,28 +4839,28 @@ bool CanDamage(gentity_t* targ, vec3_t origin)
     VectorCopy(midpoint, dest);
     dest[0] += 15.0;
     dest[1] += 15.0;
-    trap->Trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
     if (tr.fraction == 1.0)
         return true;
 
     VectorCopy(midpoint, dest);
     dest[0] += 15.0;
     dest[1] -= 15.0;
-    trap->Trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
     if (tr.fraction == 1.0)
         return true;
 
     VectorCopy(midpoint, dest);
     dest[0] -= 15.0;
     dest[1] += 15.0;
-    trap->Trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
     if (tr.fraction == 1.0)
         return true;
 
     VectorCopy(midpoint, dest);
     dest[0] -= 15.0;
     dest[1] -= 15.0;
-    trap->Trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
     if (tr.fraction == 1.0)
         return true;
 

@@ -517,7 +517,7 @@ void Sniper_FaceEnemy(void)
                                 VectorMA(target, NPCS.NPC->enemy->r.mins[2] * Q_flrand(1.5, 4), up, target);
                             }
                         }
-                        trap->Trace(&trace, muzzle, vec3_origin, vec3_origin, target, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        trap->Trace(&trace, muzzle, vec3_origin, vec3_origin, target, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
                         hit = Sniper_EvaluateShot(trace.entityNum);
                     }
                     NPCS.NPC->count++;
@@ -624,7 +624,7 @@ void NPC_BSSniper_Attack(void)
             if (Any(NPCS.NPCInfo->scriptFlags & scriptFlags_t::SCF_ALT_FIRE)) { // use primary fire
                 trace_t trace;
                 trap->Trace(&trace, NPCS.NPC->enemy->r.currentOrigin, NPCS.NPC->enemy->r.mins, NPCS.NPC->enemy->r.maxs, NPCS.NPC->r.currentOrigin,
-                            NPCS.NPC->enemy->s.number, NPCS.NPC->enemy->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                            NPCS.NPC->enemy->s.number, NPCS.NPC->enemy->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
                 if (!trace.allsolid && !trace.startsolid && (trace.fraction == 1.0 || trace.entityNum == NPCS.NPC->s.number)) { // he can get right to me
                     NPCS.NPCInfo->scriptFlags &= ~scriptFlags_t::SCF_ALT_FIRE;
                     // reset fire-timing variables
@@ -667,7 +667,7 @@ void NPC_BSSniper_Attack(void)
             AngleVectors(NPCS.NPC->client->ps.viewangles, fwd, right, up);
             CalcMuzzlePoint(NPCS.NPC, fwd, right, up, muzzle);
             VectorMA(muzzle, 8192, fwd, end);
-            trap->Trace(&tr, muzzle, nullptr, nullptr, end, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, muzzle, nullptr, nullptr, end, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
 
             hit = tr.entityNum;
             // can we shoot our target?

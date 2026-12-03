@@ -499,21 +499,12 @@ static bool CL_G2API_SetSkin(void* ghoul2, int modelIndex, qhandle_t customSkin,
 }
 
 static void CL_G2API_CollisionDetect(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                     vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, int useLod, float fRadius)
+                                     vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, float fRadius)
 {
     if (!ghoul2)
         return;
     re->G2API_CollisionDetect(collRecMap, *((CGhoul2Info_v*)ghoul2), angles, position, frameNumber, entNum, rayStart, rayEnd, scale, G2VertSpaceClient,
-                              traceFlags, useLod, fRadius);
-}
-
-static void CL_G2API_CollisionDetectCache(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                          vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, int useLod, float fRadius)
-{
-    if (!ghoul2)
-        return;
-    re->G2API_CollisionDetectCache(collRecMap, *((CGhoul2Info_v*)ghoul2), angles, position, frameNumber, entNum, rayStart, rayEnd, scale, G2VertSpaceClient,
-                                   traceFlags, useLod, fRadius);
+                              traceFlags, fRadius);
 }
 
 static void CL_G2API_CleanGhoul2Models(void** ghoul2Ptr)
@@ -853,31 +844,6 @@ static bool CL_G2API_RemoveBone(void* ghoul2, const char* boneName, int modelInd
     return re->G2API_RemoveBone(g2, modelIndex, boneName);
 }
 
-static void CL_G2API_AttachInstanceToEntNum(void* ghoul2, int entityNum, bool server)
-{
-    if (!ghoul2)
-        return;
-    re->G2API_AttachInstanceToEntNum(*((CGhoul2Info_v*)ghoul2), entityNum, server);
-}
-
-static void CL_G2API_ClearAttachedInstance(int entityNum)
-{
-    re->G2API_ClearAttachedInstance(entityNum);
-}
-
-static void CL_G2API_CleanEntAttachments(void)
-{
-    re->G2API_CleanEntAttachments();
-}
-
-static bool CL_G2API_OverrideServer(void* serverInstance)
-{
-    if (!serverInstance)
-        return false;
-    CGhoul2Info_v& g2 = *((CGhoul2Info_v*)serverInstance);
-    return re->G2API_OverrideServerWithClientData(g2, 0);
-}
-
 static void CL_G2API_GetSurfaceName(void* ghoul2, int surfNumber, int modelIndex, char* fillBuf)
 {
     if (!ghoul2)
@@ -1078,7 +1044,6 @@ void CL_BindCGame(void)
         cgi.G2API_InitGhoul2Model = CL_G2API_InitGhoul2Model;
         cgi.G2API_SetSkin = CL_G2API_SetSkin;
         cgi.G2API_CollisionDetect = CL_G2API_CollisionDetect;
-        cgi.G2API_CollisionDetectCache = CL_G2API_CollisionDetectCache;
         cgi.G2API_CleanGhoul2Models = CL_G2API_CleanGhoul2Models;
         cgi.G2API_SetBoneAngles = CL_G2API_SetBoneAngles;
         cgi.G2API_SetBoneAnim = CL_G2API_SetBoneAnim;
@@ -1117,10 +1082,6 @@ void CL_BindCGame(void)
         cgi.G2API_SetBoneIKState = CL_G2API_SetBoneIKState;
         cgi.G2API_IKMove = CL_G2API_IKMove;
         cgi.G2API_RemoveBone = CL_G2API_RemoveBone;
-        cgi.G2API_AttachInstanceToEntNum = CL_G2API_AttachInstanceToEntNum;
-        cgi.G2API_ClearAttachedInstance = CL_G2API_ClearAttachedInstance;
-        cgi.G2API_CleanEntAttachments = CL_G2API_CleanEntAttachments;
-        cgi.G2API_OverrideServer = CL_G2API_OverrideServer;
         cgi.G2API_GetSurfaceName = CL_G2API_GetSurfaceName;
 
         cgi.ext.R_Font_StrLenPixels = re->ext.Font_StrLenPixels;

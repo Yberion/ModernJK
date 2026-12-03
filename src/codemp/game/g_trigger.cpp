@@ -671,7 +671,7 @@ void Do_Strike(gentity_t* ent)
     strikeFrom[2] = ent->r.absmax[2] - 4.0f;
 
     // now trace for damaging stuff, and do the effect
-    trap->Trace(&localTrace, strikeFrom, nullptr, nullptr, strikePoint, ent->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&localTrace, strikeFrom, nullptr, nullptr, strikePoint, ent->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE);
     VectorCopy(localTrace.endpos, strikePoint);
 
     if (localTrace.startsolid || localTrace.allsolid) { // got a bad spot, think again next frame to try another strike

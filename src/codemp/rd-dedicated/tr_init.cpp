@@ -593,15 +593,11 @@ refexport_t* GetRefAPI(int apiVersion, refimport_t* rimp)
     re.G2API_AnimateG2ModelsRag = G2API_AnimateG2ModelsRag;
     re.G2API_AttachEnt = G2API_AttachEnt;
     re.G2API_AttachG2Model = G2API_AttachG2Model;
-    re.G2API_AttachInstanceToEntNum = G2API_AttachInstanceToEntNum;
     re.G2API_AbsurdSmoothing = G2API_AbsurdSmoothing;
     re.G2API_BoltMatrixReconstruction = G2API_BoltMatrixReconstruction;
     re.G2API_BoltMatrixSPMethod = G2API_BoltMatrixSPMethod;
-    re.G2API_CleanEntAttachments = G2API_CleanEntAttachments;
     re.G2API_CleanGhoul2Models = G2API_CleanGhoul2Models;
-    re.G2API_ClearAttachedInstance = G2API_ClearAttachedInstance;
     re.G2API_CollisionDetect = G2API_CollisionDetect;
-    re.G2API_CollisionDetectCache = G2API_CollisionDetectCache;
     re.G2API_CopyGhoul2Instance = G2API_CopyGhoul2Instance;
     re.G2API_CopySpecificG2Model = G2API_CopySpecificG2Model;
     re.G2API_DetachG2Model = G2API_DetachG2Model;
@@ -636,7 +632,6 @@ refexport_t* GetRefAPI(int apiVersion, refimport_t* rimp)
     re.G2API_ListSurfaces = G2API_ListSurfaces;
     re.G2API_LoadGhoul2Models = G2API_LoadGhoul2Models;
     re.G2API_LoadSaveCodeDestructGhoul2Info = G2API_LoadSaveCodeDestructGhoul2Info;
-    re.G2API_OverrideServerWithClientData = G2API_OverrideServerWithClientData;
     re.G2API_PauseBoneAnim = G2API_PauseBoneAnim;
     re.G2API_PrecacheGhoul2Model = G2API_PrecacheGhoul2Model;
     re.G2API_RagEffectorGoal = G2API_RagEffectorGoal;

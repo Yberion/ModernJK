@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "cg_local.h"
 #include <ghoul2/G2.h>
+#include <qcommon/g2_trace.h>
 #include <game/bg_saga.h>
 
 extern vmCvar_t cg_thirdPersonAlpha;
@@ -908,19 +909,11 @@ void CG_LoadClientInfo(clientInfo_t* ci)
         }
     }
 
-    if (clientNum != -1) {
-        trap->G2API_ClearAttachedInstance(clientNum);
-    }
-
     if (clientNum != -1 && ci->ghoul2Model && trap->G2_HaveWeGhoul2Models(ci->ghoul2Model)) {
         if (cg_entities[clientNum].ghoul2 && trap->G2_HaveWeGhoul2Models(cg_entities[clientNum].ghoul2)) {
             trap->G2API_CleanGhoul2Models(&cg_entities[clientNum].ghoul2);
         }
         trap->G2API_DuplicateGhoul2Instance(ci->ghoul2Model, &cg_entities[clientNum].ghoul2);
-
-        // Attach the instance to this entity num so we can make use of client-server
-        // shared operations if possible.
-        trap->G2API_AttachInstanceToEntNum(cg_entities[clientNum].ghoul2, clientNum, false);
 
         if (trap->G2API_AddBolt(cg_entities[clientNum].ghoul2, 0, "face") == -1) { // check now to see if we have this bone for setting anims and such
             cg_entities[clientNum].noFace = true;
@@ -1606,10 +1599,6 @@ void CG_NewClientInfo(int clientNum, bool entitiesInitialized)
         i++;
     }
 
-    if (clientNum != -1) { // don't want it using an invalid pointer to share
-        trap->G2API_ClearAttachedInstance(clientNum);
-    }
-
     // Check if the ghoul2 model changed in any way.  This is safer than assuming we have a legal cent shile loading info.
     if (entitiesInitialized && ci->ghoul2Model && (oldGhoul2 != ci->ghoul2Model)) { // Copy the new ghoul2 model to the centity.
         animation_t* anim;
@@ -1664,12 +1653,6 @@ void CG_NewClientInfo(int clientNum, bool entitiesInitialized)
             trap->G2API_CleanGhoul2Models(&cg_entities[clientNum].ghoul2);
         }
         trap->G2API_DuplicateGhoul2Instance(ci->ghoul2Model, &cg_entities[clientNum].ghoul2);
-
-        if (clientNum != -1) {
-            // Attach the instance to this entity num so we can make use of client-server
-            // shared operations if possible.
-            trap->G2API_AttachInstanceToEntNum(cg_entities[clientNum].ghoul2, clientNum, false);
-        }
 
         if (trap->G2API_AddBolt(cg_entities[clientNum].ghoul2, 0, "face") == -1) { // check now to see if we have this bone for setting anims and such
             cg_entities[clientNum].noFace = true;
@@ -5044,39 +5027,28 @@ void CG_CreateSaberMarks(vec3_t start, vec3_t end, vec3_t normal)
     }
 }
 
+void CG_G2TestModel(G2Trace_t& G2Trace, centity_t* cent, const vec3_t start, const vec3_t end, float radius)
+{
+    memset(&G2Trace, 0, sizeof(G2Trace));
+    for (CollisionRecord_t& record : G2Trace) {
+        record.mEntityNum = -1;
+    }
+    // the model where and as the client draws it: its legs' angles once drawn (the server's model as the game posed it)
+    vec3_t angles = {0, cent->lerpAngles[YAW], 0};
+    if (cent->modelAnglesDrawn) {
+        VectorCopy(cent->modelAngles, angles);
+    }
+    trap->G2API_CollisionDetect(G2Trace, cent->ghoul2, angles, cent->lerpOrigin, cg.time, cent->currentState.number, (float*)start, (float*)end,
+                                cent->modelScale, 0, radius);
+}
+
 bool CG_G2TraceCollide(trace_t* tr, const vec3_t mins, const vec3_t maxs, const vec3_t lastValidStart, const vec3_t lastValidEnd)
 {
     G2Trace_t G2Trace;
-    centity_t* g2Hit;
-    vec3_t angles;
-    int tN = 0;
-    float fRadius = 0.0f;
-
-    if (mins && maxs && (mins[0] || maxs[0])) {
-        fRadius = (maxs[0] - mins[0]) / 2.0f;
-    }
-
-    memset(&G2Trace, 0, sizeof(G2Trace));
-
-    while (tN < MAX_G2_COLLISIONS) {
-        G2Trace[tN].mEntityNum = -1;
-        tN++;
-    }
-    g2Hit = &cg_entities[tr->entityNum];
+    centity_t* g2Hit = &cg_entities[tr->entityNum];
 
     if (g2Hit && g2Hit->ghoul2) {
-        angles[ROLL] = angles[PITCH] = 0;
-        angles[YAW] = g2Hit->lerpAngles[YAW];
-
-        if (com_optvehtrace.integer && g2Hit->currentState.eType == entityType_t::ET_NPC && g2Hit->currentState.NPC_class == class_t::CLASS_VEHICLE &&
-            g2Hit->m_pVehicle) {
-            trap->G2API_CollisionDetectCache(G2Trace, g2Hit->ghoul2, angles, g2Hit->lerpOrigin, cg.time, g2Hit->currentState.number, (float*)lastValidStart,
-                                             (float*)lastValidEnd, g2Hit->modelScale, 0, cg_g2TraceLod.integer, fRadius);
-        }
-        else {
-            trap->G2API_CollisionDetect(G2Trace, g2Hit->ghoul2, angles, g2Hit->lerpOrigin, cg.time, g2Hit->currentState.number, (float*)lastValidStart,
-                                        (float*)lastValidEnd, g2Hit->modelScale, 0, cg_g2TraceLod.integer, fRadius);
-        }
+        CG_G2TestModel(G2Trace, g2Hit, lastValidStart, lastValidEnd, G2_TraceRadius(mins, maxs, g2TraceFlags_t::G2TRFLAG_NONE));
 
         if (G2Trace[0].mEntityNum != g2Hit->currentState.number) {
             tr->fraction = 1.0f;
@@ -5085,11 +5057,9 @@ bool CG_G2TraceCollide(trace_t* tr, const vec3_t mins, const vec3_t maxs, const 
             tr->allsolid = 0;
             return false;
         }
-        else { // Yay!
-            VectorCopy(G2Trace[0].mCollisionPosition, tr->endpos);
-            VectorCopy(G2Trace[0].mCollisionNormal, tr->plane.normal);
-            return true;
-        }
+        // the model's contact, as the server's traces take it
+        G2_TraceTakeContact(*tr, G2Trace[0], g2TraceFlags_t::G2TRFLAG_NONE);
+        return true;
     }
 
     return false;
@@ -6857,10 +6827,6 @@ void CG_ForceFPLSPlayerModel(centity_t *cent, clientInfo_t *ci)
 
 	trap->G2API_CleanGhoul2Models(&(cent->ghoul2));
 	trap->G2API_DuplicateGhoul2Instance(ci->ghoul2Model, &cent->ghoul2);
-
-	//Attach the instance to this entity num so we can make use of client-server
-	//shared operations if possible.
-	trap->G2API_AttachInstanceToEntNum(cent->ghoul2, cent->currentState.number, false);
 }
 #endif
 
@@ -7454,7 +7420,8 @@ void CG_CheckThirdPersonAlpha(centity_t* cent, refEntity_t* legs)
                 VectorSubtract(cg_crosshairPos, cameraCurLoc, dir2Crosshair);
                 VectorNormalize(dir2Crosshair);
                 VectorMA(cameraCurLoc, cent->m_pVehicle->m_pVehicleInfo->cameraRange * 2.0f, dir2Crosshair, end);
-                CG_G2Trace(&trace, cameraCurLoc, vec3_origin, vec3_origin, end, ENTITYNUM_NONE, contentsFlags_t::CONTENTS_BODY);
+                CG_G2Trace(&trace, cameraCurLoc, vec3_origin, vec3_origin, end, ENTITYNUM_NONE, contentsFlags_t::CONTENTS_BODY,
+                           g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_HITCORPSES);
                 if (trace.entityNum == cent->currentState.clientNum || trace.entityNum == cg.predictedPlayerState.clientNum) { // hit me or the vehicle I'm in
                     cg_vehThirdPersonAlpha -= 0.1f * cg.frametime / 50.0f;
                     if (cg_vehThirdPersonAlpha < cent->m_pVehicle->m_pVehicleInfo->cameraAlpha) {
@@ -7700,17 +7667,11 @@ void CG_Player(centity_t* cent)
 #ifdef _DEBUG
         Q_PrintlnWarning("Client {} has a null ghoul2 instance", cent->currentState.number);
 #endif
-        trap->G2API_ClearAttachedInstance(cent->currentState.number);
-
         if (ci->ghoul2Model && trap->G2_HaveWeGhoul2Models(ci->ghoul2Model)) {
 #ifdef _DEBUG
             Q_Println("Clientinfo instance was valid, duplicating for cent");
 #endif
             trap->G2API_DuplicateGhoul2Instance(ci->ghoul2Model, &cent->ghoul2);
-
-            // Attach the instance to this entity num so we can make use of client-server
-            // shared operations if possible.
-            trap->G2API_AttachInstanceToEntNum(cent->ghoul2, cent->currentState.number, false);
 
             if (trap->G2API_AddBolt(cent->ghoul2, 0, "face") == -1) { // check now to see if we have this bone for setting anims and such
                 cent->noFace = true;
@@ -8162,6 +8123,9 @@ void CG_Player(centity_t* cent)
             VectorCopy(legs.origin, cent->lerpOrigin);
         }
     }
+    // the angles the model is drawn with, which the Ghoul2 tests of the traces turn it to (CG_G2TestModel)
+    VectorCopy(rootAngles, cent->modelAngles);
+    cent->modelAnglesDrawn = true;
     // This call is mainly just to reconstruct the skeleton. But we'll get the left hand matrix while we're at it.
     // If we don't reconstruct the skeleton after setting the bone angles, we will get bad bolt points on the model
     //(e.g. the weapon model bolt will look "lagged") if there's no other GetBoltMatrix call for the rest of the
@@ -9944,10 +9908,6 @@ void CG_ResetPlayerEntity(centity_t* cent)
         if ((cent->ghoul2 == nullptr) && ci->ghoul2Model && trap->G2_HaveWeGhoul2Models(ci->ghoul2Model)) {
             trap->G2API_DuplicateGhoul2Instance(ci->ghoul2Model, &cent->ghoul2);
             cent->ghoul2weapon = nullptr;
-
-            // Attach the instance to this entity num so we can make use of client-server
-            // shared operations if possible.
-            trap->G2API_AttachInstanceToEntNum(cent->ghoul2, cent->currentState.number, false);
 
             if (trap->G2API_AddBolt(cent->ghoul2, 0, "face") == -1) { // check now to see if we have this bone for setting anims and such
                 cent->noFace = true;

@@ -86,7 +86,7 @@ int NAVNEW_ClearPathBetweenPoints(vec3_t start, vec3_t end, vec3_t mins, vec3_t 
         return ENTITYNUM_WORLD;
     }
 
-    trap->Trace(&trace, start, mins, maxs, end, ignore, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, start, mins, maxs, end, ignore, clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
 
     // if( ( ( trace.startsolid == false ) && ( trace.allsolid == false ) ) && ( trace.fraction < 1.0f ) )
     //{//FIXME: check for drops?
@@ -127,7 +127,7 @@ void NAVNEW_PushBlocker(gentity_t* self, gentity_t* blocker, vec3_t right, bool 
 
     VectorMA(blocker->r.currentOrigin, -moveamt, right, end);
     trap->Trace(&tr, blocker->r.currentOrigin, mins, blocker->r.maxs, end, blocker->s.number, blocker->clipmask | contentsFlags_t::CONTENTS_BOTCLIP,
-                g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                g2TraceFlags_t::G2TRFLAG_NONE);
     if (!tr.startsolid && !tr.allsolid) {
         leftSucc = tr.fraction;
     }
@@ -142,7 +142,7 @@ void NAVNEW_PushBlocker(gentity_t* self, gentity_t* blocker, vec3_t right, bool 
     else {
         VectorMA(blocker->r.currentOrigin, moveamt, right, end);
         trap->Trace(&tr, blocker->r.currentOrigin, mins, blocker->r.maxs, end, blocker->s.number, blocker->clipmask | contentsFlags_t::CONTENTS_BOTCLIP,
-                    g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    g2TraceFlags_t::G2TRFLAG_NONE);
         if (!tr.startsolid && !tr.allsolid) {
             rightSucc = tr.fraction;
         }
@@ -264,7 +264,7 @@ bool NAVNEW_SidestepBlocker(gentity_t* self, gentity_t* blocker, vec3_t blocked_
         AngleVectors(avoidAngles, movedir, nullptr, nullptr);
         VectorMA(self->r.currentOrigin, blocked_dist, movedir, block_pos);
         trap->Trace(&tr, self->r.currentOrigin, mins, self->r.maxs, block_pos, self->s.number, self->clipmask | contentsFlags_t::CONTENTS_BOTCLIP,
-                    g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    g2TraceFlags_t::G2TRFLAG_NONE);
         return (tr.fraction == 1.0 && !tr.allsolid && !tr.startsolid);
     }
 
@@ -275,7 +275,7 @@ bool NAVNEW_SidestepBlocker(gentity_t* self, gentity_t* blocker, vec3_t blocked_
     VectorMA(self->r.currentOrigin, blocked_dist, avoidRight_dir, block_pos);
 
     trap->Trace(&tr, self->r.currentOrigin, mins, self->r.maxs, block_pos, self->s.number, self->clipmask | contentsFlags_t::CONTENTS_BOTCLIP,
-                g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                g2TraceFlags_t::G2TRFLAG_NONE);
 
     if (!tr.allsolid && !tr.startsolid) {
         if (tr.fraction >= 1.0f) { // all clear, go for it (favor the right if both are equal)
@@ -299,7 +299,7 @@ bool NAVNEW_SidestepBlocker(gentity_t* self, gentity_t* blocker, vec3_t blocked_
     VectorMA(self->r.currentOrigin, blocked_dist, avoidLeft_dir, block_pos);
 
     trap->Trace(&tr, self->r.currentOrigin, mins, self->r.maxs, block_pos, self->s.number, self->clipmask | contentsFlags_t::CONTENTS_BOTCLIP,
-                g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                g2TraceFlags_t::G2TRFLAG_NONE);
 
     if (!tr.allsolid && !tr.startsolid) {
         if (tr.fraction >= 1.0f) { // all clear, go for it (right side would have already succeeded if as good as this)
@@ -540,7 +540,7 @@ bool NAVNEW_TestNodeConnectionBlocked(int wp1, int wp2, gentity_t* ignoreEnt, in
         mins[2] = maxs[2];
     }
 
-    trap->Trace(&trace, pos1, mins, maxs, pos2, ignoreEntNum, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, pos1, mins, maxs, pos2, ignoreEntNum, clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
     if (trace.fraction >= 1.0f || trace.entityNum == goalEntNum) { // clear or hit goal
         return false;
     }

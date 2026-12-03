@@ -195,9 +195,6 @@ enum class ghoul2Flags_t {
     GHOUL2_NOMODEL = 0x004,
     GHOUL2_NEWORIGIN = 0x008,
 
-    // for transform optimization -rww
-    GHOUL2_ZONETRANSALLOC = 0x2000,
-
     // thiese flags are on the model and correspond to...
     // GHOUL2_RESERVED_FOR_RAGDOLL = 0x0ff0,  // these are not defined here for dependecies sake
     GHOUL2_RAG_STARTED = 0x0010,                // we are actually a ragdoll
@@ -250,10 +247,6 @@ public:
     int currentAnimModelSize;
     const mdxaHeader_t* aHeader;
 
-#ifdef _G2_LISTEN_SERVER_OPT
-    int entityNum;
-#endif
-
     CGhoul2Info()
         : mModelindex(-1), mCustomShader(0), mCustomSkin(0), mModelBoltLink(0), mSurfaceRoot(0), mLodBias(0), mNewOrigin(-1),
 #ifdef _G2_GORE
@@ -262,10 +255,6 @@ public:
           mModel(0), mAnimFrameDefault(0), mSkelFrameNum(-1), mMeshFrameNum(-1), mFlags(ghoul2Flags_t::GHOUL2_NONE), mTransformedVertsArray(nullptr),
           mBoneCache(nullptr), mSkin(0), mValid(false), currentModel(nullptr), currentModelSize(0), animModel(nullptr), currentAnimModelSize(0),
           aHeader(nullptr)
-#ifdef _G2_LISTEN_SERVER_OPT
-          ,
-          entityNum(ENTITYNUM_NONE)
-#endif
     {
         mFileName[0] = 0;
     }

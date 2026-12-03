@@ -79,17 +79,16 @@ template <typename T> void AppendList(std::vector<std::byte>& key, const std::ve
     key.insert(key.end(), bytes, bytes + (list.size() * sizeof(T)));
 }
 
-// everything the skinning of the models depends on: the instant, the scale and level of detail asked, each model and
-// its overrides of bones, surfaces and bolts (a model bolted to another follows its bolt). A copy of the lists' bytes,
-// so that a change of any field gives another pose
-void PoseKey(std::vector<std::byte>& key, CGhoul2Info_v& ghoul2, int frameNum, const vec3_t scale, int useLod)
+// everything the skinning of the models depends on: the instant, the scale asked, each model and its overrides of
+// bones, surfaces and bolts (a model bolted to another follows its bolt). A copy of the lists' bytes, so that a change
+// of any field gives another pose
+void PoseKey(std::vector<std::byte>& key, CGhoul2Info_v& ghoul2, int frameNum, const vec3_t scale)
 {
     key.clear();
     AppendBytes(key, frameNum);
     AppendBytes(key, scale[0]);
     AppendBytes(key, scale[1]);
     AppendBytes(key, scale[2]);
-    AppendBytes(key, useLod);
     AppendBytes(key, ghoul2.size());
     for (int i = 0; i < ghoul2.size(); i++) {
         const CGhoul2Info& g = ghoul2[i];
@@ -109,7 +108,7 @@ void PoseKey(std::vector<std::byte>& key, CGhoul2Info_v& ghoul2, int frameNum, c
 }
 
 // the bytes the models' tables and skinned surfaces take at the levels of detail the test decides, alignment included
-std::size_t StorageSize(CGhoul2Info_v& ghoul2, int useLod)
+std::size_t StorageSize(CGhoul2Info_v& ghoul2)
 {
     constexpr std::size_t ALIGN = alignof(std::max_align_t);
     std::size_t size = 0;
@@ -118,14 +117,20 @@ std::size_t StorageSize(CGhoul2Info_v& ghoul2, int useLod)
         if (!g.mValid) {
             continue;
         }
-        const int lod = G2_DecideTraceLod(g, useLod);
+        const int lod = G2_DecideTraceLod(g, G2_TRACE_LOD);
         // the mesh's header, which each surface points back to
         const auto* first = static_cast<const mdxmSurface_t*>(G2_FindSurface((void*)g.currentModel, 0, lod));
-        const int numSurfaces = reinterpret_cast<const mdxmHeader_t*>(reinterpret_cast<const byte*>(first) + first->ofsHeader)->numSurfaces;
+        const auto* header = reinterpret_cast<const mdxmHeader_t*>(reinterpret_cast<const byte*>(first) + first->ofsHeader);
+        const int numSurfaces = header->numSurfaces;
         size += (static_cast<std::size_t>(numSurfaces) * sizeof(size_t)) + ALIGN;
+        // each surface's vertices, and its box and its tree's boxes at the traces' level of detail
+        const std::vector<ghoul2::TriangleTree>* trees = lod == G2_TRACE_LOD ? G2_TriangleTrees(header) : nullptr;
         for (int s = 0; s < numSurfaces; s++) {
             const auto* surface = static_cast<const mdxmSurface_t*>(G2_FindSurface((void*)g.currentModel, s, lod));
-            size += (static_cast<std::size_t>(surface->numVerts) * 5 * sizeof(float)) + ALIGN;
+            size += G2_SkinnedVerticesBytes(surface->numVerts) + ALIGN;
+            if (trees) {
+                size += G2_SURFACE_BOUNDS_BYTES + ((*trees)[static_cast<std::size_t>(surface->thisSurfaceIndex)].nodes.size() * sizeof(ghoul2::TreeBoxes));
+            }
         }
     }
     return size;
@@ -133,23 +138,22 @@ std::size_t StorageSize(CGhoul2Info_v& ghoul2, int useLod)
 
 } // namespace
 
-void G2_TransformModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace, int useLod)
+void G2_TransformModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace)
 {
-    // a skeleton smoothed over the frames (the client's) or a table of another cache's (Raven's, for the vehicles) is
-    // skinned as before, at every test
+    // a skeleton smoothed over the frames (the client's) is skinned as before, at every test
     bool cacheable = ghoul2.mItem != 0;
     for (int i = 0; i < ghoul2.size() && cacheable; i++) {
         const CGhoul2Info& g = ghoul2[i];
-        cacheable = !g.mValid || (!G2_BoneCacheSmoothing(g) && !Any(g.mFlags & ghoul2Flags_t::GHOUL2_ZONETRANSALLOC));
+        cacheable = !g.mValid || !G2_BoneCacheSmoothing(g);
     }
     if (!cacheable) {
         G2VertSpace->ResetHeap();
-        G2_TransformModel(ghoul2, frameNum, scale, G2VertSpace, useLod, false);
+        G2_TransformModel(ghoul2, frameNum, scale, G2VertSpace, G2_TRACE_LOD, false);
         return;
     }
 
     static std::vector<std::byte> key;
-    PoseKey(key, ghoul2, frameNum, scale, useLod);
+    PoseKey(key, ghoul2, frameNum, scale);
     EntityPose& pose = s_poses[ghoul2.mItem];
     if (pose.cache.Holds(key)) {
         for (int i = 0; i < ghoul2.size(); i++) {
@@ -162,8 +166,8 @@ void G2_TransformModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t
         return;
     }
 
-    StorageHeap heap(pose.cache.Keep(key, StorageSize(ghoul2, useLod)));
-    G2_TransformModel(ghoul2, frameNum, scale, &heap, useLod, false);
+    StorageHeap heap(pose.cache.Keep(key, StorageSize(ghoul2)));
+    G2_TransformModel(ghoul2, frameNum, scale, &heap, G2_TRACE_LOD, false);
     pose.tables.assign(static_cast<std::size_t>(ghoul2.size()), nullptr);
     for (int i = 0; i < ghoul2.size(); i++) {
         pose.tables[static_cast<std::size_t>(i)] = ghoul2[i].mTransformedVertsArray;

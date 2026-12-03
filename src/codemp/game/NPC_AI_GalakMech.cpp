@@ -478,7 +478,7 @@ static void GM_CheckFireState(void)
                     vec3_t forward, end;
                     AngleVectors(NPCS.NPC->client->ps.viewangles, forward, nullptr, nullptr);
                     VectorMA(muzzle, 8192, forward, end);
-                    trap->Trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                    trap->Trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
                     VectorCopy(tr.endpos, impactPos4);
                 }
 
@@ -736,7 +736,7 @@ void NPC_BSGM_Attack(void)
                 trace_t trace;
                 vec3_t end, mins = {-3, -3, -3}, maxs = {3, 3, 3};
                 VectorMA(NPCS.NPC->client->renderInfo.muzzlePoint, 1024, NPCS.NPC->client->renderInfo.muzzleDir, end);
-                trap->Trace(&trace, NPCS.NPC->client->renderInfo.muzzlePoint, mins, maxs, end, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&trace, NPCS.NPC->client->renderInfo.muzzlePoint, mins, maxs, end, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
                 if (trace.allsolid || trace.startsolid) { // oops, in a wall
                     if (NPCS.NPCInfo->coverTarg) {
                         G_SetOrigin(NPCS.NPCInfo->coverTarg, NPCS.NPC->client->renderInfo.muzzlePoint);
@@ -1159,7 +1159,7 @@ void NPC_BSGM_Default(void)
             // do a trace and make sure we can turn this back on?
             trace_t tr;
             trap->Trace(&tr, NPCS.NPC->r.currentOrigin, shieldMins, shieldMaxs, NPCS.NPC->r.currentOrigin, NPCS.NPC->s.number, NPCS.NPC->clipmask,
-                        g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        g2TraceFlags_t::G2TRFLAG_NONE);
             if (!tr.startsolid) {
                 VectorCopy(shieldMins, NPCS.NPC->r.mins);
                 VectorCopy(shieldMaxs, NPCS.NPC->r.maxs);

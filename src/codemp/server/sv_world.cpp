@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "server.h"
 #include <ghoul2/ghoul2_shared.h>
 #include <qcommon/cm_public.h>
+#include <qcommon/g2_trace.h>
 #include <shared/collision/collision.h>
 #include <shared/collision/sectors.h>
 
@@ -300,7 +301,6 @@ typedef struct moveclip_s {
     contentsFlags_t startContents; // of everything the box starts in, the world and the entities tested
 
     g2TraceFlags_t traceFlags;
-    int useLod;
     trace_t trace; // make sure nothing goes under here for Ghoul2 collision purposes
     /*
     Ghoul2 Insert End
@@ -549,7 +549,7 @@ Ghoul2 Insert Start
 				}
 
 				G2API_CollisionDetect(&clip->trace.G2CollisionMap[0], *((CGhoul2Info_v *)touch->s.ghoul2),
-					touch->s.angles, touch->s.origin, sv.time, touch->s.number, clip->start, clip->end, touch->s.modelScale, G2VertSpaceServer, clip->traceFlags, clip->useLod);
+					touch->s.angles, touch->s.origin, sv.time, touch->s.number, clip->start, clip->end, touch->s.modelScale, G2VertSpaceServer, clip->traceFlags);
 
 				// set our new trace record size
 
@@ -571,25 +571,10 @@ Ghoul2 Insert Start
 #else
         // rww - since this is multiplayer and we don't have the luxury of violating networking rules in horrible ways,
         // this must be done somewhat differently.
-        if (Any(clip->traceFlags & g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE) && trace.entityNum == touch->s.number && touch->ghoul2 &&
-            (Any(clip->traceFlags & g2TraceFlags_t::G2TRFLAG_HITCORPSES) ||
-             !Any(touch->s.eFlags & entityFlags_t::EF_DEAD))) { // standard behavior will be to ignore g2 col on dead ents, but if traceFlags is set to allow,
-                                                                // then we'll try g2 col on EF_DEAD people too.
+        if (G2_TraceTestsModel(clip->traceFlags, Any(touch->s.eFlags & entityFlags_t::EF_DEAD)) && trace.entityNum == touch->s.number && touch->ghoul2) {
             static G2Trace_t G2Trace;
             vec3_t angles;
-            float fRadius = 0.0f;
             int tN = 0;
-            int bestTr = -1;
-
-            if (clip->mins[0] || clip->maxs[0]) {
-                fRadius = (clip->maxs[0] - clip->mins[0]) / 2.0f;
-            }
-
-            if (Any(clip->traceFlags & g2TraceFlags_t::G2TRFLAG_THICK)) { // if using this flag, make sure it's at least 1.0f
-                if (fRadius < 1.0f) {
-                    fRadius = 1.0f;
-                }
-            }
 
             memset(&G2Trace, 0, sizeof(G2Trace));
             while (tN < MAX_G2_COLLISIONS) {
@@ -604,68 +589,29 @@ Ghoul2 Insert Start
                 VectorCopy(touch->r.currentAngles, angles);
             }
             angles[ROLL] = angles[PITCH] = 0;
+            // a player or an NPC turned as the game posed its model: its legs', or its vehicle's yaw
+            if (Any(touch->r.svFlags & svFlags_t::SVF_MODEL_ANGLES)) {
+                VectorCopy(touch->r.modelAngles, angles);
+            }
 
             // I would think that you could trace from trace.endpos instead of clip->start, but that causes it to miss sometimes.. Not sure what it's off, but
             // if it could be done like that, it would probably be faster.
 #ifndef FINAL_BUILD
             if (sv_showghoultraces->integer) {
-                Q_Println("Ghoul2 trace   lod={:1}   length={:6.0f}   to {}", clip->useLod, VectorDistance(clip->start, clip->end),
+                Q_Println("Ghoul2 trace   length={:6.0f}   to {}", VectorDistance(clip->start, clip->end),
                           re->G2API_GetModelName(*(CGhoul2Info_v*)touch->ghoul2, 0));
             }
 #endif
 
-            if (com_optvehtrace && com_optvehtrace->integer && touch->s.eType == entityType_t::ET_NPC && touch->s.NPC_class == class_t::CLASS_VEHICLE &&
-                touch->m_pVehicle) { // for vehicles cache the transform data.
-                re->G2API_CollisionDetectCache(G2Trace, *((CGhoul2Info_v*)touch->ghoul2), angles, touch->r.currentOrigin, sv.time, touch->s.number, clip->start,
-                                               clip->end, touch->modelScale, G2VertSpaceServer, 0, clip->useLod, fRadius);
-            }
-            else {
-                re->G2API_CollisionDetect(G2Trace, *((CGhoul2Info_v*)touch->ghoul2), angles, touch->r.currentOrigin, sv.time, touch->s.number, clip->start,
-                                          clip->end, touch->modelScale, G2VertSpaceServer, 0, clip->useLod, fRadius);
-            }
+            re->G2API_CollisionDetect(G2Trace, *((CGhoul2Info_v*)touch->ghoul2), angles, touch->r.currentOrigin, sv.time, touch->s.number, clip->start,
+                                      clip->end, touch->modelScale, G2VertSpaceServer, 0, G2_TraceRadius(clip->mins, clip->maxs, clip->traceFlags));
 
-            tN = 0;
-            while (tN < MAX_G2_COLLISIONS) {
-                if (G2Trace[tN].mEntityNum == touch->s.number) { // ok, valid
-                    bestTr = tN;
-                    break;
-                }
-                else if (G2Trace[tN].mEntityNum == -1) { // there should not be any after the first -1
-                    break;
-                }
-                tN++;
-            }
-
-            if (bestTr == -1) { // Well then, put the trace back to the old one.
-                clip->trace = oldTrace;
+            // the model's contact, nearer than what the trace had before the entity; else that stays (the client's traces the same)
+            if (!G2_TraceTakeHit(clip->trace, oldTrace, G2Trace[0], touch->s.number, clip->traceFlags)) {
                 startEntity = oldStartEntity;
                 startDepth = oldStartDepth;
                 entityHit = oldEntityHit;
                 bestHolds = oldBestHolds;
-            }
-            else if (G2Trace[bestTr].mFraction >= oldTrace.fraction) {
-                // the model's contact no nearer than what the trace had before this entity: that stays
-                clip->trace = oldTrace;
-                startEntity = oldStartEntity;
-                startDepth = oldStartDepth;
-                entityHit = oldEntityHit;
-                bestHolds = oldBestHolds;
-            }
-            else { // Otherwise, set the endpos/normal/etc. to the model location hit instead of leaving it out in space.
-                VectorCopy(G2Trace[bestTr].mCollisionPosition, clip->trace.endpos);
-                VectorCopy(G2Trace[bestTr].mCollisionNormal, clip->trace.plane.normal);
-                // the whole result the model's contact: its fraction and its plane, through the point hit
-                clip->trace.fraction = G2Trace[bestTr].mFraction;
-                clip->trace.plane.dist = DotProduct(clip->trace.plane.normal, clip->trace.endpos);
-                clip->trace.plane.type = PlaneTypeForNormal(clip->trace.plane.normal);
-                SetPlaneSignbits(&clip->trace.plane);
-
-                if (Any(clip->traceFlags &
-                        g2TraceFlags_t::G2TRFLAG_GETSURFINDEX)) { // we have requested that surfaceFlags be stomped over with the g2 hit surface index.
-                    if (clip->trace.entityNum == G2Trace[bestTr].mEntityNum) {
-                        Trace_SetG2SurfaceIndex(clip->trace, G2Trace[bestTr].mSurfaceIndex);
-                    }
-                }
             }
         }
 #endif
@@ -692,7 +638,7 @@ passEntityNum and entities owned by passEntityNum are explicitly not checked.
 Ghoul2 Insert Start
 */
 void SV_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, contentsFlags_t contentmask,
-              g2TraceFlags_t traceFlags, int useLod)
+              g2TraceFlags_t traceFlags)
 {
     /*
     Ghoul2 Insert End
@@ -723,7 +669,6 @@ void SV_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec
     */
     VectorCopy(start, clip.start);
     clip.traceFlags = traceFlags;
-    clip.useLod = useLod;
     /*
     Ghoul2 Insert End
     */

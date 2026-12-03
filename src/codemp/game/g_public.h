@@ -32,7 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2.h>
 #include <shared/rd-common/mdx_format.h>
 
-inline constexpr int GAME_API_VERSION = 5;
+inline constexpr int GAME_API_VERSION = 6;
 
 enum class itemType_t;                     // bg_public.h
 enum class variableType_t;                 // icarus/Q3_Registers.h
@@ -70,6 +70,7 @@ enum class svFlags_t {
 
     SVF_OWNERNOTSHARED = 0x00001000, // If it's owned by something and another thing owned by that something
                                      // hits it, it will still touch
+    SVF_MODEL_ANGLES = 0x00002000,   // entityShared_t->modelAngles holds the angles the game posed the Ghoul2 model with
 
     SVF_ICARUS_FREEZE = 0x00008000, // NPCs are frozen, ents don't execute ICARUS commands
 
@@ -80,16 +81,6 @@ enum class svFlags_t {
     SVF_NO_EXTRA_SOUNDS = 0x40000000,  // No extra or jedi sounds
 };
 template <> inline constexpr bool enableEnumFlags<svFlags_t> = true;
-
-// rww - ghoul2 trace flags
-enum class g2TraceFlags_t {
-    G2TRFLAG_NONE = 0,
-    G2TRFLAG_DOGHOULTRACE = 0x00000001, // do the ghoul2 trace
-    G2TRFLAG_HITCORPSES = 0x00000002,   // will try g2 collision on the ent even if it's EF_DEAD
-    G2TRFLAG_GETSURFINDEX = 0x00000004, // will replace surfaceFlags with the ghoul2 surface index that was hit, if any.
-    G2TRFLAG_THICK = 0x00000008         // assures that the trace radius will be significantly large regardless of the trace box size.
-};
-template <> inline constexpr bool enableEnumFlags<g2TraceFlags_t> = true;
 
 //===============================================================
 
@@ -124,6 +115,9 @@ typedef struct entityShared_s {
     // to avoid simultanious collision issues
     vec3_t currentOrigin;
     vec3_t currentAngles;
+    // the angles the game last posed the Ghoul2 model with, its legs' (a player's, an NPC's) or its vehicle's yaw, which
+    // the engine's Ghoul2 tests of the traces turn it to; valid with SVF_MODEL_ANGLES
+    vec3_t modelAngles;
     bool mIsRoffing; // set to true when the entity is being roffed
 
     // when a trace call is made and passEntityNum != ENTITYNUM_NONE,
@@ -450,7 +444,7 @@ typedef struct gameImport_s {
     void (*SiegePersSet)(siegePers_t* pers);
     void (*SiegePersGet)(siegePers_t* pers);
     void (*Trace)(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, contentsFlags_t contentmask,
-                  g2TraceFlags_t traceFlags, int useLod);
+                  g2TraceFlags_t traceFlags);
     void (*UnlinkEntity)(sharedEntity_t* ent);
 
     // ROFF
@@ -718,9 +712,7 @@ typedef struct gameImport_s {
     bool (*G2API_RemoveGhoul2Models)(void* ghlInfo);
     void (*G2API_CleanGhoul2Models)(void** ghoul2Ptr);
     void (*G2API_CollisionDetect)(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                  vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, int useLod, float fRadius);
-    void (*G2API_CollisionDetectCache)(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                       vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, int useLod, float fRadius);
+                                  vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, float fRadius);
     bool (*G2API_SetRootSurface)(void* ghoul2, const int modelIndex, const char* surfaceName);
     bool (*G2API_SetSurfaceOnOff)(void* ghoul2, const char* surfaceName, const g2SurfaceFlags_t flags);
     bool (*G2API_SetNewOrigin)(void* ghoul2, const int boltIndex);
@@ -738,10 +730,6 @@ typedef struct gameImport_s {
     bool (*G2API_SetBoneIKState)(void* ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params);
     bool (*G2API_IKMove)(void* ghoul2, int time, sharedIKMoveParams_t* params);
     bool (*G2API_RemoveBone)(void* ghoul2, const char* boneName, int modelIndex);
-    void (*G2API_AttachInstanceToEntNum)(void* ghoul2, int entityNum, bool server);
-    void (*G2API_ClearAttachedInstance)(int entityNum);
-    void (*G2API_CleanEntAttachments)(void);
-    bool (*G2API_OverrideServer)(void* serverInstance);
     void (*G2API_GetSurfaceName)(void* ghoul2, int surfNumber, int modelIndex, char* fillBuf);
 } gameImport_t;
 

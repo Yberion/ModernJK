@@ -34,6 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/ghoul2/trace.h>
 
 #include <cmath>
+#include <new>
 
 constexpr int GORE_TAG_UPPER = 256;
 constexpr int GORE_TAG_MASK = ~255;
@@ -192,7 +193,8 @@ public:
     EG2_Collision traceFlags;
     bool hitOne;
     float m_fRadius;
-    G2NearestHit* nearest = nullptr; // kept across the entity's models
+    G2NearestHit* nearest = nullptr;                          // kept across the entity's models
+    const std::vector<ghoul2::TriangleTree>* trees = nullptr; // the surfaces' trees, at the traces' level of detail
 
 #ifdef _G2_GORE
     // gore application thing
@@ -343,11 +345,15 @@ int G2_DecideTraceLod(CGhoul2Info& ghoul2, int useLod)
     return returnLod;
 }
 
-void R_TransformEachSurface(const mdxmSurface_t* surface, vec3_t scale, IHeapAllocator* G2VertSpace, size_t* TransformedVertsArray, CBoneCache* boneCache)
+void R_TransformEachSurface(const mdxmSurface_t* surface, vec3_t scale, IHeapAllocator* G2VertSpace, size_t* TransformedVertsArray, CBoneCache* boneCache,
+                            const ghoul2::TriangleTree* tree)
 {
-    // alloc some space for the transformed verts to get put in
+    // alloc some space for the transformed verts to get put in, and the triangles' tree's boxes after them
     const auto numVerts = static_cast<std::size_t>(surface->numVerts);
-    auto* TransformedVerts = (float*)G2VertSpace->MiniHeapAlloc(surface->numVerts * static_cast<int>(ghoul2::FLOATS_PER_VERTEX * sizeof(float)));
+    const std::size_t vertsBytes = G2_SkinnedVerticesBytes(surface->numVerts);
+    const std::size_t boxesBytes = tree ? G2_SURFACE_BOUNDS_BYTES + (tree->nodes.size() * sizeof(ghoul2::TreeBoxes)) : 0;
+    char* space = G2VertSpace->MiniHeapAlloc(static_cast<int>(vertsBytes + boxesBytes));
+    auto* TransformedVerts = (float*)space;
     TransformedVertsArray[surface->thisSurfaceIndex] = (size_t)TransformedVerts;
     if (!TransformedVerts) {
         Q_Error(errorParm_t::ERR_DROP, "Ran out of transform space for Ghoul2 Models. Adjust MiniHeapSize in SV_SpawnServer.");
@@ -361,10 +367,15 @@ void R_TransformEachSurface(const mdxmSurface_t* surface, vec3_t scale, IHeapAll
         .boneReferences = {(const int*)((const byte*)surface + surface->ofsBoneReferences), static_cast<std::size_t>(surface->numBoneReferences)}};
     ghoul2::SkinSurface(data, {scale[0], scale[1], scale[2]}, [boneCache](int bone) -> const mdxaBone_t& { return EvalBoneCache(bone, boneCache); },
                         {TransformedVerts, numVerts * ghoul2::FLOATS_PER_VERTEX});
+
+    // its box in the pose; its tree is refitted at the first test that may reach it (G2_TraceSurfaces)
+    if (tree && !tree->nodes.empty()) {
+        new (space + vertsBytes) ghoul2::SurfaceBounds(ghoul2::BoundVertices({TransformedVerts, numVerts * ghoul2::FLOATS_PER_VERTEX}));
+    }
 }
 
 void G2_TransformSurfaces(int surfaceNum, surfaceInfo_v& rootSList, CBoneCache* boneCache, const model_t* currentModel, int lod, vec3_t scale,
-                          IHeapAllocator* G2VertSpace, size_t* TransformedVertArray, bool secondTimeAround)
+                          IHeapAllocator* G2VertSpace, size_t* TransformedVertArray, bool secondTimeAround, const std::vector<ghoul2::TriangleTree>* trees)
 {
     int i;
     assert(currentModel);
@@ -386,7 +397,8 @@ void G2_TransformSurfaces(int surfaceNum, surfaceInfo_v& rootSList, CBoneCache* 
     // if this surface is not off, add it to the shader render list
     if (!Any(offFlags)) {
 
-        R_TransformEachSurface(surface, scale, G2VertSpace, TransformedVertArray, boneCache);
+        R_TransformEachSurface(surface, scale, G2VertSpace, TransformedVertArray, boneCache,
+                               trees ? &(*trees)[static_cast<std::size_t>(surface->thisSurfaceIndex)] : nullptr);
     }
 
     // if we are turning off all descendants, then stop this recursion now
@@ -396,7 +408,8 @@ void G2_TransformSurfaces(int surfaceNum, surfaceInfo_v& rootSList, CBoneCache* 
 
     // now recursively call for the children
     for (i = 0; i < surfInfo->numChildren; i++) {
-        G2_TransformSurfaces(surfInfo->childIndexes[i], rootSList, boneCache, currentModel, lod, scale, G2VertSpace, TransformedVertArray, secondTimeAround);
+        G2_TransformSurfaces(surfInfo->childIndexes[i], rootSList, boneCache, currentModel, lod, scale, G2VertSpace, TransformedVertArray, secondTimeAround,
+                             trees);
     }
 }
 
@@ -468,11 +481,9 @@ void G2_TransformModel(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, 
 #endif
 
         // give us space for the transformed vertex array to be put in
-        if (!Any(g.mFlags & ghoul2Flags_t::GHOUL2_ZONETRANSALLOC)) { // do not stomp if we're using zone space
-            g.mTransformedVertsArray = (size_t*)G2VertSpace->MiniHeapAlloc(g.currentModel->mdxm->numSurfaces * sizeof(size_t));
-            if (!g.mTransformedVertsArray) {
-                Q_Error(errorParm_t::ERR_DROP, "Ran out of transform space for Ghoul2 Models. Adjust MiniHeapSize in SV_SpawnServer.");
-            }
+        g.mTransformedVertsArray = (size_t*)G2VertSpace->MiniHeapAlloc(g.currentModel->mdxm->numSurfaces * sizeof(size_t));
+        if (!g.mTransformedVertsArray) {
+            Q_Error(errorParm_t::ERR_DROP, "Ran out of transform space for Ghoul2 Models. Adjust MiniHeapSize in SV_SpawnServer.");
         }
 
         memset(g.mTransformedVertsArray, 0, g.currentModel->mdxm->numSurfaces * sizeof(size_t));
@@ -480,7 +491,9 @@ void G2_TransformModel(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, 
         G2_FindOverrideSurface(-1, g.mSlist); // reset the quick surface override lookup;
         // recursively call the model surface transform
 
-        G2_TransformSurfaces(g.mSurfaceRoot, g.mSlist, g.mBoneCache, g.currentModel, lod, correctScale, G2VertSpace, g.mTransformedVertsArray, false);
+        // the surfaces' trees refitted with them at the traces' level of detail
+        G2_TransformSurfaces(g.mSurfaceRoot, g.mSlist, g.mBoneCache, g.currentModel, lod, correctScale, G2VertSpace, g.mTransformedVertsArray, false,
+                             lod == G2_TRACE_LOD ? G2_TriangleTrees(g.currentModel->mdxm) : nullptr);
 
 #ifdef _G2_GORE
         if (ApplyGore && firstModelOnly) {
@@ -779,11 +792,31 @@ static void G2_TraceSurfaces(CTraceSurface& TS)
 #endif
             // the exact sweep of a sphere of the trace's radius (0 for a point), the nearest contact kept
             const auto* tris = (const int*)((const byte*)surface + surface->ofsTriangles);
-            const auto* verts = (const float*)TS.TransformedVertsArray[surface->thisSurfaceIndex];
+            auto* verts = (float*)TS.TransformedVertsArray[surface->thisSurfaceIndex];
             const ghoul2::Sweep sweep{
                 .start = {TS.rayStart[0], TS.rayStart[1], TS.rayStart[2]}, .end = {TS.rayEnd[0], TS.rayEnd[1], TS.rayEnd[2]}, .radius = TS.m_fRadius};
-            if (ghoul2::SweepTriangles(sweep, {verts, static_cast<std::size_t>(surface->numVerts) * ghoul2::FLOATS_PER_VERTEX},
-                                       {tris, static_cast<std::size_t>(surface->numTriangles) * 3}, TS.nearest->contact)) {
+            const std::span<const float> vertices{verts, static_cast<std::size_t>(surface->numVerts) * ghoul2::FLOATS_PER_VERTEX};
+            const std::span<const int> triangles{tris, static_cast<std::size_t>(surface->numTriangles) * 3};
+            // through the surface's tree where it has one, its boxes after the vertices refitted to the pose at the first test
+            // that may reach the surface's box
+            bool hit = false;
+            if (TS.trees) {
+                const ghoul2::TriangleTree& tree = (*TS.trees)[static_cast<std::size_t>(surface->thisSurfaceIndex)];
+                char* after = (char*)verts + G2_SkinnedVerticesBytes(surface->numVerts);
+                auto* bounds = (ghoul2::SurfaceBounds*)after;
+                const std::span<ghoul2::TreeBoxes> boxes{(ghoul2::TreeBoxes*)(after + G2_SURFACE_BOUNDS_BYTES), tree.nodes.size()};
+                if (!tree.nodes.empty() && ghoul2::SweepMayReach(sweep, *bounds, TS.nearest->contact)) {
+                    if (!bounds->refitted) {
+                        ghoul2::RefitTriangleTree(tree, vertices, triangles, boxes);
+                        bounds->refitted = true;
+                    }
+                    hit = ghoul2::SweepTree(sweep, tree, boxes, vertices, triangles, TS.nearest->contact);
+                }
+            }
+            else {
+                hit = ghoul2::SweepTriangles(sweep, vertices, triangles, TS.nearest->contact);
+            }
+            if (hit) {
                 TS.nearest->surface = surface->thisSurfaceIndex;
                 TS.nearest->model = TS.modelIndex;
                 if (TS.traceFlags == EG2_Collision::G2_RETURNONHIT) {
@@ -890,6 +923,8 @@ void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, Colli
                          cust_shader, ghoul2[i].mTransformedVertsArray, eG2TraceType, fRadius);
 #endif
         TS.nearest = &nearest;
+        // the surfaces' trees, refitted when the model was skinned at the traces' level of detail
+        TS.trees = lod == G2_TRACE_LOD ? G2_TriangleTrees(ghoul2[i].currentModel->mdxm) : nullptr;
         // start the surface recursion loop
         G2_TraceSurfaces(TS);
 

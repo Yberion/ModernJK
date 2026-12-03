@@ -331,25 +331,14 @@ static bool CL_G2API_SetSkin(void* ghoul2, int modelIndex, qhandle_t customSkin,
 }
 
 static void CL_G2API_CollisionDetect(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                     vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, int useLod, float fRadius)
+                                     vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, float fRadius)
 {
     if (!ghoul2) {
         return;
     }
 
     re->G2API_CollisionDetect(collRecMap, *((CGhoul2Info_v*)ghoul2), angles, position, frameNumber, entNum, rayStart, rayEnd, scale, G2VertSpaceClient,
-                              traceFlags, useLod, fRadius);
-}
-
-static void CL_G2API_CollisionDetectCache(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                          vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, int useLod, float fRadius)
-{
-    if (!ghoul2) {
-        return;
-    }
-
-    re->G2API_CollisionDetectCache(collRecMap, *((CGhoul2Info_v*)ghoul2), angles, position, frameNumber, entNum, rayStart, rayEnd, scale, G2VertSpaceClient,
-                                   traceFlags, useLod, fRadius);
+                              traceFlags, fRadius);
 }
 
 static void CL_G2API_CleanGhoul2Models(void** ghoul2Ptr)
@@ -772,7 +761,6 @@ void CL_BindUI(void)
         uii.G2API_InitGhoul2Model = CL_G2API_InitGhoul2Model;
         uii.G2API_SetSkin = CL_G2API_SetSkin;
         uii.G2API_CollisionDetect = CL_G2API_CollisionDetect;
-        uii.G2API_CollisionDetectCache = CL_G2API_CollisionDetectCache;
         uii.G2API_CleanGhoul2Models = CL_G2API_CleanGhoul2Models;
         uii.G2API_SetBoneAngles = CL_G2API_SetBoneAngles;
         uii.G2API_SetBoneAnim = CL_G2API_SetBoneAnim;

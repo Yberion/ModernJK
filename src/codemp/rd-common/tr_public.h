@@ -36,7 +36,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 enum class ragCallbackType_t; // cgame/cg_public.h
 
-inline constexpr int REF_API_VERSION = 13;
+inline constexpr int REF_API_VERSION = 14;
 
 //
 // these are the functions exported by the refresh module
@@ -160,18 +160,12 @@ typedef struct refexport_s {
     void (*G2API_AnimateG2ModelsRag)(CGhoul2Info_v& ghoul2, int AcurrentTime, CRagDollUpdateParams* params);
     bool (*G2API_AttachEnt)(int* boltInfo, CGhoul2Info_v& ghoul2, int modelIndex, int toBoltIndex, int entNum, int toModelNum);
     bool (*G2API_AttachG2Model)(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2Info_v& ghoul2To, int toBoltIndex, int toModel);
-    void (*G2API_AttachInstanceToEntNum)(CGhoul2Info_v& ghoul2, int entityNum, bool server);
     void (*G2API_AbsurdSmoothing)(CGhoul2Info_v& ghoul2, bool status);
     void (*G2API_BoltMatrixReconstruction)(bool reconstruct);
     void (*G2API_BoltMatrixSPMethod)(bool spMethod);
-    void (*G2API_CleanEntAttachments)(void);
     void (*G2API_CleanGhoul2Models)(CGhoul2Info_v** ghoul2Ptr);
-    void (*G2API_ClearAttachedInstance)(int entityNum);
     void (*G2API_CollisionDetect)(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                  vec3_t rayStart, vec3_t rayEnd, vec3_t scale, IHeapAllocator* G2VertSpace, int traceFlags, int useLod, float fRadius);
-    void (*G2API_CollisionDetectCache)(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber,
-                                       int entNum, vec3_t rayStart, vec3_t rayEnd, vec3_t scale, IHeapAllocator* G2VertSpace, int traceFlags, int useLod,
-                                       float fRadius);
+                                  vec3_t rayStart, vec3_t rayEnd, vec3_t scale, IHeapAllocator* G2VertSpace, int traceFlags, float fRadius);
     int (*G2API_CopyGhoul2Instance)(CGhoul2Info_v& g2From, CGhoul2Info_v& g2To, int modelIndex);
     void (*G2API_CopySpecificG2Model)(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2Info_v& ghoul2To, int modelTo);
     bool (*G2API_DetachG2Model)(CGhoul2Info* ghlInfo);
@@ -209,7 +203,6 @@ typedef struct refexport_s {
     void (*G2API_ListSurfaces)(CGhoul2Info* ghlInfo);
     void (*G2API_LoadGhoul2Models)(CGhoul2Info_v& ghoul2, char* buffer);
     void (*G2API_LoadSaveCodeDestructGhoul2Info)(CGhoul2Info_v& ghoul2);
-    bool (*G2API_OverrideServerWithClientData)(CGhoul2Info_v& serverInstance, int modelIndex);
     bool (*G2API_PauseBoneAnim)(CGhoul2Info* ghlInfo, const char* boneName, const int currentTime);
     qhandle_t (*G2API_PrecacheGhoul2Model)(const char* fileName);
     bool (*G2API_RagEffectorGoal)(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t pos);

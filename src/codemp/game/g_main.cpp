@@ -176,9 +176,6 @@ void G_InitGame(int levelTime, int randomSeed, int restart)
     trap->Cvar_Set("RMG", "0");
     RMG.integer = 0;
 
-    // Clean up any client-server ghoul2 instance attachments that may still exist exe-side
-    trap->G2API_CleanEntAttachments();
-
     BG_InitAnimsets(); // clear it out
 
     B_InitAlloc(); // make sure everything is clean

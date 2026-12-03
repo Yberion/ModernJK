@@ -414,6 +414,11 @@ typedef struct centity_s {
 
     vec3_t turAngles;
 
+    // the angles the model was last drawn with (CG_Player: its legs'), which the Ghoul2 tests of the traces turn it to;
+    // valid once drawn
+    vec3_t modelAngles;
+    bool modelAnglesDrawn;
+
     vec3_t frame_minus1;
     vec3_t frame_minus2;
 
@@ -1755,6 +1760,8 @@ qhandle_t CG_StatusHandle(teamtask_t task);
 //
 bool CG_RagDoll(centity_t* cent, vec3_t forcedAngles);
 bool CG_G2TraceCollide(trace_t* tr, const vec3_t mins, const vec3_t maxs, const vec3_t lastValidStart, const vec3_t lastValidEnd);
+// the Ghoul2 test of an entity's model as the client draws it, from start to end with a radius: the record in G2Trace[0]
+void CG_G2TestModel(G2Trace_t& G2Trace, centity_t* cent, const vec3_t start, const vec3_t end, float radius);
 void CG_AddGhoul2Mark(int shader, float size, vec3_t start, vec3_t end, int entnum, vec3_t entposition, float entangle, void* ghoul2, vec3_t scale,
                       int lifeTime);
 
@@ -1774,7 +1781,8 @@ void CG_PlayerShieldHit(int entitynum, vec3_t angles, int amount);
 void CG_BuildSolidList(void);
 contentsFlags_t CG_PointContents(const vec3_t point, int passEntityNum);
 void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask);
-void CG_G2Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask);
+void CG_G2Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask,
+                g2TraceFlags_t flags);
 void CG_PredictPlayerState(void);
 void CG_PredictMiss_f(void);
 int CG_MoverTime(int serverTime);

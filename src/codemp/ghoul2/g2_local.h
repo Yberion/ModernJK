@@ -25,9 +25,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // defines to setup the
 
+#include <cstddef>
 #include <optional>
+#include <vector>
 
 #include "ghoul2_shared.h"
+
+#include <shared/ghoul2/tree.h>
+#include <shared/ghoul2/vertex.h>
 
 // rww - RAGDOLL_BEGIN
 class CRagDollUpdateParams;
@@ -231,9 +236,24 @@ void TransformPoint(const vec3_t in, vec3_t out, mdxaBone_t* mat);
 void Inverse_Matrix(mdxaBone_t* src, mdxaBone_t* dest);
 void* G2_FindSurface(void* mod, int index, int lod);
 int G2_DecideTraceLod(CGhoul2Info& ghoul2, int useLod);
+// the level of detail Ghoul2's tests of the traces skin and test: the mesh drawn at a fight's distance
+inline constexpr int G2_TRACE_LOD = 0;
 // the models skinned for a Ghoul2 test, kept per entity for the pose they were skinned in (G2_skin_cache.cpp)
-void G2_TransformModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace, int useLod);
+void G2_TransformModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace);
 void G2_ForgetSkinnedModels(int handle);
+// the triangles' trees of a model's surfaces at G2_TRACE_LOD, by the file's data (G2_triangle_trees.cpp): built when
+// the file is read, found for a test, forgotten when the models' cache frees the file
+void G2_BuildTriangleTrees(const mdxmHeader_t* mdxm);
+const std::vector<ghoul2::TriangleTree>* G2_TriangleTrees(const mdxmHeader_t* mdxm);
+void G2_ForgetTriangleTrees(const void* data);
+// a surface skinned for the traces: its vertices (FLOATS_PER_VERTEX floats each), then, for a surface with a tree, from
+// this many bytes on, its box in that pose (ghoul2::SurfaceBounds, G2_SURFACE_BOUNDS_BYTES) and the tree's boxes
+// (ghoul2::TreeBoxes, one per node), refitted at the first test that reaches the surface's box
+inline std::size_t G2_SkinnedVerticesBytes(int numVerts)
+{
+    return ((static_cast<std::size_t>(numVerts) * ghoul2::FLOATS_PER_VERTEX * sizeof(float)) + 15) & ~std::size_t{15};
+}
+inline constexpr std::size_t G2_SURFACE_BOUNDS_BYTES = (sizeof(ghoul2::SurfaceBounds) + 15) & ~std::size_t{15};
 bool G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2, char** buffer, int* size);
 void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer);
 
@@ -305,9 +325,7 @@ ghoul2Flags_t G2API_GetGhoul2ModelFlags(CGhoul2Info* ghlInfo);
 
 bool G2API_GetAnimFileName(CGhoul2Info* ghlInfo, char** filename);
 void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                           vec3_t rayStart, vec3_t rayEnd, vec3_t scale, IHeapAllocator* G2VertSpace, int traceFlags, int useLod, float fRadius);
-void G2API_CollisionDetectCache(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                vec3_t rayStart, vec3_t rayEnd, vec3_t scale, IHeapAllocator* G2VertSpace, int traceFlags, int useLod, float fRadius);
+                           vec3_t rayStart, vec3_t rayEnd, vec3_t scale, IHeapAllocator* G2VertSpace, int traceFlags, float fRadius);
 
 void G2API_GiveMeVectorFromMatrix(mdxaBone_t* boltMatrix, Eorientations flags, vec3_t vec);
 int G2API_CopyGhoul2Instance(CGhoul2Info_v& g2From, CGhoul2Info_v& g2To, int modelIndex);
@@ -357,11 +375,6 @@ bool G2API_RagForceSolve(CGhoul2Info_v& ghoul2, bool force);
 
 bool G2API_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params);
 bool G2API_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params);
-
-void G2API_AttachInstanceToEntNum(CGhoul2Info_v& ghoul2, int entityNum, bool server);
-void G2API_ClearAttachedInstance(int entityNum);
-void G2API_CleanEntAttachments(void);
-bool G2API_OverrideServerWithClientData(CGhoul2Info_v& ghoul2, int modelIndex);
 
 extern bool gG2_GBMNoReconstruct;
 extern bool gG2_GBMUseSPMethod;

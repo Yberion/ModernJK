@@ -27,6 +27,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // kept, whatever their number.
 #pragma once
 
+#include "tree.h"
+
 #include <array>
 #include <span>
 
@@ -55,5 +57,17 @@ struct Contact {
 // before nearest.fraction, or at it with nearest holding no contact yet, nearest becomes that contact; true then.
 // Of two triangles touched at the same fraction the one first in the surface's order is kept
 bool SweepTriangles(const Sweep& sweep, std::span<const float> vertices, std::span<const int> triangles, Contact& nearest) noexcept;
+
+// the same sweep through the surface's tree (tree.h) and its boxes refitted to the vertices: SweepTriangles' result to
+// the bit, the triangles tested only where the segment meets their boxes widened by the radius and a margin (nearest
+// child first, none entered beyond the nearest contact); every triangle tested for a sweep with a coordinate beyond
+// 2^30 or not finite
+bool SweepTree(const Sweep& sweep, const TriangleTree& tree, std::span<const TreeBoxes> boxes, std::span<const float> vertices, std::span<const int> triangles,
+               Contact& nearest) noexcept;
+
+// whether the sweep may touch something within a surface's box before nearest's fraction (or at it): the box widened as
+// SweepTree widens its nodes; false only when no triangle within the box can change nearest, so that the surface's
+// tree need not be refitted nor swept. True for a sweep with a coordinate beyond 2^30 or not finite
+[[nodiscard]] bool SweepMayReach(const Sweep& sweep, const SurfaceBounds& bounds, const Contact& nearest) noexcept;
 
 } // namespace ghoul2

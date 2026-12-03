@@ -364,7 +364,7 @@ void Boba_FireFlameThrower(gentity_t* self)
     // G_PlayEffect( "boba/fthrw", start, dir );
     VectorMA(start, 128, dir, end);
 
-    trap->Trace(&tr, start, traceMins, traceMaxs, end, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, start, traceMins, traceMaxs, end, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
 
     traceEnt = &g_entities[tr.entityNum];
     if (tr.entityNum < ENTITYNUM_WORLD && traceEnt->takedamage) {
@@ -601,7 +601,7 @@ void Boba_FireDecide(void)
                             vec3_t forward, end;
                             AngleVectors(NPCS.NPC->client->ps.viewangles, forward, nullptr, nullptr);
                             VectorMA(muzzle, 8192, forward, end);
-                            trap->Trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                            trap->Trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPCS.NPC->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
                             VectorCopy(tr.endpos, impactPos);
                         }
 
@@ -902,7 +902,7 @@ static bool Jedi_ClearPathToSpot(vec3_t dest, int impactEntNum)
     // Offset the step height
     VectorSet(mins, NPCS.NPC->r.mins[0], NPCS.NPC->r.mins[1], NPCS.NPC->r.mins[2] + STEPSIZE);
 
-    trap->Trace(&trace, NPCS.NPC->r.currentOrigin, mins, NPCS.NPC->r.maxs, dest, NPCS.NPC->s.number, NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, NPCS.NPC->r.currentOrigin, mins, NPCS.NPC->r.maxs, dest, NPCS.NPC->s.number, NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
 
     // Do a simple check
     if (trace.allsolid || trace.startsolid) { // inside solid
@@ -933,9 +933,8 @@ static bool Jedi_ClearPathToSpot(vec3_t dest, int impactEntNum)
         VectorMA(NPCS.NPC->r.currentOrigin, i, dir, start);
         VectorCopy(start, end);
         end[2] -= drop;
-        trap->Trace(&trace, start, mins, NPCS.NPC->r.maxs, end, NPCS.NPC->s.number, NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE,
-                    0);                                                    // NPC->r.mins?
-        if (trace.fraction < 1.0f || trace.allsolid || trace.startsolid) { // good to go
+        trap->Trace(&trace, start, mins, NPCS.NPC->r.maxs, end, NPCS.NPC->s.number, NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE); // NPC->r.mins?
+        if (trace.fraction < 1.0f || trace.allsolid || trace.startsolid) {                                                              // good to go
             continue;
         }
         // no floor here! (or a long drop?)
@@ -992,7 +991,7 @@ bool NPC_MoveDirClear(int forwardmove, int rightmove, bool reset)
     VectorMA(NPCS.NPC->r.currentOrigin, fwdDist, forward, testPos);
     VectorMA(testPos, rtDist, right, testPos);
     trap->Trace(&trace, NPCS.NPC->r.currentOrigin, mins, NPCS.NPC->r.maxs, testPos, NPCS.NPC->s.number, NPCS.NPC->clipmask | contentsFlags_t::CONTENTS_BOTCLIP,
-                g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                g2TraceFlags_t::G2TRFLAG_NONE);
     if (trace.allsolid || trace.startsolid) { // hmm, trace started inside this brush... how do we decide if we should continue?
         // FIXME: what do we do if we start INSIDE a CONTENTS_BOTCLIP? Try the trace again without that in the clipmask?
         if (reset) {
@@ -1025,7 +1024,7 @@ bool NPC_MoveDirClear(int forwardmove, int rightmove, bool reset)
     VectorCopy(trace.endpos, testPos);
     testPos[2] += bottom_max;
 
-    trap->Trace(&trace, trace.endpos, mins, NPCS.NPC->r.maxs, testPos, NPCS.NPC->s.number, NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, trace.endpos, mins, NPCS.NPC->r.maxs, testPos, NPCS.NPC->s.number, NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
 
     // FIXME:Should we try to see if we can still get to our goal using the waypoint network from this trace.endpos?
     // OR: just put NPC clip brushes on these edges (still fall through when die)
@@ -1810,8 +1809,7 @@ evasionType_t Jedi_CheckFlipEvasions(gentity_t* self, float rightdot, float zdif
         // trace in the dir that we want to go
         VectorMA(self->r.currentOrigin, checkDist, right, traceto);
         trap->Trace(&trace, self->r.currentOrigin, mins, maxs, traceto, self->s.number,
-                    contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP, g2TraceFlags_t::G2TRFLAG_NONE,
-                    0);
+                    contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP, g2TraceFlags_t::G2TRFLAG_NONE);
         if (trace.fraction >= 1.0f && allowCartWheels) { // it's clear, let's do it
             // FIXME: check for drops?
             vec3_t jumpRt;
@@ -1858,7 +1856,7 @@ evasionType_t Jedi_CheckFlipEvasions(gentity_t* self, float rightdot, float zdif
                         // trace in the dir that we want to go
                         trap->Trace(&trace, self->r.currentOrigin, mins, maxs, traceto, self->s.number,
                                     contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP,
-                                    g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                                    g2TraceFlags_t::G2TRFLAG_NONE);
                         if (trace.fraction >= 1.0f) { // it's clear, let's do it
                             if (allowWallFlips) {     // okay to do wall-flips with this saber
                                 // FIXME: check for drops?
@@ -1906,7 +1904,7 @@ evasionType_t Jedi_CheckFlipEvasions(gentity_t* self, float rightdot, float zdif
                         // trace in the dir that we want to go
                         trap->Trace(&trace, self->r.currentOrigin, mins, maxs, traceto, self->s.number,
                                     contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP,
-                                    g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                                    g2TraceFlags_t::G2TRFLAG_NONE);
                         if ((trace.fraction * checkDist) <= 32) { // wall on this side is close enough
                             bestCheckDist = checkDist;
                         }
@@ -2661,7 +2659,7 @@ static bool Jedi_SaberBlock(int saberNum, int bladeNum) // saberNum = 0, bladeNu
 
     //get the actual point of impact
     trace_t	tr;
-    trap->Trace( &tr, saberPoint, vec3_origin, vec3_origin, axisPoint, NPC->enemy->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT, 10 );
+    trap->Trace( &tr, saberPoint, vec3_origin, vec3_origin, axisPoint, NPC->enemy->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT);
     if ( tr.allsolid || tr.startsolid )
     {//estimate
         VectorSubtract( saberPoint, axisPoint, dir );
@@ -2731,8 +2729,8 @@ static bool Jedi_SaberBlock(int saberNum, int bladeNum) // saberNum = 0, bladeNu
     VectorMA(saberPoint, 200, dir, hitloc);
 
     // get the actual point of impact
-    trap->Trace(&tr, saberPoint, saberMins, saberMaxs, hitloc, NPCS.NPC->enemy->s.number, contentsFlags_t::CONTENTS_BODY, g2TraceFlags_t::G2TRFLAG_NONE,
-                0);                                            //, EG2_Collision::G2_RETURNONHIT, 10 );
+    trap->Trace(&tr, saberPoint, saberMins, saberMaxs, hitloc, NPCS.NPC->enemy->s.number, contentsFlags_t::CONTENTS_BODY,
+                g2TraceFlags_t::G2TRFLAG_NONE);                //, EG2_Collision::G2_RETURNONHIT, 10 );
     if (tr.allsolid || tr.startsolid || tr.fraction >= 1.0f) { // estimate
         vec3_t dir2Me;
         VectorSubtract(axisPoint, saberPoint, dir2Me);
@@ -3123,7 +3121,7 @@ gentity_t* Jedi_FindEnemyInCone(gentity_t* self, gentity_t* fallback, float minD
         }
 
         // really should have a clear LOS to this thing...
-        trap->Trace(&tr, self->r.currentOrigin, vec3_origin, vec3_origin, check->r.currentOrigin, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, self->r.currentOrigin, vec3_origin, vec3_origin, check->r.currentOrigin, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
         if (tr.fraction < 1.0f && tr.entityNum != check->s.number) { // must have clear shot
             continue;
         }
@@ -3810,11 +3808,11 @@ static bool Jedi_Jump(vec3_t dest, int goalEntNum)
                     BG_EvaluateTrajectory(&tr, level.time + elapsedTime, testPos);
                     if (testPos[2] < lastPos[2]) { // going down, ignore botclip
                         trap->Trace(&trace, lastPos, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, testPos, NPCS.NPC->s.number, NPCS.NPC->clipmask,
-                                    g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                                    g2TraceFlags_t::G2TRFLAG_NONE);
                     }
                     else { // going up, check for botclip
                         trap->Trace(&trace, lastPos, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, testPos, NPCS.NPC->s.number,
-                                    NPCS.NPC->clipmask | contentsFlags_t::CONTENTS_BOTCLIP, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                                    NPCS.NPC->clipmask | contentsFlags_t::CONTENTS_BOTCLIP, g2TraceFlags_t::G2TRFLAG_NONE);
                     }
 
                     if (trace.allsolid || trace.startsolid) {
@@ -3852,7 +3850,7 @@ static bool Jedi_Jump(vec3_t dest, int goalEntNum)
                             VectorCopy(trace.endpos, bottom);
                             bottom[2] -= 128;
                             trap->Trace(&trace, trace.endpos, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, bottom, NPCS.NPC->s.number, NPCS.NPC->clipmask,
-                                        g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                                        g2TraceFlags_t::G2TRFLAG_NONE);
                             if (trace.fraction >= 1.0f) { // would fall too far
                                 blocked = true;
                             }
@@ -4030,7 +4028,7 @@ static bool Jedi_TryJump(gentity_t* goal)
                                     VectorCopy(dest, bottom);
                                     bottom[2] -= 128;
                                     trap->Trace(&trace, dest, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, bottom, goal->s.number, NPCS.NPC->clipmask,
-                                                g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                                                g2TraceFlags_t::G2TRFLAG_NONE);
                                     if (trace.fraction < 1.0f) { // hit floor, okay to land here
                                         break;
                                     }
@@ -4302,12 +4300,12 @@ static void Jedi_CheckJumps(void)
         BG_EvaluateTrajectory(&tr, level.time + elapsedTime, testPos);
         // FIXME: account for PM_AirMove if ucmd.forwardmove and/or ucmd.rightmove is non-zero...
         if (testPos[2] < lastPos[2]) { // going down, don't check for BOTCLIP
-            trap->Trace(&trace, lastPos, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, testPos, NPCS.NPC->s.number, NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE,
-                        0); // FIXME: include CONTENTS_BOTCLIP?
+            trap->Trace(&trace, lastPos, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, testPos, NPCS.NPC->s.number, NPCS.NPC->clipmask,
+                        g2TraceFlags_t::G2TRFLAG_NONE); // FIXME: include CONTENTS_BOTCLIP?
         }
         else { // going up, check for BOTCLIP
             trap->Trace(&trace, lastPos, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, testPos, NPCS.NPC->s.number,
-                        NPCS.NPC->clipmask | contentsFlags_t::CONTENTS_BOTCLIP, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                        NPCS.NPC->clipmask | contentsFlags_t::CONTENTS_BOTCLIP, g2TraceFlags_t::G2TRFLAG_NONE);
         }
         if (trace.allsolid || trace.startsolid) { // WTF?
             // FIXME: what do we do when we start INSIDE the CONTENTS_BOTCLIP?  Do the trace again without that clipmask?
@@ -4332,7 +4330,7 @@ static void Jedi_CheckJumps(void)
         goto jump_unsafe;
     }
     bottom[2] -= 128;
-    trap->Trace(&trace, trace.endpos, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, bottom, NPCS.NPC->s.number, NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&trace, trace.endpos, NPCS.NPC->r.mins, NPCS.NPC->r.maxs, bottom, NPCS.NPC->s.number, NPCS.NPC->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
     if (trace.allsolid || trace.startsolid || trace.fraction < 1.0f) { // hit ground!
         if (trace.entityNum < ENTITYNUM_WORLD) {                       // landed on an ent
             gentity_t* groundEnt = &g_entities[trace.entityNum];

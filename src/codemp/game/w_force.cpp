@@ -1179,7 +1179,7 @@ void ForceGrip(gentity_t* self)
     tto[1] = tfrom[1] + fwd[1] * MAX_GRIP_DISTANCE;
     tto[2] = tfrom[2] + fwd[2] * MAX_GRIP_DISTANCE;
 
-    trap->Trace(&tr, tfrom, nullptr, nullptr, tto, self->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, tfrom, nullptr, nullptr, tto, self->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
     if (tr.fraction != 1.0 && tr.entityNum != ENTITYNUM_NONE && g_entities[tr.entityNum].client && !g_entities[tr.entityNum].client->ps.fd.forceGripCripple &&
         g_entities[tr.entityNum].client->ps.fd.forceGripBeingGripped < level.time &&
@@ -1553,7 +1553,7 @@ void ForceShootLightning(gentity_t* self)
             }
 
             // Now check and see if we can actually hit it
-            trap->Trace(&tr, self->client->ps.origin, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, self->client->ps.origin, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
             if (tr.fraction < 1.0f && tr.entityNum != traceEnt->s.number) { // must have clear LOS
                 continue;
             }
@@ -1565,7 +1565,7 @@ void ForceShootLightning(gentity_t* self)
     else { // trace-line
         VectorMA(self->client->ps.origin, 2048, forward, end);
 
-        trap->Trace(&tr, self->client->ps.origin, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, self->client->ps.origin, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
         if (tr.entityNum == ENTITYNUM_NONE || tr.fraction == 1.0 || tr.allsolid || tr.startsolid) {
             return;
         }
@@ -1806,7 +1806,7 @@ int ForceShootDrain(gentity_t* self)
             }
 
             // Now check and see if we can actually hit it
-            trap->Trace(&tr, self->client->ps.origin, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, self->client->ps.origin, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
             if (tr.fraction < 1.0f && tr.entityNum != traceEnt->s.number) { // must have clear LOS
                 continue;
             }
@@ -1819,7 +1819,7 @@ int ForceShootDrain(gentity_t* self)
     else { // trace-line
         VectorMA(self->client->ps.origin, 2048, forward, end);
 
-        trap->Trace(&tr, self->client->ps.origin, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, self->client->ps.origin, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
         if (tr.entityNum == ENTITYNUM_NONE || tr.fraction == 1.0 || tr.allsolid || tr.startsolid || !g_entities[tr.entityNum].client ||
             !g_entities[tr.entityNum].inuse) {
             return 0;
@@ -2038,7 +2038,7 @@ bool ForceTelepathyCheckDirectNPCTarget(gentity_t* self, trace_t* tr, bool* took
     tto[1] = tfrom[1] + fwd[1] * radius / 2;
     tto[2] = tfrom[2] + fwd[2] * radius / 2;
 
-    trap->Trace(tr, tfrom, nullptr, nullptr, tto, self->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(tr, tfrom, nullptr, nullptr, tto, self->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
     if (tr->entityNum == ENTITYNUM_NONE || tr->fraction == 1.0f || tr->allsolid || tr->startsolid) {
         return false;
@@ -2619,7 +2619,7 @@ void ForceThrow(gentity_t* self, bool pull)
         tto[1] = tfrom[1] + fwd[1] * radius / 2;
         tto[2] = tfrom[2] + fwd[2] * radius / 2;
 
-        trap->Trace(&tr, tfrom, nullptr, nullptr, tto, self->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, tfrom, nullptr, nullptr, tto, self->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
         if (tr.fraction != 1.0 && tr.entityNum != ENTITYNUM_NONE) {
             if (!g_entities[tr.entityNum].client && g_entities[tr.entityNum].s.eType == entityType_t::ET_NPC) { // g2animent
@@ -2796,13 +2796,13 @@ void ForceThrow(gentity_t* self, bool pull)
         }
 
         // really should have a clear LOS to this thing...
-        trap->Trace(&tr, self->client->ps.origin, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, self->client->ps.origin, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
         if (tr.fraction < 1.0f && tr.entityNum != ent->s.number) { // must have clear LOS
             // try from eyes too before you give up
             vec3_t eyePoint;
             VectorCopy(self->client->ps.origin, eyePoint);
             eyePoint[2] += self->client->ps.viewheight;
-            trap->Trace(&tr, eyePoint, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, eyePoint, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
 
             if (tr.fraction < 1.0f && tr.entityNum != ent->s.number) {
                 continue;
@@ -3033,7 +3033,7 @@ void ForceThrow(gentity_t* self, bool pull)
                 AngleVectors(self->client->ps.viewangles, forward, nullptr, nullptr);
                 VectorNormalize(forward);
                 VectorMA(trFrom, radius, forward, end);
-                trap->Trace(&tr, trFrom, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, trFrom, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
                 if (tr.entityNum != push_list[x]->s.number || tr.fraction == 1.0 || tr.allsolid || tr.startsolid) { // must be pointing right at it
                     continue;
                 }
@@ -3241,7 +3241,7 @@ void DoGripAction(gentity_t* self, forcePowers_t forcePower)
 
     VectorSubtract(gripEnt->client->ps.origin, self->client->ps.origin, a);
 
-    trap->Trace(&tr, self->client->ps.origin, nullptr, nullptr, gripEnt->client->ps.origin, self->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, self->client->ps.origin, nullptr, nullptr, gripEnt->client->ps.origin, self->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
     gripLevel = WP_AbsorbConversion(gripEnt, gripEnt->client->ps.fd.forcePowerLevel[forcePowers_t::FP_ABSORB], self, forcePowers_t::FP_GRIP,
                                     self->client->ps.fd.forcePowerLevel[forcePowers_t::FP_GRIP],
@@ -4010,7 +4010,7 @@ void SeekerDroneUpdate(gentity_t* self)
 
         // org is now where the thing should be client-side because it uses the same time-based offset
         if (self->client->ps.droneFireTime < level.time) {
-            trap->Trace(&tr, org, nullptr, nullptr, en->client->ps.origin, -1, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, org, nullptr, nullptr, en->client->ps.origin, -1, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
             if (tr.fraction == 1 && !tr.startsolid && !tr.allsolid) {
                 VectorSubtract(en->client->ps.origin, org, endir);

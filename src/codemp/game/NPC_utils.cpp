@@ -159,7 +159,7 @@ void CalcEntitySpot(const gentity_t* ent, const spot_t spot, vec3_t point)
         start[2] = ent->r.absmin[2];
         VectorCopy(start, end);
         end[2] -= 64;
-        trap->Trace(&tr, start, ent->r.mins, ent->r.maxs, end, ent->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, start, ent->r.mins, ent->r.maxs, end, ent->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE);
         if (tr.fraction < 1.0) {
             VectorCopy(tr.endpos, point);
             break;

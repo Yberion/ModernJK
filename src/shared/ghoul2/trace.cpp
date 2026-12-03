@@ -22,10 +22,22 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "vertex.h"
 
+#include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <utility>
+
+#if defined(__x86_64__) || defined(_M_X64)
+#include <immintrin.h>
+#elif defined(__aarch64__) || defined(_M_ARM64)
+#include <arm_neon.h>
+#else
+#error "Ghoul2's triangles' tree needs SSE2 or NEON"
+#endif
 
 namespace ghoul2 {
 
@@ -242,49 +254,272 @@ struct Closest {
     return first;
 }
 
+// the sweep in double, and the surface it is tested against
+struct SweepInput {
+    Vec s{};
+    Vec d{};
+    double r = 0;
+    std::span<const float> vertices;
+    std::span<const int> triangles;
+
+    SweepInput(const Sweep& sweep, std::span<const float> v, std::span<const int> t) noexcept
+        : s(ToVec(sweep.start)), d(Sub(ToVec(sweep.end), s)), r(static_cast<double>(sweep.radius)), vertices(v), triangles(t)
+    {
+    }
+
+    // corner i of triangle k
+    [[nodiscard]] Vec Corner(std::size_t k, std::size_t i) const noexcept
+    {
+        return ToVec(vertices.subspan(static_cast<std::size_t>(triangles[(k * 3) + i]) * FLOATS_PER_VERTEX, 3));
+    }
+};
+
+// the contact of the sweep with triangle k (a b c) at time t: the triangle's point nearest the sphere's centre there
+[[nodiscard]] Contact MakeContact(const SweepInput& in, std::size_t k, const Vec& a, const Vec& b, const Vec& c, double t) noexcept
+{
+    const Vec centre = Add(in.s, Scale(in.d, t));
+    const Closest q = ClosestOnTriangle(centre, a, b, c);
+    const Vec cross = Cross(Sub(b, a), Sub(c, a));
+    const bool front = Dot(cross, Sub(in.s, a)) < 0;
+    Vec normal = Sub(centre, q.point);
+    double length = std::sqrt(Dot(normal, normal));
+    if (!(length > 0)) {
+        // a point on the face, or a degenerate triangle: the face's side the sweep came from
+        normal = front ? Scale(cross, -1) : cross;
+        length = std::sqrt(Dot(normal, normal));
+    }
+    if (!(length > 0)) {
+        normal = Scale(in.d, -1);
+        length = std::sqrt(Dot(normal, normal));
+    }
+    return Contact{.fraction = t,
+                   .point = {static_cast<float>(q.point[0]), static_cast<float>(q.point[1]), static_cast<float>(q.point[2])},
+                   .normal = {static_cast<float>(normal[0] / length), static_cast<float>(normal[1] / length), static_cast<float>(normal[2] / length)},
+                   .triangle = static_cast<int>(k),
+                   .frontFace = front,
+                   .barycentricI = static_cast<float>(q.u),
+                   .barycentricJ = static_cast<float>(q.v)};
+}
+
+// the boxes' test: the segment against a box widened by the sweep's radius and a margin beyond the floats' rounding of
+// the test's coordinates, which grows with their largest magnitude M (each subtraction and product a few units in the
+// last place of M: under M * 2^-19 in all); the exact test, in double from the same floats, then decides, so that no
+// triangle it touches is left out
+constexpr float TREE_MARGIN = 0x1p-10f;
+constexpr float TREE_MARGIN_PER_UNIT = 0x1p-19f;
+constexpr float TREE_COORDINATE_LIMIT = 0x1p30f;
+
+// a move of zero along an axis takes this inverse: a coordinate's difference within 2^31 units times it stays below the
+// largest float, so that a slab's test never multiplies zero by an infinity (a NaN)
+constexpr float INVERSE_LIMIT = 0x1p96f;
+
+// the segment along each axis: a box's low side, widened, entered at (side + low) * inverse, its high side at
+// (side + high) * inverse
+struct BoxRay {
+    std::array<float, 3> low{};
+    std::array<float, 3> high{};
+    std::array<float, 3> inverse{};
+};
+
+// the children of a node whose box the segment enters at or before limit and leaves at or after its start: a bit per
+// child, and where it enters each, four at a time, with no NaN in the lanes
+struct ChildHits {
+    unsigned mask = 0;
+    std::array<float, TREE_WIDTH> entry{};
+};
+
+#if defined(__x86_64__) || defined(_M_X64)
+
+[[nodiscard]] ChildHits HitChildren(const TreeBoxes& boxes, const BoxRay& ray, float limit) noexcept
+{
+    __m128 near = _mm_set1_ps(-INVERSE_LIMIT);
+    __m128 far = _mm_set1_ps(INVERSE_LIMIT);
+    for (std::size_t i = 0; i < 3; i++) {
+        const __m128 inverse = _mm_set1_ps(ray.inverse[i]);
+        const __m128 t0 = _mm_mul_ps(_mm_add_ps(_mm_loadu_ps(boxes.min[i].data()), _mm_set1_ps(ray.low[i])), inverse);
+        const __m128 t1 = _mm_mul_ps(_mm_add_ps(_mm_loadu_ps(boxes.max[i].data()), _mm_set1_ps(ray.high[i])), inverse);
+        near = _mm_max_ps(near, _mm_min_ps(t0, t1));
+        far = _mm_min_ps(far, _mm_max_ps(t0, t1));
+    }
+    const __m128 hit = _mm_and_ps(_mm_and_ps(_mm_cmple_ps(near, far), _mm_cmpge_ps(far, _mm_setzero_ps())), _mm_cmple_ps(near, _mm_set1_ps(limit)));
+    ChildHits hits;
+    _mm_storeu_ps(hits.entry.data(), near);
+    hits.mask = static_cast<unsigned>(_mm_movemask_ps(hit));
+    return hits;
+}
+
+#else
+
+[[nodiscard]] ChildHits HitChildren(const TreeBoxes& boxes, const BoxRay& ray, float limit) noexcept
+{
+    float32x4_t near = vdupq_n_f32(-INVERSE_LIMIT);
+    float32x4_t far = vdupq_n_f32(INVERSE_LIMIT);
+    for (std::size_t i = 0; i < 3; i++) {
+        const float32x4_t inverse = vdupq_n_f32(ray.inverse[i]);
+        const float32x4_t t0 = vmulq_f32(vaddq_f32(vld1q_f32(boxes.min[i].data()), vdupq_n_f32(ray.low[i])), inverse);
+        const float32x4_t t1 = vmulq_f32(vaddq_f32(vld1q_f32(boxes.max[i].data()), vdupq_n_f32(ray.high[i])), inverse);
+        near = vmaxq_f32(near, vminq_f32(t0, t1));
+        far = vminq_f32(far, vmaxq_f32(t0, t1));
+    }
+    const uint32x4_t hit = vandq_u32(vandq_u32(vcleq_f32(near, far), vcgeq_f32(far, vdupq_n_f32(0.0f))), vcleq_f32(near, vdupq_n_f32(limit)));
+    constexpr std::array<std::uint32_t, 4> BITS{1, 2, 4, 8};
+    ChildHits hits;
+    vst1q_f32(hits.entry.data(), near);
+    hits.mask = vaddvq_u32(vandq_u32(hit, vld1q_u32(BITS.data())));
+    return hits;
+}
+
+#endif
+
+// the smallest float at or above x, so that a child entered at the nearest contact's fraction is not left out
+[[nodiscard]] float FloatAtOrAbove(double x) noexcept
+{
+    const auto f = static_cast<float>(x);
+    return static_cast<double>(f) < x ? std::nextafter(f, std::numeric_limits<float>::infinity()) : f;
+}
+
+// x < 0 ? -x : x, and whether it is within the limit (false for a NaN, as for an infinity)
+[[nodiscard]] bool Within(float x, float& magnitude) noexcept
+{
+    const float a = std::max(x, -x);
+    magnitude = std::max(magnitude, a);
+    return a <= TREE_COORDINATE_LIMIT;
+}
+
+// the segment's ray for the boxes within a node's (the root's, or a surface's box in every lane): the margin from the
+// largest magnitude of the sweep's and the node's coordinates; none when one of them is beyond TREE_COORDINATE_LIMIT or
+// not finite
+[[nodiscard]] std::optional<BoxRay> MakeBoxRay(const Sweep& sweep, const TreeBoxes& node) noexcept
+{
+    float magnitude = 0.0f;
+    bool within = Within(sweep.radius, magnitude);
+    for (std::size_t i = 0; i < 3; i++) {
+        within = Within(sweep.start[i], magnitude) && within;
+        within = Within(sweep.end[i], magnitude) && within;
+        for (std::size_t c = 0; c < TREE_WIDTH; c++) {
+            within = Within(node.min[i][c], magnitude) && within;
+            within = Within(node.max[i][c], magnitude) && within;
+        }
+    }
+    if (!within) {
+        return std::nullopt;
+    }
+    const float reach = sweep.radius + TREE_MARGIN + (magnitude * TREE_MARGIN_PER_UNIT);
+    BoxRay ray;
+    for (std::size_t i = 0; i < 3; i++) {
+        const float move = sweep.end[i] - sweep.start[i];
+        ray.inverse[i] = move != 0.0f ? std::clamp(1.0f / move, -INVERSE_LIMIT, INVERSE_LIMIT) : INVERSE_LIMIT;
+        ray.low[i] = -reach - sweep.start[i];
+        ray.high[i] = reach - sweep.start[i];
+    }
+    return ray;
+}
+
 } // namespace
+
+bool SweepMayReach(const Sweep& sweep, const SurfaceBounds& bounds, const Contact& nearest) noexcept
+{
+    // the box in every lane, the nodes' own test
+    TreeBoxes box;
+    for (std::size_t i = 0; i < 3; i++) {
+        box.min[i].fill(bounds.min[i]);
+        box.max[i].fill(bounds.max[i]);
+    }
+    const std::optional<BoxRay> ray = MakeBoxRay(sweep, box);
+    if (!ray) {
+        return true;
+    }
+    return (HitChildren(box, *ray, FloatAtOrAbove(nearest.fraction)).mask & 1U) != 0;
+}
 
 bool SweepTriangles(const Sweep& sweep, std::span<const float> vertices, std::span<const int> triangles, Contact& nearest) noexcept
 {
-    const Vec s = ToVec(sweep.start);
-    const Vec d = Sub(ToVec(sweep.end), s);
-    const auto r = static_cast<double>(sweep.radius);
+    const SweepInput in(sweep, vertices, triangles);
     bool found = false;
     for (std::size_t k = 0; k < triangles.size() / 3; k++) {
-        const auto corner = [&](std::size_t i) noexcept {
-            return ToVec(vertices.subspan(static_cast<std::size_t>(triangles[(k * 3) + i]) * FLOATS_PER_VERTEX, 3));
-        };
-        const Vec a = corner(0);
-        const Vec b = corner(1);
-        const Vec c = corner(2);
-        const std::optional<double> t = FirstContact(s, d, r, a, b, c);
+        const Vec a = in.Corner(k, 0);
+        const Vec b = in.Corner(k, 1);
+        const Vec c = in.Corner(k, 2);
+        const std::optional<double> t = FirstContact(in.s, in.d, in.r, a, b, c);
         if (!t || *t > nearest.fraction || (*t == nearest.fraction && nearest.triangle >= 0)) {
             continue;
         }
-        // the contact: the triangle's point nearest the sphere's centre there
-        const Vec centre = Add(s, Scale(d, *t));
-        const Closest q = ClosestOnTriangle(centre, a, b, c);
-        const Vec cross = Cross(Sub(b, a), Sub(c, a));
-        const bool front = Dot(cross, Sub(s, a)) < 0;
-        Vec normal = Sub(centre, q.point);
-        double length = std::sqrt(Dot(normal, normal));
-        if (!(length > 0)) {
-            // a point on the face, or a degenerate triangle: the face's side the sweep came from
-            normal = front ? Scale(cross, -1) : cross;
-            length = std::sqrt(Dot(normal, normal));
-        }
-        if (!(length > 0)) {
-            normal = Scale(d, -1);
-            length = std::sqrt(Dot(normal, normal));
-        }
-        nearest = Contact{.fraction = *t,
-                          .point = {static_cast<float>(q.point[0]), static_cast<float>(q.point[1]), static_cast<float>(q.point[2])},
-                          .normal = {static_cast<float>(normal[0] / length), static_cast<float>(normal[1] / length), static_cast<float>(normal[2] / length)},
-                          .triangle = static_cast<int>(k),
-                          .frontFace = front,
-                          .barycentricI = static_cast<float>(q.u),
-                          .barycentricJ = static_cast<float>(q.v)};
+        nearest = MakeContact(in, k, a, b, c, *t);
         found = true;
+    }
+    return found;
+}
+
+bool SweepTree(const Sweep& sweep, const TriangleTree& tree, std::span<const TreeBoxes> boxes, std::span<const float> vertices, std::span<const int> triangles,
+               Contact& nearest) noexcept
+{
+    if (tree.nodes.empty()) {
+        return false;
+    }
+    // the root's boxes for the margin, their coordinates checked with the sweep's (the unused children the first's)
+    const std::optional<BoxRay> made = MakeBoxRay(sweep, boxes[0]);
+    if (!made) {
+        return SweepTriangles(sweep, vertices, triangles, nearest);
+    }
+    const BoxRay& ray = *made;
+
+    const SweepInput in(sweep, vertices, triangles);
+    bool found = false;
+    float limit = FloatAtOrAbove(nearest.fraction);
+    // the pending children, the nearest on top: a node's index (count 0) or a leaf's triangles, where the segment
+    // enters it; at most all but one of each level's children and the root
+    struct Pending {
+        std::uint32_t first = 0;
+        std::uint8_t count = 0;
+        float entry = 0.0f;
+    };
+    std::array<Pending, ((TREE_WIDTH - 1) * (TREE_MAX_DEPTH + 1)) + 1> stack{};
+    std::size_t top = 0;
+    stack[top++] = {.first = 0, .count = 0, .entry = -INVERSE_LIMIT};
+    while (top > 0) {
+        const Pending p = stack[--top];
+        if (p.entry > limit) {
+            continue;
+        }
+        if (p.count != 0) {
+            for (std::size_t j = p.first; j < p.first + p.count; j++) {
+                const std::size_t k = tree.order[j];
+                const Vec a = in.Corner(k, 0);
+                const Vec b = in.Corner(k, 1);
+                const Vec c = in.Corner(k, 2);
+                const std::optional<double> t = FirstContact(in.s, in.d, in.r, a, b, c);
+                // SweepTriangles' rule whatever the order: nearer, or as near and the first in the surface's order
+                // (before the one found here, or the first at all when there was no contact yet)
+                const bool beforeTheOneFoundHere = found && std::cmp_less(k, nearest.triangle);
+                if (!t || *t > nearest.fraction || (*t == nearest.fraction && nearest.triangle >= 0 && !beforeTheOneFoundHere)) {
+                    continue;
+                }
+                nearest = MakeContact(in, k, a, b, c, *t);
+                found = true;
+                limit = FloatAtOrAbove(nearest.fraction);
+            }
+            continue;
+        }
+        const TreeNode& node = tree.nodes[p.first];
+        const ChildHits hits = HitChildren(boxes[p.first], ray, limit);
+        unsigned mask = hits.mask & ((1U << node.children) - 1U);
+        // the children entered, the farthest pushed first
+        std::array<std::size_t, TREE_WIDTH> entered{};
+        std::size_t n = 0;
+        while (mask != 0) {
+            const auto c = static_cast<std::size_t>(std::countr_zero(mask));
+            mask &= mask - 1U;
+            std::size_t at = n++;
+            while (at > 0 && hits.entry[entered[at - 1]] < hits.entry[c]) {
+                entered[at] = entered[at - 1];
+                at--;
+            }
+            entered[at] = c;
+        }
+        for (std::size_t e = 0; e < n; e++) {
+            const std::size_t c = entered[e];
+            stack[top++] = {.first = node.first[c], .count = node.count[c], .entry = hits.entry[c]};
+        }
     }
     return found;
 }

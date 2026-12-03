@@ -990,13 +990,15 @@ void CG_G2MarkEvent(entityState_t* es)
         trace_t tr;
         int ignore = ENTITYNUM_NONE;
 
-        CG_G2Trace(&tr, es->origin, nullptr, nullptr, es->origin2, ignore, MASK_PLAYERSOLID);
+        CG_G2Trace(&tr, es->origin, nullptr, nullptr, es->origin2, ignore, MASK_PLAYERSOLID,
+                   g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_HITCORPSES);
 
         if (tr.entityNum != es->otherEntityNum) { // try again if we hit an ent but not the one we wanted.
             // CG_TestLine(es->origin, es->origin2, 2000, 0x0000ff, 1);
             if (tr.entityNum < ENTITYNUM_WORLD) {
                 ignore = tr.entityNum;
-                CG_G2Trace(&tr, es->origin, nullptr, nullptr, es->origin2, ignore, MASK_PLAYERSOLID);
+                CG_G2Trace(&tr, es->origin, nullptr, nullptr, es->origin2, ignore, MASK_PLAYERSOLID,
+                           g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_HITCORPSES);
                 if (tr.entityNum != es->otherEntityNum) { // try extending the trace a bit.. or not
                     /*
                     vec3_t v;
@@ -1005,8 +1007,8 @@ void CG_G2MarkEvent(entityState_t* es)
                     VectorScale(v, 64.0f, v);
                     VectorAdd(es->origin2, v, es->origin2);
 
-                    CG_G2Trace(&tr, es->origin, nullptr, nullptr, es->origin2, ignore, MASK_PLAYERSOLID);
-                    if (tr.entityNum != es->otherEntityNum)
+                    CG_G2Trace(&tr, es->origin, nullptr, nullptr, es->origin2, ignore, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE |
+                    g2TraceFlags_t::G2TRFLAG_HITCORPSES); if (tr.entityNum != es->otherEntityNum)
                     {
                         return;
                     }

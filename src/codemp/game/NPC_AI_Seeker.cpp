@@ -165,7 +165,7 @@ void Seeker_Strafe(void)
         side = (Q_irand(0, 1)) ? -1 : 1;
         VectorMA(NPCS.NPC->r.currentOrigin, SEEKER_STRAFE_DIS * side, right, end);
 
-        trap->Trace(&tr, NPCS.NPC->r.currentOrigin, nullptr, nullptr, end, NPCS.NPC->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, NPCS.NPC->r.currentOrigin, nullptr, nullptr, end, NPCS.NPC->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
         // Close enough
         if (tr.fraction > 0.9f) {
@@ -202,7 +202,7 @@ void Seeker_Strafe(void)
         // then add a very small bit of random in front of/behind the player action
         VectorMA(end, Q_flrand(-1.0f, 1.0f) * 25, dir, end);
 
-        trap->Trace(&tr, NPCS.NPC->r.currentOrigin, nullptr, nullptr, end, NPCS.NPC->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, NPCS.NPC->r.currentOrigin, nullptr, nullptr, end, NPCS.NPC->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
         // Close enough
         if (tr.fraction > 0.9f) {

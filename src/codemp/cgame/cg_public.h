@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <ghoul2/G2.h>
 
-inline constexpr int CGAME_API_VERSION = 14;
+inline constexpr int CGAME_API_VERSION = 15;
 
 enum class uiMenuCommand_t; // ui_public.h
 enum class fakeAscii_t;     // shared/qcommon/q_keycodes.h
@@ -372,9 +372,7 @@ typedef struct cgameImport_s {
                                  int lodBias);
     bool (*G2API_SetSkin)(void* ghoul2, int modelIndex, qhandle_t customSkin, qhandle_t renderSkin);
     void (*G2API_CollisionDetect)(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                  vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, int useLod, float fRadius);
-    void (*G2API_CollisionDetectCache)(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                       vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, int useLod, float fRadius);
+                                  vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, float fRadius);
     void (*G2API_CleanGhoul2Models)(void** ghoul2Ptr);
     bool (*G2API_SetBoneAngles)(void* ghoul2, int modelIndex, const char* boneName, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
                                 const orientations_t right, const orientations_t forward, qhandle_t* modelList, int blendTime, int currentTime);
@@ -416,10 +414,6 @@ typedef struct cgameImport_s {
     bool (*G2API_SetBoneIKState)(void* ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params);
     bool (*G2API_IKMove)(void* ghoul2, int time, sharedIKMoveParams_t* params);
     bool (*G2API_RemoveBone)(void* ghoul2, const char* boneName, int modelIndex);
-    void (*G2API_AttachInstanceToEntNum)(void* ghoul2, int entityNum, bool server);
-    void (*G2API_ClearAttachedInstance)(int entityNum);
-    void (*G2API_CleanEntAttachments)(void);
-    bool (*G2API_OverrideServer)(void* serverInstance);
     void (*G2API_GetSurfaceName)(void* ghoul2, int surfNumber, int modelIndex, char* fillBuf);
 
     // shakes the player's gamepad for a time in milliseconds: its heavy motor (low) and its light one (high), each

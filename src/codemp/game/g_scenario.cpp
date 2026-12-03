@@ -334,13 +334,13 @@ static bool G_ScenarioOpenFloor(const vec3_t start, const vec3_t place)
     vec3_t below;
     trace_t tr;
 
-    trap->Trace(&tr, start, mins, maxs, place, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, start, mins, maxs, place, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
     if (tr.fraction < 1.0f || tr.startsolid || tr.allsolid) {
         return false;
     }
     VectorCopy(place, below);
     below[2] -= 48;
-    trap->Trace(&tr, place, mins, maxs, below, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, place, mins, maxs, below, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
     return tr.fraction < 1.0f && !tr.startsolid && tr.endpos[2] >= start[2] - 24;
 }
 
@@ -377,14 +377,14 @@ static bool G_ScenarioFindPlace(void)
         VectorCopy(spot->s.origin, start);
         start[2] += 9;
         VectorMA(start, scn.dist + 32, fwd, front);
-        trap->Trace(&tr, start, mins, maxs, front, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, start, mins, maxs, front, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
         if (tr.fraction < 1.0f || tr.startsolid || tr.allsolid) {
             continue;
         }
         VectorMA(start, scn.dist, fwd, front);
         VectorCopy(front, below);
         below[2] -= 48;
-        trap->Trace(&tr, front, mins, maxs, below, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, front, mins, maxs, below, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
         if (tr.fraction >= 1.0f || tr.startsolid || tr.endpos[2] < start[2] - 24) {
             continue; // no floor at the attacker's height in front
         }
@@ -1183,7 +1183,7 @@ static gentity_t* G_ScenarioSpawnVehicle(void)
         VectorCopy(veh->r.currentOrigin, bottom);
         top[2] += 128;
         bottom[2] -= 128;
-        trap->Trace(&tr, top, veh->r.mins, veh->r.maxs, bottom, veh->s.number, MASK_NPCSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, top, veh->r.mins, veh->r.maxs, bottom, veh->s.number, MASK_NPCSOLID, g2TraceFlags_t::G2TRFLAG_NONE);
         if (!tr.startsolid && !tr.allsolid) {
             G_SetOrigin(veh, tr.endpos);
             VectorCopy(tr.endpos, veh->s.origin);
@@ -1254,7 +1254,7 @@ static bool G_ScenarioVehicleFits(void)
     }
     VectorMA(scn.origin, scn.vehicleDist, fwd, top);
     top[2] += 128;
-    trap->Trace(&tr, top, mins, maxs, top, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, top, mins, maxs, top, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
     return !tr.startsolid && !tr.allsolid;
 }
 
@@ -1335,7 +1335,7 @@ static bool G_ScenarioNPCFits(void)
         return false;
     }
     VectorMA(scn.origin, scn.dist, fwd, front);
-    trap->Trace(&tr, front, mins, maxs, front, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, front, mins, maxs, front, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
     return !tr.startsolid && !tr.allsolid;
 }
 
@@ -1370,7 +1370,7 @@ static void G_ScenarioFlagSpot(const gentity_t* flag, const vec3_t at, vec3_t sp
 
     VectorCopy(at, below);
     below[2] -= 128;
-    trap->Trace(&tr, at, flag->r.mins, flag->r.maxs, below, flag->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, at, flag->r.mins, flag->r.maxs, below, flag->s.number, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
     VectorCopy(tr.endpos, spot);
 }
 
@@ -2586,7 +2586,7 @@ void Svcmd_Scenario_f(void)
             VectorMA(scn.origin, 48, fwd, at);
             VectorCopy(at, below);
             below[2] -= 128;
-            trap->Trace(&tr, at, vec3_origin, vec3_origin, below, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, at, vec3_origin, vec3_origin, below, ENTITYNUM_NONE, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
             VectorCopy(tr.endpos, at);
             if (scn.turretG2) { // upside down (2), on the floor: its spawn lowers it by 22 units
                 at[2] += 22;

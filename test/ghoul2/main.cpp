@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <fmt/base.h>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -215,6 +216,179 @@ void TestTheNearestTriangleWins()
     CHECK(first.triangle == 0);
 }
 
+// whether two contacts are the same to the bit
+bool SameContact(const ghoul2::Contact& a, const ghoul2::Contact& b)
+{
+    return std::bit_cast<std::uint64_t>(a.fraction) == std::bit_cast<std::uint64_t>(b.fraction) &&
+           std::memcmp(a.point.data(), b.point.data(), sizeof(a.point)) == 0 && std::memcmp(a.normal.data(), b.normal.data(), sizeof(a.normal)) == 0 &&
+           a.triangle == b.triangle && a.frontFace == b.frontFace &&
+           std::bit_cast<std::uint32_t>(a.barycentricI) == std::bit_cast<std::uint32_t>(b.barycentricI) &&
+           std::bit_cast<std::uint32_t>(a.barycentricJ) == std::bit_cast<std::uint32_t>(b.barycentricJ);
+}
+
+// a surface for the tree's tests: its rest positions, a pose's skinned vertices, its triangles
+struct Surface {
+    std::vector<std::array<float, 3>> rest;
+    std::vector<float> posed; // FLOATS_PER_VERTEX floats each
+    std::vector<int> triangles;
+};
+
+// a mesh like a body's part: a strip of triangles over a bent grid, some triangles twice (ties), some without area;
+// the pose moves each vertex by up to bend units, the far end of the strip more (a limb turning)
+Surface RandomSurface(qrand_t& rng, int columns, float bend)
+{
+    Surface s;
+    const int rows = 4;
+    for (int y = 0; y < rows; y++) {
+        for (int x = 0; x < columns; x++) {
+            s.rest.push_back({static_cast<float>(x) * 1.5f, static_cast<float>(y) * 2.0f + Q_RandFloat(&rng, -0.3f, 0.3f), Q_RandFloat(&rng, -1.0f, 1.0f)});
+        }
+    }
+    for (int y = 0; y + 1 < rows; y++) {
+        for (int x = 0; x + 1 < columns; x++) {
+            const int a = (y * columns) + x;
+            s.triangles.insert(s.triangles.end(), {a, a + 1, a + columns, a + 1, a + columns + 1, a + columns});
+            if (Q_RandInt(&rng, 0, 15) == 0) {
+                s.triangles.insert(s.triangles.end(), {a, a + 1, a + columns}); // the same triangle again
+            }
+            if (Q_RandInt(&rng, 0, 31) == 0) {
+                s.triangles.insert(s.triangles.end(), {a, a, a + 1}); // no area
+            }
+        }
+    }
+    for (const auto& p : s.rest) {
+        const float along = p[0] / (static_cast<float>(columns) * 1.5f);
+        s.posed.insert(s.posed.end(), {p[0] + Q_RandFloat(&rng, -bend, bend) * along, p[1] + Q_RandFloat(&rng, -bend, bend) * along,
+                                       p[2] + (bend * along * along * 4.0f) + Q_RandFloat(&rng, -0.5f, 0.5f), 0.0f, 0.0f});
+    }
+    return s;
+}
+
+// the sweep through the tree against the sweep over all the triangles, from a contact kept before or none
+void CheckTreeSweep(const Surface& s, const ghoul2::TriangleTree& tree, std::span<const ghoul2::TreeBoxes> boxes, const ghoul2::Sweep& sweep,
+                    const ghoul2::Contact& before, std::size_t& tested, std::size_t& mismatches)
+{
+    ghoul2::Contact all = before;
+    ghoul2::Contact viaTree = before;
+    const bool hitAll = ghoul2::SweepTriangles(sweep, s.posed, s.triangles, all);
+    const bool hitTree = ghoul2::SweepTree(sweep, tree, boxes, s.posed, s.triangles, viaTree);
+    tested++;
+    if (hitAll != hitTree || !SameContact(all, viaTree)) {
+        mismatches++;
+    }
+    // a surface whose box the sweep cannot reach changes nothing
+    if (hitAll && !ghoul2::SweepMayReach(sweep, ghoul2::BoundVertices(s.posed), before)) {
+        mismatches++;
+    }
+}
+
+void TestTheTreeGivesTheSweepsResult()
+{
+    qrand_t rng;
+    Q_RandSeed(&rng, 95);
+    std::size_t tested = 0;
+    std::size_t mismatches = 0;
+    for (const int columns : {2, 3, 4, 9, 30, 120, 400}) {
+        for (const float bend : {0.0f, 4.0f, 20.0f}) {
+            const Surface s = RandomSurface(rng, columns, bend);
+            const ghoul2::TriangleTree tree = ghoul2::BuildTriangleTree(s.rest, s.triangles);
+            std::vector<ghoul2::TreeBoxes> boxes(tree.nodes.size());
+            ghoul2::RefitTriangleTree(tree, s.posed, s.triangles, boxes);
+            const auto vertex = [&](std::size_t v) {
+                return std::array{s.posed[v * ghoul2::FLOATS_PER_VERTEX], s.posed[(v * ghoul2::FLOATS_PER_VERTEX) + 1],
+                                  s.posed[(v * ghoul2::FLOATS_PER_VERTEX) + 2]};
+            };
+            for (int n = 0; n < 2000; n++) {
+                // a short sweep near a vertex (a blade's point), a long one across (a shot), one standing still
+                const std::array<float, 3> near =
+                    vertex(static_cast<std::size_t>(Q_RandInt(&rng, 0, static_cast<int>(s.posed.size() / ghoul2::FLOATS_PER_VERTEX) - 1)));
+                std::array<float, 3> start{};
+                std::array<float, 3> end{};
+                const int kind = n % 3;
+                for (std::size_t i = 0; i < 3; i++) {
+                    start[i] = kind == 1 ? Q_RandFloat(&rng, -200.0f, 800.0f) : near[i] + Q_RandFloat(&rng, -6.0f, 6.0f);
+                    end[i] = kind == 1 ? Q_RandFloat(&rng, -200.0f, 800.0f) : kind == 0 ? start[i] + Q_RandFloat(&rng, -8.0f, 8.0f) : start[i];
+                }
+                const float radius = std::array{0.0f, 1.0f, 3.0f, 10.0f}[static_cast<std::size_t>(Q_RandInt(&rng, 0, 3))];
+                const ghoul2::Sweep sweep{.start = start, .end = end, .radius = radius};
+                CheckTreeSweep(s, tree, boxes, sweep, {}, tested, mismatches);
+                // a contact kept from an earlier surface: as near ties stay its, nearer ones win
+                ghoul2::Contact all;
+                (void)ghoul2::SweepTriangles(sweep, s.posed, s.triangles, all);
+                if (all.triangle >= 0) {
+                    CheckTreeSweep(s, tree, boxes, sweep, {.fraction = all.fraction, .triangle = 5}, tested, mismatches);
+                }
+            }
+        }
+    }
+    fmt::println("the tree against all the triangles: {} sweeps, {} different", tested, mismatches);
+    CHECK(tested > 40000 && mismatches == 0);
+}
+
+void TestTheTreesShape()
+{
+    qrand_t rng;
+    Q_RandSeed(&rng, 91);
+    const Surface s = RandomSurface(rng, 200, 0.0f);
+    const ghoul2::TriangleTree tree = ghoul2::BuildTriangleTree(s.rest, s.triangles);
+    // every triangle once in the leaves, each node before its children, one to four children each
+    std::vector<int> seen(s.triangles.size() / 3);
+    std::size_t leafTriangles = 0;
+    bool ordered = true;
+    bool sized = true;
+    for (std::size_t n = 0; n < tree.nodes.size(); n++) {
+        const ghoul2::TreeNode& node = tree.nodes[n];
+        sized = sized && node.children >= 1 && node.children <= ghoul2::TREE_WIDTH;
+        for (std::size_t c = 0; c < node.children; c++) {
+            if (node.count[c] == 0) {
+                ordered = ordered && node.first[c] > n;
+            }
+            else {
+                sized = sized && node.count[c] <= ghoul2::TREE_LEAF_TRIANGLES;
+                for (std::size_t j = node.first[c]; j < node.first[c] + node.count[c]; j++) {
+                    seen[tree.order[j]]++;
+                    leafTriangles++;
+                }
+            }
+        }
+    }
+    CHECK(ordered && sized && leafTriangles == seen.size() && std::ranges::all_of(seen, [](int x) { return x == 1; }));
+    // the same tree built again
+    const ghoul2::TriangleTree again = ghoul2::BuildTriangleTree(s.rest, s.triangles);
+    CHECK(again.order == tree.order && again.nodes.size() == tree.nodes.size());
+    // 10,000 triangles in one place: no axis parts them, split by their number, the depth bounded
+    const std::vector<std::array<float, 3>> point{{1, 2, 3}, {1, 2, 3}, {1, 2, 3}};
+    std::vector<int> same;
+    for (int k = 0; k < 10000; k++) {
+        same.insert(same.end(), {0, 1, 2});
+    }
+    const ghoul2::TriangleTree pile = ghoul2::BuildTriangleTree(point, same);
+    std::vector<std::size_t> depth(pile.nodes.size());
+    std::size_t deepest = 0;
+    for (std::size_t n = 0; n < pile.nodes.size(); n++) {
+        for (std::size_t c = 0; c < pile.nodes[n].children; c++) {
+            if (pile.nodes[n].count[c] == 0) {
+                depth[pile.nodes[n].first[c]] = depth[n] + 1;
+                deepest = std::max(deepest, depth[n] + 1);
+            }
+        }
+    }
+    CHECK(pile.order.size() == 10000 && deepest <= ghoul2::TREE_MAX_DEPTH);
+    // the first of the 10,000 at the same fraction
+    std::vector<float> posed;
+    for (const auto& p : point) {
+        posed.insert(posed.end(), {p[0], p[1], p[2], 0.0f, 0.0f});
+    }
+    std::vector<ghoul2::TreeBoxes> boxes(pile.nodes.size());
+    ghoul2::RefitTriangleTree(pile, posed, same, boxes);
+    ghoul2::Contact c;
+    CHECK(ghoul2::SweepTree({.start = {1, 2, 13}, .end = {1, 2, -7}, .radius = 2}, pile, boxes, posed, same, c) && c.triangle == 0);
+    // a surface without triangles has no node, and a sweep finds nothing
+    const ghoul2::TriangleTree empty = ghoul2::BuildTriangleTree({}, {});
+    ghoul2::Contact none;
+    CHECK(empty.nodes.empty() && !ghoul2::SweepTree({.start = {0, 0, 1}, .end = {0, 0, -1}}, empty, {}, {}, {}, none));
+}
+
 } // namespace
 
 int main()
@@ -223,6 +397,8 @@ int main()
     TestTheCacheKeepsOnePose();
     TestTheSweepAgainstOneTriangle();
     TestTheNearestTriangleWins();
+    TestTheTreesShape();
+    TestTheTreeGivesTheSweepsResult();
     fmt::println("{} failed check(s)", ::test::failures);
     return ::test::failures;
 }

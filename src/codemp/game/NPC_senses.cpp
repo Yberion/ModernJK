@@ -36,7 +36,7 @@ bool G_ClearLineOfSight(const vec3_t point1, const vec3_t point2, int ignore, co
     trace_t tr;
     gentity_t* hit;
 
-    trap->Trace(&tr, point1, nullptr, nullptr, point2, ignore, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, point1, nullptr, nullptr, point2, ignore, clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
     if (tr.fraction == 1.0) {
         return true;
     }
@@ -45,7 +45,7 @@ bool G_ClearLineOfSight(const vec3_t point1, const vec3_t point2, int ignore, co
     if (EntIsGlass(hit)) {
         vec3_t newpoint1;
         VectorCopy(tr.endpos, newpoint1);
-        trap->Trace(&tr, newpoint1, nullptr, nullptr, point2, hit->s.number, clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, newpoint1, nullptr, nullptr, point2, hit->s.number, clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
 
         if (tr.fraction == 1.0) {
             return true;
@@ -72,21 +72,21 @@ bool CanSee(gentity_t* ent)
     CalcEntitySpot(NPCS.NPC, spot_t::SPOT_HEAD_LEAN, eyes);
 
     CalcEntitySpot(ent, spot_t::SPOT_ORIGIN, spot);
-    trap->Trace(&tr, eyes, nullptr, nullptr, spot, NPCS.NPC->s.number, MASK_OPAQUE, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, eyes, nullptr, nullptr, spot, NPCS.NPC->s.number, MASK_OPAQUE, g2TraceFlags_t::G2TRFLAG_NONE);
     ShotThroughGlass(&tr, ent, spot, MASK_OPAQUE);
     if (tr.fraction == 1.0) {
         return true;
     }
 
     CalcEntitySpot(ent, spot_t::SPOT_HEAD, spot);
-    trap->Trace(&tr, eyes, nullptr, nullptr, spot, NPCS.NPC->s.number, MASK_OPAQUE, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, eyes, nullptr, nullptr, spot, NPCS.NPC->s.number, MASK_OPAQUE, g2TraceFlags_t::G2TRFLAG_NONE);
     ShotThroughGlass(&tr, ent, spot, MASK_OPAQUE);
     if (tr.fraction == 1.0) {
         return true;
     }
 
     CalcEntitySpot(ent, spot_t::SPOT_LEGS, spot);
-    trap->Trace(&tr, eyes, nullptr, nullptr, spot, NPCS.NPC->s.number, MASK_OPAQUE, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, eyes, nullptr, nullptr, spot, NPCS.NPC->s.number, MASK_OPAQUE, g2TraceFlags_t::G2TRFLAG_NONE);
     ShotThroughGlass(&tr, ent, spot, MASK_OPAQUE);
     if (tr.fraction == 1.0) {
         return true;
@@ -708,11 +708,11 @@ bool G_ClearLOS(gentity_t* self, const vec3_t start, const vec3_t end)
     trap->Trace(
         &tr, start, nullptr, nullptr, end, ENTITYNUM_NONE,
         contentsFlags_t::CONTENTS_OPAQUE /*contentsFlags_t::CONTENTS_SOLID*/ /*(contentsFlags_t::CONTENTS_SOLID|contentsFlags_t::CONTENTS_MONSTERCLIP)*/,
-        g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        g2TraceFlags_t::G2TRFLAG_NONE);
     while (tr.fraction < 1.0 && traceCount < 3) { // can see through 3 panes of glass
         if (tr.entityNum < ENTITYNUM_WORLD) {
             if (Any(g_entities[tr.entityNum].r.svFlags & svFlags_t::SVF_GLASS_BRUSH)) { // can see through glass, trace again, ignoring me
-                trap->Trace(&tr, tr.endpos, nullptr, nullptr, end, tr.entityNum, MASK_OPAQUE, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+                trap->Trace(&tr, tr.endpos, nullptr, nullptr, end, tr.entityNum, MASK_OPAQUE, g2TraceFlags_t::G2TRFLAG_NONE);
                 traceCount++;
                 continue;
             }

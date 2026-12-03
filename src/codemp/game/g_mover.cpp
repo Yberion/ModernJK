@@ -117,10 +117,10 @@ gentity_t* G_TestEntityPosition(gentity_t* ent)
         if (vMax[2] < 1) {
             vMax[2] = 1;
         }
-        trap->Trace(&tr, ent->client->ps.origin, ent->r.mins, vMax, ent->client->ps.origin, ent->s.number, mask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, ent->client->ps.origin, ent->r.mins, vMax, ent->client->ps.origin, ent->s.number, mask, g2TraceFlags_t::G2TRFLAG_NONE);
     }
     else {
-        trap->Trace(&tr, ent->s.pos.trBase, ent->r.mins, ent->r.maxs, ent->s.pos.trBase, ent->s.number, mask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, ent->s.pos.trBase, ent->r.mins, ent->r.maxs, ent->s.pos.trBase, ent->s.number, mask, g2TraceFlags_t::G2TRFLAG_NONE);
     }
 
     if (tr.startsolid)
@@ -1043,7 +1043,7 @@ static void Touch_DoorTriggerSpectator(gentity_t* ent, gentity_t* other, trace_t
 
     VectorSet(pMins, -15.0f, -15.0f, DEFAULT_MINS_2);
     VectorSet(pMaxs, 15.0f, 15.0f, DEFAULT_MAXS_2);
-    trap->Trace(&tr, origin, pMins, pMaxs, origin, other->s.number, other->clipmask, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, origin, pMins, pMaxs, origin, other->s.number, other->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
     if (!tr.startsolid && !tr.allsolid && tr.fraction == 1.0f && tr.entityNum == ENTITYNUM_NONE) {
         TeleportPlayer(other, origin, doorangles);
     }

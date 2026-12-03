@@ -132,6 +132,7 @@ if(modernjk_BUILD_MP_SERVER)
 	target_sources(modernjkded PRIVATE
 		ghoul2/G2_gore.cpp
 		ghoul2/G2_skin_cache.cpp
+		ghoul2/G2_triangle_trees.cpp
 		null/null_client.cpp
 		null/null_renderer.cpp
 		rd-dedicated/G2_API.cpp

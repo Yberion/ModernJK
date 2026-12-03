@@ -2531,7 +2531,7 @@ int G_ItemUsable(playerState_t* ps, holdable_t forcedUse)
         trtest[1] = fwdorg[1] + fwd[1] * 16;
         trtest[2] = fwdorg[2] + fwd[2] * 16;
 
-        trap->Trace(&tr, ps->origin, mins, maxs, trtest, ps->clientNum, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, ps->origin, mins, maxs, trtest, ps->clientNum, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
         if ((tr.fraction != 1 && tr.entityNum != ps->clientNum) || tr.startsolid || tr.allsolid) {
             G_AddEvent(&g_entities[ps->clientNum], entity_event_t::EV_ITEMUSEFAIL, std::to_underlying(itemUseFail_t::SENTRY_NOROOM));
@@ -2551,11 +2551,11 @@ int G_ItemUsable(playerState_t* ps, holdable_t forcedUse)
         AngleVectors(ps->viewangles, fwd, nullptr, nullptr);
         fwd[2] = 0;
         VectorMA(ps->origin, 64, fwd, dest);
-        trap->Trace(&tr, ps->origin, mins, maxs, dest, ps->clientNum, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+        trap->Trace(&tr, ps->origin, mins, maxs, dest, ps->clientNum, MASK_SHOT, g2TraceFlags_t::G2TRFLAG_NONE);
         if (tr.fraction > 0.9 && !tr.startsolid && !tr.allsolid) {
             VectorCopy(tr.endpos, pos);
             VectorSet(dest, pos[0], pos[1], pos[2] - 4096);
-            trap->Trace(&tr, pos, mins, maxs, dest, ps->clientNum, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+            trap->Trace(&tr, pos, mins, maxs, dest, ps->clientNum, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
             if (!tr.startsolid && !tr.allsolid) {
                 return 1;
             }
@@ -2900,7 +2900,7 @@ void Cmd_EngageDuel_f(gentity_t* ent)
     fwdOrg[1] = ent->client->ps.origin[1] + forward[1] * 256;
     fwdOrg[2] = (ent->client->ps.origin[2] + ent->client->ps.viewheight) + forward[2] * 256;
 
-    trap->Trace(&tr, ent->client->ps.origin, nullptr, nullptr, fwdOrg, ent->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE, 0);
+    trap->Trace(&tr, ent->client->ps.origin, nullptr, nullptr, fwdOrg, ent->s.number, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
     if (tr.fraction != 1 && tr.entityNum < MAX_CLIENTS) {
         gentity_t* challenged = &g_entities[tr.entityNum];

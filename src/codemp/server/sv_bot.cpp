@@ -61,7 +61,7 @@ int SV_OrgVisibleBox(vec3_t org1, vec3_t mins, vec3_t maxs, vec3_t org2, int ign
 {
     trace_t tr;
 
-    SV_Trace(&tr, org1, mins, maxs, org2, ignore, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE, 10);
+    SV_Trace(&tr, org1, mins, maxs, org2, ignore, MASK_SOLID, g2TraceFlags_t::G2TRFLAG_NONE);
 
     if (tr.fraction == 1 && !tr.startsolid && !tr.allsolid) {
         return 1;
@@ -274,7 +274,7 @@ void BotImport_Trace(bsp_trace_t* bsptrace, vec3_t start, vec3_t mins, vec3_t ma
 {
     trace_t trace;
 
-    SV_Trace(&trace, start, mins, maxs, end, passent, contentmask, g2TraceFlags_t::G2TRFLAG_NONE, 10);
+    SV_Trace(&trace, start, mins, maxs, end, passent, contentmask, g2TraceFlags_t::G2TRFLAG_NONE);
     // copy the trace information
     bsptrace->allsolid = trace.allsolid;
     bsptrace->startsolid = trace.startsolid;

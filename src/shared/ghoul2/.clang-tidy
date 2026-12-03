@@ -7,7 +7,10 @@
 #  - braces around single statements, one declaration per line, upper-case literal suffixes, #pragma once:
 #    presentation only (every target compiler supports #pragma once);
 #  - enum size: Enum.7 of the C++ Core Guidelines asks for an enumeration's underlying type only when necessary;
-#  - identifier length, trailing return types, cognitive complexity, trailing commas: style only.
+#  - identifier length, trailing return types, cognitive complexity, trailing commas: style only;
+#  - SIMD intrinsics: the triangles' tree's boxes are tested with SSE2 and NEON, each path where it applies, the same
+#    operations per lane; std::experimental::simd, which the check suggests, is in none of the three compilers'
+#    standard libraries alike (MSVC has none), as the collision's.
 Checks: >
   -*,
   bugprone-*,
@@ -27,6 +30,7 @@ Checks: >
   -performance-enum-size,
   portability-*,
   -portability-avoid-pragma-once,
+  -portability-simd-intrinsics,
   readability-*,
   -readability-magic-numbers,
   -readability-identifier-length,

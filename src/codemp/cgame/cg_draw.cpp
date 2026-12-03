@@ -5492,7 +5492,8 @@ static void CG_ScanForCrosshairEntity(void)
     }
 
     if (cg_dynamicCrosshair.integer) { // then do a trace with ghoul2 models in mind
-        CG_G2Trace(&trace, start, vec3_origin, vec3_origin, end, ignore, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY);
+        CG_G2Trace(&trace, start, vec3_origin, vec3_origin, end, ignore, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY,
+                   g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_HITCORPSES);
     }
     else {
         CG_Trace(&trace, start, vec3_origin, vec3_origin, end, ignore, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY);
@@ -5507,8 +5508,8 @@ static void CG_ScanForCrosshairEntity(void)
         VectorSubtract(end, cg.refdef.vieworg, viewDir2End);
         VectorNormalize(viewDir2End);
         VectorMA(cg.refdef.vieworg, MAX_XHAIR_DIST_ACCURACY, viewDir2End, extraEnd);
-        CG_G2Trace(&extraTrace, cg.refdef.vieworg, vec3_origin, vec3_origin, extraEnd, ignore,
-                   contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY);
+        CG_G2Trace(&extraTrace, cg.refdef.vieworg, vec3_origin, vec3_origin, extraEnd, ignore, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY,
+                   g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_HITCORPSES);
         if (!extraTrace.allsolid && !extraTrace.startsolid) {
             if (extraTrace.fraction < 1.0f) {
                 if ((extraTrace.fraction * MAX_XHAIR_DIST_ACCURACY) > minAutoAimDist) {
@@ -5538,7 +5539,8 @@ static void CG_ScanForCrosshairEntity(void)
             else {
                 VectorMA(muzzle, cg.distanceCull, aimDir, shotEnd);
             }
-            CG_G2Trace(&muzzleTrace, muzzle, vec3_origin, vec3_origin, shotEnd, ignore, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY);
+            CG_G2Trace(&muzzleTrace, muzzle, vec3_origin, vec3_origin, shotEnd, ignore, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY,
+                       g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_HITCORPSES);
             if (muzzleTrace.fraction < 1.0f || DotProduct(toPoint, aimDir) <= 0.0f) {
                 trace = muzzleTrace;
             }

@@ -141,7 +141,8 @@ static void C_Trace(void)
 static void C_G2Trace(void)
 {
     TCGTrace* td = &cg.sharedBuffer.trace;
-    CG_G2Trace(&td->mResult, td->mStart, td->mMins, td->mMaxs, td->mEnd, td->mSkipNumber, td->mMask);
+    CG_G2Trace(&td->mResult, td->mStart, td->mMins, td->mMaxs, td->mEnd, td->mSkipNumber, td->mMask,
+               g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_HITCORPSES);
 }
 
 static void C_G2Mark(void)
@@ -151,7 +152,8 @@ static void C_G2Mark(void)
     vec3_t end;
 
     VectorMA(td->start, 64.0f, td->dir, end);
-    CG_G2Trace(&tr, td->start, nullptr, nullptr, end, ENTITYNUM_NONE, MASK_PLAYERSOLID);
+    CG_G2Trace(&tr, td->start, nullptr, nullptr, end, ENTITYNUM_NONE, MASK_PLAYERSOLID,
+               g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE | g2TraceFlags_t::G2TRFLAG_HITCORPSES);
 
     if (tr.entityNum < ENTITYNUM_WORLD && cg_entities[tr.entityNum].ghoul2) {
         // hit someone with a ghoul2 instance, let's project the decal on them then.

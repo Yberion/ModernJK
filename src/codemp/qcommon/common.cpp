@@ -53,8 +53,6 @@ cvar_t* com_sv_running;
 cvar_t* com_cl_running;
 cvar_t* com_logfile; // 1 = buffer log, 2 = flush after each print
 
-cvar_t* com_optvehtrace;
-
 #ifdef G2_PERFORMANCE_ANALYSIS
 cvar_t* com_G2Report;
 #endif
@@ -1152,8 +1150,6 @@ void Com_Init(char* commandLine)
         com_speeds = Cvar_Get("com_speeds", "0", cvarFlags_t::CVAR_NONE);
         com_timedemo = Cvar_Get("timedemo", "0", cvarFlags_t::CVAR_NONE);
         com_cameraMode = Cvar_Get("com_cameraMode", "0", cvarFlags_t::CVAR_CHEAT);
-
-        com_optvehtrace = Cvar_Get("com_optvehtrace", "0", cvarFlags_t::CVAR_NONE);
 
         cl_paused = Cvar_Get("cl_paused", "0", cvarFlags_t::CVAR_ROM);
         sv_paused = Cvar_Get("sv_paused", "0", cvarFlags_t::CVAR_ROM);
