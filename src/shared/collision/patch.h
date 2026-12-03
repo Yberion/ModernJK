@@ -24,15 +24,15 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #pragma once
 
-// patch.h -- the curved patches: a patch's control points subdivided into a grid of points on the curve (never more
-// than 16 units from it), each quad of the grid a facet (one plane) or two (two triangles), each facet closed by its
-// border planes and bevels so that a box can be swept against it as against a brush. All of it computed in Real from
-// the control points' floats (vector.h): double for the games, which the loader generates (load.cpp) and the traces
-// test (exact.h); the definitions are in patch_impl.h, instantiated for double in patch.cpp, and for the replay
-// tool's oracle of precision there.
+// patch.h -- the curved patches: a patch's grid of points as the renderer draws it (grid.h), each quad of the grid a
+// facet (one plane) or two (the renderer's two triangles), each facet closed by its border planes and bevels so that a
+// box can be swept against it as against a brush. All of it computed in Real from the grid's floats (vector.h): double
+// for the games, which the loader generates (load.cpp) and the traces test (exact.h); the definitions are in
+// patch_impl.h, instantiated for double in patch.cpp.
 
 #include "collision.h"
 #include "geometry.h"
+#include "grid.h"
 #include "trace_work.h"
 #include "winding.h"
 
@@ -46,12 +46,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 namespace collision::detail {
 
-// a patch's control points, row after row
-struct GridSize {
-    int width = 0;
-    int height = 0;
-};
-
 // the patch's generation reuses its arrays from one patch to the next of a map
 template <typename Real> class PatchBuilder {
 public:
@@ -62,8 +56,12 @@ public:
     PatchBuilder& operator=(PatchBuilder&&) = delete;
     ~PatchBuilder();
 
-    // the facets of a patch of size control points; or why the patch is refused
-    [[nodiscard]] std::expected<PatchCollide<Real>, std::string> Generate(GridSize size, std::span<const Vec3> points);
+    // the facets of a patch's grid (grid.h), the renderer's two triangles of each quad; or why the patch is refused
+    [[nodiscard]] std::expected<PatchCollide<Real>, std::string> Generate(const PatchGrid& grid);
+    // a patch turned, each of its planes turned in turnedPlanes at the same index: its facets with their surfaces and
+    // the grid's borders turned, their bevels for the boxes aligned with the axes made again, its box from their
+    // polygons; or why it failed
+    [[nodiscard]] std::expected<PatchCollide<Real>, std::string> Turn(const PatchCollide<Real>& pc, std::span<const Plane4T<Real>> turnedPlanes);
 
 private:
     struct Work;
@@ -78,9 +76,8 @@ enum class FacetPolygonError {
 };
 
 // a facet's surface plane as a polygon of the map's size, cut by its borders in their order but its surface plane (the
-// facet's back, last once the facet is generated): the facet itself; the planes are its patch's
-template <typename Real>
-[[nodiscard]] std::expected<Winding<Real>, FacetPolygonError> FacetPolygon(std::span<const PatchPlane<Real>> planes, const Facet& facet) noexcept;
+// facet's back, last once the facet is generated): the facet itself
+template <typename Real> [[nodiscard]] std::expected<Winding<Real>, FacetPolygonError> FacetPolygon(const PatchCollide<Real>& pc, const Facet& facet) noexcept;
 
 // a patch's facet a trace hits: where, through which plane (a point: the facet's surface; a box: the plane entered,
 // moved out by the box), and which facet
@@ -99,7 +96,7 @@ template <typename Real>
 template <typename Real> [[nodiscard]] bool PositionTestInPatchCollide(const TraceWork<Real>& tw, const PatchCollide<Real>& pc) noexcept;
 
 extern template class PatchBuilder<double>;
-extern template std::expected<Winding<double>, FacetPolygonError> FacetPolygon(std::span<const PatchPlane<double>> planes, const Facet& facet) noexcept;
+extern template std::expected<Winding<double>, FacetPolygonError> FacetPolygon(const PatchCollide<double>& pc, const Facet& facet) noexcept;
 extern template std::optional<PatchContact<double>> TraceThroughPatchCollide(const TraceWork<double>& tw, const PatchCollide<double>& pc) noexcept;
 extern template bool PositionTestInPatchCollide(const TraceWork<double>& tw, const PatchCollide<double>& pc) noexcept;
 

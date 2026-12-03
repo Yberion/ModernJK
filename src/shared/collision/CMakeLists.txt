@@ -16,12 +16,12 @@
 # along with this program; if not, see <http://www.gnu.org/licenses/>.
 #============================================================================
 
-# The collision of the three games without an engine (a map's clip map, the traces, the contents, the visible sets and
-# the areas): one static library, built with the strict warnings netcodec has, its headers included from src/
-# (<shared/collision/collision.h>). Without the engines' headers but q_libm.h: its vector operations are its own
-# (vector.h, the engines' operations to the bit). The engines' definitions are needed by q_libm.h's q_platform.h
-# (ARCH_STRING outside Windows), in its source files only
-add_library(modernjk_collision STATIC debug.cpp hierarchy.cpp load.cpp patch.cpp trace.cpp vector.cpp world.cpp)
+# The collision of the three games without an engine (a map's clip map, the traces, the contents, the visible sets, the
+# areas and the entities' sectors): one static library, built with the strict warnings netcodec has, its headers
+# included from src/ (<shared/collision/collision.h>). Without the engines' headers but q_libm.h: its vector operations
+# are its own (vector.h, the engines' operations to the bit). The engines' definitions are needed by q_libm.h's
+# q_platform.h (ARCH_STRING outside Windows), in its source files only
+add_library(modernjk_collision STATIC debug.cpp grid.cpp hierarchy.cpp load.cpp patch.cpp sectors.cpp trace.cpp turn.cpp vector.cpp world.cpp)
 target_include_directories(modernjk_collision PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(modernjk_collision PUBLIC qlibm PRIVATE modernjk_options modernjk_defines netcodec_warnings vendored::fmt)
 # clean under its own clang-tidy checks (.clang-tidy here), so their findings are errors in the clang-tidy preset

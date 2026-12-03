@@ -29,7 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 namespace collision::detail {
 
 template class PatchBuilder<double>;
-template std::expected<Winding<double>, FacetPolygonError> FacetPolygon(std::span<const PatchPlane<double>> planes, const Facet& facet) noexcept;
+template std::expected<Winding<double>, FacetPolygonError> FacetPolygon(const PatchCollide<double>& pc, const Facet& facet) noexcept;
 template std::optional<PatchContact<double>> TraceThroughPatchCollide(const TraceWork<double>& tw, const PatchCollide<double>& pc) noexcept;
 template bool PositionTestInPatchCollide(const TraceWork<double>& tw, const PatchCollide<double>& pc) noexcept;
 

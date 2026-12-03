@@ -53,3 +53,13 @@ typedef struct trace_s {
     */
 } trace_t;
 static_assert(sizeof(trace_t) == 48);
+
+// what a trace tells besides trace_t, for a caller that merges several traces (the entities' clipping): the contents of
+// everything the box starts in; whether the face of the nearest contact holds the swept box's centre there, the rule
+// for contacts at the same place; and how deep the box starts in the brushes that hold it, the deepest, the distance it
+// would move to leave one (0 when it starts in none, or only in a patch, or as a point at rest)
+struct traceDetails_t {
+    contentsFlags_t startContents = contentsFlags_t::CONTENTS_NONE;
+    bool faceHolds = false;
+    double startDepth = 0;
+};

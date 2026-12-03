@@ -39,6 +39,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -65,11 +66,14 @@ struct HierarchyOptions {
 
 namespace collision::detail {
 
-// a copy of the side's plane, so that a brush's test reads its sides one after the other, without a load from the
-// planes' array for each
+// a copy of the side's plane, its type and sign bits; the traces read its normal and distance in double from the
+// brush's plane groups, which also hold a turned copy's planes (turn.cpp) unrounded
 struct BrushSide {
     cplane_t plane{};                                        // its normal pointing out of the brush
     surfaceFlags_t surfaceFlags = surfaceFlags_t::SURF_NONE; // its shader's
+    // a bevel, added for the boxes aligned with the axes: by the map's compiler (its shader noshader), or by a turned
+    // copy (turn.cpp), which leaves the compiler's out and adds its own
+    bool bevel = false;
 };
 
 // a convex volume: the intersection of the half-spaces behind its sides' planes; the map compiler writes the six axial
@@ -96,24 +100,58 @@ struct PlaneGroup {
 // a facet's planes: up to 4 borders, 6 axial bevels and 16 edge bevels
 inline constexpr int MAX_FACET_BORDERS = 4 + 6 + 16;
 
-// computed from the patch's control points (patch.h), in Real
-template <typename Real> struct PatchPlane {
-    Plane4T<Real> plane{};
-    int signbits = 0; // the signs of the normal's components: the box's corner that reaches the plane first
+// a plane of a patch as a facet tests it, in 32 bits: its number in PatchCollide::planes, whether the facet tests it
+// flipped (its normal pointing into the facet), and its normal's sign bits (the box's corner that reaches it first), so
+// that a trace reads the plane's four numbers alone
+class FacetPlane {
+public:
+    static constexpr std::uint32_t MAX_PLANES = std::uint32_t{1} << 28U; // a patch's planes at most
+
+    constexpr FacetPlane() noexcept = default;
+    constexpr FacetPlane(std::uint32_t plane, bool inward, std::uint32_t signbits) noexcept
+        : bits_((plane << 4U) | (inward ? std::uint32_t{8} : std::uint32_t{0}) | (signbits & 7U))
+    {
+    }
+
+    [[nodiscard]] constexpr std::size_t Plane() const noexcept { return bits_ >> 4U; }
+    [[nodiscard]] constexpr bool Inward() const noexcept { return (bits_ & 8U) != 0; }
+    [[nodiscard]] constexpr std::size_t Signbits() const noexcept { return bits_ & 7U; }
+
+private:
+    std::uint32_t bits_ = 0;
 };
 
-// a triangle or a flat quad of a patch's grid: its surface plane and the planes around it
+// a triangle or a flat quad of a patch's grid: its surface plane and the planes around it in PatchCollide::borders, the
+// grid's borders first, then the bevels for the boxes aligned with the axes, then its back
 struct Facet {
-    int surfacePlane = 0;
-    int numBorders = 0;
-    std::array<int, MAX_FACET_BORDERS> borderPlanes{};
-    std::array<bool, MAX_FACET_BORDERS> borderInward{}; // the plane's normal points into the facet: tested flipped
+    FacetPlane surface;            // never flipped
+    std::uint32_t firstBorder = 0; // in PatchCollide::borders
+    std::uint8_t numBorders = 0;   // MAX_FACET_BORDERS at most
+    std::uint8_t firstBevel = 0;   // the grid's borders before it: 3 or 4
+};
+static_assert(sizeof(Facet) == 12);
+
+// a node of a patch's hierarchy of its facets' boxes: an inner node's two children at first and first + 1, a leaf's count
+// facets from first in PatchCollide::facetOrder
+struct FacetNode {
+    Bounds bounds; // its facets' polygons' boxes, rounded outward to floats
+    std::uint32_t first = 0;
+    std::uint32_t count = 0; // 0: an inner node
 };
 
 template <typename Real> struct PatchCollide {
     Bounds bounds; // the grid's points, widened by 1 unit, rounded outward to floats
-    std::vector<PatchPlane<Real>> planes;
+    std::vector<Plane4T<Real>> planes;
     std::vector<Facet> facets;
+    std::vector<FacetPlane> borders; // each facet's in a row, in the facets' order
+    // the facets' hierarchy, so that a trace tests the facets near it alone; none for a patch of few facets
+    std::vector<FacetNode> nodes;
+    std::vector<std::uint32_t> facetOrder; // the leaves' facets
+
+    [[nodiscard]] std::span<const FacetPlane> Borders(const Facet& facet) const noexcept
+    {
+        return std::span(borders).subspan(facet.firstBorder, facet.numBorders);
+    }
 };
 
 // its facets in Geometry::patchCollides, at the same index

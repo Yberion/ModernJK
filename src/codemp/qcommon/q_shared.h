@@ -1482,8 +1482,7 @@ typedef struct addElectricityArgStruct_s {
     fxPrimitiveFlags_t flags;
 } addElectricityArgStruct_t;
 
-// if entityState->solid == SOLID_BMODEL, modelindex is an inline model number
-inline constexpr int SOLID_BMODEL = 0xffffff;
+#include <shared/qcommon/q_solid.h> // SOLID_BMODEL
 
 enum class trType_t {
     TR_STATIONARY,

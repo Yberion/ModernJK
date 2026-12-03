@@ -29,12 +29,17 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "cg_local.h"
 
+#include <algorithm>
+
 static pmove_t cg_pmove;
 
 static int cg_numSolidEntities;
 static centity_t* cg_solidEntities[MAX_ENTITIES_IN_SNAPSHOT];
 static int cg_numTriggerEntities;
 static centity_t* cg_triggerEntities[MAX_ENTITIES_IN_SNAPSHOT];
+// the local player's box in its last predicted move, which its entry in the solid list carries
+static bool cg_predictedBoxSet;
+static vec3_t cg_predictedMins, cg_predictedMaxs;
 
 // is this client piloting this veh?
 static QINLINE bool CG_Piloting(int vehNum)
@@ -103,36 +108,14 @@ void CG_BuildSolidList(void)
     // We don't send your client entity from the server,
     // so it isn't added into the solid list from the snapshot,
     // and in addition, it has no solid data. So we will force
-    // adding it in based on a hardcoded player bbox size.
-    // This will cause issues if the player box size is ever
-    // changed..
+    // adding it in, with the box of its last predicted move (the standing box before the first)
     if (cg_numSolidEntities < MAX_ENTITIES_IN_SNAPSHOT) {
-        vec3_t playerMins = {-15, -15, DEFAULT_MINS_2};
-        vec3_t playerMaxs = {15, 15, DEFAULT_MAXS_2};
-        int i, j, k;
-
-        i = playerMaxs[0];
-        if (i < 1)
-            i = 1;
-        if (i > 255)
-            i = 255;
-
-        // z is not symetric
-        j = (-playerMins[2]);
-        if (j < 1)
-            j = 1;
-        if (j > 255)
-            j = 255;
-
-        // and z playerMaxs can be negative...
-        k = (playerMaxs[2] + 32);
-        if (k < 1)
-            k = 1;
-        if (k > 255)
-            k = 255;
+        const vec3_t playerMins = {-15, -15, DEFAULT_MINS_2};
+        const vec3_t playerMaxs = {15, 15, DEFAULT_MAXS_2};
 
         cg_solidEntities[cg_numSolidEntities] = &cg_entities[cg.predictedPlayerState.clientNum];
-        cg_solidEntities[cg_numSolidEntities]->currentState.solid = (k << 16) | (j << 8) | i;
+        cg_solidEntities[cg_numSolidEntities]->currentState.solid =
+            cg_predictedBoxSet ? EncodeSolidBox(cg_predictedMins, cg_predictedMaxs) : EncodeSolidBox(playerMins, playerMaxs);
 
         cg_numSolidEntities++;
     }
@@ -155,6 +138,10 @@ void CG_BuildSolidList(void)
             cent->currentValid = false;
         }
     }
+
+    // in the order of their numbers, as the server tests them (SV_ClipMoveToEntities)
+    std::sort(cg_solidEntities, cg_solidEntities + cg_numSolidEntities,
+              [](const centity_t* a, const centity_t* b) { return a->currentState.number < b->currentState.number; });
 }
 
 static QINLINE bool CG_VehicleClipCheck(centity_t* ignored, trace_t* trace)
@@ -207,24 +194,74 @@ static QINLINE bool CG_VehicleClipCheck(centity_t* ignored, trace_t* trace)
 
 /*
 ====================
-CG_ClipMoveToEntities
+CG_EntityClipModel
 
+The model an entity is clipped as, and where: a brush model at its trajectories'
+place and angles at cg.physicsTime, where the server has it; a box from s.solid at
+lerpOrigin, a vehicle's from its type and orientation
 ====================
 */
 extern void BG_VehicleAdjustBBoxForOrientation(Vehicle_t* veh, vec3_t origin, vec3_t mins, vec3_t maxs, int clientNum, contentsFlags_t tracemask,
                                                void (*localTrace)(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end,
                                                                   int passEntityNum, contentsFlags_t contentMask)); // bg_pmove.cpp
-static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask, trace_t* tr,
-                                  bool g2Check)
+static clipHandle_t CG_EntityClipModel(centity_t* cent, vec3_t origin, vec3_t angles)
 {
-    int i, x, zd, zu;
+    const entityState_t* ent = &cent->currentState;
+
+    if (ent->solid == SOLID_BMODEL) {
+        // special value for bmodel
+        BG_EvaluateTrajectory(&ent->pos, cg.physicsTime, origin);
+        BG_EvaluateTrajectory(&ent->apos, cg.physicsTime, angles);
+        return trap->CM_InlineModel(ent->modelindex);
+    }
+
+    // encoded bbox
+    vec3_t bmins, bmaxs;
+    DecodeSolidBox(ent->solid, bmins, bmaxs);
+
+    if (ent->eType == entityType_t::ET_NPC && ent->NPC_class == class_t::CLASS_VEHICLE &&
+        cent->m_pVehicle) { // try to dynamically adjust his bbox dynamically, if possible
+        float* old = cent->m_pVehicle->m_vOrientation;
+        cent->m_pVehicle->m_vOrientation = &cent->lerpAngles[0];
+        BG_VehicleAdjustBBoxForOrientation(cent->m_pVehicle, cent->lerpOrigin, bmins, bmaxs, cent->currentState.number, MASK_PLAYERSOLID, nullptr);
+        cent->m_pVehicle->m_vOrientation = old;
+    }
+
+    VectorCopy(vec3_origin, angles);
+    VectorCopy(cent->lerpOrigin, origin);
+    return trap->CM_TempModel(bmins, bmaxs);
+}
+
+/*
+====================
+CG_ClipMoveToEntities
+
+The server's rules (SV_ClipMoveToEntities) on what the client has: the entities in
+the order of their numbers, the nearest kept, an earlier start in solid kept; the
+entity named the one the box starts deepest in, else the nearest hit, of those hit at
+the same fraction the one whose face holds the box's centre there, the lowest number
+only when the geometry does not part them; nothing changed once all in solid but the
+contents of what the box starts in, added to startContents
+====================
+*/
+static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask, trace_t* tr,
+                                  contentsFlags_t* startContents, bool g2Check)
+{
+    int i;
     trace_t trace, oldTrace{};
     entityState_t* ent;
     clipHandle_t cmodel;
-    vec3_t bmins, bmaxs;
     vec3_t origin, angles;
     centity_t* cent;
     centity_t* ignored = nullptr;
+    int startEntity = ENTITYNUM_NONE; // the entity the box starts deepest in
+    double startDepth = 0;
+    bool entityHit = false; // the trace's fraction and plane are an entity's
+    bool bestHolds = false; // that entity's face holds the box's centre
+    int oldStartEntity = ENTITYNUM_NONE;
+    double oldStartDepth = 0;
+    bool oldEntityHit = false;
+    bool oldBestHolds = false;
 
     if (skipNumber != -1 && skipNumber != ENTITYNUM_NONE) {
         ignored = &cg_entities[skipNumber];
@@ -245,70 +282,71 @@ static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const v
             continue;
         }
 
-        if (ent->solid == SOLID_BMODEL) {
-            // special value for bmodel
-            cmodel = trap->CM_InlineModel(ent->modelindex);
-            VectorCopy(cent->lerpAngles, angles);
-            BG_EvaluateTrajectory(&cent->currentState.pos, cg.physicsTime, origin);
-        }
-        else {
-            // encoded bbox
-            x = (ent->solid & 255);
-            zd = ((ent->solid >> 8) & 255);
-            zu = ((ent->solid >> 16) & 255) - 32;
-
-            bmins[0] = bmins[1] = -x;
-            bmaxs[0] = bmaxs[1] = x;
-            bmins[2] = -zd;
-            bmaxs[2] = zu;
-
-            if (ent->eType == entityType_t::ET_NPC && ent->NPC_class == class_t::CLASS_VEHICLE &&
-                cent->m_pVehicle) { // try to dynamically adjust his bbox dynamically, if possible
-                float* old = cent->m_pVehicle->m_vOrientation;
-                cent->m_pVehicle->m_vOrientation = &cent->lerpAngles[0];
-                BG_VehicleAdjustBBoxForOrientation(cent->m_pVehicle, cent->lerpOrigin, bmins, bmaxs, cent->currentState.number, MASK_PLAYERSOLID, nullptr);
-                cent->m_pVehicle->m_vOrientation = old;
-            }
-
-            cmodel = trap->CM_TempModel(bmins, bmaxs);
-            VectorCopy(vec3_origin, angles);
-
-            VectorCopy(cent->lerpOrigin, origin);
-        }
-
-        trap->CM_TransformedTrace(&trace, start, end, mins, maxs, cmodel, mask, origin, angles);
-        trace.entityNum = trace.fraction != 1.0 ? ent->number : ENTITYNUM_NONE;
-
-        if (g2Check || (ignored && ignored->currentState.m_iVehicleNum)) {
-            // keep these older variables around for a bit, incase we need to replace them in the Ghoul2 Collision check
-            // or in the vehicle owner trace check
-            oldTrace = *tr;
-        }
-
-        if (trace.allsolid || trace.fraction < tr->fraction) {
+        if (ignored && ignored->currentState.m_iVehicleNum) {
+            // the vehicle the skipped entity rides or is ridden by, its own riders and missiles: never clipped, as the
+            // server's owner rules leave them out
             trace.entityNum = ent->number;
-            *tr = trace;
+            if (!CG_VehicleClipCheck(ignored, &trace)) {
+                continue;
+            }
+            if (ent->eType == entityType_t::ET_MISSILE && ent->owner == ignored->currentState.number) { // hack, don't hit own missiles
+                continue;
+            }
+        }
+
+        cmodel = CG_EntityClipModel(cent, origin, angles);
+
+        traceDetails_t details;
+        trap->CM_TransformedTrace(&trace, start, end, mins, maxs, cmodel, mask, origin, angles, &details);
+        // no entity unless its box is hit or holds the start, below
+        trace.entityNum = ENTITYNUM_NONE;
+
+        // the contents of every entity the box starts in, and the one it starts deepest in; once all in solid, nothing
+        // else of the trace can change
+        *startContents |= details.startContents;
+        const int startEntityBefore = startEntity;
+        const double startDepthBefore = startDepth;
+        if (trace.startsolid && (startEntity == ENTITYNUM_NONE || details.startDepth > startDepth)) {
+            startEntity = ent->number;
+            startDepth = details.startDepth;
+        }
+        if (tr->allsolid) {
+            continue;
+        }
+
+        if (g2Check) {
+            // keep these older variables around for a bit, incase we need to replace them in the Ghoul2 Collision check
+            oldTrace = *tr;
+            oldStartEntity = startEntityBefore;
+            oldStartDepth = startDepthBefore;
+            oldEntityHit = entityHit;
+            oldBestHolds = bestHolds;
+        }
+
+        if (trace.allsolid) {
+            tr->allsolid = true;
+            trace.entityNum = ent->number;
         }
         else if (trace.startsolid) {
             tr->startsolid = true;
+            trace.entityNum = ent->number;
 
             // rww 12-02-02
-            tr->entityNum = trace.entityNum = ent->number;
+            tr->entityNum = ent->number;
         }
-        if (tr->allsolid) {
-            if (ignored && ignored->currentState.m_iVehicleNum) {
-                trace.entityNum = ent->number;
-                if (CG_VehicleClipCheck(ignored, &trace)) { // this isn't our vehicle, we're really stuck
-                    return;
-                }
-                else { // it's alright, keep going
-                    trace = oldTrace;
-                    *tr = trace;
-                }
-            }
-            else {
-                return;
-            }
+
+        // nearer, or at the same place with its face holding the box's centre where the nearest entity's does not
+        const bool nearer = trace.fraction < tr->fraction;
+        const bool heldTie = !nearer && entityHit && trace.fraction < 1 && trace.fraction == tr->fraction && details.faceHolds && !bestHolds;
+        if (nearer || heldTie) {
+            // make sure we keep a startsolid from a previous trace
+            const bool oldStart = tr->startsolid;
+
+            trace.entityNum = ent->number;
+            *tr = trace;
+            tr->startsolid = tr->startsolid || oldStart;
+            entityHit = true;
+            bestHolds = details.faceHolds;
         }
 
         if (g2Check) {
@@ -316,25 +354,41 @@ static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const v
                 CG_G2TraceCollide(&trace, mins, maxs, start, end);
 
                 if (trace.entityNum == ENTITYNUM_NONE) { // g2 trace failed, so put it back where it was.
-                    trace = oldTrace;
-                    *tr = trace;
+                    *tr = oldTrace;
+                    startEntity = oldStartEntity;
+                    startDepth = oldStartDepth;
+                    entityHit = oldEntityHit;
+                    bestHolds = oldBestHolds;
                 }
             }
         }
-
-        if (ignored && ignored->currentState.m_iVehicleNum) { // see if this is the vehicle we hit
-            centity_t* hit = &cg_entities[trace.entityNum];
-            if (!CG_VehicleClipCheck(ignored, &trace)) { // looks like it
-                trace = oldTrace;
-                *tr = trace;
-            }
-            else if (hit->currentState.eType == entityType_t::ET_MISSILE &&
-                     hit->currentState.owner == ignored->currentState.number) { // hack, don't hit own missiles
-                trace = oldTrace;
-                *tr = trace;
-            }
-        }
     }
+
+    // rww - we want to get the number of an ent even if our trace starts inside it: the deepest
+    if (startEntity != ENTITYNUM_NONE) {
+        tr->entityNum = startEntity;
+    }
+}
+
+// the world, then the entities, as the server traces them (SV_Trace)
+static void CG_TraceWorldAndEntities(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber,
+                                     contentsFlags_t mask, bool g2Check)
+{
+    trace_t t;
+    contentsFlags_t startContents = contentsFlags_t::CONTENTS_NONE;
+
+    trap->CM_Trace(&t, start, end, mins, maxs, 0, mask, &startContents);
+    t.entityNum = t.fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
+    if (t.fraction == 0) {
+        *result = t;
+        return; // blocked immediately by the world
+    }
+    // check all other solid models
+    CG_ClipMoveToEntities(start, mins, maxs, end, skipNumber, mask, &t, &startContents, g2Check);
+
+    // the contents of what is hit nearest, and of everything the box starts in
+    t.contents |= startContents;
+    *result = t;
 }
 
 /*
@@ -344,14 +398,7 @@ CG_Trace
 */
 void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask)
 {
-    trace_t t;
-
-    trap->CM_Trace(&t, start, end, mins, maxs, 0, mask);
-    t.entityNum = t.fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
-    // check all other solid models
-    CG_ClipMoveToEntities(start, mins, maxs, end, skipNumber, mask, &t, false);
-
-    *result = t;
+    CG_TraceWorldAndEntities(result, start, mins, maxs, end, skipNumber, mask, false);
 }
 
 /*
@@ -361,14 +408,7 @@ CG_G2Trace
 */
 void CG_G2Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask)
 {
-    trace_t t;
-
-    trap->CM_Trace(&t, start, end, mins, maxs, 0, mask);
-    t.entityNum = t.fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
-    // check all other solid models
-    CG_ClipMoveToEntities(start, mins, maxs, end, skipNumber, mask, &t, true);
-
-    *result = t;
+    CG_TraceWorldAndEntities(result, start, mins, maxs, end, skipNumber, mask, true);
 }
 
 /*
@@ -379,32 +419,26 @@ CG_PointContents
 contentsFlags_t CG_PointContents(const vec3_t point, int passEntityNum)
 {
     int i;
-    entityState_t* ent;
     centity_t* cent;
     clipHandle_t cmodel;
     contentsFlags_t contents;
+    vec3_t origin, angles;
 
     contents = trap->CM_PointContents(point, 0);
 
     for (i = 0; i < cg_numSolidEntities; i++) {
         cent = cg_solidEntities[i];
 
-        ent = &cent->currentState;
-
-        if (ent->number == passEntityNum) {
+        if (cent->currentState.number == passEntityNum) {
             continue;
         }
 
-        if (ent->solid != SOLID_BMODEL) { // special value for bmodel
-            continue;
-        }
-
-        cmodel = trap->CM_InlineModel(ent->modelindex);
+        cmodel = CG_EntityClipModel(cent, origin, angles);
         if (!cmodel) {
             continue;
         }
 
-        contents |= trap->CM_TransformedPointContents(point, cmodel, cent->lerpOrigin, cent->lerpAngles);
+        contents |= trap->CM_TransformedPointContents(point, cmodel, origin, angles);
     }
 
     return contents;
@@ -683,7 +717,7 @@ static void CG_TouchTriggerPrediction(void)
         }
 
         trap->CM_Trace(&trace, cg.predictedPlayerState.origin, cg.predictedPlayerState.origin, cg_pmove.mins, cg_pmove.maxs, cmodel,
-                       contentsFlags_t::CONTENTS_ALL);
+                       contentsFlags_t::CONTENTS_ALL, nullptr);
 
         if (!trace.startsolid) {
             continue;
@@ -1752,11 +1786,13 @@ void CG_PredictPlayerState(void)
         CG_PreparePmove(pEnt, ci);
         Pmove(&cg_pmove);
         CG_RecordPredictedMove(&cg_pmove, baseTime);
+        VectorCopy(cg_pmove.mins, cg_predictedMins);
+        VectorCopy(cg_pmove.maxs, cg_predictedMaxs);
+        cg_predictedBoxSet = true;
 
         if (CG_Piloting(cg.predictedPlayerState.m_iVehicleNum) &&
             cg.predictedPlayerState.pm_type != pmtype_t::PM_INTERMISSION) { // we're riding a vehicle, let's predict it
             centity_t* veh = &cg_entities[cg.predictedPlayerState.m_iVehicleNum];
-            int x, zd, zu;
 
             if (veh->m_pVehicle) { // make sure pointer is set up to go to our predicted state
                 veh->m_pVehicle->m_vOrientation = &cg.predictedVehicleState.vehOrientation[0];
@@ -1796,19 +1832,8 @@ void CG_PredictPlayerState(void)
                 cg_vehPmove.mins[2] = -zd;
                 cg_vehPmove.maxs[2] = zu;
                 */
-                // I think this was actually wrong.. just copy-pasted from id code. Oh well.
-                x = (veh->currentState.solid) & 255;
-                zd = (veh->currentState.solid >> 8) & 255;
-                zu = (veh->currentState.solid >> 15) & 255;
-
-                zu -= 32; // I don't quite get the reason for this.
-                zd = -zd;
-
-                // z/y must be symmetrical (blah)
-                cg_vehPmove.mins[0] = cg_vehPmove.mins[1] = -x;
-                cg_vehPmove.maxs[0] = cg_vehPmove.maxs[1] = x;
-                cg_vehPmove.mins[2] = zd;
-                cg_vehPmove.maxs[2] = zu;
+                // the box s.solid carries, as the clipping decodes it (Raven's decoding read the height 15 bits up)
+                DecodeSolidBox(veh->currentState.solid, cg_vehPmove.mins, cg_vehPmove.maxs);
 
                 VectorCopy(veh->modelScale, cg_vehPmove.modelScale);
 

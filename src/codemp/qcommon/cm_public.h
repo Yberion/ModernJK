@@ -27,6 +27,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "q_shared.h"
 #include "qfiles.h"
 
+#include <cstdint>
+#include <span>
+
 // the engine's collision: src/shared/collision/engine/cm_engine.cpp, over the collision library
 
 void CM_LoadMap(const char* name, bool clientload, int* checksum);
@@ -34,6 +37,8 @@ void CM_LoadMap(const char* name, bool clientload, int* checksum);
 void CM_ClearMap(void);
 clipHandle_t CM_InlineModel(int index); // 0 = world, 1 + are bmodels
 clipHandle_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs);
+// the same with the contents of the entity it stands for (the box above: CONTENTS_BODY, as Quake 3 gave every box)
+clipHandle_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs, contentsFlags_t contents);
 
 void CM_ModelBounds(clipHandle_t model, vec3_t mins, vec3_t maxs);
 
@@ -47,8 +52,17 @@ contentsFlags_t CM_TransformedPointContents(const vec3_t p, clipHandle_t model, 
 void CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model, contentsFlags_t brushmask);
 void CM_TransformedBoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
                             contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles);
+// the same, for a caller that merges several traces: the world's trace with the contents of everything the box starts
+// in, which the trace's contents hold with those of what it hits; an entity's with what the trace tells besides
+// trace_t (traceDetails_t: those contents, the hit's face test, how deep the box starts)
+void CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model, contentsFlags_t brushmask,
+                 contentsFlags_t* startContents);
+void CM_TransformedBoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
+                            contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles, traceDetails_t* details);
 
 const byte* CM_ClusterPVS(int cluster);
+// the same row of the visible set, with the bytes that follow it to the end of the map's visibility
+std::span<const std::uint8_t> CM_ClusterVisibility(int cluster);
 
 int CM_PointLeafnum(const vec3_t p);
 

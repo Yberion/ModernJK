@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <ghoul2/G2.h>
 
-inline constexpr int CGAME_API_VERSION = 12;
+inline constexpr int CGAME_API_VERSION = 13;
 
 enum class uiMenuCommand_t; // ui_public.h
 enum class fakeAscii_t;     // shared/qcommon/q_keycodes.h
@@ -240,11 +240,13 @@ typedef struct cgameImport_s {
     contentsFlags_t (*CM_PointContents)(const vec3_t p, clipHandle_t model);
     int (*CM_RegisterTerrain)(const char* config);
     clipHandle_t (*CM_TempModel)(const vec3_t mins, const vec3_t maxs);
+    // the traces write the contents of everything the box starts in (CM_Trace), or what they tell besides trace_t
+    // (CM_TransformedTrace), when the pointer is not null (CM_BoxTrace)
     void (*CM_Trace)(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
-                     contentsFlags_t brushmask);
+                     contentsFlags_t brushmask, contentsFlags_t* startContents);
     contentsFlags_t (*CM_TransformedPointContents)(const vec3_t p, clipHandle_t model, const vec3_t origin, const vec3_t angles);
     void (*CM_TransformedTrace)(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
-                                contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles);
+                                contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles, traceDetails_t* details);
     void (*RMG_Init)(int terrainID, const char* terrainInfo);
 
     // the sound's functions, the same object for the whole session

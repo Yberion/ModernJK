@@ -46,18 +46,23 @@ struct PrimitiveTrace {
 
 struct Oracle {
     // model 0's trace (the world, or a sub-BSP's architecture) with every brush and patch tested, in the reverse of the
-    // hierarchy's order; through the model placed and turned when a placement is given, as ClipMap::TransformedTrace
-    static void TraceEveryPrimitive(const ClipMap& map, trace_t& trace, const Sweep& sweep, const std::optional<Placement>& placement = std::nullopt) noexcept;
-    // each brush and patch of a model that the sweep hits or starts in, tested alone; through the model placed and
-    // turned when a placement is given, as ClipMap::TransformedTrace
-    [[nodiscard]] static std::vector<PrimitiveTrace> EachPrimitive(const ClipMap& map, int model, const Sweep& sweep,
-                                                                   const std::optional<Placement>& placement);
+    // hierarchy's order
+    static void TraceEveryPrimitive(const ClipMap& map, trace_t& trace, const Sweep& sweep) noexcept;
+    // the same through model 0 placed and turned, as ClipMap::TransformedTrace (a turned model through turned's copy)
+    static void TraceEveryPrimitive(const ClipMap& map, trace_t& trace, const Sweep& sweep, const Placement& placement, TurnedModels& turned);
+    // each brush and patch of a model that the sweep hits or starts in, tested alone, by its number in the map; through
+    // the model placed and turned when a placement is given, as ClipMap::TransformedTrace
+    [[nodiscard]] static std::vector<PrimitiveTrace> EachPrimitive(const ClipMap& map, int model, const Sweep& sweep, const std::optional<Placement>& placement,
+                                                                   TurnedModels& turned);
     // the world's brushes and patches the hierarchy finds for the sweep with no contact to stop it: every one the sweep
     // may hit, whatever the precision of their tests, so that the oracle of precision tests those alone
     [[nodiscard]] static std::vector<Primitive> Candidates(const ClipMap& map, const Sweep& sweep);
     // what the traces test, for the replay tool's oracle of precision, which tests it in a wider type than double
     [[nodiscard]] static const detail::Geometry& GeometryOf(const ClipMap& map) noexcept { return map.geometry_; }
     [[nodiscard]] static const detail::Geometry& GeometryOf(const BoxModel& box) noexcept { return box.geometry_; }
+    // a turned model's copy, its primitives by their numbers in the copy, and back by the map's
+    [[nodiscard]] static const detail::Geometry& GeometryOf(const TurnedModel& copy) noexcept { return copy.geometry_; }
+    [[nodiscard]] static Primitive Original(const TurnedModel& copy, Primitive copied) noexcept { return copy.Original(copied); }
 };
 
 } // namespace collision

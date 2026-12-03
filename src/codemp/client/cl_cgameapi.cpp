@@ -911,23 +911,24 @@ static void RE_InitRendererTerrain(const char* /*info*/) {}
 static cgameImport_t cgi;
 
 static void CL_CM_BoxTraceRecorded(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
-                                   contentsFlags_t brushmask)
+                                   contentsFlags_t brushmask, contentsFlags_t* startContents)
 {
-    CM_BoxTrace(results, start, end, mins, maxs, model, brushmask);
+    CM_BoxTrace(results, start, end, mins, maxs, model, brushmask, startContents);
     CM_DebugRecordTrace(results, start, mins, maxs);
 }
 
 static void CL_CM_TransformedBoxTraceRecorded(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
-                                              contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles)
+                                              contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles, traceDetails_t* details)
 {
-    CM_TransformedBoxTrace(results, start, end, mins, maxs, model, brushmask, origin, angles);
+    CM_TransformedBoxTrace(results, start, end, mins, maxs, model, brushmask, origin, angles, details);
     CM_DebugRecordTrace(results, start, mins, maxs);
 }
 
 void CL_RecordCGameTraces(bool record)
 {
-    cgi.CM_Trace = record ? CL_CM_BoxTraceRecorded : CM_BoxTrace;
-    cgi.CM_TransformedTrace = record ? CL_CM_TransformedBoxTraceRecorded : CM_TransformedBoxTrace;
+    // the overloads with the traces' details
+    cgi.CM_Trace = record ? CL_CM_BoxTraceRecorded : static_cast<decltype(cgi.CM_Trace)>(CM_BoxTrace);
+    cgi.CM_TransformedTrace = record ? CL_CM_TransformedBoxTraceRecorded : static_cast<decltype(cgi.CM_TransformedTrace)>(CM_TransformedBoxTrace);
 }
 
 void CL_BindCGame(void)
@@ -974,7 +975,7 @@ void CL_BindCGame(void)
         cgi.CM_PointContents = CM_PointContents;
         cgi.CM_RegisterTerrain = CL_CM_RegisterTerrain;
         cgi.CM_TempModel = CM_TempBoxModel;
-        cgi.CM_Trace = CM_BoxTrace;
+        cgi.CM_Trace = CM_BoxTrace; // the overload with the traces' details, by the pointer's type
         cgi.CM_TransformedPointContents = CM_TransformedPointContents;
         cgi.CM_TransformedTrace = CM_TransformedBoxTrace;
         cgi.RMG_Init = CL_RMG_Init;

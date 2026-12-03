@@ -264,11 +264,11 @@ void DebugMesh::AddPatch(const detail::PatchCollide<double>& pc, int shader)
 {
     for (std::size_t f = 0; f < pc.facets.size(); f++) {
         const detail::Facet& facet = pc.facets[f];
-        const std::expected<detail::Winding<double>, detail::FacetPolygonError> w = detail::FacetPolygon<double>(pc.planes, facet);
+        const std::expected<detail::Winding<double>, detail::FacetPolygonError> w = detail::FacetPolygon<double>(pc, facet);
         if (!w || w->numPoints < 3) {
             continue;
         }
-        const detail::Plane4D& surface = pc.planes[static_cast<std::size_t>(facet.surfacePlane)].plane;
+        const detail::Plane4D& surface = pc.planes[facet.surface.Plane()];
 
         faces_.push_back({.firstPoint = static_cast<std::uint32_t>(points_.size()),
                           .numPoints = static_cast<std::uint32_t>(w->numPoints),

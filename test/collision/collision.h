@@ -65,3 +65,4 @@ void RunTraceTests();
 void RunWorldTests();
 void RunDebugTests();
 void RunExactTests();
+void RunSectorTests();

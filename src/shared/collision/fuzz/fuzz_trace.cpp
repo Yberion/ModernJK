@@ -23,7 +23,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // box or any float the input gives (huge, infinite, NaN, a denormal): the world's traces and positions, the brush
 // models placed and turned, the contents, the temporary box. Each world trace is compared byte for byte with the world
 // traced with every brush and patch tested, without the hierarchy (oracle.h): a difference is a hit the hierarchy's
-// culling lost or a result that depends on the order, and stops the fuzzer. Example:
+// culling lost or a result that depends on the order, and stops the fuzzer; each turned brush model's trace through the
+// copy kept for its angles with the trace through a copy built for them. Example:
 //   COLLISION_FUZZ_MAP=build/collision/maps/mp/ffa3.bsp collision_fuzz_trace <work folder>
 
 #include <shared/collision/collision.h>
@@ -48,6 +49,7 @@ namespace {
 
 std::optional<collision::ClipMap> world;
 collision::BoxModel box;
+collision::TurnedModels copies;
 
 // the input read in order, zeros once it is used up
 class Reader {
@@ -187,9 +189,23 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             const int model = in.Byte() % world->NumModels();
             const collision::Sweep sweep = MakeSweep(in, b, false);
             const std::uint8_t mode = in.Byte();
-            const collision::Placement placement{.origin = Point(in, b, mode),
-                                                 .angles = {in.Within(-360, 360, (mode & 8U) != 0), in.Within(-360, 360, false), in.Within(-360, 360, false)}};
-            world->TransformedTrace(trace, model, sweep, placement);
+            collision::Placement placement{.origin = Point(in, b, mode),
+                                           .angles = {in.Within(-360, 360, (mode & 8U) != 0), in.Within(-360, 360, false), in.Within(-360, 360, false)}};
+            if (model == 0) {
+                placement.angles = {}; // the world is not turned by the games: its copy would be built again for each angles
+            }
+            world->TransformedTrace(trace, model, sweep, placement, copies);
+            // a turned model's copy the cache gives is the one its angles build
+            if (placement.angles != collision::Vec3{}) {
+                trace_t fresh{};
+                collision::TurnedModel(*world, model, placement.angles).Trace(fresh, sweep, placement.origin);
+                if (std::memcmp(&trace, &fresh, sizeof(trace_t)) != 0) {
+                    fmt::println(stderr, "a turned model's kept copy differs from the one its angles build");
+                    Print("kept ", trace);
+                    Print("fresh", fresh);
+                    std::abort();
+                }
+            }
             world->Trace(trace, model, sweep);
             break;
         }

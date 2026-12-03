@@ -2060,8 +2060,7 @@ typedef struct usercmd_s {
 
 //===================================================================
 
-// if entityState->solid == SOLID_BMODEL, modelindex is an inline model number
-inline constexpr int SOLID_BMODEL = 0xffffff;
+#include <shared/qcommon/q_solid.h> // SOLID_BMODEL
 
 enum class trType_t { // !!!!!!!!!!! LOADSAVE-affecting struct !!!!!!!!!!
     TR_STATIONARY,

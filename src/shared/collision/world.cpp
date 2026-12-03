@@ -294,10 +294,18 @@ contentsFlags_t ClipMap::PointContents(const Vec3& point, int model) const noexc
     return detail::PointContents(geometry_, geometry_.models[static_cast<std::size_t>(model)], detail::ToReal<double>(point));
 }
 
-contentsFlags_t ClipMap::TransformedPointContents(const Vec3& point, int model, const Placement& placement) const noexcept
+contentsFlags_t ClipMap::TransformedPointContents(const Vec3& point, int model, const Placement& placement, TurnedModels& turned) const
 {
     assert(model >= 0 && model < NumModels());
-    return detail::PointContents(geometry_, geometry_.models[static_cast<std::size_t>(model)], detail::ToModelFrame<double>(point, placement, true));
+    if (detail::IsTurned(placement.angles)) {
+        return turned.Get(*this, model, placement.angles).PointContents(point, placement.origin);
+    }
+    return detail::PointContents(geometry_, geometry_.models[static_cast<std::size_t>(model)], detail::ToPlacedFrame<double>(point, placement.origin));
+}
+
+contentsFlags_t TurnedModel::PointContents(const Vec3& point, const Vec3& origin) const noexcept
+{
+    return detail::PointContents(geometry_, geometry_.models[0], detail::ToPlacedFrame<double>(point, origin));
 }
 
 int ClipMap::PointLeaf(const Vec3& point) const noexcept
@@ -322,6 +330,32 @@ int ClipMap::LeafArea(int leaf) const noexcept
 {
     assert(leaf >= 0 && leaf < NumLeafs());
     return geometry_.leafs[static_cast<std::size_t>(leaf)].area;
+}
+
+void ClusterSet::Assign(std::span<const int> clusters)
+{
+    bits_.clear();
+    if (clusters.empty()) {
+        return;
+    }
+    const auto [low, high] = std::ranges::minmax(clusters);
+    assert(low >= 0);
+    first_ = static_cast<std::size_t>(low) / 8;
+    bits_.resize((static_cast<std::size_t>(high) / 8) - first_ + 1);
+    for (const int cluster : clusters) {
+        const auto c = static_cast<std::size_t>(cluster);
+        bits_[(c / 8) - first_] |= static_cast<std::uint8_t>(1U << (c % 8));
+    }
+}
+
+bool ClusterSet::Meets(std::span<const std::uint8_t> row) const noexcept
+{
+    for (std::size_t i = 0; i < bits_.size() && first_ + i < row.size(); i++) {
+        if ((bits_[i] & row[first_ + i]) != 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 std::span<const std::uint8_t> ClipMap::ClusterVisibility(int cluster) const noexcept
@@ -428,7 +462,7 @@ contentsFlags_t BoxModel::PointContents(const Vec3& point) const noexcept
 
 contentsFlags_t BoxModel::TransformedPointContents(const Vec3& point, const Placement& placement) const noexcept
 {
-    return detail::PointContents(geometry_, geometry_.models[0], detail::ToModelFrame<double>(point, placement, false));
+    return detail::PointContents(geometry_, geometry_.models[0], detail::ToPlacedFrame<double>(point, placement.origin));
 }
 
 } // namespace collision

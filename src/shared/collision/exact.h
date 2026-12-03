@@ -29,8 +29,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // in (Nearest): of those hit at the same fraction, the one whose face holds the swept box's centre there, then the
 // brushes before the patches, then the lowest number; the box starts in solid when it starts in any of them. The result
 // is rounded to floats once, when the trace is written. Instantiated for double by the games (trace.cpp, which finds
-// the world's primitives through its hierarchy, world.cpp), the brushes' planes four at once in SIMD, each lane the
-// scalar test's operations; and for __float128 by the replay tool's oracle of precision, every primitive tested.
+// the world's primitives through its hierarchy, world.cpp, turn.cpp), the brushes' planes four at once in SIMD, each
+// lane the scalar test's operations; the replay tool's oracle of precision instantiates its copy of part 5's for
+// __float128, every primitive tested.
 
 #include "collision.h"
 #include "geometry.h"
@@ -86,6 +87,44 @@ template <typename Real> [[nodiscard]] bool BoxMissesBrush(const TraceWork<Real>
     return false;
 }
 
+// whether one of the brush's axial sides leaves the swept box in front of the whole brush, as PlaneCollision finds it:
+// the start in front of the side and the end the epsilon or more in front, or no nearer than the start. A trace stops
+// SURFACE_CLIP_EPSILON before a side, so a brush whose box the swept box does not reach can still stop it; a test of
+// the boxes alone would leave such a brush out, and with a margin of the epsilon would test the floor under every
+// player standing still, 0.125 above it. The distances are the plane test's to the bit: an axial side's plane is the
+// bound (the bounds are read from those sides), and the products by its normal's zeros add nothing
+//     dist = plane.dist - DotProduct(offsets[plane.signbits], plane.normal)
+//     d1 = DotProduct(start, plane.normal) - dist, d2 = DotProduct(end, plane.normal) - dist
+template <typename Real> [[nodiscard]] bool SweepMissesBrush(const TraceWork<Real>& tw, const Brush& brush) noexcept
+{
+    const auto epsilon = static_cast<Real>(SURFACE_CLIP_EPSILON);
+    const auto outside = [epsilon](Real d1, Real d2) noexcept { return (d1 > 0) && ((d2 >= epsilon) || (d2 >= d1)); };
+    for (std::size_t i = 0; i < 3; i++) {
+        // the side facing +axis, moved out by the box's low corner
+        const Real high = static_cast<Real>(brush.bounds.maxs[i]) - tw.size[0][i];
+        // the side facing -axis, its distance -mins, moved out by the high corner along -axis
+        const Real low = static_cast<Real>(-brush.bounds.mins[i]) - (-tw.size[1][i]);
+        if (outside(tw.start[i] - high, tw.end[i] - high) || outside(-tw.start[i] - low, -tw.end[i] - low)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// the plane of the brush's side i (its normal, then its distance) and its sign bits, from its plane group: the map's
+// floats as doubles, or a turned copy's planes unrounded
+struct SidePlane {
+    Plane4D plane{};
+    std::uint32_t signbits = 0;
+};
+
+[[nodiscard]] inline SidePlane SidePlaneOf(const Geometry& g, const Brush& brush, int i) noexcept
+{
+    const PlaneGroup& group = g.planeGroups[Index(brush.firstGroup, i / 4)];
+    const auto lane = static_cast<std::size_t>(i % 4);
+    return {.plane = {group.normalX[lane], group.normalY[lane], group.normalZ[lane], group.dist[lane]}, .signbits = group.signbits[lane]};
+}
+
 // whether the box at the start is inside the brush: behind every plane past its six axial ones, each moved out by the
 // box (the axial ones are its bounds)
 template <typename Real> [[nodiscard]] bool BoxInBrush(const TraceWork<Real>& tw, const Geometry& g, const Brush& brush) noexcept
@@ -96,12 +135,13 @@ template <typename Real> [[nodiscard]] bool BoxInBrush(const TraceWork<Real>& tw
 
     // the first six planes are the axial planes, so we only need to test the remainder
     for (int i = 6; i < brush.numSides; i++) {
-        const cplane_t& plane = g.sides[Index(brush.firstSide, i)].plane;
+        const SidePlane side = SidePlaneOf(g, brush, i);
+        const Plane4D& plane = side.plane;
 
         // adjust the plane distance appropriately for mins/maxs
-        const Real dist = static_cast<Real>(plane.dist) - Dot<Real>(tw.Corner(plane.signbits), plane.normal);
+        const Real dist = static_cast<Real>(plane[3]) - Dot<Real>(tw.Corner(side.signbits), plane);
 
-        const Real d1 = Dot<Real>(tw.start, plane.normal) - dist;
+        const Real d1 = Dot<Real>(tw.start, plane) - dist;
 
         // if completely in front of face, no intersection
         if (d1 > 0) {
@@ -316,10 +356,12 @@ template <typename Real> struct BrushEntry {
     std::size_t side = 0; // in Geometry::sides
 };
 
-// what a brush's test finds: whether the box starts in it, whether it stays in it the whole way, where it enters it
+// what a brush's test finds: whether the box starts in it, how deep (the least distance it would move to leave it),
+// whether it stays in it the whole way, where it enters it
 template <typename Real> struct BrushContact {
     bool startSolid = false;
     bool allSolid = false;
+    Real startDepth = 0;
     std::optional<BrushEntry<Real>> entry;
 };
 
@@ -330,7 +372,7 @@ template <typename Real> [[nodiscard]] BrushContact<Real> TestBrush(TraceWork<Re
     tw.enterFrac = -1;
     tw.leaveFrac = 1;
 
-    if (brush.numSides == 0 || BoxMissesBrush(tw, brush)) {
+    if (brush.numSides == 0 || SweepMissesBrush(tw, brush)) {
         return {};
     }
 
@@ -349,13 +391,36 @@ template <typename Real> [[nodiscard]] BrushContact<Real> TestBrush(TraceWork<Re
         }
         return true;
     };
+    // the depth the start lies in the brush: the least of its distances behind the planes moved out by the box, the
+    // planes' distances computed again (a brush the box starts in is rare)
+    const auto depthWith = [&](auto distances) noexcept {
+        Real nearest = 0;
+        for (int first = 0; first < brush.numSides; first += 4) {
+            const PlaneDistances<Real> d = distances(Index(brush.firstGroup, first / 4));
+            const int count = std::min(4, brush.numSides - first);
+            for (int k = 0; k < count; k++) {
+                const Real start = d.start[static_cast<std::size_t>(k)];
+                nearest = first == 0 && k == 0 ? start : std::max(nearest, start);
+            }
+        }
+        return -nearest;
+    };
     bool outside = false; // in front of a plane all the way
+    Real depth = 0;
     if constexpr (std::is_same_v<Real, double>) {
         const SweepLanes lanes = MakeSweepLanes(tw);
-        outside = !testGroups([&](std::size_t k) noexcept { return LaneDistances(g.planeGroups[k], lanes); });
+        const auto distances = [&](std::size_t k) noexcept { return LaneDistances(g.planeGroups[k], lanes); };
+        outside = !testGroups(distances);
+        if (!outside && !tw.startout) {
+            depth = depthWith(distances);
+        }
     }
     else {
-        outside = !testGroups([&](std::size_t k) noexcept { return ScalarDistances(g.planeGroups[k], tw); });
+        const auto distances = [&](std::size_t k) noexcept { return ScalarDistances(g.planeGroups[k], tw); };
+        outside = !testGroups(distances);
+        if (!outside && !tw.startout) {
+            depth = depthWith(distances);
+        }
     }
     if (outside) {
         return {};
@@ -364,11 +429,13 @@ template <typename Real> [[nodiscard]] BrushContact<Real> TestBrush(TraceWork<Re
     // all planes have been checked, and the trace was not completely outside the brush
     if (!tw.startout) {
         // original point was inside brush, the end too when it never got out
-        return {.startSolid = true, .allSolid = !tw.getout, .entry = std::nullopt};
+        return {.startSolid = true, .allSolid = !tw.getout, .startDepth = depth, .entry = std::nullopt};
     }
     if ((tw.enterFrac < tw.leaveFrac) && (tw.enterFrac > -1)) {
-        return {
-            .startSolid = false, .allSolid = false, .entry = BrushEntry<Real>{.fraction = std::max(tw.enterFrac, static_cast<Real>(0)), .side = tw.leadSide}};
+        return {.startSolid = false,
+                .allSolid = false,
+                .startDepth = 0,
+                .entry = BrushEntry<Real>{.fraction = std::max(tw.enterFrac, static_cast<Real>(0)), .side = tw.leadSide}};
     }
     return {};
 }
@@ -404,15 +471,15 @@ template <typename Real> [[nodiscard]] bool FaceHolds(const TraceWork<Real>& tw,
     const auto index = static_cast<std::size_t>(c.primitive.index);
     if (c.primitive.kind == Primitive::Kind::BRUSH) {
         const Brush& brush = g.brushes[index];
-        const cplane_t& face = g.sides[c.face].plane;
-        const Vec3T<Real> point = ContactPoint(tw, c.fraction, ToReal<Real>(face.normal), static_cast<Real>(face.dist));
+        const auto faceSide = static_cast<int>(c.face - static_cast<std::size_t>(brush.firstSide));
+        const Plane4D face = SidePlaneOf(g, brush, faceSide).plane;
+        const Vec3T<Real> point = ContactPoint(tw, c.fraction, ToReal<Real>(face), static_cast<Real>(face[3]));
         for (int i = 0; i < brush.numSides; i++) {
-            const std::size_t side = Index(brush.firstSide, i);
-            if (side == c.face) {
+            if (i == faceSide) {
                 continue;
             }
-            const cplane_t& plane = g.sides[side].plane;
-            if (Dot<Real>(point, plane.normal) - static_cast<Real>(plane.dist) > 0) {
+            const Plane4D plane = SidePlaneOf(g, brush, i).plane;
+            if (Dot<Real>(point, plane) - static_cast<Real>(plane[3]) > 0) {
                 return false;
             }
         }
@@ -421,17 +488,16 @@ template <typename Real> [[nodiscard]] bool FaceHolds(const TraceWork<Real>& tw,
 
     const PatchCollide<Real>& pc = s.patches[index];
     const Facet& facet = pc.facets[c.face];
-    const Plane4T<Real>& surface = pc.planes[static_cast<std::size_t>(facet.surfacePlane)].plane;
+    const Plane4T<Real>& surface = pc.planes[facet.surface.Plane()];
     const Vec3T<Real> point = ContactPoint(tw, c.fraction, Normal(surface), surface[3]);
-    for (int j = 0; j < facet.numBorders; j++) {
-        const int border = facet.borderPlanes[static_cast<std::size_t>(j)];
-        if (border == facet.surfacePlane) {
+    for (const FacetPlane border : pc.Borders(facet)) {
+        if (border.Plane() == facet.surface.Plane()) {
             continue; // the facet's back
         }
-        const Plane4T<Real>& plane = pc.planes[static_cast<std::size_t>(border)].plane;
+        const Plane4T<Real>& plane = pc.planes[border.Plane()];
         const Real distance = Dot<Real>(point, plane) - plane[3];
         // a border's normal points out of the facet unless it is marked inward
-        if (facet.borderInward[static_cast<std::size_t>(j)] ? distance < 0 : distance > 0) {
+        if (border.Inward() ? distance < 0 : distance > 0) {
             return false;
         }
     }
@@ -457,7 +523,9 @@ template <typename Real> struct TraceResult {
     bool allSolid = false;
     Real fraction = 1;
     std::optional<Contact<Real>> hit;                          // the contact at fraction, if any
-    contentsFlags_t contents = contentsFlags_t::CONTENTS_NONE; // without a contact: a brush model's position test's
+    contentsFlags_t contents = contentsFlags_t::CONTENTS_NONE; // those of every brush and patch the box starts in
+    bool faceHolds = false;                                    // the hit's face test, when the caller asks for it
+    Real startDepth = 0;                                       // the deepest the box starts in a brush
 };
 
 // a trace's fraction rounded to the nearest float, never 1 below it: a contact is never written as the whole move
@@ -478,10 +546,16 @@ public:
     // past the nearest place, kept as the hierarchy's nodes test it
     [[nodiscard]] float Bound() const noexcept { return bound_; }
 
-    void AddSolid(bool startSolid, bool allSolid) noexcept
+    // a primitive's flags, and its contents and depth when the box starts in it: the contents of everything the box is
+    // inside, the deepest it is in one
+    void AddSolid(bool startSolid, bool allSolid, contentsFlags_t contents, Real depth = 0) noexcept
     {
         startSolid_ = startSolid_ || startSolid;
         allSolid_ = allSolid_ || allSolid;
+        if (startSolid) {
+            startContents_ |= contents;
+            startDepth_ = std::max(startDepth_, depth);
+        }
         if (allSolid_) {
             bound_ = 0.0f;
         }
@@ -523,7 +597,13 @@ public:
     // what was hit
     [[nodiscard]] TraceResult<Real> Result() const noexcept
     {
-        TraceResult<Real> r{.startSolid = startSolid_, .allSolid = allSolid_, .fraction = 1, .hit = std::nullopt, .contents = contentsFlags_t::CONTENTS_NONE};
+        TraceResult<Real> r{.startSolid = startSolid_,
+                            .allSolid = allSolid_,
+                            .fraction = 1,
+                            .hit = std::nullopt,
+                            .contents = startContents_,
+                            .faceHolds = false,
+                            .startDepth = startDepth_};
         if (allSolid_) {
             r.fraction = 0;
             if (best_ && bestPlace_ == 0.0f) {
@@ -537,6 +617,12 @@ public:
         return r;
     }
 
+    // whether the nearest contact's face holds the swept box's centre there (the tie rule's test)
+    [[nodiscard]] bool BestHolds(const TraceWork<Real>& tw, const Shapes<Real>& s) const noexcept
+    {
+        return best_ && (bestHolds_ ? *bestHolds_ : FaceHolds(tw, s, *best_));
+    }
+
 private:
     std::optional<Contact<Real>> best_;
     float bestPlace_ = 1.0f;        // its fraction as the trace writes it
@@ -544,6 +630,8 @@ private:
     std::optional<bool> bestHolds_; // its face test, once a tie needs it
     bool startSolid_ = false;
     bool allSolid_ = false;
+    contentsFlags_t startContents_ = contentsFlags_t::CONTENTS_NONE; // AddSolid()
+    Real startDepth_ = 0;                                            // AddSolid()
 };
 
 // a brush or a patch tested on its own and offered to the nearest
@@ -557,14 +645,14 @@ template <typename Real> void TestPrimitive(TraceWork<Real>& tw, Nearest<Real>& 
             return;
         }
         const BrushContact<Real> c = TestBrush(tw, g, brush);
-        nearest.AddSolid(c.startSolid, c.allSolid);
+        nearest.AddSolid(c.startSolid, c.allSolid, brush.contents, c.startDepth);
         if (c.entry) {
             const BrushSide& side = g.sides[c.entry->side];
+            const Plane4D plane = SidePlaneOf(g, brush, static_cast<int>(c.entry->side - static_cast<std::size_t>(brush.firstSide))).plane;
             nearest.Offer(tw, s,
                           {.fraction = c.entry->fraction,
                            .primitive = primitive,
-                           .plane = {static_cast<Real>(side.plane.normal[0]), static_cast<Real>(side.plane.normal[1]), static_cast<Real>(side.plane.normal[2]),
-                                     static_cast<Real>(side.plane.dist)},
+                           .plane = {static_cast<Real>(plane[0]), static_cast<Real>(plane[1]), static_cast<Real>(plane[2]), static_cast<Real>(plane[3])},
                            .type = side.plane.type,
                            .signbits = side.plane.signbits,
                            .surfaceFlags = side.surfaceFlags,
@@ -576,6 +664,13 @@ template <typename Real> void TestPrimitive(TraceWork<Real>& tw, Nearest<Real>& 
 
     const Patch& patch = g.patches[index];
     if (!Any(patch.contents & tw.contents)) {
+        return;
+    }
+    // a box that does not move crosses no plane: it starts in the patch when it lies across one of its facets
+    if (tw.start == tw.end) {
+        if (PositionTestInPatchCollide(tw, s.patches[index])) {
+            nearest.AddSolid(true, true, patch.contents);
+        }
         return;
     }
     if (const std::optional<PatchContact<Real>> c = TraceThroughPatchCollide(tw, s.patches[index])) {
@@ -616,19 +711,20 @@ template <typename Real> void TraceEveryPrimitive(TraceWork<Real>& tw, Nearest<R
     }
 }
 
-// a brush model's position test: the first brush or patch of its list that holds the box
+// a brush model's position test: in solid with the contents of every brush and patch of its list that holds the box
 template <typename Real> [[nodiscard]] TraceResult<Real> TestInLeaf(const TraceWork<Real>& tw, const Shapes<Real>& s, const Leaf& leaf) noexcept
 {
     const Geometry& g = *s.g;
-    const TraceResult<Real> inside{.startSolid = true, .allSolid = true, .fraction = 0, .hit = std::nullopt, .contents = contentsFlags_t::CONTENTS_NONE};
+    auto contents = contentsFlags_t::CONTENTS_NONE; // not none once one holds the box: its contents meet the mask
+    Real depth = 0;                                 // the deepest the box is in one, as a sweep finds it
 
     // test box position against all brushes in the leaf
     for (int k = 0; k < leaf.numBrushes; k++) {
         const Brush& b = g.brushes[static_cast<std::size_t>(g.leafBrushes[Index(leaf.firstBrush, k)])];
         if (Any(b.contents & tw.contents) && BoxInBrush(tw, g, b)) {
-            TraceResult<Real> r = inside;
-            r.contents = b.contents;
-            return r;
+            contents |= b.contents;
+            TraceWork<Real> work = tw;
+            depth = std::max(depth, TestBrush(work, g, b).startDepth);
         }
     }
 
@@ -636,12 +732,13 @@ template <typename Real> [[nodiscard]] TraceResult<Real> TestInLeaf(const TraceW
     for (int k = 0; k < leaf.numPatches; k++) {
         const auto p = static_cast<std::size_t>(g.leafPatches[Index(leaf.firstPatch, k)]);
         if (Any(g.patches[p].contents & tw.contents) && PositionTestInPatchCollide(tw, s.patches[p])) {
-            TraceResult<Real> r = inside;
-            r.contents = g.patches[p].contents;
-            return r;
+            contents |= g.patches[p].contents;
         }
     }
-    return {};
+    if (contents == contentsFlags_t::CONTENTS_NONE) {
+        return {};
+    }
+    return {.startSolid = true, .allSolid = true, .fraction = 0, .hit = std::nullopt, .contents = contents, .faceHolds = false, .startDepth = depth};
 }
 
 // a point that does not move: a brush model's position test
@@ -650,9 +747,10 @@ template <typename Real, typename S> [[nodiscard]] bool IsPositionTest(const Tra
     return SizeIsPoint(tw) && sweep.start == sweep.end;
 }
 
-// a sweep through a model: its brushes and patches, or the world's found by walkWorld(tw, nearest)
+// a sweep through a model: its brushes and patches, or the world's found by walkWorld(tw, nearest); the hit's face test
+// when details are asked for
 template <typename Real, typename S, typename WalkWorld>
-[[nodiscard]] TraceResult<Real> TraceModel(const Shapes<Real>& s, const Model& model, const S& sweep, WalkWorld walkWorld) noexcept
+[[nodiscard]] TraceResult<Real> TraceModel(const Shapes<Real>& s, const Model& model, const S& sweep, WalkWorld walkWorld, bool details = false) noexcept
 {
     TraceWork<Real> tw = MakeTraceWork<Real>(sweep);
     if (!UsesHierarchy(model) && IsPositionTest(tw, sweep)) {
@@ -665,18 +763,16 @@ template <typename Real, typename S, typename WalkWorld>
     else {
         walkWorld(tw, nearest);
     }
-    return nearest.Result();
+    TraceResult<Real> r = nearest.Result();
+    if (details && r.hit) {
+        r.faceHolds = nearest.BestHolds(tw, s);
+    }
+    return r;
 }
 
-template <typename Real> [[nodiscard]] Vec3T<Real> Rotated(const std::array<Vec3T<Real>, 3>& matrix, const Vec3T<Real>& v) noexcept
-{
-    return {Dot<Real>(matrix[0], v), Dot<Real>(matrix[1], v), Dot<Real>(matrix[2], v)};
-}
-
-// the result written in floats: endpos from the original, unmodified start and end and the fraction in Real; the
-// normal turned back into the world by back when the sweep was turned into a model's frame
-template <typename Real>
-void WriteTrace(trace_t& trace, const TraceResult<Real>& r, const Sweep& sweep, const std::type_identity_t<std::array<Vec3T<Real>, 3>>* back) noexcept
+// the result written in floats: endpos from the original, unmodified start and end and the fraction in Real; for a
+// model placed at origin, the plane hit written in the world's frame
+template <typename Real> void WriteTrace(trace_t& trace, const TraceResult<Real>& r, const Sweep& sweep, const Vec3* origin = nullptr) noexcept
 {
     trace = trace_t{};
     trace.startsolid = r.startSolid ? 1 : 0;
@@ -685,15 +781,17 @@ void WriteTrace(trace_t& trace, const TraceResult<Real>& r, const Sweep& sweep, 
     trace.contents = r.contents;
     if (r.hit) {
         const Contact<Real>& c = *r.hit;
-        const Vec3T<Real> normal = back != nullptr ? Rotated(*back, Normal(c.plane)) : Normal(c.plane);
+        const Vec3T<Real> normal = Normal(c.plane);
         trace.plane.normal[0] = static_cast<float>(normal[0]);
         trace.plane.normal[1] = static_cast<float>(normal[1]);
         trace.plane.normal[2] = static_cast<float>(normal[2]);
-        trace.plane.dist = static_cast<float>(c.plane[3]);
+        // normal . (x - origin) = the plane's distance in the model's frame; moved, the plane keeps its normal, so its
+        // type and sign bits, those of its normal in floats
+        trace.plane.dist = static_cast<float>(origin == nullptr ? c.plane[3] : c.plane[3] + Dot<Real>(normal, *origin));
         trace.plane.type = c.type;
         trace.plane.signbits = c.signbits;
         trace.surfaceFlags = c.surfaceFlags;
-        trace.contents = c.contents;
+        trace.contents = r.contents | c.contents;
     }
 
     if (r.fraction == 1) {
@@ -713,32 +811,18 @@ void WriteTrace(trace_t& trace, const TraceResult<Real>& r, const Sweep& sweep, 
     assert(trace.allsolid != 0 || r.fraction == 1 || !r.hit || Dot<double>(trace.plane.normal, trace.plane.normal) > 0.9999);
 }
 
-// the turn of a model placed with angles, in Real: the matrix into its frame, and its transpose back
-template <typename Real> struct Turn {
-    std::array<Vec3T<Real>, 3> into{};
-    std::array<Vec3T<Real>, 3> back{};
-};
-
-template <typename Real> [[nodiscard]] Turn<Real> TurnOf(Vec3View angles) noexcept
+// whether a model placed with these angles is turned: traced through its copy turned to the world's axes (turn.cpp)
+[[nodiscard]] inline bool IsTurned(const Vec3& angles) noexcept
 {
-    const Axes axes = AngleVectors(angles);
-    Turn<Real> turn;
-    turn.into = {ToReal<Real>(axes.forward), ToReal<Real>(Negate(axes.right)), ToReal<Real>(axes.up)};
-    for (std::size_t i = 0; i < 3; i++) {
-        for (std::size_t j = 0; j < 3; j++) {
-            turn.back[i][j] = turn.into[j][i];
-        }
-    }
-    return turn;
+    return angles[0] != 0 || angles[1] != 0 || angles[2] != 0;
 }
 
-// a sweep through a model placed and turned: traceInModel(the sweep in the model's frame) gives the result; mayRotate is
-// false for the temporary box, which is never turned
+// a sweep through a model placed at origin, not turned: traceInModel(the sweep in the model's frame) gives the result;
+// details, when given, what the trace tells besides trace_t
 template <typename Real, typename TraceInModel>
-void TransformedTrace(trace_t& trace, bool mayRotate, const Sweep& sweep, const Placement& placement, TraceInModel traceInModel) noexcept
+void PlacedTrace(trace_t& trace, const Sweep& sweep, const Vec3& origin, TraceInModel traceInModel, traceDetails_t* details = nullptr) noexcept
 {
-    // adjust so that mins and maxs are always symmetric, which avoids some complications with plane expanding of
-    // rotated bmodels
+    // adjust so that mins and maxs are always symmetric, which avoids some complications with plane expanding
     SweepT<Real> local{.start = {}, .end = {}, .mins = {}, .maxs = {}, .mask = sweep.mask};
     for (std::size_t i = 0; i < 3; i++) {
         const auto mins = static_cast<Real>(sweep.mins[i]);
@@ -747,40 +831,23 @@ void TransformedTrace(trace_t& trace, bool mayRotate, const Sweep& sweep, const 
         local.mins[i] = mins - offset;
         local.maxs[i] = maxs - offset;
         // subtract origin offset
-        local.start[i] = (static_cast<Real>(sweep.start[i]) + offset) - static_cast<Real>(placement.origin[i]);
-        local.end[i] = (static_cast<Real>(sweep.end[i]) + offset) - static_cast<Real>(placement.origin[i]);
+        local.start[i] = (static_cast<Real>(sweep.start[i]) + offset) - static_cast<Real>(origin[i]);
+        local.end[i] = (static_cast<Real>(sweep.end[i]) + offset) - static_cast<Real>(origin[i]);
     }
 
-    // rotate start and end into the model's frame of reference
-    const Vec3& angles = placement.angles;
-    const bool rotated = mayRotate && (angles[0] != 0 || angles[1] != 0 || angles[2] != 0);
-
-    std::optional<Turn<Real>> turn;
-    if (rotated) {
-        // rotation on the trace line (start-end) instead of rotating the bmodel. This is still incorrect for bounding
-        // boxes because the actual bounding box that is swept through the model is not rotated. We cannot rotate the
-        // bounding box or the bmodel because that would make all the brush bevels invalid.
-        turn = TurnOf<Real>(angles);
-        local.start = Rotated(turn->into, local.start);
-        local.end = Rotated(turn->into, local.end);
-    }
-
-    // sweep the box through the model; the collision plane turned back by the transpose, and endpos computed again
-    // from the original start and end, since the model's frame has an offset and a turn
+    // sweep the box through the model; the collision plane moved by the origin, and endpos computed again from the
+    // original start and end, since the model's frame has an offset
     const TraceResult<Real> r = traceInModel(local);
-    WriteTrace(trace, r, sweep, turn ? &turn->back : nullptr);
+    WriteTrace(trace, r, sweep, &origin);
+    if (details != nullptr) {
+        *details = {.startContents = r.contents, .faceHolds = r.faceHolds, .startDepth = static_cast<double>(r.startDepth)};
+    }
 }
 
-// the point moved by the model's origin and turned into its frame, as the traces turn their segment
-template <typename Real> [[nodiscard]] Vec3T<Real> ToModelFrame(const Vec3& p, const Placement& placement, bool mayRotate) noexcept
+// the point in the frame of a model placed at origin
+template <typename Real> [[nodiscard]] Vec3T<Real> ToPlacedFrame(const Vec3& p, const Vec3& origin) noexcept
 {
-    Vec3T<Real> local = Subtract(ToReal<Real>(p), ToReal<Real>(placement.origin));
-
-    const Vec3& angles = placement.angles;
-    if (mayRotate && (angles[0] != 0 || angles[1] != 0 || angles[2] != 0)) {
-        local = Rotated(TurnOf<Real>(angles).into, local);
-    }
-    return local;
+    return Subtract(ToReal<Real>(p), ToReal<Real>(origin));
 }
 
 // the contents of a brush model's brushes that hold the point

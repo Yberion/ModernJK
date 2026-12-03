@@ -17,9 +17,11 @@
 #============================================================================
 
 # The replay of recorded collision calls (replay.cpp): the collision library against the engine's collision before it,
-# whose files are kept in reference/ as they were, with the few engine functions they call (reference/stubs.cpp),
+# whose files are kept in reference/ as they were, with the few engine functions they call (reference/stubs.cpp), and
+# the multiplayer renderer's subdivision and stitching of the patches the library's patches are checked against
+# (reference/tr_patch.cpp, its functions copied as they are),
 # built against the multiplayer's headers
-add_library(collision_reference STATIC reference/cm_load.cpp reference/cm_patch.cpp reference/cm_polylib.cpp reference/cm_test.cpp
+add_library(collision_reference STATIC reference/cm_load.cpp reference/cm_patch.cpp reference/cm_polylib.cpp reference/cm_test.cpp reference/tr_patch.cpp
 	reference/cm_trace.cpp reference/stubs.cpp)
 target_include_directories(collision_reference PRIVATE "${PROJECT_SOURCE_DIR}/src/codemp/qcommon" "${PROJECT_SOURCE_DIR}/src/codemp"
 	"${PROJECT_SOURCE_DIR}/src")
@@ -33,9 +35,17 @@ add_library(collision_part2 STATIC part2/debug.cpp part2/hierarchy.cpp part2/loa
 target_include_directories(collision_part2 PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(collision_part2 PUBLIC qlibm PRIVATE modernjk_options modernjk_defines netcodec_warnings vendored::fmt)
 
-add_executable(collision_replay replay.cpp precision.cpp)
-target_link_libraries(collision_replay PRIVATE modernjk_collision collision_part2 collision_reference modernjk_options modernjk_defines netcodec_warnings
-	vendored::fmt)
+# the collision library as it was at the end of plan step 24's part 5 (part5/, the namespace collision_part5, copied
+# unchanged but for its name): what part 6's decided fixes are told apart from, call by call, and what part 2's floats
+# and the oracle of precision are compared with, as they were then
+add_library(collision_part5 STATIC part5/debug.cpp part5/hierarchy.cpp part5/load.cpp part5/patch.cpp part5/trace.cpp part5/vector.cpp
+	part5/world.cpp)
+target_include_directories(collision_part5 PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(collision_part5 PUBLIC qlibm PRIVATE modernjk_options modernjk_defines netcodec_warnings vendored::fmt)
+
+add_executable(collision_replay replay.cpp judge.cpp precision.cpp shots.cpp)
+target_link_libraries(collision_replay PRIVATE modernjk_collision collision_part2 collision_part5 collision_reference modernjk_options modernjk_defines
+	netcodec_warnings vendored::fmt)
 if(WIN32)
 	# windows.h (its sampler) defines min and max as macros, which break std::min and std::max
 	target_compile_definitions(collision_replay PRIVATE NOMINMAX)

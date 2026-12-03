@@ -37,6 +37,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <fmt/format.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -81,6 +82,7 @@ struct Loader {
     struct ShaderInfo {
         surfaceFlags_t surfaceFlags = surfaceFlags_t::SURF_NONE;
         contentsFlags_t contents = contentsFlags_t::CONTENTS_NONE;
+        bool bevel = false; // noshader, the shader the map's compiler gives the bevels it adds
     };
 
     // a leaf's or a model's surfaces, as the file lists them
@@ -120,11 +122,32 @@ struct Loader {
             return std::unexpected(std::string("Map with no shaders"));
         }
         shaders.reserve(in->size());
+        bool bevelShaderFound = false;
         for (const detail::bsp::Shader& shader : *in) {
-            shaders.push_back(
-                {.surfaceFlags = static_cast<surfaceFlags_t>(shader.surfaceFlags), .contents = static_cast<contentsFlags_t>(shader.contentFlags)});
+            const bool bevel = IsBevelShader(shader.shader);
+            shaders.push_back({.surfaceFlags = static_cast<surfaceFlags_t>(shader.surfaceFlags),
+                               .contents = static_cast<contentsFlags_t>(shader.contentFlags),
+                               .bevel = bevel});
+            if (bevel && !bevelShaderFound) {
+                map.bevelSurfaceFlags_ = shaders.back().surfaceFlags;
+                bevelShaderFound = true;
+            }
         }
         return {};
+    }
+
+    // the map's compiler writes the bevels it adds with the shader "noshader" (EmitShader of a side without a shader, id's
+    // q3map/writebsp.c), which its shaders' lump names as it names the others, compared without the case
+    [[nodiscard]] static bool IsBevelShader(const std::array<char, 64>& name) noexcept
+    {
+        constexpr std::string_view BEVEL = "noshader";
+        for (std::size_t i = 0; i < BEVEL.size(); i++) {
+            const char c = name[i];
+            if ((c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c) != BEVEL[i]) {
+                return false;
+            }
+        }
+        return name[BEVEL.size()] == '\0';
     }
 
     [[nodiscard]] std::expected<void, std::string> LoadLeafs()
@@ -144,6 +167,10 @@ struct Loader {
             const detail::bsp::Leaf& leaf = (*in)[i];
             if (leaf.cluster < -1) {
                 return std::unexpected(fmt::format("leaf {} names cluster {}: -1 is none, the others count from 0", i, leaf.cluster));
+            }
+            // the clusters count from 0 over the leaves, each in one: their number, a row of the visibility, needs no more
+            if (std::cmp_greater_equal(leaf.cluster, in->size())) {
+                return std::unexpected(fmt::format("leaf {} names cluster {}: a map has fewer clusters than its {} leaves", i, leaf.cluster, in->size()));
             }
             if (leaf.area < -1 || leaf.area >= MAX_AREAS) {
                 return std::unexpected(
@@ -246,8 +273,9 @@ struct Loader {
             if (!InRange(side.shaderNum, 1, shaders.size())) {
                 return std::unexpected(NameOutOfMap("brush side", i, "shader", side.shaderNum, shaders.size()));
             }
+            const ShaderInfo& shader = shaders[static_cast<std::size_t>(side.shaderNum)];
             map.geometry_.sides.push_back(
-                {.plane = planes[static_cast<std::size_t>(side.planeNum)], .surfaceFlags = shaders[static_cast<std::size_t>(side.shaderNum)].surfaceFlags});
+                {.plane = planes[static_cast<std::size_t>(side.planeNum)], .surfaceFlags = shader.surfaceFlags, .bevel = shader.bevel});
         }
         return {};
     }
@@ -492,10 +520,13 @@ struct Loader {
 
         surfacePatch.assign(surfaces->size(), 0);
         surfaceIsPatch.assign(surfaces->size(), false);
-        detail::PatchBuilder<double> builder(*messages);
-        std::vector<Vec3> points;
 
-        // scan through all the surfaces, but only load patches, not planar faces
+        // each patch's grid as the renderer subdivides it; the drawn ones (without SURF_NODRAW) then stitched as it
+        // stitches them, a patch it leaves out subdivided alone (grid.h)
+        std::vector<detail::PatchGrid> grids;
+        std::vector<std::size_t> gridSurfaces; // each grid's surface
+        std::vector<bool> drawn;
+        std::vector<Vec3> points;
         for (std::size_t i = 0; i < surfaces->size(); i++) {
             const detail::bsp::Surface& surface = (*surfaces)[i];
             if (surface.surfaceType != detail::bsp::SurfaceType::PATCH) {
@@ -509,6 +540,11 @@ struct Loader {
                 return std::unexpected(
                     fmt::format("surface {} is a patch of {} by {} points: {} points at most, no size negative", i, width, height, MAX_PATCH_VERTS));
             }
+            // a quadratic patch: 3 points a side at least, an odd number, no more than the renderer's grid holds
+            if (width < 3 || height < 3 || width % 2 == 0 || height % 2 == 0 || width > detail::MAX_DRAWN_GRID_SIZE || height > detail::MAX_DRAWN_GRID_SIZE) {
+                return std::unexpected(
+                    fmt::format("surface {} is a patch of {} by {} points: an odd number from 3 to {} a side", i, width, height, detail::MAX_DRAWN_GRID_SIZE));
+            }
             const int c = width * height;
             if (!InRange(surface.firstVert, c, verts->size())) {
                 return std::unexpected(ListOutOfMap("surface", i, "vertices", surface.firstVert, c, verts->size()));
@@ -521,13 +557,33 @@ struct Loader {
             for (int j = 0; j < c; j++) {
                 points.push_back((*verts)[detail::Index(surface.firstVert, j)].xyz);
             }
+            detail::PatchGrid grid = detail::SubdivideToGrid(width, height, points);
+            const bool isDrawn = !Any(shaders[static_cast<std::size_t>(surface.shaderNum)].surfaceFlags & surfaceFlags_t::SURF_NODRAW);
+            if (isDrawn) {
+                detail::SetDetailGroup(grid, surface.lightmapVecs[0], surface.lightmapVecs[1]);
+            }
+            grids.push_back(std::move(grid));
+            gridSurfaces.push_back(i);
+            drawn.push_back(isDrawn);
+        }
+        std::vector<detail::PatchGrid*> stitched;
+        for (std::size_t k = 0; k < grids.size(); k++) {
+            if (drawn[k]) {
+                stitched.push_back(&grids[k]);
+            }
+        }
+        detail::StitchGrids(stitched);
 
-            auto collide = builder.Generate({.width = width, .height = height}, points);
+        // their facets, the renderer's triangles
+        detail::PatchBuilder<double> builder(*messages);
+        for (std::size_t k = 0; k < grids.size(); k++) {
+            const std::size_t i = gridSurfaces[k];
+            auto collide = builder.Generate(grids[k]);
             if (!collide) {
                 return std::unexpected(fmt::format("surface {}: {}", i, collide.error()));
             }
 
-            const ShaderInfo& shader = shaders[static_cast<std::size_t>(surface.shaderNum)];
+            const ShaderInfo& shader = shaders[static_cast<std::size_t>((*surfaces)[i].shaderNum)];
             surfacePatch[i] = static_cast<int>(map.geometry_.patches.size());
             surfaceIsPatch[i] = true;
             map.geometry_.patches.push_back({.surfaceFlags = shader.surfaceFlags, .contents = shader.contents});
@@ -657,7 +713,7 @@ BoxModel::BoxModel()
         g.sides.push_back({.plane = plane, .surfaceFlags = surfaceFlags_t::SURF_NONE});
     }
 
-    g.brushes.push_back({.contents = Contents(), .bounds = {}, .firstSide = 0, .numSides = 6, .firstGroup = 0});
+    g.brushes.push_back({.contents = contentsFlags_t::CONTENTS_BODY, .bounds = {}, .firstSide = 0, .numSides = 6, .firstGroup = 0});
     g.leafBrushes.push_back(0);
 
     detail::Model model;
@@ -667,7 +723,7 @@ BoxModel::BoxModel()
     detail::BuildPlaneGroups(g);
 }
 
-void BoxModel::SetBounds(const Vec3& mins, const Vec3& maxs) noexcept
+void BoxModel::SetBounds(const Vec3& mins, const Vec3& maxs, contentsFlags_t contents) noexcept
 {
     detail::Geometry& g = geometry_;
     g.models[0].bounds = {.mins = mins, .maxs = maxs};
@@ -683,6 +739,7 @@ void BoxModel::SetBounds(const Vec3& mins, const Vec3& maxs) noexcept
     }
 
     g.brushes[0].bounds = {.mins = mins, .maxs = maxs};
+    g.brushes[0].contents = contents;
 }
 
 } // namespace collision

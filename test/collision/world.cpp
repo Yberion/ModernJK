@@ -51,8 +51,9 @@ void TestContents(const collision::ClipMap& map)
 
     // the door turned half round: at -110 in x, no longer at +110
     const collision::Placement turned{.origin = {}, .angles = {0, 180, 0}};
-    CHECK(map.TransformedPointContents({-110, 0, 32}, 1, turned) == contentsFlags_t::CONTENTS_SOLID);
-    CHECK(map.TransformedPointContents({110, 0, 32}, 1, turned) == contentsFlags_t::CONTENTS_NONE);
+    collision::TurnedModels copies;
+    CHECK(map.TransformedPointContents({-110, 0, 32}, 1, turned, copies) == contentsFlags_t::CONTENTS_SOLID);
+    CHECK(map.TransformedPointContents({110, 0, 32}, 1, turned, copies) == contentsFlags_t::CONTENTS_NONE);
 }
 
 void TestLeaves(const collision::ClipMap& map)
@@ -94,10 +95,39 @@ void TestVisibilityAndAreas(collision::ClipMap& map)
 
 } // namespace
 
+// an entity's clusters 20 to 37 against rows of a map of 64 clusters: visible when the row sees one of them
+void TestClusterSet()
+{
+    collision::ClusterSet set;
+    const std::array<int, 4> clusters{37, 20, 29, 20};
+    set.Assign(clusters);
+    std::array<std::uint8_t, 8> row{};
+    CHECK(!set.Meets(row));
+    row[29 / 8] = 1U << (29 % 8);
+    CHECK(set.Meets(row));
+    row = {};
+    row[28 / 8] = 1U << (28 % 8); // the byte of 29, another cluster
+    row[38 / 8] = 1U << (38 % 8); // the byte of 37, another cluster
+    CHECK(!set.Meets(row));
+    row[37 / 8] |= 1U << (37 % 8);
+    CHECK(set.Meets(row));
+    // a row too short for the set's bytes: what it lacks is not visible
+    CHECK(!set.Meets(std::span(row).first(4)));
+
+    // assigned again: the old clusters gone
+    set.Assign(std::array<int, 1>{3});
+    CHECK(!set.Meets(row));
+    row[0] = 1U << 3;
+    CHECK(set.Meets(row));
+    set.Assign({});
+    CHECK(!set.Meets(row));
+}
+
 void RunWorldTests()
 {
     collision::ClipMap map = Load();
     TestContents(map);
     TestLeaves(map);
     TestVisibilityAndAreas(map);
+    TestClusterSet();
 }

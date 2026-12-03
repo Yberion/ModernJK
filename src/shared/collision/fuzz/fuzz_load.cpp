@@ -41,6 +41,7 @@ namespace {
 void Exercise(collision::ClipMap& map, std::span<const std::byte> file)
 {
     const int models = map.NumModels();
+    collision::TurnedModels copies; // each model turned an eighth of a turn: its brushes and patches made again
     for (int model = 0; model < models; model++) {
         const collision::Bounds b = map.ModelBounds(model);
         static_cast<void>(map.ModelContents(model));
@@ -48,7 +49,7 @@ void Exercise(collision::ClipMap& map, std::span<const std::byte> file)
         const collision::Sweep across{.start = b.mins, .end = b.maxs, .mins = {}, .maxs = {}, .mask = contentsFlags_t::CONTENTS_ALL};
         map.Trace(trace, model, across);
         map.Trace(trace, model, {.start = b.maxs, .end = b.mins, .mins = {-15, -15, -24}, .maxs = {15, 15, 40}, .mask = contentsFlags_t::CONTENTS_ALL});
-        map.TransformedTrace(trace, model, across, {.origin = {8, 8, 8}, .angles = {0, 90, 0}});
+        map.TransformedTrace(trace, model, across, {.origin = {8, 8, 8}, .angles = {0, 45, 0}}, copies);
         const collision::Vec3 centre{(b.mins[0] + b.maxs[0]) * 0.5f, (b.mins[1] + b.maxs[1]) * 0.5f, (b.mins[2] + b.maxs[2]) * 0.5f};
         map.Trace(trace, model, {.start = centre, .end = centre, .mins = {}, .maxs = {}, .mask = contentsFlags_t::CONTENTS_ALL});
         static_cast<void>(map.PointContents(centre, model));

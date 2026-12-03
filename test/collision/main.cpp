@@ -51,6 +51,7 @@ int main(int argc, char** argv)
     RunWorldTests();
     RunDebugTests();
     RunExactTests();
+    RunSectorTests();
 
     fmt::println("{} failed check(s)", ::test::failures);
     return ::test::failures;

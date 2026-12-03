@@ -93,13 +93,20 @@ bool SV_inPVS(const vec3_t p1, const vec3_t p2)
     int area1, area2;
     const byte* mask;
 
+    // a point in solid or out of the map, in no cluster, sees nothing and is seen by nothing
     leafnum = CM_PointLeafnum(p1);
     cluster = CM_LeafCluster(leafnum);
+    if (cluster < 0) {
+        return false;
+    }
     area1 = CM_LeafArea(leafnum);
     mask = CM_ClusterPVS(cluster);
 
     leafnum = CM_PointLeafnum(p2);
     cluster = CM_LeafCluster(leafnum);
+    if (cluster < 0) {
+        return false;
+    }
     area2 = CM_LeafArea(leafnum);
     if (mask && (!(mask[cluster >> 3] & (1 << (cluster & 7)))))
         return false;

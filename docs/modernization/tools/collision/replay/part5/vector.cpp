@@ -1,0 +1,116 @@
+/*
+===========================================================================
+Copyright (C) 1999 - 2005, Id Software, Inc.
+Copyright (C) 2000 - 2013, Raven Software, Inc.
+Copyright (C) 2001 - 2013, Activision, Inc.
+Copyright (C) 2013 - 2015, OpenJK contributors
+Copyright (C) 2026, ModernJK contributors
+
+This file is part of the OpenJK source code.
+
+OpenJK is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 2 as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; if not, see <http://www.gnu.org/licenses/>.
+===========================================================================
+*/
+
+// vector.cpp -- the collision's vector operations that are not inline (vector.h): the engine's q_math.cpp ones, the
+// same operations in the same order, in double.
+
+#include "vector.h"
+
+#include <shared/qcommon/q_libm.h>
+
+namespace collision_part5::detail {
+
+double RealMath<double>::Sqrt(double x) noexcept
+{
+    return Q_sqrt(x);
+}
+
+Axes AngleVectors(Vec3View angles) noexcept
+{
+    constexpr std::size_t PITCH = 0;
+    constexpr std::size_t YAW = 1;
+    constexpr std::size_t ROLL = 2;
+
+    // through half turns (degrees / 180): exact at multiples of 90 degrees, one rounding fewer than radians
+    double angle = static_cast<double>(angles[YAW]) / 180.0;
+    const double sy = Q_sinpi(angle);
+    const double cy = Q_cospi(angle);
+    angle = static_cast<double>(angles[PITCH]) / 180.0;
+    const double sp = Q_sinpi(angle);
+    const double cp = Q_cospi(angle);
+    angle = static_cast<double>(angles[ROLL]) / 180.0;
+    const double sr = Q_sinpi(angle);
+    const double cr = Q_cospi(angle);
+
+    Axes axes;
+    axes.forward = {cp * cy, cp * sy, -sp};
+    axes.right = {((-1.0 * sr * sp * cy) + (-1.0 * cr * -sy)), ((-1.0 * sr * sp * sy) + (-1.0 * cr * cy)), -1.0 * sr * cp};
+    axes.up = {((cr * sp * cy) + (-sr * -sy)), ((cr * sp * sy) + (-sr * cy)), cr * cp};
+    return axes;
+}
+
+planeType_t PlaneTypeForNormal(Vec3View normal) noexcept
+{
+    if (static_cast<double>(normal[0]) == 1.0) {
+        return planeType_t::PLANE_X;
+    }
+    if (static_cast<double>(normal[1]) == 1.0) {
+        return planeType_t::PLANE_Y;
+    }
+    if (static_cast<double>(normal[2]) == 1.0) {
+        return planeType_t::PLANE_Z;
+    }
+
+    return planeType_t::PLANE_NON_AXIAL;
+}
+
+BoxSide BoxOnPlaneSide(const Bounds& box, const cplane_t& p) noexcept
+{
+    const Vec3& mins = box.mins;
+    const Vec3& maxs = box.maxs;
+
+    // fast axial cases
+    if (p.type < planeType_t::PLANE_NON_AXIAL) {
+        const auto axis = static_cast<std::size_t>(PlaneAxis(p.type));
+        if (p.dist <= mins[axis]) {
+            return BoxSide::FRONT;
+        }
+        if (p.dist >= maxs[axis]) {
+            return BoxSide::BACK;
+        }
+        return BoxSide::ACROSS;
+    }
+
+    // general case
+    std::array<double, 2> dist{};
+    if (p.signbits < 8) { // >= 8: the original code's default case (dist[0] = dist[1] = 0)
+        for (std::size_t i = 0; i < 3; i++) {
+            const std::size_t b = (static_cast<unsigned>(p.signbits) >> i) & 1U;
+            dist[b] += static_cast<double>(p.normal[i]) * static_cast<double>(maxs[i]);
+            dist[b ^ 1U] += static_cast<double>(p.normal[i]) * static_cast<double>(mins[i]);
+        }
+    }
+
+    const bool front = dist[0] >= static_cast<double>(p.dist);
+    const bool back = dist[1] < static_cast<double>(p.dist);
+    if (front && back) {
+        return BoxSide::ACROSS;
+    }
+    if (front) {
+        return BoxSide::FRONT;
+    }
+    return back ? BoxSide::BACK : BoxSide::NEITHER;
+}
+
+} // namespace collision_part5::detail

@@ -41,11 +41,15 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_trace.h>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace collision {
@@ -105,7 +109,26 @@ struct BoxLeafsResult {
     int lastLeaf = 0; // the last one in a cluster, kept even when the list is full
 };
 
+// clusters, a bit each over the bytes from the lowest one's to the highest one's: the clusters of an entity linked
+// across more than a server keeps one by one, tested against a row of the visible set (ClipMap::ClusterVisibility)
+class ClusterSet {
+public:
+    // the set's clusters, each at least 0, repeated or not; its memory kept from one assignment to the next
+    void Assign(std::span<const int> clusters);
+    // whether a cluster of the set is visible in the row (a bit per cluster of the map)
+    [[nodiscard]] bool Meets(std::span<const std::uint8_t> row) const noexcept;
+
+private:
+    std::size_t first_ = 0;          // the row's byte that holds the lowest cluster
+    std::vector<std::uint8_t> bits_; // the row's bytes from first_ on
+};
+
 struct Loaded;
+class TurnedModels;
+
+namespace detail {
+struct ModelShape;
+} // namespace detail
 
 class ClipMap {
 public:
@@ -123,15 +146,22 @@ public:
     // others through their brushes;
     // a sweep that starts where it ends, as a point, tests whether the point is inside. Of the brushes and patches hit
     // at the same nearest fraction, the one whose face holds the box's centre there wins, then the lowest number; the
-    // box starts in solid if it starts in any of them: the result never depends on the order they are tested in
-    void Trace(trace_t& trace, int model, const Sweep& sweep) const noexcept;
-    // the same through a model placed and turned: the segment is turned into the model's frame, the box is not
-    // (turning it would make the brushes' bevels wrong), and the plane hit is turned back
-    void TransformedTrace(trace_t& trace, int model, const Sweep& sweep, const Placement& placement) const noexcept;
+    // box starts in solid if it starts in any of them: the result never depends on the order they are tested in. The
+    // trace's contents are those of what it hits and of everything the box starts in; details, when given, the latter
+    // alone, the hit's face test and how deep the box starts, for a caller that merges several traces (traceDetails_t)
+    void Trace(trace_t& trace, int model, const Sweep& sweep, traceDetails_t* details = nullptr) const noexcept;
+    // the same, with the contents of everything the box starts in alone, without the hit's face test: what a caller
+    // that merges several traces reads of the world's
+    void Trace(trace_t& trace, int model, const Sweep& sweep, contentsFlags_t& startContents) const noexcept;
+    // the same through a model placed at an origin and turned by angles: a turned model through its copy turned to the
+    // world's axes, which turned keeps (TurnedModel), the box not turned; the plane hit written in the world's frame
+    void TransformedTrace(trace_t& trace, int model, const Sweep& sweep, const Placement& placement, TurnedModels& turned,
+                          traceDetails_t* details = nullptr) const;
 
     // the contents of every brush of a model that holds the point
     [[nodiscard]] contentsFlags_t PointContents(const Vec3& point, int model) const noexcept;
-    [[nodiscard]] contentsFlags_t TransformedPointContents(const Vec3& point, int model, const Placement& placement) const noexcept;
+    // a turned model's through its copy, as the traces
+    [[nodiscard]] contentsFlags_t TransformedPointContents(const Vec3& point, int model, const Placement& placement, TurnedModels& turned) const;
 
     // the world's leaf that holds a point
     [[nodiscard]] int PointLeaf(const Vec3& point) const noexcept;
@@ -178,10 +208,83 @@ private:
     std::vector<Area> areas_;
     std::vector<int> areaPortals_; // numAreas * numAreas: how many doors are open between two areas
     int floodvalid_ = 0;
+    // the surface flags of noshader, the shader the map's compiler gives its bevels; none in a map without it
+    surfaceFlags_t bevelSurfaceFlags_ = surfaceFlags_t::SURF_NONE;
 
     friend struct Loader;
     friend class DebugMesh;
     friend struct Oracle;
+    friend class TurnedModel;
+};
+
+// a model of a clip map turned to the world's axes by angles (pitch, yaw, roll in degrees), about its origin, so that a
+// box aligned with the axes is swept through it exactly (turning the segment instead, as Quake 3 did, sweeps a box
+// turned the other way, and the brushes' bevels, made for the model's axes, no longer close it): each brush's sides
+// turned and every bevel the separating axes ask for made again from its corners, the compiler's own left out, so that
+// the brush moved out by the box is exactly their Minkowski sum; each patch's facets turned and their bevels made again
+// by the engine's rules; a sub-BSP's architecture through a hierarchy of its own. The planes are kept in double, never
+// rounded to floats. A caller keeps its copies in TurnedModels. For example:
+//
+//     collision::TurnedModels turned;
+//     map.TransformedTrace(trace, door, sweep, {.origin = doorOrigin, .angles = {0, 45, 0}}, turned);
+class TurnedModel {
+public:
+    TurnedModel(const ClipMap& map, int model, const Vec3& angles);
+
+    [[nodiscard]] const Vec3& Angles() const noexcept { return angles_; }
+    // what the copy's build said (a patch whose facets could not be turned keeps its old bevels)
+    [[nodiscard]] const std::vector<Message>& Messages() const noexcept { return messages_; }
+
+    // the sweep through the copy placed at origin, details as ClipMap's
+    void Trace(trace_t& trace, const Sweep& sweep, const Vec3& origin, traceDetails_t* details = nullptr) const noexcept;
+    [[nodiscard]] contentsFlags_t PointContents(const Vec3& point, const Vec3& origin) const noexcept;
+
+private:
+    // the copy of a model whose shape, the part that does not depend on the angles, is built already
+    TurnedModel(const ClipMap& map, int model, const Vec3& angles, const detail::ModelShape& shape);
+    // the part of a model's copies that does not depend on their angles
+    [[nodiscard]] static detail::ModelShape ShapeOf(const ClipMap& map, int model);
+    // a primitive of the copy by its number in the map
+    [[nodiscard]] Primitive Original(Primitive copied) const noexcept;
+
+    detail::Geometry geometry_;
+    // each brush's and patch's number in the map, the copy's in the same order (the tie rule's)
+    std::vector<int> brushes_;
+    std::vector<int> patches_;
+    Vec3 angles_{};
+    std::vector<Message> messages_;
+
+    friend struct Oracle;
+    friend class TurnedModels;
+};
+
+// the copies a caller keeps of the models it traces turned: a few per model (a listen server's client and server each
+// trace a moving model at its own angles), the least recently used built again when angles none of them has are asked
+// for; the clip maps stay const. Cleared when a map it was given is freed or moved
+class TurnedModels {
+public:
+    [[nodiscard]] const TurnedModel& Get(const ClipMap& map, int model, const Vec3& angles);
+    void Clear() noexcept { models_.clear(); }
+    // what the copies built since the last call said
+    [[nodiscard]] std::vector<Message> TakeMessages() noexcept { return std::exchange(messages_, {}); }
+
+private:
+    static constexpr std::size_t COPIES = 4;
+
+    struct Copy {
+        std::unique_ptr<TurnedModel> model;
+        std::uint64_t used = 0; // when it was last asked for
+    };
+    struct Copies {
+        const ClipMap* map = nullptr;
+        int model = 0;
+        std::shared_ptr<const detail::ModelShape> shape; // built with its first copy
+        std::array<Copy, COPIES> copies;
+    };
+
+    std::vector<Copies> models_;
+    std::uint64_t clock_ = 0;
+    std::vector<Message> messages_;
 };
 
 // a map read: the clip map or why the file was refused, and what was said on the way
@@ -195,13 +298,15 @@ class BoxModel {
 public:
     BoxModel();
 
-    void SetBounds(const Vec3& mins, const Vec3& maxs) noexcept;
+    // its corners, and its contents: CONTENTS_BODY, as Quake 3 gave every box, or the entity's it stands for
+    void SetBounds(const Vec3& mins, const Vec3& maxs, contentsFlags_t contents = contentsFlags_t::CONTENTS_BODY) noexcept;
     [[nodiscard]] Bounds GetBounds() const noexcept { return geometry_.models[0].bounds; }
-    [[nodiscard]] static contentsFlags_t Contents() noexcept { return contentsFlags_t::CONTENTS_BODY; }
+    [[nodiscard]] contentsFlags_t Contents() const noexcept { return geometry_.brushes[0].contents; }
 
-    void Trace(trace_t& trace, const Sweep& sweep) const noexcept;
+    // details as ClipMap's
+    void Trace(trace_t& trace, const Sweep& sweep, traceDetails_t* details = nullptr) const noexcept;
     // the box is never turned: only its origin counts
-    void TransformedTrace(trace_t& trace, const Sweep& sweep, const Placement& placement) const noexcept;
+    void TransformedTrace(trace_t& trace, const Sweep& sweep, const Placement& placement, traceDetails_t* details = nullptr) const noexcept;
     [[nodiscard]] contentsFlags_t PointContents(const Vec3& point) const noexcept;
     [[nodiscard]] contentsFlags_t TransformedPointContents(const Vec3& point, const Placement& placement) const noexcept;
 

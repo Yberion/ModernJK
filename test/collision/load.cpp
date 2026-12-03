@@ -118,12 +118,14 @@ void TestRefusesMalformedMaps()
         std::vector<std::byte> file;
         std::string_view why;
     };
-    const std::array<Case, 28> cases{{
+    const std::array<Case, 29> cases{{
         {TestMapWithValue(bspLump_t::LUMP_LEAFS, leaf(1, offsetof(Leaf, numLeafBrushes)), 2), "leaf 1 lists 2 leaf brushes from 0, out of the map's 1"},
         {TestMapWithValue(bspLump_t::LUMP_LEAFS, leaf(0, offsetof(Leaf, firstLeafSurface)), 1), "leaf 0 lists 1 leaf surfaces from 1, out of the map's 1"},
         {TestMapWithValue(bspLump_t::LUMP_LEAFBRUSHES, 0, 2), "leaf brush 0 names brush 2, out of the map's 2"},
         {TestMapWithValue(bspLump_t::LUMP_LEAFSURFACES, 0, 1), "leaf surface 0 names surface 1, out of the map's 1"},
         {TestMapWithValue(bspLump_t::LUMP_LEAFS, leaf(1, offsetof(Leaf, cluster)), -2), "leaf 1 names cluster -2: -1 is none, the others count from 0"},
+        {TestMapWithValue(bspLump_t::LUMP_LEAFS, leaf(1, offsetof(Leaf, cluster)), 2'147'483'647),
+         "leaf 1 names cluster 2147483647: a map has fewer clusters than its 2 leaves"},
         {TestMapWithValue(bspLump_t::LUMP_LEAFS, leaf(0, offsetof(Leaf, area)), 256),
          "leaf 0 names area 256: the areas go from -1 (none) to 255, as many as a snapshot carries"},
         {TestMapWithValue(bspLump_t::LUMP_LEAFS, leaf(1, offsetof(Leaf, area)), -2),
@@ -184,6 +186,7 @@ void TestLoadsASubBsp()
     CHECK(sub.map->PointContents({0, 0, -10}, 0) == contentsFlags_t::CONTENTS_SOLID);
 
     const collision::Placement turned{.origin = {1000, 0, 0}, .angles = {0, 90, 0}};
+    collision::TurnedModels copies;
     for (const float x : {-300.0f, 16.0f, 32.0f, 116.0f}) {
         for (const collision::Sweep& sweep :
              {collision::Sweep{
@@ -196,12 +199,15 @@ void TestLoadsASubBsp()
             sub.map->Trace(b, 0, sweep);
             CHECK(std::memcmp(&a, &b, sizeof(trace_t)) == 0);
 
-            // placed and turned: its hierarchy and every primitive tested give the same bytes
-            trace_t placed;
-            trace_t every;
-            sub.map->TransformedTrace(placed, 0, sweep, turned);
-            collision::Oracle::TraceEveryPrimitive(*sub.map, every, sweep, turned);
-            CHECK(std::memcmp(&placed, &every, sizeof(trace_t)) == 0);
+            // placed and turned, by a quarter or an eighth of a turn (its copy's hierarchy over its turned floor and
+            // patch): its hierarchy and every primitive tested give the same bytes
+            for (const collision::Placement& placement : {turned, collision::Placement{.origin = turned.origin, .angles = {0, 45, 0}}}) {
+                trace_t placed;
+                trace_t every;
+                sub.map->TransformedTrace(placed, 0, sweep, placement, copies);
+                collision::Oracle::TraceEveryPrimitive(*sub.map, every, sweep, placement, copies);
+                CHECK(std::memcmp(&placed, &every, sizeof(trace_t)) == 0);
+            }
         }
     }
 }

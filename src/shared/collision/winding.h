@@ -108,8 +108,10 @@ template <typename Real> [[nodiscard]] ChopResult ChopWindingInPlace(Winding<Rea
         BACK,
         ON,
     };
-    std::array<Real, MAX_POINTS_ON_WINDING + 4> dists{};
-    std::array<Side, MAX_POINTS_ON_WINDING + 4> sides{};
+    // each point's distance and side written before it is read: left uninitialised, for speed (a cut of a brush's side
+    // runs for each of its other sides)
+    std::array<Real, MAX_POINTS_ON_WINDING + 4> dists; // NOLINT(cppcoreguidelines-pro-type-member-init)
+    std::array<Side, MAX_POINTS_ON_WINDING + 4> sides; // NOLINT(cppcoreguidelines-pro-type-member-init)
     int front = 0;
     int back = 0;
 
@@ -141,17 +143,19 @@ template <typename Real> [[nodiscard]] ChopResult ChopWindingInPlace(Winding<Rea
         return ChopResult::KEPT; // the winding stays the same
     }
 
-    Winding<Real> f;
+    // the points kept, written before they are read and copied back alone, not the whole array
+    std::array<Vec3T<Real>, MAX_POINTS_ON_WINDING + 4> points; // NOLINT(cppcoreguidelines-pro-type-member-init)
+    std::size_t numPoints = 0;
     for (i = 0; i < w.numPoints; i++) {
         const Vec3T<Real>& p1 = w.points[i];
 
         if (sides[i] == Side::ON) {
-            f.points[f.numPoints++] = p1;
+            points[numPoints++] = p1;
             continue;
         }
 
         if (sides[i] == Side::FRONT) {
-            f.points[f.numPoints++] = p1;
+            points[numPoints++] = p1;
         }
 
         if (sides[i + 1] == Side::ON || sides[i + 1] == sides[i]) {
@@ -175,13 +179,14 @@ template <typename Real> [[nodiscard]] ChopResult ChopWindingInPlace(Winding<Rea
             }
         }
 
-        f.points[f.numPoints++] = mid;
+        points[numPoints++] = mid;
     }
 
-    if (f.numPoints > MAX_POINTS_ON_WINDING) {
+    if (numPoints > MAX_POINTS_ON_WINDING) {
         return ChopResult::TOO_MANY_POINTS;
     }
-    w = f;
+    std::copy_n(points.begin(), numPoints, w.points.begin());
+    w.numPoints = numPoints;
     return ChopResult::KEPT;
 }
 

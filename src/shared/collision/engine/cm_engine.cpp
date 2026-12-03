@@ -131,10 +131,13 @@ struct Maps {
     std::string worldFile; // the file it was read from, read again for the debug drawing
     std::string worldName; // set when the server loaded it
     std::string worldEntities;
-    int lastChecksum = 0; // of the last file loaded, a sub-BSP's too
+    int worldChecksum = 0; // the world's file's, not a sub-BSP's loaded after it
     std::vector<SubBsp> subBsps;
     int totalSubModels = 0;
     collision::BoxModel box;
+    // the turned models' copies, the client's and the server's angles each keeping theirs on a listen server; cleared
+    // with the maps, and when a sub-BSP is added (the clip maps move)
+    collision::TurnedModels turned;
     DebugDrawing debug; // r_debugSurface 1
 };
 
@@ -228,7 +231,6 @@ void PrintMessages(const std::vector<collision::Message>& messages)
 // a map's file read and loaded; the world's file is kept for the renderer
 [[nodiscard]] collision::ClipMap LoadClipMap(const char* name, collision::MapKind kind, int* checksum)
 {
-    Maps& maps = State();
     const bool isWorld = kind == collision::MapKind::WORLD;
 
     if (gpvCachedMapDiskImage != nullptr && isWorld) { // left when the renderer did not load the last map
@@ -247,9 +249,8 @@ void PrintMessages(const std::vector<collision::Message>& messages)
     FS_Read(buffer.get(), length, h);
     FS_FCloseFile(h);
 
-    maps.lastChecksum = static_cast<int>(Com_BlockChecksum(buffer.get(), length));
     if (checksum != nullptr) {
-        *checksum = maps.lastChecksum;
+        *checksum = static_cast<int>(Com_BlockChecksum(buffer.get(), length));
     }
 
     const std::span<const std::byte> file(static_cast<const std::byte*>(buffer.get()), static_cast<std::size_t>(length));
@@ -754,7 +755,7 @@ void CM_LoadMap(const char* name, bool clientload, int* checksum)
     Maps& maps = State();
     if (maps.worldName == name && clientload) {
         if (checksum != nullptr) {
-            *checksum = maps.lastChecksum;
+            *checksum = maps.worldChecksum;
         }
         return;
     }
@@ -763,8 +764,11 @@ void CM_LoadMap(const char* name, bool clientload, int* checksum)
     CM_ClearMap();
 
     gbUsingCachedMapDataRightNow = true;
-    maps.world = LoadClipMap(name, collision::MapKind::WORLD, checksum);
+    maps.world = LoadClipMap(name, collision::MapKind::WORLD, &maps.worldChecksum);
     gbUsingCachedMapDataRightNow = false;
+    if (checksum != nullptr) {
+        *checksum = maps.worldChecksum;
+    }
 
     maps.worldFile = name;
     maps.worldEntities = EntityString(name, *maps.world);
@@ -781,6 +785,7 @@ void CM_ClearMap()
     CM_FreeDebugSurface(); // its polygons are the map's
 
     Maps& maps = State();
+    maps.turned.Clear();
     maps.world.reset();
     maps.worldFile.clear();
     maps.worldName.clear();
@@ -817,6 +822,7 @@ int CM_LoadSubBSP(const char* name, bool clientload)
     }
     std::string entities = EntityString(name, map);
     maps.totalSubModels += map.NumModels();
+    maps.turned.Clear();
     maps.subBsps.push_back({.name = clientload ? std::string() : std::string(name), .file = name, .map = std::move(map), .entityString = std::move(entities)});
 
     return count;
@@ -889,6 +895,12 @@ clipHandle_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs)
     return BOX_MODEL_HANDLE;
 }
 
+clipHandle_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs, contentsFlags_t contents)
+{
+    State().box.SetBounds(ToVec3(mins), ToVec3(maxs), contents);
+    return BOX_MODEL_HANDLE;
+}
+
 void CM_ModelBounds(clipHandle_t model, vec3_t mins, vec3_t maxs)
 {
     const Target target = Resolve(model);
@@ -901,7 +913,7 @@ contentsFlags_t CM_ModelContents(clipHandle_t model, [[maybe_unused]] int subBSP
 {
     // the handle tells its map: the sub-BSP's index was never needed
     const Target target = Resolve(model);
-    return target.map != nullptr ? target.map->ModelContents(target.model) : collision::BoxModel::Contents();
+    return target.map != nullptr ? target.map->ModelContents(target.model) : State().box.Contents();
 }
 
 contentsFlags_t CM_PointContents(const vec3_t p, clipHandle_t model)
@@ -926,19 +938,32 @@ contentsFlags_t CM_TransformedPointContents(const vec3_t p, clipHandle_t model, 
     }
     const collision::Vec3 point = ToVec3(p);
     const collision::Placement placement{.origin = ToVec3(origin), .angles = ToVec3(angles)};
-    if (model == 0) {
-        return maps.world->TransformedPointContents(point, 0, placement);
-    }
     const Target target = Resolve(model);
-    return target.map != nullptr ? target.map->TransformedPointContents(point, target.model, placement) : maps.box.TransformedPointContents(point, placement);
+    if (target.map == nullptr) {
+        return maps.box.TransformedPointContents(point, placement);
+    }
+    const contentsFlags_t contents = target.map->TransformedPointContents(point, target.model, placement, maps.turned);
+    PrintMessages(maps.turned.TakeMessages());
+    return contents;
 }
 
 void CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model, contentsFlags_t brushmask)
 {
+    CM_BoxTrace(results, start, end, mins, maxs, model, brushmask, nullptr);
+}
+
+void CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model, contentsFlags_t brushmask,
+                 contentsFlags_t* startContents)
+{
     const Target target = Resolve(model);
     const collision::Sweep sweep{.start = ToVec3(start), .end = ToVec3(end), .mins = ToVec3(mins), .maxs = ToVec3(maxs), .mask = brushmask};
     if (target.map != nullptr) {
-        target.map->Trace(*results, target.model, sweep);
+        if (startContents != nullptr) {
+            target.map->Trace(*results, target.model, sweep, *startContents);
+        }
+        else {
+            target.map->Trace(*results, target.model, sweep);
+        }
         return;
     }
 
@@ -946,38 +971,60 @@ void CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const v
     if (!maps.world) { // map not loaded: nothing hit
         *results = trace_t{};
         results->fraction = 1;
+        if (startContents != nullptr) {
+            *startContents = contentsFlags_t::CONTENTS_NONE;
+        }
         return;
     }
-    maps.box.Trace(*results, sweep);
+    traceDetails_t details;
+    maps.box.Trace(*results, sweep, startContents != nullptr ? &details : nullptr);
+    if (startContents != nullptr) {
+        *startContents = details.startContents;
+    }
 }
 
 void CM_TransformedBoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
                             contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles)
 {
+    CM_TransformedBoxTrace(results, start, end, mins, maxs, model, brushmask, origin, angles, nullptr);
+}
+
+void CM_TransformedBoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
+                            contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles, traceDetails_t* details)
+{
     const Target target = Resolve(model);
     const collision::Sweep sweep{.start = ToVec3(start), .end = ToVec3(end), .mins = ToVec3(mins), .maxs = ToVec3(maxs), .mask = brushmask};
     const collision::Placement placement{.origin = ToVec3(origin), .angles = ToVec3(angles)};
+    Maps& maps = State();
     if (target.map != nullptr) {
-        target.map->TransformedTrace(*results, target.model, sweep, placement);
+        target.map->TransformedTrace(*results, target.model, sweep, placement, maps.turned, details);
+        PrintMessages(maps.turned.TakeMessages());
         return;
     }
 
-    const Maps& maps = State();
     if (!maps.world) { // map not loaded: nothing hit
         *results = trace_t{};
         results->fraction = 1;
         for (std::size_t i = 0; i < 3; i++) {
             results->endpos[i] = sweep.start[i] + (results->fraction * (sweep.end[i] - sweep.start[i]));
         }
+        if (details != nullptr) {
+            *details = traceDetails_t{};
+        }
         return;
     }
-    maps.box.TransformedTrace(*results, sweep, placement);
+    maps.box.TransformedTrace(*results, sweep, placement, details);
 }
 
 const byte* CM_ClusterPVS(int cluster)
 {
+    return CM_ClusterVisibility(cluster).data();
+}
+
+std::span<const std::uint8_t> CM_ClusterVisibility(int cluster)
+{
     const Maps& maps = State();
-    return maps.world ? maps.world->ClusterVisibility(cluster).data() : nullptr;
+    return maps.world ? maps.world->ClusterVisibility(cluster) : std::span<const std::uint8_t>();
 }
 
 int CM_PointLeafnum(const vec3_t p)
