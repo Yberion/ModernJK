@@ -28,7 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <vector>
 #include <map>
 
-#include <code/rd-common/mdx_format.h>
+#include <shared/rd-common/mdx_format.h>
 
 inline constexpr int G2T_SV_TIME = 0;
 inline constexpr int G2T_CG_TIME = 1;

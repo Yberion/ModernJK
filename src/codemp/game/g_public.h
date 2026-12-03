@@ -30,10 +30,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <qcommon/q_shared.h>
 #include <ghoul2/G2.h>
-#define MDXABONEDEF
-#include <rd-common/mdx_format.h>
+#include <shared/rd-common/mdx_format.h>
 
-inline constexpr int GAME_API_VERSION = 4;
+inline constexpr int GAME_API_VERSION = 5;
 
 enum class itemType_t;                     // bg_public.h
 enum class variableType_t;                 // icarus/Q3_Registers.h

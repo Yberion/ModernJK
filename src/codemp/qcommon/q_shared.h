@@ -658,6 +658,7 @@ typedef struct CollisionRecord_s {
     int mLocation;
     float mBarycentricI; // two barycentic coodinates for the hit point
     float mBarycentricJ; // K = 1-I-J
+    float mFraction;     // along the ray, the contact (the centre of the sphere of the trace's radius there)
 } CollisionRecord_t;
 
 typedef CollisionRecord_t G2Trace_t[MAX_G2_COLLISIONS]; // map that describes all of the parts of ghoul2 models that got hit
@@ -1735,10 +1736,6 @@ enum class sayMode_t { SAY_ALL, SAY_TEAM, SAY_TELL };
 /*
 Ghoul2 Insert Start
 */
-
-typedef struct mdxaBone_s {
-    float matrix[3][4];
-} mdxaBone_t;
 
 // For ghoul2 axis use
 

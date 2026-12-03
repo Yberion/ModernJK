@@ -38,6 +38,11 @@ typedef float vec2_t[2], vec3_t[3], vec4_t[4], vec5_t[5];
 typedef int ivec2_t[2], ivec3_t[3], ivec4_t[4], ivec5_t[5];
 typedef vec3_t vec3pair_t[2], matrix3_t[3];
 
+// a bone's 3x4 matrix, as Ghoul2's files and the engines' interfaces carry it
+typedef struct mdxaBone_s {
+    float matrix[3][4];
+} mdxaBone_t;
+
 typedef int fixed4_t, fixed8_t, fixed16_t;
 
 inline constexpr int Q3_INFINITE = 16'777'216; // the engine's, ICARUS's and the games' "infinite" time or distance

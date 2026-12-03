@@ -54,6 +54,15 @@ public:
     }
 };
 
+template <> class SavedGameClassArchiver<mdxaBone_t> {
+public:
+    static constexpr bool is_implemented = true;
+
+    static void sg_export(SavedGameHelper& saved_game, const mdxaBone_t& instance) { saved_game.write<float>(instance.matrix); }
+
+    static void sg_import(SavedGameHelper& saved_game, mdxaBone_t& instance) { saved_game.read<float>(instance.matrix); }
+};
+
 } // namespace ojk
 
 #endif // OJK_SAVED_GAME_CLASS_ARCHIVERS_INCLUDED

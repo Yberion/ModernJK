@@ -99,6 +99,15 @@ if(MINGW)
 endif()
 add_test(NAME modernjk.collision COMMAND modernjk_test_collision)
 
+# The tests of src/shared/ghoul2: the skinning against the engines' code before the library, the cache
+add_executable(modernjk_test_ghoul2 ghoul2/main.cpp "${PROJECT_SOURCE_DIR}/src/shared/qcommon/q_rand.cpp")
+target_include_directories(modernjk_test_ghoul2 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(modernjk_test_ghoul2 PRIVATE modernjk_ghoul2 modernjk_options modernjk_warnings modernjk_defines vendored::fmt)
+if(MINGW)
+	target_link_options(modernjk_test_ghoul2 PRIVATE -static)
+endif()
+add_test(NAME modernjk.ghoul2 COMMAND modernjk_test_ghoul2)
+
 # The tests of src/shared/ui, the menus' code that needs no engine (where an arrow takes the focus)
 add_executable(modernjk_test_ui ui/main.cpp ui/navigation.cpp)
 target_include_directories(modernjk_test_ui PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")

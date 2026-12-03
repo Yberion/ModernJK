@@ -35,6 +35,11 @@ inline constexpr int SES_RETURNING = 1; // 3
 inline constexpr int JSF_AMBUSH = 16; // ambusher Jedi
 
 inline constexpr float SABER_RADIUS_STANDARD = 3.0f;
+// the thickness the single player's style of damage traces tests a body with (saberRadius stays the drawn width)
+inline constexpr float SABER_BODY_TRACE_RADIUS = 3.0f;
+// the damage of those traces against Raven's: the exact test of a body finds fewer and later contacts, and this scale
+// keeps the damage and the deaths per minute of games of bots
+inline constexpr float SABER_DAMAGE_SCALE = 1.25f;
 inline constexpr float SABER_REFLECT_MISSILE_CONE = 0.2f;
 
 inline constexpr int FORCE_POWER_MAX = 100;

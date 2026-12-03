@@ -553,6 +553,7 @@ public:
         assert(mIds[handle & G2_INDEX_MASK] == handle);                                    // not a valid handle, could be old or garbage
         if (mIds[handle & G2_INDEX_MASK] == handle) {
             DeleteLow(handle & G2_INDEX_MASK);
+            G2_ForgetSkinnedModels(handle);
         }
     }
     std::vector<CGhoul2Info>& Get(int handle)
@@ -2114,14 +2115,8 @@ void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2,
         // pre generate the world matrix - used to transform the incoming ray
         G2_GenerateWorldMatrix(angles, position);
 
-        G2VertSpace->ResetHeap();
-
-        // now having done that, time to build the model
-#ifdef _G2_GORE
-        G2_TransformModel(ghoul2, frameNumber, scale, G2VertSpace, useLod, false);
-#else
-        G2_TransformModel(ghoul2, frameNumber, scale, G2VertSpace, useLod);
-#endif
+        // now having done that, time to build the model: kept for its pose, which the next test of this entity may share
+        G2_TransformModelForTrace(ghoul2, frameNumber, scale, G2VertSpace, useLod);
 
         // model is built. Lets check to see if any triangles are actually hit.
         // first up, translate the ray to model space

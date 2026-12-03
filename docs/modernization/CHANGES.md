@@ -37,7 +37,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 20. **The collision computed in double**: the distances to the map's faces, the fractions, the nearest contact, the end position and the curved patches computed in double from the map's floats, the trace rounded to floats once when it is written, as Quake3e did to find the x87 builds' ramps and ledges again; a box sliding along a slope or a wall touches it or not by the exact answer, no longer by the floats' rounding, and the server and the renderer agree on the view's cluster; the collision's calls 9 to 15 % longer than section 49's with clang and GCC, within 4 % with MSVC, under 2 % of the server's tick (section [50](#50-the-collision-computed-in-double)).
 21. **A malformed map refused, never read past its arrays**: every index of a map's file the collision reads is checked before it is followed, and a map from any pk3 (or downloaded from a server) that names an element out of its arrays, or whose tree loops, is refused with a message naming what; a crafted map that could corrupt the memory of the server or the client when it was read no longer can; the maps `misc_bsp` places in another get the world's hierarchy (section [51](#51-the-maps-loader-checked-and-the-sub-bsps-hierarchy)).
 22. **The collision's defects fixed, the curved patches as drawn, the client clipping as the server**: a player lands 0.125 units above a floor as everywhere, a shot no longer passes a thin wall to hit client 0 behind it, a turned door is traced as turned, a curved patch stops what is drawn (no more shots through light fixtures or between two curved walls), the client predicts against the other entities by the server's rules, and of several entities a trace meets, the geometry names the one hit, no longer the order the server linked them in (section [52](#52-the-collisions-defects-fixed-the-curved-patches-as-drawn-one-clipping-rule-for-the-client-and-the-server)).
-23. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+23. **Hits on the models exact**: a saber, a shot or a missile that meets a player, an NPC or a vehicle hits its drawn model where the blade or the shot really touches it, the nearest body part, no longer a farther triangle or a graze of an approximate test; the blade keeps the damage and deaths per minute of before, measured in games of bots; a model tested many times in one instant is skinned once (section [53](#53-ghoul2s-hits-exact-and-a-model-skinned-once-per-pose)).
+24. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2214,5 +2215,42 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | The proof | | `collision_replay` with section 51's library copied beside it (`part5/`): every difference from it told by its fix (`ExplainFixes`, 0 unexplained on the 7.4 million recorded calls and 10.4 million drawn at random on the 102 maps), the boxes through turned models judged against the exact geometry (`judge.h`), `--patch-shots` (segments shot at every solid patch's drawn triangles), `--patch-grids` (the grids against the renderer's code); `mp/ffa3_turned` (`compose_turned.py`); the tests of each fix and of the sectors against Quake 3's lists; the two fuzzers; the client's traces done again on the server with the client's rules; the scenarios' changed lines each told by its fix built with a switch, turned off in turn |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 12.
+
+</details>
+
+### 53. Ghoul2's hits exact, and a model skinned once per pose
+
+**Before.** When a saber's damage trace, a shot or a missile met the box of an entity with a Ghoul2 model, the game tested the model's triangles in two ways: a point exactly in floats, a trace with a radius (the saber's ±2, the shots marked thick) by an approximate test that took a triangle when its corners were not all beyond one side of a square tube around the trace, so that it took triangles near the blade or the shot without their touching, put the hit on the triangle's infinite plane, and kept at most 16 hits in the order of the model's surfaces before sorting them: the nearest could be missing. The hit's point and normal came from the model, but its fraction and plane from the entity's box, which the trace meets before the body: a body behind a wall whose box stood before it was hit, and the saber's damage counted its move outside the body. The normal pointed into the model. Every test skinned the whole model again, though the saber's traces test the same target many times in one instant.
+
+**Now.** The model's surfaces are skinned once per pose and kept (the instant, the bones', surfaces' and bolts' overrides, the scale, the level of detail: a test in the same pose reads them, to the bit). The test is a sphere of the trace's radius moved along it against each triangle, exact, in double: the first contact over all the triangles, its point on the mesh, its normal towards where the trace came from, its fraction along the trace; the trace takes the fraction and plane of that contact, and keeps a wall or another entity that is nearer. The saber's damage traces keep their box of 2 to find what the blade sweeps (the walls, the other sabers) and test a body with a thickness of 3, the blade's drawn width (`saberRadius` stays the drawing's); their damage is 1.25 times Raven's (0.1 × 0.33 × 1.25).
+
+**Why.** Precision and equality: a hit where the blade or the shot touches what is drawn, the body part it touches. The exact test alone made the saber 41 % weaker in the scenarios (the square tube had made the blade thicker, the box's fraction counted damage outside the body); the thickness and the damage's scale were measured in games of bots so that the game's pace stays ([progress/step-24-collision.md](progress/step-24-collision.md) decisions 7, 57, 82 and 85 to 90).
+
+**Gain.** Measured on a quiet machine with clang on Windows, 3 December 2026, against section 52's build: the skinning kept per pose, the server's tick with 16 bots 3.9 to 5.3 % shorter, the same games (the Ghoul2 tests 14.3 % of the frame to 11.6 % on `mp/ffa3`). In games of 16 saber bots (3 maps, 10 seeds, 3 minutes each), every count per minute within 1 % of before: swings +0.1 %, wounds +0.8 %, damage +0.8 %, saber against saber blocks -2.5 %, deaths +0.4 %, each within its error of about 3 %. The exact test, which tests every triangle of the drawn surfaces at each test, in double, costs more: against section 52's build, the server's tick with 16 bots 31.1 % longer on `mp/ffa3` (88.5 µs to 116.0), 46.9 % on `mp/ctf5` (87.7 to 128.8) and 45.6 % on `mp/ffa2` (82.2 to 119.7), all of it in the game's frame (the Ghoul2 tests 32.0 % of the frame on `mp/ffa3`); a hierarchy over the triangles, which follows, is for this cost.
+
+| fix | before | now |
+|---|---|---|
+| a trace with a radius against a model | a square tube, triangles taken near it without touching, the hit on the triangle's infinite plane | the sphere's exact first contact, its point on the mesh |
+| the nearest hit | the nearest of 16 hits kept in the surfaces' order: the repeater's secondary blob against a defender facing it located on its back, 47 of 95 shots through it (`weapon_8_1`) | the nearest of all: on the hand and the head, none through |
+| a graze | the stormtroopers' bolts hit a defender's feet 13 times and left leg 45 times (`npc_stormtrooper_128_rep6000`) | the feet 0, the left leg 24 |
+| a hit's fraction and plane | the entity's box's: a body behind a wall whose box stood before it hit, the saber's damage counted from the box | the model's contact: the wall stays, the damage counted from the body |
+| a hit's normal | into the model: the disruptor's flesh effect on a player played into the body | towards where the shot came from, as on a wall |
+| the saber's damage traces | box and body test ±2 (a square tube up to 2.83 wide) | box ±2, body 3 thick (the drawn blade), damage × 1.25: the same pace in games of bots |
+| a model tested many times in one instant | skinned at every test | skinned once per pose (73 % of the tests in a game of saber bots read the kept model) |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The file format | `mdx_format.h` in each tree, `mdxaBone_t` also in the multiplayer's `q_shared.h` (`MDXABONEDEF`) | `src/shared/rd-common/mdx_format.h`, one definition (the stored names `MDX_NAME_LENGTH` bytes); `mdxaBone_t` in `q_math.h`, the single player's saved games writing it through `SavedGameClassArchiver<mdxaBone_t>` |
+| The library | | `modernjk_ghoul2` (`src/shared/ghoul2`, under the C++ Core Guidelines, clang-tidy at zero): `SkinSurface` (the engines' `R_TransformEachSurface` to the bit, without the normals), `SkinCache`, `SweepTriangles`; tests in `test/ghoul2` |
+| The cache | | `G2_TransformModelForTrace` (`src/codemp/ghoul2/G2_skin_cache.cpp`, both renderers): the pose's key from the models and their overrides' bytes, the surfaces laid out in the cache's storage; not for a skeleton smoothed over the frames (the client's) nor Raven's vehicles' cache |
+| The test | `G2_TracePolys`, `G2_RadiusTracePolys`, up to 16 records sorted by distance | `SweepTriangles` per surface, the nearest contact across the models, one record with `CollisionRecord_t::mFraction`; `GAME_API_VERSION` 5, `CGAME_API_VERSION` 14, `UI_API_VERSION` 12 |
+| The traces | `SV_ClipMoveToEntities` and `G_G2TraceCollide` took the record's point and normal | and its fraction and the plane through the point hit; the server's hook keeps the trace before the entity when the body is not nearer |
+| The saber | `CheckSaberDamage`: `0.1f * 0.33f`, the body test the box's radius | `SABER_BODY_TRACE_RADIUS` 3, `SABER_DAMAGE_SCALE` 1.25 (`w_saber.h`) |
+| The measures | | gamestats' servers given Windows' standard heap under lldb (`_NO_DEBUG_HEAP=1`), which turned the low-fragmentation heap off and checked every block |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 13.
 
 </details>

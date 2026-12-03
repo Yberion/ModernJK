@@ -31,7 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <span>
 
-inline constexpr int UI_API_VERSION = 11;
+inline constexpr int UI_API_VERSION = 12;
 
 enum class fakeAscii_t; // shared/qcommon/q_keycodes.h
 

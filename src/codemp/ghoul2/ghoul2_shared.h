@@ -26,8 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <vector>
 #include <map>
 
-#define MDXABONEDEF
-#include <rd-common/mdx_format.h>
+#include <shared/rd-common/mdx_format.h>
 #include <rd-common/tr_types.h>
 #include <qcommon/matcomp.h>
 #include "G2_gore.h"
@@ -55,8 +54,6 @@ struct surfaceInfo_t {
 
     surfaceInfo_t() : offFlags(g2SurfaceFlags_t::G2SURFACEFLAG_NONE), surface(0), genBarycentricJ(0), genBarycentricI(0), genPolySurfaceIndex(0), genLod(0) {}
 };
-
-#define MDXABONEDEF // used in the mdxformat.h file to stop redefinitions of the bone struct.
 
 // we save the whole structure here.
 struct boneInfo_t {

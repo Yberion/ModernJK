@@ -131,6 +131,7 @@ if(modernjk_BUILD_MP_SERVER)
 	# the dedicated server's renderer (the models' bones and tags, for the server's traces) and the null client
 	target_sources(modernjkded PRIVATE
 		ghoul2/G2_gore.cpp
+		ghoul2/G2_skin_cache.cpp
 		null/null_client.cpp
 		null/null_renderer.cpp
 		rd-dedicated/G2_API.cpp
@@ -150,7 +151,7 @@ if(modernjk_BUILD_MP_SERVER)
 		target_sources(modernjkded PRIVATE win32/modernjkded.rc)
 	endif()
 	target_compile_definitions(modernjkded PRIVATE DEDICATED)
-	target_link_libraries(modernjkded PRIVATE mp_engine_common modernjk_sys_dedicated modernjk_options
+	target_link_libraries(modernjkded PRIVATE mp_engine_common modernjk_sys_dedicated modernjk_ghoul2 modernjk_options
 		modernjk_warnings modernjk_defines)
 	install(TARGETS modernjkded RUNTIME DESTINATION "${modernjk_INSTALL_JKA}")
 endif()

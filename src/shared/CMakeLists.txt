@@ -85,6 +85,11 @@ if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_MP_SERVER OR BUILD_TESTING OR mode
 	add_subdirectory(collision)
 endif()
 
+# Ghoul2's test of the traces, for the multiplayer's renderers
+if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_MP_SERVER OR BUILD_TESTING)
+	add_subdirectory(ghoul2)
+endif()
+
 # The renderers' image reading and writing, and their noise
 add_library(modernjk_rd_common INTERFACE)
 target_sources(modernjk_rd_common INTERFACE rd-common/tr_image_codec.cpp rd-common/tr_image_load.cpp

@@ -273,8 +273,7 @@ typedef struct refEntity_s {
 /*
 Ghoul2 Insert Start
 */
-#define MDXABONEDEF
-#include "mdx_format.h"
+#include <shared/rd-common/mdx_format.h>
 #include <qcommon/qfiles.h>
 
 // skins allow models to be retextured without modifying the model file

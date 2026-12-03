@@ -230,6 +230,10 @@ void G2_GenerateWorldMatrix(const vec3_t angles, const vec3_t origin);
 void TransformPoint(const vec3_t in, vec3_t out, mdxaBone_t* mat);
 void Inverse_Matrix(mdxaBone_t* src, mdxaBone_t* dest);
 void* G2_FindSurface(void* mod, int index, int lod);
+int G2_DecideTraceLod(CGhoul2Info& ghoul2, int useLod);
+// the models skinned for a Ghoul2 test, kept per entity for the pose they were skinned in (G2_skin_cache.cpp)
+void G2_TransformModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace, int useLod);
+void G2_ForgetSkinnedModels(int handle);
 bool G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2, char** buffer, int* size);
 void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer);
 
@@ -363,6 +367,8 @@ extern bool gG2_GBMNoReconstruct;
 extern bool gG2_GBMUseSPMethod;
 // From tr_ghoul2.cpp
 void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool checkForNewOrigin, const vec3_t scale);
+// whether the model's skeleton is smoothed over the frames (its bones then depend on the frames before)
+bool G2_BoneCacheSmoothing(const CGhoul2Info& ghoul2);
 
 bool G2API_SkinlessModel(CGhoul2Info_v& ghoul2, int modelIndex);
 

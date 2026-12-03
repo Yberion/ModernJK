@@ -37,8 +37,15 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //
 //	- All offset fields are relative to the address of the structure they occur in
 //	- So far, the only external symbol needed is MAX_QPATH, plus the typedefs for vec3_t, vec2_t etc
+//	- One definition for the three games: the names the files store are MDX_NAME_LENGTH bytes (the engines' MAX_QPATH),
+//	  the bone matrix mdxaBone_t is q_math.h's
 
-#include <qcommon/q_shared.h>
+#include <shared/qcommon/q_math.h>
+#include <shared/qcommon/q_platform.h>
+
+#include <cstring>
+
+inline constexpr int MDX_NAME_LENGTH = 64;
 
 inline constexpr int MDXM_IDENT = ('M' << 24) + ('G' << 16) + ('L' << 8) + '2';
 inline constexpr int MDXA_IDENT = ('A' << 24) + ('G' << 16) + ('L' << 8) + '2';
@@ -131,12 +138,6 @@ mdxaCompQuatBone_t
 #endif
     ;
 
-#ifndef MDXABONEDEF
-typedef struct mdxaBone_s {
-    float matrix[3][4];
-} mdxaBone_t;
-#endif
-
 ////////////////////////////////////
 
 // mdxHeader_t  - this contains the header for the file, with sanity checking and version checking, plus number of lod's to be expected
@@ -145,11 +146,11 @@ typedef struct mdxmHeader_s {
     //
     // ( first 3 fields are same format as MD3/MDR so we can apply easy model-format-type checks )
     //
-    int ident;            // "IDP3" = MD3, "RDM5" = MDR, "2LGM"(GL2 Mesh) = MDX   (cruddy char order I know, but I'm following what was there in other versions)
-    int version;          // 1,2,3 etc as per format revision
-    char name[MAX_QPATH]; // model name (eg "models/players/marine.glm")	// note: extension supplied
-    char animName[MAX_QPATH]; // name of animation file this mesh requires	// note: extension missing
-    int animIndex;            // filled in by game (carcass defaults it to 0)
+    int ident;   // "IDP3" = MD3, "RDM5" = MDR, "2LGM"(GL2 Mesh) = MDX   (cruddy char order I know, but I'm following what was there in other versions)
+    int version; // 1,2,3 etc as per format revision
+    char name[MDX_NAME_LENGTH];     // model name (eg "models/players/marine.glm")	// note: extension supplied
+    char animName[MDX_NAME_LENGTH]; // name of animation file this mesh requires	// note: extension missing
+    int animIndex;                  // filled in by game (carcass defaults it to 0)
 
     int numBones; // (for ingame version-checks only, ensure we don't ref more bones than skel file has)
 
@@ -174,9 +175,9 @@ typedef struct {
 // mdxmSurfHierarchy_t - contains hierarchical info for surfaces...
 
 typedef struct mdxmSurfHierarchy_s {
-    char name[MAX_QPATH];
+    char name[MDX_NAME_LENGTH];
     unsigned int flags;
-    char shader[MAX_QPATH];
+    char shader[MDX_NAME_LENGTH];
     int shaderIndex;     // for in-game use (carcass defaults to 0)
     int parentIndex;     // this points to the index in the file of the parent surface. -1 if null/root
     int numChildren;     // number of surfaces which are children of this one
@@ -331,8 +332,8 @@ typedef struct mdxaHeader_s {
     int ident;   // 	"IDP3" = MD3, "RDM5" = MDR, "2LGA"(GL2 Anim) = MDXA
     int version; // 1,2,3 etc as per format revision
     //
-    char name[MAX_QPATH]; // GLA name (eg "skeletons/marine")	// note: extension missing
-    float fScale;         // will be zero if build before this field was defined, else scale it was built with
+    char name[MDX_NAME_LENGTH]; // GLA name (eg "skeletons/marine")	// note: extension missing
+    float fScale;               // will be zero if build before this field was defined, else scale it was built with
 
     // frames and bones are shared by all levels of detail
     //
@@ -358,7 +359,7 @@ typedef struct {
 // mdxaSkel_t - contains hierarchical info only...
 
 typedef struct mdxaSkel_s {
-    char name[MAX_QPATH]; // name of bone
+    char name[MDX_NAME_LENGTH]; // name of bone
     unsigned int flags;
     int parent;                // index of bone that is parent to this one, -1 = nullptr/root
     mdxaBone_t BasePoseMat;    // base pose

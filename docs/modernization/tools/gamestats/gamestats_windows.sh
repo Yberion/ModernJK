@@ -11,6 +11,9 @@
 # the command line (from 0) gets the game seed SEED+n and, in fast mode, the fixed frame from before the map loads, so
 # that every run replays the same game (see gamestats.sh).
 # A server that does not exit after its quit (seen in fast mode under lldb) is killed once its statistics are written.
+# _NO_DEBUG_HEAP=1: a process a debugger starts gets Windows' debug heap, which checks every block and turns the
+# low-fragmentation heap off (Microsoft's debugger documentation, HeapSetInformation); the server gets the standard
+# heap, as without lldb (plan step 24, 3 December 2026).
 set -u
 . "$(dirname "$0")/gamestats_cfg.sh"
 MINUTES="$1"
@@ -34,7 +37,7 @@ run() {
 	measure_home "$home"
 	cp "$dll" "$home/base/jampgamex86_64.dll"
 	measure_cfg "$MINUTES" "$extra" "$idx" 1 > "$home/base/measure.cfg"
-	( cd "$BUILD" && lldb -b -o run -- "./$DED_EXE" \
+	( cd "$BUILD" && _NO_DEBUG_HEAP=1 lldb -b -o run -- "./$DED_EXE" \
 		+set fs_basepath "$GAME" +set fs_homepath "$home" +set net_enabled 0 +set logfile 2 +exec measure.cfg ) > "$home/lldb.txt" 2>&1 &
 	local pid=$!
 	# watchdog: once the last statistics are written (measure_stats), give the server 20 seconds to quit, then kill it

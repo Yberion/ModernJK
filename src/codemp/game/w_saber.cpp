@@ -1961,6 +1961,10 @@ static QINLINE bool G_G2TraceCollide(trace_t* tr, vec3_t lastValidStart, vec3_t 
 
     if (traceMins[0] || traceMins[1] || traceMins[2] || traceMaxs[0] || traceMaxs[1] || traceMaxs[2]) {
         fRadius = (traceMaxs[0] - traceMins[0]) / 2.0f;
+        // the single player's style: its box of 2 finds what the blade sweeps, the body is tested with a thicker blade
+        if (d_saberSPStyleDamage.integer) {
+            fRadius = SABER_BODY_TRACE_RADIUS;
+        }
     }
 
     memset(&G2Trace, 0, sizeof(G2Trace));
@@ -2004,6 +2008,11 @@ static QINLINE bool G_G2TraceCollide(trace_t* tr, vec3_t lastValidStart, vec3_t 
         else { // The ghoul2 trace result matches, so copy the collision position into the trace endpos and send it back.
             VectorCopy(G2Trace[0].mCollisionPosition, tr->endpos);
             VectorCopy(G2Trace[0].mCollisionNormal, tr->plane.normal);
+            // the whole result the model's contact: its fraction and its plane, through the point hit
+            tr->fraction = G2Trace[0].mFraction;
+            tr->plane.dist = DotProduct(tr->plane.normal, tr->endpos);
+            tr->plane.type = PlaneTypeForNormal(tr->plane.normal);
+            SetPlaneSignbits(&tr->plane);
 
             if (g2Hit->client) {
                 g2Hit->client->g2LastSurfaceHit = G2Trace[0].mSurfaceIndex;
@@ -3546,11 +3555,11 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
                 // FIXME: in SP, we only use the part of the trace that's actually *inside* the hit ent...
                 float traceLength = Distance(saberEnd, saberStart);
                 if (tr.fraction >= 1.0f) { // allsolid?
-                    dmg = Q_ceil(fDmg * traceLength * 0.1f * 0.33f);
+                    dmg = Q_ceil(fDmg * traceLength * 0.1f * 0.33f * SABER_DAMAGE_SCALE);
                 }
                 else { // fractional hit, the sooner you hit in the trace, the more damage you did
-                    dmg = Q_ceil(fDmg * traceLength * (1.0f - tr.fraction) * 0.1f *
-                                 0.33f); //(1.0f-tr.fraction) isn't really accurate, but kind of simulates what we have in SP
+                    dmg = Q_ceil(fDmg * traceLength * (1.0f - tr.fraction) * 0.1f * 0.33f *
+                                 SABER_DAMAGE_SCALE); //(1.0f-tr.fraction) isn't really accurate, but kind of simulates what we have in SP
                 }
 #ifdef DEBUG_SABER_BOX
                 if (g_saberDebugBox.integer == 3 || g_saberDebugBox.integer == 4) {

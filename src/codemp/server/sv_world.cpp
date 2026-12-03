@@ -643,9 +643,22 @@ Ghoul2 Insert Start
                 entityHit = oldEntityHit;
                 bestHolds = oldBestHolds;
             }
+            else if (G2Trace[bestTr].mFraction >= oldTrace.fraction) {
+                // the model's contact no nearer than what the trace had before this entity: that stays
+                clip->trace = oldTrace;
+                startEntity = oldStartEntity;
+                startDepth = oldStartDepth;
+                entityHit = oldEntityHit;
+                bestHolds = oldBestHolds;
+            }
             else { // Otherwise, set the endpos/normal/etc. to the model location hit instead of leaving it out in space.
                 VectorCopy(G2Trace[bestTr].mCollisionPosition, clip->trace.endpos);
                 VectorCopy(G2Trace[bestTr].mCollisionNormal, clip->trace.plane.normal);
+                // the whole result the model's contact: its fraction and its plane, through the point hit
+                clip->trace.fraction = G2Trace[bestTr].mFraction;
+                clip->trace.plane.dist = DotProduct(clip->trace.plane.normal, clip->trace.endpos);
+                clip->trace.plane.type = PlaneTypeForNormal(clip->trace.plane.normal);
+                SetPlaneSignbits(&clip->trace.plane);
 
                 if (Any(clip->traceFlags &
                         g2TraceFlags_t::G2TRFLAG_GETSURFINDEX)) { // we have requested that surfaceFlags be stomped over with the g2 hit surface index.

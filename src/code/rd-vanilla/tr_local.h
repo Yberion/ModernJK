@@ -29,7 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/qfiles.h>
 #include <rd-common/tr_common.h>
 #include <rd-common/tr_public.h>
-#include <rd-common/mdx_format.h>
+#include <shared/rd-common/mdx_format.h>
 #include "qgl.h"
 
 #define LL(x) x = LittleLong(x)
