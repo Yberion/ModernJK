@@ -303,7 +303,7 @@ void SaberUpdateSelf(gentity_t* ent)
             VectorAdd(ent->r.currentOrigin, ent->r.mins, dbgMins);
             VectorAdd(ent->r.currentOrigin, ent->r.maxs, dbgMaxs);
 
-            G_DebugBoxLines(dbgMins, dbgMaxs, 50); // redrawn on every 20 Hz instant
+            G_DebugBoxLines(dbgMins, dbgMaxs, g_saberDebugTime.integer); // redrawn on every 20 Hz instant
         }
 #endif
         if (ent->r.contents != contentsFlags_t::CONTENTS_LIGHTSABER) {
@@ -2576,13 +2576,14 @@ bool WP_SabersIntersect(gentity_t* ent1, int ent1SaberNum, int ent1BladeNum, gen
 
 #ifdef DEBUG_SABER_BOX
                     if (g_saberDebugBox.integer == 2 || g_saberDebugBox.integer == 4) {
-                        G_TestLine(saberBase1, saberTip1, std::to_underlying(ent1->client->saber[ent1SaberNum].blade[ent1BladeNum].color), 500);
-                        G_TestLine(saberTip1, saberTipNext1, std::to_underlying(ent1->client->saber[ent1SaberNum].blade[ent1BladeNum].color), 500);
-                        G_TestLine(saberTipNext1, saberBase1, std::to_underlying(ent1->client->saber[ent1SaberNum].blade[ent1BladeNum].color), 500);
+                        const int time = g_saberDebugTime.integer * 10; // the clashes' triangles ten times as long as the other drawings
+                        G_TestLine(saberBase1, saberTip1, std::to_underlying(ent1->client->saber[ent1SaberNum].blade[ent1BladeNum].color), time);
+                        G_TestLine(saberTip1, saberTipNext1, std::to_underlying(ent1->client->saber[ent1SaberNum].blade[ent1BladeNum].color), time);
+                        G_TestLine(saberTipNext1, saberBase1, std::to_underlying(ent1->client->saber[ent1SaberNum].blade[ent1BladeNum].color), time);
 
-                        G_TestLine(saberBase2, saberTip2, std::to_underlying(ent2->client->saber[ent2SaberNum].blade[ent2BladeNum].color), 500);
-                        G_TestLine(saberTip2, saberTipNext2, std::to_underlying(ent2->client->saber[ent2SaberNum].blade[ent2BladeNum].color), 500);
-                        G_TestLine(saberTipNext2, saberBase2, std::to_underlying(ent2->client->saber[ent2SaberNum].blade[ent2BladeNum].color), 500);
+                        G_TestLine(saberBase2, saberTip2, std::to_underlying(ent2->client->saber[ent2SaberNum].blade[ent2BladeNum].color), time);
+                        G_TestLine(saberTip2, saberTipNext2, std::to_underlying(ent2->client->saber[ent2SaberNum].blade[ent2BladeNum].color), time);
+                        G_TestLine(saberTipNext2, saberBase2, std::to_underlying(ent2->client->saber[ent2SaberNum].blade[ent2BladeNum].color), time);
                     }
 #endif
                     if (tri_tri_intersect(saberBase1, saberTip1, saberBaseNext1, saberBase2, saberTip2, saberBaseNext2)) {
@@ -4062,7 +4063,7 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
                 }
 #ifdef DEBUG_SABER_BOX
                 if (g_saberDebugBox.integer == 3 || g_saberDebugBox.integer == 4) {
-                    G_TestLine(saberStart, saberEnd, 0x0000ff, 50);
+                    G_TestLine(saberStart, saberEnd, 0x0000ff, g_saberDebugTime.integer);
                 }
 #endif
             }

@@ -134,6 +134,9 @@ XCVAR_DEF(g_saberDebugBox, "0", nullptr, cvarFlags_t::CVAR_CHEAT, false)
 #ifndef FINAL_BUILD
 XCVAR_DEF(g_saberDebugPrint, "0", nullptr, cvarFlags_t::CVAR_CHEAT, false)
 #endif
+#ifdef DEBUG_SABER_BOX
+XCVAR_DEF(g_saberDebugTime, "50", nullptr, cvarFlags_t::CVAR_CHEAT, false)
+#endif
 XCVAR_DEF(g_saberDmgDelay_Idle, "350", nullptr, cvarFlags_t::CVAR_ARCHIVE, true)
 XCVAR_DEF(g_saberDmgDelay_Wound, "0", nullptr, cvarFlags_t::CVAR_ARCHIVE, true)
 XCVAR_DEF(g_saberDmgVelocityScale, "0", nullptr, cvarFlags_t::CVAR_ARCHIVE, true)
