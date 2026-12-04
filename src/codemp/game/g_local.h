@@ -607,6 +607,15 @@ typedef struct renderInfo_s {
     int boltValidityTime;
 } renderInfo_t;
 
+// A lit blade's place at a tick: its base and direction as the model was posed at that tick (WP_SaberPose).
+struct saberSample_t {
+    vec3_t base;
+    vec3_t dir;
+    int time; // the tick's time, 0 for none
+};
+// a 20 Hz window: the instant before, the ticks between and the instant
+inline constexpr int SABER_WINDOW_SAMPLES = 6;
+
 // this structure is cleared on each ClientSpawn(),
 // except for 'client->pers' and 'client->sess'
 struct gclient_s {
@@ -729,6 +738,13 @@ struct gclient_s {
     vec3_t lastSaberDir_Always;  // every getboltmatrix, set to saber dir
     vec3_t lastSaberBase_Always; // every getboltmatrix, set to saber base
     int lastSaberStorageTime;    // server time that the above two values were updated (for making sure they aren't out of date)
+
+    // the lit blades at the last ticks, the newest at saberSampleNext - 1 (a ring), and the model's place and angles at the
+    // last pose (WP_SaberPose)
+    saberSample_t saberSamples[MAX_SABERS][MAX_BLADES][SABER_WINDOW_SAMPLES];
+    int saberSampleNext[MAX_SABERS][MAX_BLADES];
+    vec3_t saberPoseOrigin;
+    vec3_t saberPoseAngles;
 
     bool hasCurrentPosition; // are lastSaberTip and lastSaberBase valid?
 
@@ -1417,6 +1433,10 @@ gentity_t* G_PreDefSound(vec3_t org, pdSounds_t pdSound);
 bool HasSetSaberOnly(void);
 void WP_ForcePowerStop(gentity_t* self, forcePowers_t forcePower);
 void WP_SaberPositionUpdate(gentity_t* self, usercmd_t* ucmd);
+void WP_SaberPose(gentity_t* self);
+void WP_SaberBladesInstant(gentity_t* self);
+void WP_SaberResolveInstant(void);
+float WP_SaberAnimSpeedScale(const gentity_t* self);
 int WP_SaberCanBlock(gentity_t* self, vec3_t point, damageFlags_t dflags, meansOfDeath_t mod, bool projectile, int attackStr);
 void WP_SaberInitBladeData(gentity_t* ent);
 void WP_InitForcePowers(gentity_t* ent);

@@ -99,8 +99,8 @@ bool SFxHelper::GetOriginAxisFromBolt(CGhoul2Info_v* pGhoul2, int mEntNum, int m
     // Fixme: optimize these VM calls away by storing
 
     // go away and get me the bolt position for this frame please
-    doesBoltExist =
-        re->G2API_GetBoltMatrix(*pGhoul2, modelNum, boltNum, &boltMatrix, data->mAngles, data->mOrigin, theFxHelper.mOldTime, nullptr, data->mScale);
+    doesBoltExist = re->G2API_GetBoltMatrix(*pGhoul2, modelNum, boltNum, &boltMatrix, data->mAngles, data->mOrigin, re->G2API_GetTime(theFxHelper.mOldTime),
+                                            nullptr, data->mScale);
 
     if (doesBoltExist) { // set up the axis and origin we need for the actual effect spawning
         origin[0] = boltMatrix.matrix[0][3];

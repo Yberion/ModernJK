@@ -1195,19 +1195,16 @@ void SV_Frame(int msec)
         svs.time += frameMsec;
         sv.time += frameMsec;
 
+        // the game poses its Ghoul2 models at the tick it runs: the animations started at the tick of the commands that
+        // changed them, the bolts and the model traces evaluated there (the server's calls take sv.time); the players'
+        // commands of the next tick, run before it, meet the models as this frame posed them
+        re->G2API_SetTime(sv.time, 0);
+
         // let everything in the world think and move
         const long long start = SV_Microseconds();
         GVM_RunFrame(sv.time);
         SV_CostAdd(svCost_t::SV_COST_GAME, start);
     }
-
-    // rww - RAGDOLL_BEGIN
-    //  The game starts its ghoul2 animations at its logic clock, the last 20 Hz instant (game/g_local.h), and its bolts and
-    //  model traces are evaluated at the time set here: the logic instant of the frame just run, so a 20 Hz instant
-    //  evaluates the animations at the previous instant, 50 ms earlier, as every frame did at sv_fps 20.
-    //  With sv.time it would be one tick earlier, and at 100 Hz the blades would run 40 ms ahead of their sv_fps 20 path.
-    re->G2API_SetTime(sv.time / 50 * 50, 0);
-    // rww - RAGDOLL_END
 
     if (com_speeds->integer) {
         time_game = Sys_Milliseconds() - startTime;

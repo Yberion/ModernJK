@@ -1129,7 +1129,7 @@ bool G2API_GetBoneAnim(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneNa
     CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
 
     if (G2_SetupModelPointers(ghlInfo)) {
-        int aCurrentTime = G2API_GetTime(currentTime);
+        const int aCurrentTime = currentTime;
         bool ret = G2_Get_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName, aCurrentTime, currentFrame, startFrame, endFrame, flags, animSpeed, modelList,
                                     ghlInfo->mModelindex);
 #ifdef _DEBUG
@@ -1383,7 +1383,7 @@ extern int ragTraceCount;
 void G2API_AnimateG2ModelsRag(CGhoul2Info_v& ghoul2, int AcurrentTime, CRagDollUpdateParams* params)
 {
     int model;
-    int currentTime = G2API_GetTime(AcurrentTime);
+    const int currentTime = AcurrentTime;
 
 #ifdef _DEBUG
     ragTraceTime = 0;
@@ -1707,7 +1707,7 @@ bool G2API_GetBoltMatrix(CGhoul2Info_v& ghoul2, const int modelIndex, const int 
     G2_GenerateWorldMatrix(angles, position);
     if (G2_SetupModelPointers(ghoul2)) {
         if (matrix && modelIndex >= 0 && modelIndex < ghoul2.size()) {
-            int tframeNum = G2API_GetTime(frameNum);
+            const int tframeNum = frameNum;
             CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
             G2ERROR(boltIndex >= 0 && (boltIndex < ghlInfo->mBltlist.size()), Q_Format("Invalid Bolt Index ({}:{})", boltIndex, ghlInfo->mFileName).c_str());
 
@@ -2370,6 +2370,10 @@ bool G2_SetupModelPointers(CGhoul2Info* ghlInfo) // returns true if the model is
     if (!ghlInfo) {
         return false;
     }
+    // set up since the models' cache last changed: the same pointers (each set up looks the model up by its name)
+    if (ghlInfo->mValid && ghlInfo->mModelGeneration == R_ModelGeneration() && ghlInfo->mModelindex != -1) {
+        return true;
+    }
 
     //	if (ghlInfo->mValid && ghlInfo->currentModel)
     if (0) { // rww - Why are we bothering with all this? We can't change models like this anyway.
@@ -2437,6 +2441,7 @@ bool G2_SetupModelPointers(CGhoul2Info* ghlInfo) // returns true if the model is
         ghlInfo->currentAnimModelSize = 0;
         ghlInfo->aHeader = nullptr;
     }
+    ghlInfo->mModelGeneration = ghlInfo->mValid ? R_ModelGeneration() : 0;
 
 #ifdef G2_PERFORMANCE_ANALYSIS
     G2Time_G2_SetupModelPointers += G2PerformanceTimer_G2_SetupModelPointers.End();

@@ -459,7 +459,7 @@ static bool CL_G2API_GetBoltMatrix(void* ghoul2, const int modelIndex, const int
 {
     if (!ghoul2)
         return false;
-    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale);
+    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, re->G2API_GetTime(frameNum), modelList, scale);
 }
 
 static bool CL_G2API_GetBoltMatrix_NoReconstruct(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
@@ -468,7 +468,7 @@ static bool CL_G2API_GetBoltMatrix_NoReconstruct(void* ghoul2, const int modelIn
     if (!ghoul2)
         return false;
     re->G2API_BoltMatrixReconstruction(false);
-    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale);
+    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, re->G2API_GetTime(frameNum), modelList, scale);
 }
 
 static bool CL_G2API_GetBoltMatrix_NoRecNoRot(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
@@ -478,7 +478,7 @@ static bool CL_G2API_GetBoltMatrix_NoRecNoRot(void* ghoul2, const int modelIndex
         return false;
     // Intentionally not setting bolt matrix reconstruction state per original code comments
     re->G2API_BoltMatrixSPMethod(true);
-    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale);
+    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, re->G2API_GetTime(frameNum), modelList, scale);
 }
 
 static int CL_G2API_InitGhoul2Model(void** ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
@@ -538,7 +538,7 @@ static bool CL_G2API_GetBoneAnim(void* ghoul2, const char* boneName, const int c
     if (!ghoul2)
         return false;
     CGhoul2Info_v& g2 = *((CGhoul2Info_v*)ghoul2);
-    return re->G2API_GetBoneAnim(g2, modelIndex, boneName, currentTime, currentFrame, startFrame, endFrame, flags, animSpeed, modelList);
+    return re->G2API_GetBoneAnim(g2, modelIndex, boneName, re->G2API_GetTime(currentTime), currentFrame, startFrame, endFrame, flags, animSpeed, modelList);
 }
 
 static bool CL_G2API_GetBoneFrame(void* ghoul2, const char* boneName, const int currentTime, float* currentFrame, int* modelList, const int modelIndex)
@@ -550,7 +550,8 @@ static bool CL_G2API_GetBoneFrame(void* ghoul2, const char* boneName, const int 
     boneFlags_t iDontCare3 = boneFlags_t::BONE_NONE;
     float fDontCare1 = 0;
 
-    return re->G2API_GetBoneAnim(g2, modelIndex, boneName, currentTime, currentFrame, &iDontCare1, &iDontCare2, &iDontCare3, &fDontCare1, modelList);
+    return re->G2API_GetBoneAnim(g2, modelIndex, boneName, re->G2API_GetTime(currentTime), currentFrame, &iDontCare1, &iDontCare2, &iDontCare3, &fDontCare1,
+                                 modelList);
 }
 
 static void CL_G2API_GetGLAName(void* ghoul2, int modelIndex, char* fillBuf)
@@ -777,7 +778,7 @@ static void CL_G2API_AnimateG2Models(void* ghoul2, int time, sharedRagDollUpdate
     rduParams.me = params->me;
     rduParams.settleFrame = params->settleFrame;
 
-    re->G2API_AnimateG2ModelsRag(*((CGhoul2Info_v*)ghoul2), time, &rduParams);
+    re->G2API_AnimateG2ModelsRag(*((CGhoul2Info_v*)ghoul2), re->G2API_GetTime(time), &rduParams);
 }
 
 static bool CL_G2API_RagPCJConstraint(void* ghoul2, const char* boneName, vec3_t min, vec3_t max)

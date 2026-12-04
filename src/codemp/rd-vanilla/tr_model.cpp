@@ -31,6 +31,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <vector>
 #include <map>
 
+static int modelGeneration = 1;
+int R_ModelGeneration(void)
+{
+    return modelGeneration;
+}
+
 #define LL(x) x = LittleLong(x)
 #define LS(x) x = LittleShort(x)
 #define LF(x) x = LittleFloat(x)
@@ -315,6 +321,7 @@ extern cvar_t* r_modelpoolmegs;
 extern bool gbInsideRegisterModel;
 bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel /* = false */)
 {
+    modelGeneration++; // the Ghoul2 instances' model pointers set up again (G2_SetupModelPointers)
     bool bAtLeastoneModelFreed = false;
 
     assert(CachedModels);
@@ -379,6 +386,7 @@ bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel /* = 
 //
 static void RE_RegisterModels_DumpNonPure(void)
 {
+    modelGeneration++; // the Ghoul2 instances' model pointers set up again (G2_SetupModelPointers)
     Q_DPrintln("RE_RegisterModels_DumpNonPure():");
 
     if (!CachedModels) {
@@ -448,6 +456,7 @@ void RE_RegisterModels_Info_f(void)
 //
 static void RE_RegisterModels_DeleteAll(void)
 {
+    modelGeneration++; // the Ghoul2 instances' model pointers set up again (G2_SetupModelPointers)
     if (!CachedModels) {
         return; // argh!
     }
@@ -469,6 +478,7 @@ static void RE_RegisterModels_DeleteAll(void)
 static int giRegisterMedia_CurrentLevel = 0;
 void RE_RegisterMedia_LevelLoadBegin(const char* psMapName, ForceReload_e eForceReload)
 {
+    modelGeneration++; // the Ghoul2 instances' model pointers set up again (G2_SetupModelPointers)
     // for development purposes we may want to ditch certain media just before loading a map...
     //
     bool bDeleteModels = eForceReload == ForceReload_e::eForceReload_MODELS || eForceReload == ForceReload_e::eForceReload_ALL;
@@ -1599,6 +1609,7 @@ R_ModelInit
 */
 void R_ModelInit(void)
 {
+    modelGeneration++; // the Ghoul2 instances' model pointers set up again (G2_SetupModelPointers)
     model_t* mod;
 
     if (!CachedModels) {
@@ -1615,7 +1626,8 @@ void R_ModelInit(void)
 
 extern void KillTheShaderHashTable(void);
 void RE_HunkClearCrap(void)
-{ // get your dirty sticky assets off me, you damn dirty hunk!
+{                      // get your dirty sticky assets off me, you damn dirty hunk!
+    modelGeneration++; // the Ghoul2 instances' model pointers set up again (G2_SetupModelPointers)
     KillTheShaderHashTable();
     tr.numModels = 0;
     memset(mhHashTable, 0, sizeof(mhHashTable));
@@ -1625,6 +1637,7 @@ void RE_HunkClearCrap(void)
 
 void R_ModelFree(void)
 {
+    modelGeneration++; // the Ghoul2 instances' model pointers set up again (G2_SetupModelPointers)
     if (CachedModels) {
         RE_RegisterModels_DeleteAll();
         delete CachedModels;

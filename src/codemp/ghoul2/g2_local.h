@@ -271,6 +271,9 @@ void RestoreGhoul2InfoArray();
 void SaveGhoul2InfoArray();
 
 void G2API_SetTime(int currentTime, int clock);
+// The models' cache generation: changed whenever a model may be freed, loaded again or its handle change, and at each
+// level's load, where the models in use are registered again (tr_model.cpp)
+int R_ModelGeneration(void);
 int G2API_GetTime(int argTime);
 
 qhandle_t G2API_PrecacheGhoul2Model(const char* fileName);

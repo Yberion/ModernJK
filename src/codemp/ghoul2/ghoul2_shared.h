@@ -246,6 +246,7 @@ public:
     const model_s* animModel;
     int currentAnimModelSize;
     const mdxaHeader_t* aHeader;
+    int mModelGeneration; // the models' cache generation the pointers above were set up in (R_ModelGeneration)
 
     CGhoul2Info()
         : mModelindex(-1), mCustomShader(0), mCustomSkin(0), mModelBoltLink(0), mSurfaceRoot(0), mLodBias(0), mNewOrigin(-1),
@@ -254,7 +255,7 @@ public:
 #endif
           mModel(0), mAnimFrameDefault(0), mSkelFrameNum(-1), mMeshFrameNum(-1), mFlags(ghoul2Flags_t::GHOUL2_NONE), mTransformedVertsArray(nullptr),
           mBoneCache(nullptr), mSkin(0), mValid(false), currentModel(nullptr), currentModelSize(0), animModel(nullptr), currentAnimModelSize(0),
-          aHeader(nullptr)
+          aHeader(nullptr), mModelGeneration(0)
     {
         mFileName[0] = 0;
     }

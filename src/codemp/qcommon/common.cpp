@@ -1393,8 +1393,7 @@ void Com_Frame(void)
 
         // Figure out how much time we have
         if (com_timedemo->integer)
-            deadline = Com_NextFrameDeadline({.deadline = std::chrono::nanoseconds{deadline}, .started = std::chrono::nanoseconds{started}}, Com_FramePeriod(0))
-                           .count();
+            deadline = started; // the frames back to back: what a frame does is fixedtime's, not the real time's
         else if (com_dedicated->integer)
             deadline = static_cast<int64_t>(com_frameTime + SV_FrameMsec()) * 1'000'000; // the server's next tick, on its whole milliseconds
         else {

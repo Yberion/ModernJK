@@ -2720,6 +2720,19 @@ bool G_PointInBounds(vec3_t point, vec3_t mins, vec3_t maxs);
 int g_siegeRespawnCheck = 0;
 void SetMoverState(gentity_t* ent, moverState_t moverState, int time);
 
+// The entities G_RunFrame's loop gives to WP_SaberPositionUpdate: the players in the game and the NPCs.
+static bool G_SaberPosesEntity(const gentity_t* ent)
+{
+    if (!ent->inuse || ent->freeAfterEvent || (!ent->r.linked && ent->neverFree) || !ent->client || ent->s.eType == entityType_t::ET_MISSILE ||
+        ent->s.eType == entityType_t::ET_ITEM || ent->physicsObject || ent->s.eType == entityType_t::ET_MOVER) {
+        return false;
+    }
+    if (ent->s.number < MAX_CLIENTS) {
+        return !level.intermissiontime && !Any(ent->client->ps.pm_flags & pmoveFlags_t::PMF_FOLLOW) && ent->client->sess.sessionTeam != team_t::TEAM_SPECTATOR;
+    }
+    return ent->s.eType == entityType_t::ET_NPC;
+}
+
 void G_RunFrame(int levelTime)
 {
     int i;
@@ -2856,6 +2869,25 @@ void G_RunFrame(int levelTime)
     //
     // go through all allocated objects
     //
+    // the players' and the NPCs' models posed at every tick, their blades sampled there (WP_SaberPose); at an instant every
+    // blade and saber box placed before any player's traces (WP_SaberPositionUpdate, below), so that each trace meets the
+    // others as they stand at the instant, whatever the players' numbers
+    int posed[MAX_GENTITIES];
+    int numPosed = 0;
+    for (i = 0; i < level.num_entities; i++) {
+        if (G_SaberPosesEntity(&g_entities[i])) {
+            posed[numPosed++] = i;
+        }
+    }
+    for (int k = 0; k < numPosed; k++) {
+        WP_SaberPose(&g_entities[posed[k]]);
+    }
+    if (G_GRID20_STEP) {
+        for (int k = 0; k < numPosed; k++) {
+            WP_SaberBladesInstant(&g_entities[posed[k]]);
+        }
+    }
+
     ent = &g_entities[0];
     for (i = 0; i < level.num_entities; i++, ent++) {
         if (!ent->inuse) {
@@ -3107,6 +3139,9 @@ void G_RunFrame(int levelTime)
         if (g_allowNPC.integer) {
             ClearNPCGlobals();
         }
+    }
+    if (G_GRID20_STEP) { // the sabers' clashes and damage of the instant, once every player has traced
+        WP_SaberResolveInstant();
     }
 #ifdef _G_FRAME_PERFANAL
     iTimer_ItemRun = trap->PrecisionTimer_End(timer_ItemRun);

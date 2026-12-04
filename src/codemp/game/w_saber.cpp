@@ -337,6 +337,39 @@ void SaberGotHit(gentity_t* self, gentity_t* other, trace_t* trace)
 
 bool BG_SuperBreakLoseAnim(animNumber_t anim);
 
+// the two ticks of the sub-step the saber's damage traces are on (G_SPSaberDamageTracePath), 0 outside them
+static int saberSubStepTime[2];
+
+// A blade's samples of the 20 Hz window that ends at this instant, oldest first: those from the instant before to this
+// one, the newest of this instant; none when the blade was not sampled at this instant.
+static int WP_SaberWindow(const gclient_t* client, int saberNum, int bladeNum, saberSample_t (&out)[SABER_WINDOW_SAMPLES])
+{
+    const int next = client->saberSampleNext[saberNum][bladeNum];
+    int count = 0;
+    for (int i = 0; i < SABER_WINDOW_SAMPLES; i++) {
+        const saberSample_t& s = client->saberSamples[saberNum][bladeNum][(next + i) % SABER_WINDOW_SAMPLES];
+        if (s.time && s.time >= level.time - 50 && s.time <= level.time) {
+            out[count++] = s;
+        }
+    }
+    if (!count || out[count - 1].time != level.time) {
+        return 0;
+    }
+    return count;
+}
+
+// A blade's sample at a tick's time, false when it has none.
+static bool WP_SaberSampleAt(const gclient_t* client, int saberNum, int bladeNum, int time, saberSample_t& out)
+{
+    for (const saberSample_t& s : client->saberSamples[saberNum][bladeNum]) {
+        if (s.time && s.time == time) {
+            out = s;
+            return true;
+        }
+    }
+    return false;
+}
+
 static QINLINE void SetSaberBoxSize(gentity_t* saberent)
 {
     gentity_t* owner = nullptr;
@@ -480,6 +513,16 @@ static QINLINE void SetSaberBoxSize(gentity_t* saberent)
                 }
 
                 // G_TestLine(saberOrg, saberTip, 0x0000ff, 50);
+
+                // the blade's whole path since the instant before, where the other blades' damage traces meet it
+                saberSample_t window[SABER_WINDOW_SAMPLES];
+                const int count = WP_SaberWindow(owner->client, j, k, window);
+                for (int n = 0; n < count; n++) {
+                    vec3_t tip;
+                    VectorMA(window[n].base, owner->client->saber[j].blade[k].lengthMax, window[n].dir, tip);
+                    saberent->r.mins[i] = std::min({saberent->r.mins[i], window[n].base[i], tip[i]});
+                    saberent->r.maxs[i] = std::max({saberent->r.maxs[i], window[n].base[i], tip[i]});
+                }
             }
         }
     }
@@ -2487,6 +2530,31 @@ bool WP_SabersIntersect(gentity_t* ent1, int ent1SaberNum, int ent1BladeNum, gen
                     saberTipNext2 );
                     }
                     */
+                    if (saberSubStepTime[0]) { // a sub-step of a damage trace: both blades between its two ticks, as they were
+                        const bladeInfo_t& blade1 = ent1->client->saber[ent1SaberNum].blade[ent1BladeNum];
+                        const bladeInfo_t& blade2 = ent2->client->saber[ent2SaberNum].blade[ent2BladeNum];
+                        saberSample_t from, to;
+                        if (WP_SaberSampleAt(ent1->client, ent1SaberNum, ent1BladeNum, saberSubStepTime[0], from) &&
+                            WP_SaberSampleAt(ent1->client, ent1SaberNum, ent1BladeNum, saberSubStepTime[1], to)) {
+                            VectorCopy(from.base, saberBase1);
+                            VectorMA(from.base, blade1.lengthMax, from.dir, saberTip1);
+                            VectorCopy(to.base, saberBaseNext1);
+                            VectorMA(to.base, blade1.lengthMax, to.dir, saberTipNext1);
+                        }
+                        if (WP_SaberSampleAt(ent2->client, ent2SaberNum, ent2BladeNum, saberSubStepTime[0], from) &&
+                            WP_SaberSampleAt(ent2->client, ent2SaberNum, ent2BladeNum, saberSubStepTime[1], to)) {
+                            VectorCopy(from.base, saberBase2);
+                            VectorMA(from.base, blade2.lengthMax, from.dir, saberTip2);
+                            VectorCopy(to.base, saberBaseNext2);
+                            VectorMA(to.base, blade2.lengthMax, to.dir, saberTipNext2);
+                        }
+                        else { // not sampled then: its move between the instants, without the extension
+                            VectorCopy(blade2.muzzlePointOld, saberBase2);
+                            VectorMA(blade2.muzzlePointOld, blade2.lengthMax, blade2.muzzleDirOld, saberTip2);
+                            VectorCopy(blade2.muzzlePoint, saberBaseNext2);
+                            VectorMA(blade2.muzzlePoint, blade2.lengthMax, blade2.muzzleDir, saberTipNext2);
+                        }
+                    }
                     if (checkDir) { // check the direction of the two swings to make sure the sabers are swinging towards each other
                         vec3_t saberDir1, saberDir2;
                         float dot = 0.0f;
@@ -2979,7 +3047,23 @@ static vec3_t dmgDir[MAX_SABER_VICTIMS];
 static vec3_t dmgSpot[MAX_SABER_VICTIMS];
 static bool dismemberDmg[MAX_SABER_VICTIMS];
 static damageFlags_t saberKnockbackFlags[MAX_SABER_VICTIMS];
+static float dmgWhen[MAX_SABER_VICTIMS]; // the first contact's time along the blade's path (WP_SaberContactTime)
 static int numVictims = 0;
+
+// A blade's damage to a victim at an instant, applied once every player has traced (WP_SaberResolveInstant).
+struct saberDamage_t {
+    int attacker;
+    int victim;
+    vec3_t dir;
+    vec3_t spot;
+    float damage;
+    bool dismember;
+    damageFlags_t knockback;
+    float when;
+};
+constexpr int MAX_SABER_DAMAGES = 1024;
+static saberDamage_t saberDamages[MAX_SABER_DAMAGES];
+static int numSaberDamages;
 void WP_SaberClearDamage(void)
 {
     int ven;
@@ -2992,16 +3076,17 @@ void WP_SaberClearDamage(void)
     memset(dmgSpot, 0, sizeof(dmgSpot));
     memset(dismemberDmg, 0, sizeof(dismemberDmg));
     memset(saberKnockbackFlags, 0, sizeof(saberKnockbackFlags));
+    memset(dmgWhen, 0, sizeof(dmgWhen));
     numVictims = 0;
 }
 
-void WP_SaberDamageAdd(int trVictimEntityNum, vec3_t trDmgDir, vec3_t trDmgSpot, int trDmg, bool doDismemberment, damageFlags_t knockBackFlags)
+void WP_SaberDamageAdd(int trVictimEntityNum, vec3_t trDmgDir, vec3_t trDmgSpot, float trDmg, bool doDismemberment, damageFlags_t knockBackFlags, float when)
 {
     if (trVictimEntityNum < 0 || trVictimEntityNum >= ENTITYNUM_WORLD) {
         return;
     }
 
-    if (trDmg) { // did some damage to something
+    if (trDmg != 0.0f) { // did some damage to something
         int curVictim = 0;
         int i;
 
@@ -3018,6 +3103,7 @@ void WP_SaberDamageAdd(int trVictimEntityNum, vec3_t trDmgDir, vec3_t trDmgSpot,
             // add a new victim to the list
             curVictim = numVictims;
             victimEntityNum[numVictims++] = trVictimEntityNum;
+            dmgWhen[curVictim] = when;
         }
 
         totalDmg[curVictim] += trDmg;
@@ -3034,39 +3120,51 @@ void WP_SaberDamageAdd(int trVictimEntityNum, vec3_t trDmgDir, vec3_t trDmgSpot,
     }
 }
 
+static void WP_SaberDamageVictim(gentity_t* self, const saberDamage_t& damage)
+{
+    gentity_t* const victim = &g_entities[damage.victim];
+    float total = damage.damage;
+    damageFlags_t dflags = damageFlags_t::DAMAGE_NORMAL;
+
+    // nmckenzie: SABER_DAMAGE_WALLS
+    if (!victim->client) {
+        total *= g_saberWallDamageScale.value;
+    }
+    total = Q_ceil(total); // the sum of the instant's traces, rounded once
+
+    if (!damage.dismember) { // don't do dismemberment!
+        dflags |= damageFlags_t::DAMAGE_NO_DISMEMBER;
+    }
+    dflags |= damage.knockback;
+
+    if (victim->client) { // gamestats
+        if (total > SABER_NONATTACK_DAMAGE) {
+            g_stats.saberWounds++;
+        }
+        else {
+            g_stats.saberTouches++;
+        }
+        g_stats.saberDamage += (int)total;
+    }
+
+    vec3_t dir, spot;
+    VectorCopy(damage.dir, dir);
+    VectorCopy(damage.spot, spot);
+    G_Damage(victim, self, self, dir, spot, total, dflags, meansOfDeath_t::MOD_SABER);
+}
+
 void WP_SaberApplyDamage(gentity_t* self)
 {
-    int i;
-    if (!numVictims) {
-        return;
-    }
-    for (i = 0; i < numVictims; i++) {
-        gentity_t* victim = nullptr;
-        damageFlags_t dflags = damageFlags_t::DAMAGE_NORMAL;
-
-        victim = &g_entities[victimEntityNum[i]];
-
-        // nmckenzie: SABER_DAMAGE_WALLS
-        if (!victim->client) {
-            totalDmg[i] *= g_saberWallDamageScale.value;
+    for (int i = 0; i < numVictims; i++) {
+        saberDamage_t damage{self->s.number, victimEntityNum[i], {}, {}, totalDmg[i], dismemberDmg[i], saberKnockbackFlags[i], dmgWhen[i]};
+        VectorCopy(dmgDir[i], damage.dir);
+        VectorCopy(dmgSpot[i], damage.spot);
+        if (numSaberDamages < MAX_SABER_DAMAGES) { // applied once every player has traced
+            saberDamages[numSaberDamages++] = damage;
         }
-
-        if (!dismemberDmg[i]) { // don't do dismemberment!
-            dflags |= damageFlags_t::DAMAGE_NO_DISMEMBER;
+        else {
+            WP_SaberDamageVictim(self, damage);
         }
-        dflags |= saberKnockbackFlags[i];
-
-        if (victim->client) { // gamestats
-            if (totalDmg[i] > SABER_NONATTACK_DAMAGE) {
-                g_stats.saberWounds++;
-            }
-            else {
-                g_stats.saberTouches++;
-            }
-            g_stats.saberDamage += (int)totalDmg[i];
-        }
-
-        G_Damage(victim, self, self, dmgDir[i], dmgSpot[i], totalDmg[i], dflags, meansOfDeath_t::MOD_SABER);
     }
 }
 
@@ -3278,8 +3376,420 @@ static float saberHitFraction = 1.0f;
 // This is a large function. I feel sort of bad inlining it. But it does get called tons of times per frame.
 bool BG_SuperBreakWinAnim(animNumber_t anim);
 
+// A saber against saber contact an instant's traces found: what its effects on the two players need.
+struct saberClash_t {
+    int self;
+    int other;
+    int saberNum;
+    int bladeNum;
+    trace_t tr;
+    int dmg;
+    int attackStr;
+    int selfSaberLevel;
+    bool unblockable;
+    bool sabersClashed; // the two blades met (else a body blocked in the multiplayer's style)
+    float when;         // the contact's time along the blade's path since the instant before, in milliseconds
+};
+constexpr int MAX_SABER_CLASHES = 256;
+static saberClash_t saberClashes[MAX_SABER_CLASHES];
+static int numSaberClashes;
+
+// The time of a contact at a fraction of the trace being made: along the sub-step of the blade's path, else along its move
+// since the instant before.
+static float WP_SaberContactTime(float fraction)
+{
+    const float f = std::clamp(fraction, 0.0f, 1.0f);
+    if (saberSubStepTime[0]) {
+        return saberSubStepTime[0] + f * (saberSubStepTime[1] - saberSubStepTime[0]);
+    }
+    return (level.time - 50) + f * 50.0f;
+}
+
+// A clash's effects on the two players: a saber knocked out of the air, a lock, a deflection, a bounce, a knockaway, a
+// broken parry, a block (the code CheckSaberDamage ran as soon as its trace met the saber).
+static bool WP_SaberResolveClash(const saberClash_t& c)
+{
+    gentity_t* const self = &g_entities[c.self];
+    gentity_t* const otherOwner = &g_entities[c.other];
+    if (!self->inuse || !self->client || !otherOwner->inuse || !otherOwner->client) {
+        return false;
+    }
+    trace_t tr = c.tr;
+    const int rSaberNum = c.saberNum;
+    const int dmg = c.dmg;
+    const int attackStr = c.attackStr;
+    const int selfSaberLevel = c.selfSaberLevel;
+    const bool unblockable = c.unblockable;
+    const bool sabersClashed = c.sabersClashed;
+    bool didHit = true;
+    bool didDefense = false;
+    bool didOffense = false;
+    bool otherUnblockable = false;
+    bool tryDeflectAgain = false;
+    int otherSaberLevel;
+
+    if (c.sabersClashed) {
+        if (saberCheckKnockdown_Smashed(&g_entities[tr.entityNum], otherOwner, self, dmg)) { // smashed it out of the air
+            return false;
+        }
+
+        // is this my thrown saber?
+        if (self->client->ps.saberEntityNum && self->client->ps.saberInFlight && rSaberNum == 0 &&
+            saberCheckKnockdown_Smashed(&g_entities[self->client->ps.saberEntityNum], self, otherOwner, dmg)) { // they smashed it out of the air
+            return false;
+        }
+    }
+
+    otherUnblockable = false;
+
+    if (otherOwner && otherOwner->client && otherOwner->client->ps.saberInFlight) {
+        return false;
+    }
+
+    // this is a thrown saber, don't do any fancy saber-saber collision stuff
+    if (self->client->ps.saberEntityNum && self->client->ps.saberInFlight && rSaberNum == 0) {
+        return false;
+    }
+
+    otherSaberLevel = G_SaberAttackPower(otherOwner, SaberAttacking(otherOwner));
+
+    if (dmg > SABER_NONATTACK_DAMAGE && !unblockable && !otherUnblockable) {
+        int lockFactor = g_saberLockFactor.integer;
+
+        if (sabersClashed && Q_irand(1, 20) <= lockFactor) {
+            if (!G_ClientIdleInWorld(otherOwner)) {
+                if (WP_SabersCheckLock(self, otherOwner)) {
+                    self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_NONE;
+                    otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_NONE;
+                    return didHit;
+                }
+            }
+        }
+    }
+
+    if (!otherOwner || !otherOwner->client) {
+        return didHit;
+    }
+
+    if (BG_SaberInSpecial(otherOwner->client->ps.saberMove)) {
+        otherUnblockable = true;
+        otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_NONE;
+    }
+
+    if (sabersClashed && dmg > SABER_NONATTACK_DAMAGE && selfSaberLevel < std::to_underlying(forcePowerLevels_t::FORCE_LEVEL_3) &&
+        !PM_SaberInBounce(otherOwner->client->ps.saberMove) && !PM_SaberInParry(self->client->ps.saberMove) &&
+        !PM_SaberInBrokenParry(self->client->ps.saberMove) && !BG_SaberInSpecial(self->client->ps.saberMove) && !PM_SaberInBounce(self->client->ps.saberMove) &&
+        !PM_SaberInDeflect(self->client->ps.saberMove) && !PM_SaberInReflect(self->client->ps.saberMove) && !unblockable) {
+        // if (Q_irand(1, 10) <= 6)
+        if (1) // for now, just always try a deflect. (deflect func can cause bounces too)
+        {
+            if (!WP_GetSaberDeflectionAngle(self, otherOwner, tr.fraction)) {
+                tryDeflectAgain = true; // Failed the deflect, try it again if we can if the guy we're smashing goes into a parry and we don't break it
+            }
+            else {
+                self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_BOUNCE_MOVE;
+                didOffense = true;
+            }
+        }
+        else {
+            self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
+            didOffense = true;
+
+#ifndef FINAL_BUILD
+            if (g_saberDebugPrint.integer) {
+                Q_Println("Client {} clashed into client {}'s saber, did BLOCKED_ATK_BOUNCE", self->s.number, otherOwner->s.number);
+            }
+#endif
+        }
+    }
+
+    if (((selfSaberLevel < std::to_underlying(forcePowerLevels_t::FORCE_LEVEL_3) &&
+          ((tryDeflectAgain && Q_irand(1, 10) <= 3) || (!tryDeflectAgain && Q_irand(1, 10) <= 7))) ||
+         (Q_irand(1, 10) <= 1 && otherSaberLevel >= std::to_underlying(forcePowerLevels_t::FORCE_LEVEL_3))) &&
+        !PM_SaberInBounce(self->client->ps.saberMove)
+
+        && !PM_SaberInBrokenParry(otherOwner->client->ps.saberMove) && !BG_SaberInSpecial(otherOwner->client->ps.saberMove) &&
+        !PM_SaberInBounce(otherOwner->client->ps.saberMove) && !PM_SaberInDeflect(otherOwner->client->ps.saberMove) &&
+        !PM_SaberInReflect(otherOwner->client->ps.saberMove)
+
+        && (otherSaberLevel > std::to_underlying(forcePowerLevels_t::FORCE_LEVEL_2) ||
+            (otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_DEFENSE] >= forcePowerLevels_t::FORCE_LEVEL_3 && Q_irand(0, otherSaberLevel))) &&
+        !unblockable && !otherUnblockable && dmg > SABER_NONATTACK_DAMAGE &&
+        !didOffense) // don't allow the person we're attacking to do this if we're making an unblockable attack
+    { // knockaways can make fast-attacker go into a broken parry anim if the ent is using fast or med. In MP, we also randomly decide this for level 3
+      // attacks.
+        // Going to go ahead and let idle damage do simple knockaways. Looks sort of good that way.
+        // turn the parry into a knockaway
+        if (self->client->ps.saberEntityNum) // make sure he has his saber still
+        {
+            saberCheckKnockdown_BrokenParry(&g_entities[self->client->ps.saberEntityNum], self, otherOwner);
+        }
+
+        if (!PM_SaberInParry(otherOwner->client->ps.saberMove)) {
+            WP_SaberBlockNonRandom(otherOwner, tr.endpos, false);
+            otherOwner->client->ps.saberMove = BG_KnockawayForParry(otherOwner->client->ps.saberBlocked);
+            otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_BOUNCE_MOVE;
+        }
+        else {
+            otherOwner->client->ps.saberMove =
+                G_KnockawayForParry(otherOwner->client->ps.saberMove); // BG_KnockawayForParry( otherOwner->client->ps.saberBlocked );
+            otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_BOUNCE_MOVE;
+        }
+
+        // make them (me) go into a broken parry
+        self->client->ps.saberMove = BG_BrokenParryForAttack(self->client->ps.saberMove);
+        self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_BOUNCE_MOVE;
+
+#ifndef FINAL_BUILD
+        if (g_saberDebugPrint.integer) {
+            Q_Println("Client {} sent client {} into a reflected attack with a knockaway", otherOwner->s.number, self->s.number);
+        }
+#endif
+
+        didDefense = true;
+    }
+    else if ((selfSaberLevel > std::to_underlying(forcePowerLevels_t::FORCE_LEVEL_2) ||
+              unblockable) && // if we're doing a special attack, we can send them into a broken parry too (MP only)
+             (std::to_underlying(otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_DEFENSE]) < selfSaberLevel ||
+              (std::to_underlying(otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_DEFENSE]) == selfSaberLevel &&
+               (Q_irand(1, 10) >= otherSaberLevel * 1.5 || unblockable))) &&
+             PM_SaberInParry(otherOwner->client->ps.saberMove) && !PM_SaberInBrokenParry(otherOwner->client->ps.saberMove) &&
+             !PM_SaberInParry(self->client->ps.saberMove) && !PM_SaberInBrokenParry(self->client->ps.saberMove) &&
+             !PM_SaberInBounce(self->client->ps.saberMove) && dmg > SABER_NONATTACK_DAMAGE && !didOffense &&
+             !otherUnblockable) { // they are in a parry, and we are slamming down on them with a move of equal or greater force than their defense, so send
+                                  // them into a broken parry.. unless they are already in one.
+        if (otherOwner->client->ps.saberEntityNum) // make sure he has his saber still
+        {
+            saberCheckKnockdown_BrokenParry(&g_entities[otherOwner->client->ps.saberEntityNum], otherOwner, self);
+        }
+
+#ifndef FINAL_BUILD
+        if (g_saberDebugPrint.integer) {
+            Q_Println("Client {} sent client {} into a broken parry", self->s.number, otherOwner->s.number);
+        }
+#endif
+
+        otherOwner->client->ps.saberMove = BG_BrokenParryForParry(otherOwner->client->ps.saberMove);
+        otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_PARRY_BROKEN;
+
+        didDefense = true;
+    }
+    else if ((selfSaberLevel >
+              std::to_underlying(
+                  forcePowerLevels_t::FORCE_LEVEL_2)) && // if we're doing a special attack, we can send them into a broken parry too (MP only)
+                                                         //( otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_DEFENSE] < selfSaberLevel ||
+                                                         //(otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_DEFENSE] == selfSaberLevel &&
+                                                         //(Q_irand(1, 10) >= otherSaberLevel*3 || unblockable)) ) &&
+             otherSaberLevel >= std::to_underlying(forcePowerLevels_t::FORCE_LEVEL_3) &&
+             PM_SaberInParry(otherOwner->client->ps.saberMove) && !PM_SaberInBrokenParry(otherOwner->client->ps.saberMove) &&
+             !PM_SaberInParry(self->client->ps.saberMove) && !PM_SaberInBrokenParry(self->client->ps.saberMove) &&
+             !PM_SaberInBounce(self->client->ps.saberMove) && !PM_SaberInDeflect(self->client->ps.saberMove) &&
+             !PM_SaberInReflect(self->client->ps.saberMove) && dmg > SABER_NONATTACK_DAMAGE && !didOffense &&
+             !unblockable) { // they are in a parry, and we are slamming down on them with a move of equal or greater force than their defense, so send them
+                             // into a broken parry.. unless they are already in one.
+#ifndef FINAL_BUILD
+        if (g_saberDebugPrint.integer) {
+            Q_Println("Client {} bounced off of client {}'s saber", self->s.number, otherOwner->s.number);
+        }
+#endif
+
+        if (!tryDeflectAgain) {
+            if (!WP_GetSaberDeflectionAngle(self, otherOwner, tr.fraction)) {
+                tryDeflectAgain = true;
+            }
+        }
+
+        didOffense = true;
+    }
+    else if (SaberAttacking(otherOwner) && dmg > SABER_NONATTACK_DAMAGE && !BG_SaberInSpecial(otherOwner->client->ps.saberMove) && !didOffense &&
+             !otherUnblockable) { // they were attacking and our saber hit their saber, make them bounce. But if they're in a special attack, leave them.
+        if (!PM_SaberInBounce(self->client->ps.saberMove) && !PM_SaberInBounce(otherOwner->client->ps.saberMove) &&
+            !PM_SaberInDeflect(self->client->ps.saberMove) && !PM_SaberInDeflect(otherOwner->client->ps.saberMove) &&
+
+            !PM_SaberInReflect(self->client->ps.saberMove) && !PM_SaberInReflect(otherOwner->client->ps.saberMove)) {
+            int attackAdv, defendStr = std::to_underlying(G_PowerLevelForSaberAnim(otherOwner, 0, true)), attackBonus = 0;
+            if (otherOwner->client->ps.torsoAnim == animNumber_t::BOTH_A1_SPECIAL || otherOwner->client->ps.torsoAnim == animNumber_t::BOTH_A2_SPECIAL ||
+                otherOwner->client->ps.torsoAnim == animNumber_t::BOTH_A3_SPECIAL) { // parry/block/break-parry bonus for single-style kata moves
+                defendStr++;
+            }
+            defendStr += Q_irand(0, otherOwner->client->saber[0].parryBonus);
+            if (otherOwner->client->saber[1].model[0] && !otherOwner->client->ps.saberHolstered) {
+                defendStr += Q_irand(0, otherOwner->client->saber[1].parryBonus);
+            }
+
+#ifndef FINAL_BUILD
+            if (g_saberDebugPrint.integer) {
+                Q_Println("Client {} and client {} bounced off of each other's sabers", self->s.number, otherOwner->s.number);
+            }
+#endif
+
+            attackBonus = Q_irand(0, self->client->saber[0].breakParryBonus);
+            if (self->client->saber[1].model[0] && !self->client->ps.saberHolstered) {
+                attackBonus += Q_irand(0, self->client->saber[1].breakParryBonus);
+            }
+            attackAdv = (attackStr + attackBonus + std::to_underlying(self->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_OFFENSE])) -
+                        (defendStr + std::to_underlying(otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_OFFENSE]));
+
+            if (attackAdv > 1) { // I won, he should knockaway
+                otherOwner->client->ps.saberMove = BG_BrokenParryForAttack(otherOwner->client->ps.saberMove);
+                otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_BOUNCE_MOVE;
+            }
+            else if (attackAdv > 0) { // I won, he should bounce, I should continue
+                otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
+            }
+            else if (attackAdv < 1) { // I lost, I get knocked away
+                self->client->ps.saberMove = BG_BrokenParryForAttack(self->client->ps.saberMove);
+                self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_BOUNCE_MOVE;
+            }
+            else if (attackAdv < 0) { // I lost, I bounce off
+                self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
+            }
+            else { // even, both bounce off
+                self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
+                otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
+            }
+
+            didOffense = true;
+        }
+    }
+
+    if (d_saberGhoul2Collision.integer && !didDefense && dmg <= SABER_NONATTACK_DAMAGE &&
+        !otherUnblockable) // with perpoly, it looks pretty weird to have clash flares coming off the guy's face and whatnot
+    {
+        if (!PM_SaberInParry(otherOwner->client->ps.saberMove) && !PM_SaberInBrokenParry(otherOwner->client->ps.saberMove) &&
+            !BG_SaberInSpecial(otherOwner->client->ps.saberMove) && !PM_SaberInBounce(otherOwner->client->ps.saberMove) &&
+            !PM_SaberInDeflect(otherOwner->client->ps.saberMove) && !PM_SaberInReflect(otherOwner->client->ps.saberMove)) {
+            WP_SaberBlockNonRandom(otherOwner, tr.endpos, false);
+            otherOwner->client->ps.saberEventFlags |= saberEventFlags_t::SEF_PARRIED;
+        }
+    }
+    else if (!didDefense && dmg > SABER_NONATTACK_DAMAGE && !otherUnblockable) // if not more than idle damage, don't even bother blocking.
+    {                                                                          // block
+        if (!PM_SaberInParry(otherOwner->client->ps.saberMove) && !PM_SaberInBrokenParry(otherOwner->client->ps.saberMove) &&
+            !BG_SaberInSpecial(otherOwner->client->ps.saberMove) && !PM_SaberInBounce(otherOwner->client->ps.saberMove) &&
+            !PM_SaberInDeflect(otherOwner->client->ps.saberMove) && !PM_SaberInReflect(otherOwner->client->ps.saberMove)) {
+            bool crushTheParry = false;
+
+            if (unblockable) { // It's unblockable. So send us into a broken parry immediately.
+                crushTheParry = true;
+            }
+
+            if (!SaberAttacking(otherOwner)) {
+                int otherIdleStr = std::to_underlying(otherOwner->client->ps.fd.saberAnimLevel);
+                if (otherOwner->client->ps.fd.saberAnimLevel == saber_styles_t::SS_DUAL ||
+                    otherOwner->client->ps.fd.saberAnimLevel == saber_styles_t::SS_STAFF) {
+                    otherIdleStr = std::to_underlying(saber_styles_t::SS_MEDIUM);
+                }
+
+                WP_SaberBlockNonRandom(otherOwner, tr.endpos, false);
+                otherOwner->client->ps.saberEventFlags |= saberEventFlags_t::SEF_PARRIED;
+                self->client->ps.saberEventFlags |= saberEventFlags_t::SEF_BLOCKED;
+
+                if (attackStr + std::to_underlying(self->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_OFFENSE]) >
+                    otherIdleStr + std::to_underlying(otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_DEFENSE])) {
+                    crushTheParry = true;
+                }
+                else {
+                    tryDeflectAgain = true;
+                }
+            }
+            else if (selfSaberLevel > otherSaberLevel ||
+                     (selfSaberLevel == otherSaberLevel && Q_irand(1, 10) <= 2)) { // they are attacking, and we managed to make them break
+                // Give them a parry, so we can later break it.
+                WP_SaberBlockNonRandom(otherOwner, tr.endpos, false);
+                crushTheParry = true;
+
+                if (otherOwner->client->ps.saberEntityNum) // make sure he has his saber still
+                {
+                    saberCheckKnockdown_BrokenParry(&g_entities[otherOwner->client->ps.saberEntityNum], otherOwner, self);
+                }
+
+#ifndef FINAL_BUILD
+                if (g_saberDebugPrint.integer) {
+                    Q_Println("Client {} forced client {} into a broken parry with a stronger attack", self->s.number, otherOwner->s.number);
+                }
+#endif
+            }
+            else {                                       // They are attacking, so are we, and obviously they have an attack level higher than or equal to ours
+                if (selfSaberLevel == otherSaberLevel) { // equal level, try to bounce off each other's sabers
+                    if (!didOffense && !PM_SaberInParry(self->client->ps.saberMove) && !PM_SaberInBrokenParry(self->client->ps.saberMove) &&
+                        !BG_SaberInSpecial(self->client->ps.saberMove) && !PM_SaberInBounce(self->client->ps.saberMove) &&
+                        !PM_SaberInDeflect(self->client->ps.saberMove) && !PM_SaberInReflect(self->client->ps.saberMove) && !unblockable) {
+                        self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
+                        didOffense = true;
+                    }
+                    if (!didDefense && !PM_SaberInParry(otherOwner->client->ps.saberMove) && !PM_SaberInBrokenParry(otherOwner->client->ps.saberMove) &&
+                        !BG_SaberInSpecial(otherOwner->client->ps.saberMove) && !PM_SaberInBounce(otherOwner->client->ps.saberMove) &&
+                        !PM_SaberInDeflect(otherOwner->client->ps.saberMove) && !PM_SaberInReflect(otherOwner->client->ps.saberMove) && !unblockable) {
+                        otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
+                    }
+#ifndef FINAL_BUILD
+                    if (g_saberDebugPrint.integer) {
+                        Q_Println("Equal attack level bounce/deflection for clients {} and {}", self->s.number, otherOwner->s.number);
+                    }
+#endif
+
+                    self->client->ps.saberEventFlags |= saberEventFlags_t::SEF_DEFLECTED;
+                    otherOwner->client->ps.saberEventFlags |= saberEventFlags_t::SEF_DEFLECTED;
+                }
+                else if ((level.time - otherOwner->client->lastSaberStorageTime) < 500 && !unblockable) // make sure the stored saber data is updated
+                { // They are higher, this means they can actually smash us into a broken parry
+                    // Using reflected anims instead now
+                    self->client->ps.saberMove = BG_BrokenParryForAttack(self->client->ps.saberMove);
+                    self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_PARRY_BROKEN;
+
+                    if (self->client->ps.saberEntityNum) // make sure he has his saber still
+                    {
+                        saberCheckKnockdown_BrokenParry(&g_entities[self->client->ps.saberEntityNum], self, otherOwner);
+                    }
+
+#ifndef FINAL_BUILD
+                    if (g_saberDebugPrint.integer) {
+                        Q_Println("Client {} hit client {}'s stronger attack, was forced into a broken parry", self->s.number, otherOwner->s.number);
+                    }
+#endif
+
+                    otherOwner->client->ps.saberEventFlags &= ~saberEventFlags_t::SEF_BLOCKED;
+
+                    didOffense = true;
+                }
+            }
+
+            if (crushTheParry &&
+                PM_SaberInParry(G_GetParryForBlock(otherOwner->client->ps.saberBlocked))) { // This means that the attack actually hit our saber, and we went to
+                                                                                            // block it. But, one of the above cases says we actually can't. So
+                                                                                            // we will be smashed into a broken parry instead.
+                otherOwner->client->ps.saberMove = BG_BrokenParryForParry(G_GetParryForBlock(otherOwner->client->ps.saberBlocked));
+                otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_PARRY_BROKEN;
+
+                otherOwner->client->ps.saberEventFlags &= ~saberEventFlags_t::SEF_PARRIED;
+                self->client->ps.saberEventFlags &= ~saberEventFlags_t::SEF_BLOCKED;
+
+#ifndef FINAL_BUILD
+                if (g_saberDebugPrint.integer) {
+                    Q_Println("Client {} broke through {}'s parry with a special or stronger attack", self->s.number, otherOwner->s.number);
+                }
+#endif
+            }
+            else if (PM_SaberInParry(G_GetParryForBlock(otherOwner->client->ps.saberBlocked)) && !didOffense &&
+                     tryDeflectAgain) { // We want to try deflecting again because the other is in the parry and we haven't made any new moves
+                saberMoveName_t preMove = otherOwner->client->ps.saberMove;
+
+                otherOwner->client->ps.saberMove = G_GetParryForBlock(otherOwner->client->ps.saberBlocked);
+                WP_GetSaberDeflectionAngle(self, otherOwner, tr.fraction);
+                otherOwner->client->ps.saberMove = preMove;
+            }
+        }
+    }
+
+    self->client->ps.saberAttackWound = level.time + g_saberDmgDelay_Wound.integer;
+    return didHit;
+}
+
+// pathBefore and windowLen: a trace along a sub-step of the blade's path (G_SPSaberDamageTracePath), the point's path before
+// the sub-step and over the whole 20 Hz window; a windowLen below 0 for a trace of the whole move.
 static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeNum, vec3_t saberStart, vec3_t saberEnd, bool doInterpolate,
-                                     contentsFlags_t trMask, bool extrapolate)
+                                     contentsFlags_t trMask, float pathBefore = 0.0f, float windowLen = -1.0f)
 {
     static trace_t tr;
     static vec3_t dir;
@@ -3287,19 +3797,15 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
     static vec3_t lastValidStart;
     static vec3_t lastValidEnd;
     static int selfSaberLevel;
-    static int otherSaberLevel;
     int dmg = 0;
+    float dmgF = -1.0f;     // the damage of the blade's length unrounded, its scales as dmg's; below 0 for the other kinds
+    float bodyShare = 1.0f; // the share of the point's path after the contact that this sub-step's own part makes
     int attackStr = 0;
     float saberBoxSize = d_saberBoxTraceSize.value;
     bool idleDamage = false;
     bool didHit = false;
-    bool sabersClashed = false;
     bool unblockable = false;
-    bool didDefense = false;
-    bool didOffense = false;
     bool saberTraceDone = false;
-    bool otherUnblockable = false;
-    bool tryDeflectAgain = false;
 
     gentity_t* otherOwner;
 
@@ -3431,20 +3937,10 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
             }
         }
         else {
-            vec3_t saberEndExtrapolated;
-            if (extrapolate) { // extrapolate 16
-                vec3_t diff;
-                VectorSubtract(saberEnd, saberStart, diff);
-                VectorNormalize(diff);
-                VectorMA(saberStart, SABER_EXTRAPOLATE_DIST, diff, saberEndExtrapolated);
-            }
-            else {
-                VectorCopy(saberEnd, saberEndExtrapolated);
-            }
-            trap->Trace(&tr, saberStart, saberTrMins, saberTrMaxs, saberEndExtrapolated, self->s.number, trMask, g2TraceFlags_t::G2TRFLAG_NONE);
+            trap->Trace(&tr, saberStart, saberTrMins, saberTrMaxs, saberEnd, self->s.number, trMask, g2TraceFlags_t::G2TRFLAG_NONE);
 
             VectorCopy(saberStart, lastValidStart);
-            VectorCopy(saberEndExtrapolated, lastValidEnd);
+            VectorCopy(saberEnd, lastValidEnd);
             /*
             if ( tr.allsolid || tr.startsolid )
             {
@@ -3548,12 +4044,21 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
             if (fDmg) { // the longer the trace, the more damage it does
                 // FIXME: in SP, we only use the part of the trace that's actually *inside* the hit ent...
                 float traceLength = Distance(saberEnd, saberStart);
-                if (tr.fraction >= 1.0f) { // allsolid?
+                if (windowLen >= 0.0f) { // a sub-step: the point's path after the contact over the window, as the whole move's below
+                    const float own = tr.fraction >= 1.0f ? traceLength : traceLength * (1.0f - tr.fraction);
+                    const float remaining = windowLen - pathBefore - (traceLength - own);
+                    bodyShare = remaining > 0.0f ? own / remaining : 0.0f;
+                    dmgF = fDmg * std::max(remaining, 0.0f) * 0.1f * 0.33f * SABER_DAMAGE_SCALE;
+                    dmg = Q_ceil(dmgF);
+                }
+                else if (tr.fraction >= 1.0f) { // allsolid?
                     dmg = Q_ceil(fDmg * traceLength * 0.1f * 0.33f * SABER_DAMAGE_SCALE);
+                    dmgF = fDmg * traceLength * 0.1f * 0.33f * SABER_DAMAGE_SCALE;
                 }
                 else { // fractional hit, the sooner you hit in the trace, the more damage you did
                     dmg = Q_ceil(fDmg * traceLength * (1.0f - tr.fraction) * 0.1f * 0.33f *
                                  SABER_DAMAGE_SCALE); //(1.0f-tr.fraction) isn't really accurate, but kind of simulates what we have in SP
+                    dmgF = fDmg * traceLength * (1.0f - tr.fraction) * 0.1f * 0.33f * SABER_DAMAGE_SCALE;
                 }
 #ifdef DEBUG_SABER_BOX
                 if (g_saberDebugBox.integer == 3 || g_saberDebugBox.integer == 4) {
@@ -3735,32 +4240,41 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
 
     if (dmg > SABER_NONATTACK_DAMAGE) {
         dmg *= g_saberDamageScale.value;
+        dmgF *= g_saberDamageScale.value;
 
         // see if this specific saber has a damagescale
         if (!WP_SaberBladeUseSecondBladeStyle(&self->client->saber[rSaberNum], rBladeNum) && self->client->saber[rSaberNum].damageScale != 1.0f) {
             dmg = Q_ceil((float)dmg * self->client->saber[rSaberNum].damageScale);
+            dmgF *= self->client->saber[rSaberNum].damageScale;
         }
         else if (WP_SaberBladeUseSecondBladeStyle(&self->client->saber[rSaberNum], rBladeNum) && self->client->saber[rSaberNum].damageScale2 != 1.0f) {
             dmg = Q_ceil((float)dmg * self->client->saber[rSaberNum].damageScale2);
+            dmgF *= self->client->saber[rSaberNum].damageScale2;
         }
 
         if ((self->client->ps.brokenLimbs & Bit(brokenLimb_t::BROKENLIMB_RARM)) ||
             (self->client->ps.brokenLimbs & Bit(brokenLimb_t::BROKENLIMB_LARM))) { // weaken it if an arm is broken
             dmg *= 0.3;
+            dmgF *= 0.3f;
             if (dmg <= SABER_NONATTACK_DAMAGE) {
                 dmg = SABER_NONATTACK_DAMAGE + 1;
+            }
+            if (dmgF >= 0.0f && dmgF <= SABER_NONATTACK_DAMAGE) {
+                dmgF = SABER_NONATTACK_DAMAGE + 1;
             }
         }
     }
 
     if (dmg > SABER_NONATTACK_DAMAGE && self->client->ps.isJediMaster) { // give the Jedi Master more saber attack power
         dmg *= 2;
+        dmgF *= 2.0f;
     }
 
     if (dmg > SABER_NONATTACK_DAMAGE && level.gametype == gametype_t::GT_SIEGE && self->client->siegeClass != -1 &&
         (bgSiegeClasses[self->client->siegeClass].classflags &
          Bit(siegeClassFlags_t::CFL_MORESABERDMG))) { // this class is flagged to do extra saber damage. I guess 2x will do for now.
         dmg *= 2;
+        dmgF *= 2.0f;
     }
 
     if (level.gametype == gametype_t::GT_POWERDUEL &&
@@ -3925,7 +4439,8 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
                 }
             }
             otherOwner = &g_entities[tr.entityNum];
-            goto blockStuff;
+            return WP_SaberResolveClash({self->s.number, otherOwner->s.number, rSaberNum, rBladeNum, tr, dmg, attackStr, selfSaberLevel, unblockable, false,
+                                         WP_SaberContactTime(tr.fraction)});
         }
         else { // damage the thing we hit
             bool doDismemberment = false;
@@ -3934,6 +4449,7 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
             if (g_entities[tr.entityNum].client) {  // not a "jedi", so make them suffer more
                 if (dmg > SABER_NONATTACK_DAMAGE) { // don't bother increasing just for idle touch damage
                     dmg *= 1.5;
+                    dmgF *= 1.5f;
                 }
             }
             /*
@@ -3968,6 +4484,7 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
                 self->client->playerTeam ==
                     g_entities[tr.entityNum].client->playerTeam) { // Oops. Since he's an NPC, we'll be forgiving and cut the damage down.
                 dmg *= 0.2f;
+                dmgF *= 0.2f;
             }
 
             // store the damage, we'll apply it later
@@ -3998,7 +4515,13 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
                 }
             }
 
-            WP_SaberDamageAdd(tr.entityNum, dir, tr.endpos, dmg, doDismemberment, knockbackFlags);
+            // the blade's damage summed unrounded per victim and instant, rounded once (WP_SaberApplyDamage); along a sub-step of
+            // its path, this sub-step's part of the path after the contact
+            float bodyDmg = dmgF >= 0.0f ? dmgF : (float)dmg;
+            if (dmgF >= 0.0f && windowLen >= 0.0f) {
+                bodyDmg *= bodyShare;
+            }
+            WP_SaberDamageAdd(tr.entityNum, dir, tr.endpos, bodyDmg, doDismemberment, knockbackFlags, WP_SaberContactTime(tr.fraction));
 
             if (g_entities[tr.entityNum].client) {
                 // Let jedi AI know if it hit an enemy
@@ -4076,369 +4599,165 @@ static QINLINE bool CheckSaberDamage(gentity_t* self, int rSaberNum, int rBladeN
         VectorCopy(tr.plane.normal, saberClashNorm);
         saberClashEventParm = 1;
 
-        sabersClashed = true;
         saberHitSaber = true;
         saberHitFraction = tr.fraction;
 
-        if (saberCheckKnockdown_Smashed(&g_entities[tr.entityNum], otherOwner, self, dmg)) { // smashed it out of the air
-            return false;
-        }
-
-        // is this my thrown saber?
-        if (self->client->ps.saberEntityNum && self->client->ps.saberInFlight && rSaberNum == 0 &&
-            saberCheckKnockdown_Smashed(&g_entities[self->client->ps.saberEntityNum], self, otherOwner, dmg)) { // they smashed it out of the air
-            return false;
-        }
-
-    blockStuff:
-        otherUnblockable = false;
-
-        if (otherOwner && otherOwner->client && otherOwner->client->ps.saberInFlight) {
-            return false;
-        }
-
-        // this is a thrown saber, don't do any fancy saber-saber collision stuff
-        if (self->client->ps.saberEntityNum && self->client->ps.saberInFlight && rSaberNum == 0) {
-            return false;
-        }
-
-        otherSaberLevel = G_SaberAttackPower(otherOwner, SaberAttacking(otherOwner));
-
-        if (dmg > SABER_NONATTACK_DAMAGE && !unblockable && !otherUnblockable) {
-            int lockFactor = g_saberLockFactor.integer;
-
-            if (sabersClashed && Q_irand(1, 20) <= lockFactor) {
-                if (!G_ClientIdleInWorld(otherOwner)) {
-                    if (WP_SabersCheckLock(self, otherOwner)) {
-                        self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_NONE;
-                        otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_NONE;
-                        return didHit;
-                    }
-                }
+        // the clash's effects on the two players: once every player has traced at this instant (WP_SaberResolveInstant),
+        // so that no player's numbers decide what the other's traces meet
+        saberClash_t clash{self->s.number,
+                           otherOwner->s.number,
+                           rSaberNum,
+                           rBladeNum,
+                           tr,
+                           dmg,
+                           attackStr,
+                           selfSaberLevel,
+                           unblockable,
+                           true,
+                           WP_SaberContactTime(tr.fraction)};
+        if (numSaberClashes < MAX_SABER_CLASHES) {
+            saberClashes[numSaberClashes++] = clash;
+            if (!otherOwner->client->ps.saberInFlight && !(self->client->ps.saberEntityNum && self->client->ps.saberInFlight && rSaberNum == 0)) {
+                self->client->ps.saberAttackWound = level.time + g_saberDmgDelay_Wound.integer;
             }
-        }
-
-        if (!otherOwner || !otherOwner->client) {
             return didHit;
         }
+        return WP_SaberResolveClash(clash);
+    }
+    return didHit;
+}
 
-        if (BG_SaberInSpecial(otherOwner->client->ps.saberMove)) {
-            otherUnblockable = true;
-            otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_NONE;
-        }
+// the largest distance a blade's path may leave the straight line between two of its places traced as one sub-step
+constexpr float SABER_PATH_TOLERANCE = 0.25f;
 
-        if (sabersClashed && dmg > SABER_NONATTACK_DAMAGE && selfSaberLevel < std::to_underlying(forcePowerLevels_t::FORCE_LEVEL_3) &&
-            !PM_SaberInBounce(otherOwner->client->ps.saberMove) && !PM_SaberInParry(self->client->ps.saberMove) &&
-            !PM_SaberInBrokenParry(self->client->ps.saberMove) && !BG_SaberInSpecial(self->client->ps.saberMove) &&
-            !PM_SaberInBounce(self->client->ps.saberMove) && !PM_SaberInDeflect(self->client->ps.saberMove) && !PM_SaberInReflect(self->client->ps.saberMove) &&
-            !unblockable) {
-            // if (Q_irand(1, 10) <= 6)
-            if (1) // for now, just always try a deflect. (deflect func can cause bounces too)
-            {
-                if (!WP_GetSaberDeflectionAngle(self, otherOwner, tr.fraction)) {
-                    tryDeflectAgain = true; // Failed the deflect, try it again if we can if the guy we're smashing goes into a parry and we don't break it
-                }
-                else {
-                    self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_BOUNCE_MOVE;
-                    didOffense = true;
-                }
-            }
-            else {
-                self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
-                didOffense = true;
+static float WP_PointSegmentDistance(const vec3_t p, const vec3_t a, const vec3_t b)
+{
+    vec3_t ab, ap, q;
+    VectorSubtract(b, a, ab);
+    VectorSubtract(p, a, ap);
+    const float len2 = DotProduct(ab, ab);
+    const float t = len2 > 0.0f ? std::clamp(DotProduct(ap, ab) / len2, 0.0f, 1.0f) : 0.0f;
+    VectorMA(a, t, ab, q);
+    return Distance(p, q);
+}
 
-#ifndef FINAL_BUILD
-                if (g_saberDebugPrint.integer) {
-                    Q_Println("Client {} clashed into client {}'s saber, did BLOCKED_ATK_BOUNCE", self->s.number, otherOwner->s.number);
-                }
-#endif
-            }
-        }
-
-        if (((selfSaberLevel < std::to_underlying(forcePowerLevels_t::FORCE_LEVEL_3) &&
-              ((tryDeflectAgain && Q_irand(1, 10) <= 3) || (!tryDeflectAgain && Q_irand(1, 10) <= 7))) ||
-             (Q_irand(1, 10) <= 1 && otherSaberLevel >= std::to_underlying(forcePowerLevels_t::FORCE_LEVEL_3))) &&
-            !PM_SaberInBounce(self->client->ps.saberMove)
-
-            && !PM_SaberInBrokenParry(otherOwner->client->ps.saberMove) && !BG_SaberInSpecial(otherOwner->client->ps.saberMove) &&
-            !PM_SaberInBounce(otherOwner->client->ps.saberMove) && !PM_SaberInDeflect(otherOwner->client->ps.saberMove) &&
-            !PM_SaberInReflect(otherOwner->client->ps.saberMove)
-
-            && (otherSaberLevel > std::to_underlying(forcePowerLevels_t::FORCE_LEVEL_2) ||
-                (otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_DEFENSE] >= forcePowerLevels_t::FORCE_LEVEL_3 &&
-                 Q_irand(0, otherSaberLevel))) &&
-            !unblockable && !otherUnblockable && dmg > SABER_NONATTACK_DAMAGE &&
-            !didOffense) // don't allow the person we're attacking to do this if we're making an unblockable attack
-        { // knockaways can make fast-attacker go into a broken parry anim if the ent is using fast or med. In MP, we also randomly decide this for level 3
-          // attacks.
-            // Going to go ahead and let idle damage do simple knockaways. Looks sort of good that way.
-            // turn the parry into a knockaway
-            if (self->client->ps.saberEntityNum) // make sure he has his saber still
-            {
-                saberCheckKnockdown_BrokenParry(&g_entities[self->client->ps.saberEntityNum], self, otherOwner);
-            }
-
-            if (!PM_SaberInParry(otherOwner->client->ps.saberMove)) {
-                WP_SaberBlockNonRandom(otherOwner, tr.endpos, false);
-                otherOwner->client->ps.saberMove = BG_KnockawayForParry(otherOwner->client->ps.saberBlocked);
-                otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_BOUNCE_MOVE;
-            }
-            else {
-                otherOwner->client->ps.saberMove =
-                    G_KnockawayForParry(otherOwner->client->ps.saberMove); // BG_KnockawayForParry( otherOwner->client->ps.saberBlocked );
-                otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_BOUNCE_MOVE;
-            }
-
-            // make them (me) go into a broken parry
-            self->client->ps.saberMove = BG_BrokenParryForAttack(self->client->ps.saberMove);
-            self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_BOUNCE_MOVE;
-
-#ifndef FINAL_BUILD
-            if (g_saberDebugPrint.integer) {
-                Q_Println("Client {} sent client {} into a reflected attack with a knockaway", otherOwner->s.number, self->s.number);
-            }
-#endif
-
-            didDefense = true;
-        }
-        else if ((selfSaberLevel > std::to_underlying(forcePowerLevels_t::FORCE_LEVEL_2) ||
-                  unblockable) && // if we're doing a special attack, we can send them into a broken parry too (MP only)
-                 (std::to_underlying(otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_DEFENSE]) < selfSaberLevel ||
-                  (std::to_underlying(otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_DEFENSE]) == selfSaberLevel &&
-                   (Q_irand(1, 10) >= otherSaberLevel * 1.5 || unblockable))) &&
-                 PM_SaberInParry(otherOwner->client->ps.saberMove) && !PM_SaberInBrokenParry(otherOwner->client->ps.saberMove) &&
-                 !PM_SaberInParry(self->client->ps.saberMove) && !PM_SaberInBrokenParry(self->client->ps.saberMove) &&
-                 !PM_SaberInBounce(self->client->ps.saberMove) && dmg > SABER_NONATTACK_DAMAGE && !didOffense &&
-                 !otherUnblockable) { // they are in a parry, and we are slamming down on them with a move of equal or greater force than their defense, so send
-                                      // them into a broken parry.. unless they are already in one.
-            if (otherOwner->client->ps.saberEntityNum) // make sure he has his saber still
-            {
-                saberCheckKnockdown_BrokenParry(&g_entities[otherOwner->client->ps.saberEntityNum], otherOwner, self);
-            }
-
-#ifndef FINAL_BUILD
-            if (g_saberDebugPrint.integer) {
-                Q_Println("Client {} sent client {} into a broken parry", self->s.number, otherOwner->s.number);
-            }
-#endif
-
-            otherOwner->client->ps.saberMove = BG_BrokenParryForParry(otherOwner->client->ps.saberMove);
-            otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_PARRY_BROKEN;
-
-            didDefense = true;
-        }
-        else if ((selfSaberLevel >
-                  std::to_underlying(
-                      forcePowerLevels_t::FORCE_LEVEL_2)) && // if we're doing a special attack, we can send them into a broken parry too (MP only)
-                                                             //( otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_DEFENSE] < selfSaberLevel ||
-                                                             //(otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_DEFENSE] == selfSaberLevel &&
-                                                             //(Q_irand(1, 10) >= otherSaberLevel*3 || unblockable)) ) &&
-                 otherSaberLevel >= std::to_underlying(forcePowerLevels_t::FORCE_LEVEL_3) &&
-                 PM_SaberInParry(otherOwner->client->ps.saberMove) && !PM_SaberInBrokenParry(otherOwner->client->ps.saberMove) &&
-                 !PM_SaberInParry(self->client->ps.saberMove) && !PM_SaberInBrokenParry(self->client->ps.saberMove) &&
-                 !PM_SaberInBounce(self->client->ps.saberMove) && !PM_SaberInDeflect(self->client->ps.saberMove) &&
-                 !PM_SaberInReflect(self->client->ps.saberMove) && dmg > SABER_NONATTACK_DAMAGE && !didOffense &&
-                 !unblockable) { // they are in a parry, and we are slamming down on them with a move of equal or greater force than their defense, so send them
-                                 // into a broken parry.. unless they are already in one.
-#ifndef FINAL_BUILD
-            if (g_saberDebugPrint.integer) {
-                Q_Println("Client {} bounced off of client {}'s saber", self->s.number, otherOwner->s.number);
-            }
-#endif
-
-            if (!tryDeflectAgain) {
-                if (!WP_GetSaberDeflectionAngle(self, otherOwner, tr.fraction)) {
-                    tryDeflectAgain = true;
-                }
-            }
-
-            didOffense = true;
-        }
-        else if (SaberAttacking(otherOwner) && dmg > SABER_NONATTACK_DAMAGE && !BG_SaberInSpecial(otherOwner->client->ps.saberMove) && !didOffense &&
-                 !otherUnblockable) { // they were attacking and our saber hit their saber, make them bounce. But if they're in a special attack, leave them.
-            if (!PM_SaberInBounce(self->client->ps.saberMove) && !PM_SaberInBounce(otherOwner->client->ps.saberMove) &&
-                !PM_SaberInDeflect(self->client->ps.saberMove) && !PM_SaberInDeflect(otherOwner->client->ps.saberMove) &&
-
-                !PM_SaberInReflect(self->client->ps.saberMove) && !PM_SaberInReflect(otherOwner->client->ps.saberMove)) {
-                int attackAdv, defendStr = std::to_underlying(G_PowerLevelForSaberAnim(otherOwner, 0, true)), attackBonus = 0;
-                if (otherOwner->client->ps.torsoAnim == animNumber_t::BOTH_A1_SPECIAL || otherOwner->client->ps.torsoAnim == animNumber_t::BOTH_A2_SPECIAL ||
-                    otherOwner->client->ps.torsoAnim == animNumber_t::BOTH_A3_SPECIAL) { // parry/block/break-parry bonus for single-style kata moves
-                    defendStr++;
-                }
-                defendStr += Q_irand(0, otherOwner->client->saber[0].parryBonus);
-                if (otherOwner->client->saber[1].model[0] && !otherOwner->client->ps.saberHolstered) {
-                    defendStr += Q_irand(0, otherOwner->client->saber[1].parryBonus);
-                }
-
-#ifndef FINAL_BUILD
-                if (g_saberDebugPrint.integer) {
-                    Q_Println("Client {} and client {} bounced off of each other's sabers", self->s.number, otherOwner->s.number);
-                }
-#endif
-
-                attackBonus = Q_irand(0, self->client->saber[0].breakParryBonus);
-                if (self->client->saber[1].model[0] && !self->client->ps.saberHolstered) {
-                    attackBonus += Q_irand(0, self->client->saber[1].breakParryBonus);
-                }
-                attackAdv = (attackStr + attackBonus + std::to_underlying(self->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_OFFENSE])) -
-                            (defendStr + std::to_underlying(otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_OFFENSE]));
-
-                if (attackAdv > 1) { // I won, he should knockaway
-                    otherOwner->client->ps.saberMove = BG_BrokenParryForAttack(otherOwner->client->ps.saberMove);
-                    otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_BOUNCE_MOVE;
-                }
-                else if (attackAdv > 0) { // I won, he should bounce, I should continue
-                    otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
-                }
-                else if (attackAdv < 1) { // I lost, I get knocked away
-                    self->client->ps.saberMove = BG_BrokenParryForAttack(self->client->ps.saberMove);
-                    self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_BOUNCE_MOVE;
-                }
-                else if (attackAdv < 0) { // I lost, I bounce off
-                    self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
-                }
-                else { // even, both bounce off
-                    self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
-                    otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
-                }
-
-                didOffense = true;
+// The places of a blade's path kept to trace it (Douglas-Peucker on its base and its tip): the first and the last, and
+// each where the path leaves the straight line between two kept by more than the tolerance; returns their count.
+static int WP_SaberSimplifyPath(const saberSample_t* path, int count, float lengthMax, saberSample_t* out)
+{
+    vec3_t tip[SABER_WINDOW_SAMPLES];
+    for (int j = 0; j < count; j++) {
+        VectorMA(path[j].base, lengthMax, path[j].dir, tip[j]);
+    }
+    bool keep[SABER_WINDOW_SAMPLES] = {};
+    keep[0] = keep[count - 1] = true;
+    int stack[2 * SABER_WINDOW_SAMPLES][2];
+    int top = 0;
+    stack[top][0] = 0;
+    stack[top][1] = count - 1;
+    top++;
+    while (top) {
+        top--;
+        const int a = stack[top][0];
+        const int b = stack[top][1];
+        float worst = SABER_PATH_TOLERANCE;
+        int at = -1;
+        for (int k = a + 1; k < b; k++) {
+            const float dev = std::max(WP_PointSegmentDistance(path[k].base, path[a].base, path[b].base), WP_PointSegmentDistance(tip[k], tip[a], tip[b]));
+            if (dev > worst) {
+                worst = dev;
+                at = k;
             }
         }
-
-        if (d_saberGhoul2Collision.integer && !didDefense && dmg <= SABER_NONATTACK_DAMAGE &&
-            !otherUnblockable) // with perpoly, it looks pretty weird to have clash flares coming off the guy's face and whatnot
-        {
-            if (!PM_SaberInParry(otherOwner->client->ps.saberMove) && !PM_SaberInBrokenParry(otherOwner->client->ps.saberMove) &&
-                !BG_SaberInSpecial(otherOwner->client->ps.saberMove) && !PM_SaberInBounce(otherOwner->client->ps.saberMove) &&
-                !PM_SaberInDeflect(otherOwner->client->ps.saberMove) && !PM_SaberInReflect(otherOwner->client->ps.saberMove)) {
-                WP_SaberBlockNonRandom(otherOwner, tr.endpos, false);
-                otherOwner->client->ps.saberEventFlags |= saberEventFlags_t::SEF_PARRIED;
-            }
+        if (at >= 0) {
+            keep[at] = true;
+            stack[top][0] = a;
+            stack[top][1] = at;
+            top++;
+            stack[top][0] = at;
+            stack[top][1] = b;
+            top++;
         }
-        else if (!didDefense && dmg > SABER_NONATTACK_DAMAGE && !otherUnblockable) // if not more than idle damage, don't even bother blocking.
-        {                                                                          // block
-            if (!PM_SaberInParry(otherOwner->client->ps.saberMove) && !PM_SaberInBrokenParry(otherOwner->client->ps.saberMove) &&
-                !BG_SaberInSpecial(otherOwner->client->ps.saberMove) && !PM_SaberInBounce(otherOwner->client->ps.saberMove) &&
-                !PM_SaberInDeflect(otherOwner->client->ps.saberMove) && !PM_SaberInReflect(otherOwner->client->ps.saberMove)) {
-                bool crushTheParry = false;
-
-                if (unblockable) { // It's unblockable. So send us into a broken parry immediately.
-                    crushTheParry = true;
-                }
-
-                if (!SaberAttacking(otherOwner)) {
-                    int otherIdleStr = std::to_underlying(otherOwner->client->ps.fd.saberAnimLevel);
-                    if (otherOwner->client->ps.fd.saberAnimLevel == saber_styles_t::SS_DUAL ||
-                        otherOwner->client->ps.fd.saberAnimLevel == saber_styles_t::SS_STAFF) {
-                        otherIdleStr = std::to_underlying(saber_styles_t::SS_MEDIUM);
-                    }
-
-                    WP_SaberBlockNonRandom(otherOwner, tr.endpos, false);
-                    otherOwner->client->ps.saberEventFlags |= saberEventFlags_t::SEF_PARRIED;
-                    self->client->ps.saberEventFlags |= saberEventFlags_t::SEF_BLOCKED;
-
-                    if (attackStr + std::to_underlying(self->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_OFFENSE]) >
-                        otherIdleStr + std::to_underlying(otherOwner->client->ps.fd.forcePowerLevel[forcePowers_t::FP_SABER_DEFENSE])) {
-                        crushTheParry = true;
-                    }
-                    else {
-                        tryDeflectAgain = true;
-                    }
-                }
-                else if (selfSaberLevel > otherSaberLevel ||
-                         (selfSaberLevel == otherSaberLevel && Q_irand(1, 10) <= 2)) { // they are attacking, and we managed to make them break
-                    // Give them a parry, so we can later break it.
-                    WP_SaberBlockNonRandom(otherOwner, tr.endpos, false);
-                    crushTheParry = true;
-
-                    if (otherOwner->client->ps.saberEntityNum) // make sure he has his saber still
-                    {
-                        saberCheckKnockdown_BrokenParry(&g_entities[otherOwner->client->ps.saberEntityNum], otherOwner, self);
-                    }
-
-#ifndef FINAL_BUILD
-                    if (g_saberDebugPrint.integer) {
-                        Q_Println("Client {} forced client {} into a broken parry with a stronger attack", self->s.number, otherOwner->s.number);
-                    }
-#endif
-                }
-                else { // They are attacking, so are we, and obviously they have an attack level higher than or equal to ours
-                    if (selfSaberLevel == otherSaberLevel) { // equal level, try to bounce off each other's sabers
-                        if (!didOffense && !PM_SaberInParry(self->client->ps.saberMove) && !PM_SaberInBrokenParry(self->client->ps.saberMove) &&
-                            !BG_SaberInSpecial(self->client->ps.saberMove) && !PM_SaberInBounce(self->client->ps.saberMove) &&
-                            !PM_SaberInDeflect(self->client->ps.saberMove) && !PM_SaberInReflect(self->client->ps.saberMove) && !unblockable) {
-                            self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
-                            didOffense = true;
-                        }
-                        if (!didDefense && !PM_SaberInParry(otherOwner->client->ps.saberMove) && !PM_SaberInBrokenParry(otherOwner->client->ps.saberMove) &&
-                            !BG_SaberInSpecial(otherOwner->client->ps.saberMove) && !PM_SaberInBounce(otherOwner->client->ps.saberMove) &&
-                            !PM_SaberInDeflect(otherOwner->client->ps.saberMove) && !PM_SaberInReflect(otherOwner->client->ps.saberMove) && !unblockable) {
-                            otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_ATK_BOUNCE;
-                        }
-#ifndef FINAL_BUILD
-                        if (g_saberDebugPrint.integer) {
-                            Q_Println("Equal attack level bounce/deflection for clients {} and {}", self->s.number, otherOwner->s.number);
-                        }
-#endif
-
-                        self->client->ps.saberEventFlags |= saberEventFlags_t::SEF_DEFLECTED;
-                        otherOwner->client->ps.saberEventFlags |= saberEventFlags_t::SEF_DEFLECTED;
-                    }
-                    else if ((level.time - otherOwner->client->lastSaberStorageTime) < 500 && !unblockable) // make sure the stored saber data is updated
-                    { // They are higher, this means they can actually smash us into a broken parry
-                        // Using reflected anims instead now
-                        self->client->ps.saberMove = BG_BrokenParryForAttack(self->client->ps.saberMove);
-                        self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_PARRY_BROKEN;
-
-                        if (self->client->ps.saberEntityNum) // make sure he has his saber still
-                        {
-                            saberCheckKnockdown_BrokenParry(&g_entities[self->client->ps.saberEntityNum], self, otherOwner);
-                        }
-
-#ifndef FINAL_BUILD
-                        if (g_saberDebugPrint.integer) {
-                            Q_Println("Client {} hit client {}'s stronger attack, was forced into a broken parry", self->s.number, otherOwner->s.number);
-                        }
-#endif
-
-                        otherOwner->client->ps.saberEventFlags &= ~saberEventFlags_t::SEF_BLOCKED;
-
-                        didOffense = true;
-                    }
-                }
-
-                if (crushTheParry && PM_SaberInParry(G_GetParryForBlock(
-                                         otherOwner->client->ps.saberBlocked))) { // This means that the attack actually hit our saber, and we went to block it.
-                                                                                  // But, one of the above cases says we actually can't. So we will be smashed
-                                                                                  // into a broken parry instead.
-                    otherOwner->client->ps.saberMove = BG_BrokenParryForParry(G_GetParryForBlock(otherOwner->client->ps.saberBlocked));
-                    otherOwner->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_PARRY_BROKEN;
-
-                    otherOwner->client->ps.saberEventFlags &= ~saberEventFlags_t::SEF_PARRIED;
-                    self->client->ps.saberEventFlags &= ~saberEventFlags_t::SEF_BLOCKED;
-
-#ifndef FINAL_BUILD
-                    if (g_saberDebugPrint.integer) {
-                        Q_Println("Client {} broke through {}'s parry with a special or stronger attack", self->s.number, otherOwner->s.number);
-                    }
-#endif
-                }
-                else if (PM_SaberInParry(G_GetParryForBlock(otherOwner->client->ps.saberBlocked)) && !didOffense &&
-                         tryDeflectAgain) { // We want to try deflecting again because the other is in the parry and we haven't made any new moves
-                    saberMoveName_t preMove = otherOwner->client->ps.saberMove;
-
-                    otherOwner->client->ps.saberMove = G_GetParryForBlock(otherOwner->client->ps.saberBlocked);
-                    WP_GetSaberDeflectionAngle(self, otherOwner, tr.fraction);
-                    otherOwner->client->ps.saberMove = preMove;
-                }
-            }
+    }
+    int kept = 0;
+    for (int j = 0; j < count; j++) {
+        if (keep[j]) {
+            out[kept++] = path[j];
         }
+    }
+    return kept;
+}
 
-        self->client->ps.saberAttackWound = level.time + g_saberDmgDelay_Wound.integer;
+// The blade's damage traces along its path between the instant before and this one, through its places at the ticks
+// between (WP_SaberPose): at each sub-step the base and a point every 8 units up to the blade's length, each traced from
+// its place at the sub-step's first tick to its place at the second, whole; a saber met stops the blade where it met it,
+// a wall stops its traces.
+static void G_SPSaberDamageTracePath(gentity_t* self, int saberNum, int bladeNum, const saberSample_t* window, int windowCount, contentsFlags_t clipmask)
+{
+    constexpr float STEP = 8.0f;
+    constexpr int MAX_POINTS = 64;
+    const float lengthMax = self->client->saber[saberNum].blade[bladeNum].lengthMax;
+    float offsets[MAX_POINTS];
+    int points = 0;
+    offsets[points++] = 0.0f; // the base
+    for (float step = STEP; step <= lengthMax && points < MAX_POINTS; step += STEP) {
+        offsets[points++] = step;
     }
 
-    return didHit;
+    // the sub-steps merged where the path is straight within the tolerance
+    saberSample_t merged[SABER_WINDOW_SAMPLES];
+    const int count = WP_SaberSimplifyPath(window, windowCount, lengthMax, merged);
+    const saberSample_t* const path = merged;
+
+    // each point's path over the window: the damage of a contact counts the path after it, as a whole move's trace does
+    float windowLen[MAX_POINTS] = {};
+    float before[MAX_POINTS] = {};
+    for (int j = 1; j < count; j++) {
+        for (int k = 0; k < points; k++) {
+            vec3_t from, to;
+            VectorMA(path[j - 1].base, offsets[k], path[j - 1].dir, from);
+            VectorMA(path[j].base, offsets[k], path[j].dir, to);
+            windowLen[k] += Distance(from, to);
+        }
+    }
+
+    saberHitWall = false;
+    saberHitSaber = false;
+    saberHitFraction = 1.0f;
+    for (int j = 1; j < count && !saberHitWall && !saberHitSaber; j++) {
+        saberSubStepTime[0] = path[j - 1].time;
+        saberSubStepTime[1] = path[j].time;
+        vec3_t endBase, endDir;
+        VectorCopy(path[j].base, endBase);
+        VectorCopy(path[j].dir, endDir);
+        bool met = false;
+        for (int k = 0; k < points; k++) {
+            vec3_t from, to, full;
+            VectorMA(path[j - 1].base, offsets[k], path[j - 1].dir, from);
+            VectorMA(path[j].base, offsets[k], path[j].dir, full);
+            VectorMA(endBase, offsets[k], endDir, to);
+            CheckSaberDamage(self, saberNum, bladeNum, from, to, false, clipmask, before[k], windowLen[k]);
+            before[k] += Distance(from, full);
+            if (saberHitFraction < 1.0f && !met) { // a saber met: the rest of the blade's traces end where it was then
+                vec3_t fromAngles, toAngles, angles;
+                vectoangles(path[j - 1].dir, fromAngles);
+                vectoangles(path[j].dir, toAngles);
+                for (int a = 0; a < 3; a++) {
+                    angles[a] = LerpAngle(fromAngles[a], toAngles[a], saberHitFraction);
+                }
+                AngleVectors(angles, endDir, nullptr, nullptr);
+                for (int a = 0; a < 3; a++) {
+                    endBase[a] = path[j - 1].base[a] + saberHitFraction * (path[j].base[a] - path[j - 1].base[a]);
+                }
+                met = true;
+                saberHitSaber = true;
+            }
+            if (saberHitWall) {
+                break;
+            }
+        }
+    }
+    saberSubStepTime[0] = saberSubStepTime[1] = 0;
 }
 
 constexpr float MAX_SABER_SWING_INC = 0.33f;
@@ -4468,7 +4787,7 @@ void G_SPSaberDamageTraceLerped(gentity_t* self, int saberNum, int bladeNum, vec
     saberHitSaber = false;
     saberHitFraction = 1.0f;
     if (VectorCompare2(baseOld, baseNew) && VectorCompare2(endOld, endNew)) { // no diff
-        CheckSaberDamage(self, saberNum, bladeNum, baseNew, endNew, false, clipmask, false);
+        CheckSaberDamage(self, saberNum, bladeNum, baseNew, endNew, false, clipmask);
     }
     else {                            // saber moved, lerp
         float step = 8, stepsize = 8; // aveLength,
@@ -4477,12 +4796,11 @@ void G_SPSaberDamageTraceLerped(gentity_t* self, int saberNum, int bladeNum, vec
         vec3_t curMD1, curMD2; //, mdDiff, dirDiff;
         float dirInc, curDirFrac;
         vec3_t baseDiff, bladePointOld, bladePointNew;
-        bool extrapolate = true;
 
         // do the trace at the base first
         VectorCopy(baseOld, bladePointOld);
         VectorCopy(baseNew, bladePointNew);
-        CheckSaberDamage(self, saberNum, bladeNum, bladePointOld, bladePointNew, false, clipmask, true);
+        CheckSaberDamage(self, saberNum, bladeNum, bladePointOld, bladePointNew, false, clipmask);
 
         // if hit a saber, shorten rest of traces to match
         if (saberHitFraction < 1.0f) {
@@ -4549,11 +4867,8 @@ void G_SPSaberDamageTraceLerped(gentity_t* self, int saberNum, int bladeNum, vec
                 VectorMA(curBase1, step, curMD1, bladePointOld);
                 VectorMA(curBase2, step, curMD2, bladePointNew);
 
-                if (step + stepsize >= self->client->saber[saberNum].blade[bladeNum].lengthMax) {
-                    extrapolate = false;
-                }
                 // do the damage trace
-                CheckSaberDamage(self, saberNum, bladeNum, bladePointOld, bladePointNew, false, clipmask, extrapolate);
+                CheckSaberDamage(self, saberNum, bladeNum, bladePointOld, bladePointNew, false, clipmask);
                 /*
                 if ( WP_SaberDamageForTrace( ent->s.number, bladePointOld, bladePointNew, baseDamage, curMD2,
                     false, entPowerLevel, ent->client->ps.saber[saberNum].type, true,
@@ -6939,22 +7254,258 @@ static void G_GrabSomeMofos(gentity_t* self)
     }
 }
 
+float WP_SaberAnimSpeedScale(const gentity_t* self)
+{
+    return (self->client->ps.fd.forcePowersActive & Bit(forcePowers_t::FP_RAGE)) ? 2.0f : 1.0f;
+}
+
+// Whether WP_SaberPositionUpdate reaches the blades: a saber entity, in hand with the saber the weapon, or thrown.
+static bool WP_SaberBladesActive(const gentity_t* self)
+{
+    const gclient_t* const client = self->client;
+    const int saberNum = client->ps.saberEntityNum ? client->ps.saberEntityNum : client->saberStoredIndex;
+    if (!saberNum) {
+        return false;
+    }
+    const weaponstate_t weaponstate = BG_SuperBreakWinAnim(client->ps.torsoAnim) ? weaponstate_t::WEAPON_FIRING : client->ps.weaponstate;
+    if (client->ps.weapon != weapon_t::WP_SABER || weaponstate == weaponstate_t::WEAPON_RAISING || weaponstate == weaponstate_t::WEAPON_DROPPING ||
+        self->health < 1) {
+        return client->ps.saberInFlight;
+    }
+    return true;
+}
+
+// The blades WP_SaberPositionUpdate traces, in its order and with its rules: onOld(saber, blade) where it moves a blade's
+// place to its old place, before it knows whether the blade is on; onBlade(saber, blade, thrown) for each blade traced,
+// thrown the saber entity when the blade is the thrown saber's.
+template <class OnOld, class OnBlade> static void WP_SaberWalkBlades(gentity_t* self, OnOld&& onOld, OnBlade&& onBlade)
+{
+    gclient_t* const client = self->client;
+    int rSaberNum = (client->ps.saberInFlight && !client->ps.saberEntityNum) ? 1 : 0;
+    while (rSaberNum < MAX_SABERS) {
+        if (!client->saber[rSaberNum].model[0]) {
+            rSaberNum++;
+            continue;
+        }
+        if (rSaberNum == 1 && (client->ps.brokenLimbs & Bit(brokenLimb_t::BROKENLIMB_LARM))) {
+            break;
+        }
+        if (rSaberNum > 0 && client->saber[1].model[0] && client->ps.saberHolstered == 1) {
+            break;
+        }
+        int rBladeNum = 0;
+        while (rBladeNum < client->saber[rSaberNum].numBlades) {
+            onOld(rSaberNum, rBladeNum);
+            if (rBladeNum > 0 && !client->saber[1].model[0] && client->saber[rSaberNum].numBlades > 1 && client->ps.saberHolstered == 1) {
+                break;
+            }
+            gentity_t* thrown = nullptr;
+            if (rSaberNum == 0 && client->ps.saberInFlight) {
+                if (!client->ps.saberEntityNum) {
+                    rSaberNum++;
+                    rBladeNum = 0;
+                    continue;
+                }
+                thrown = &g_entities[client->ps.saberEntityNum];
+                if (!thrown->inuse || !thrown->ghoul2) {
+                    rSaberNum++;
+                    rBladeNum = 0;
+                    continue;
+                }
+            }
+            onBlade(rSaberNum, rBladeNum, thrown);
+            rBladeNum++;
+        }
+        rSaberNum++;
+    }
+}
+
+// A blade's place now, as the model is posed (the thrown saber's along its trajectory), kept as the blade's sample of
+// this tick.
+static void WP_SaberSampleBlade(gentity_t* self, int saberNum, int bladeNum, const gentity_t* thrown)
+{
+    gclient_t* const client = self->client;
+    mdxaBone_t boltMatrix;
+    if (thrown) {
+        vec3_t saberOrg, saberAngles;
+        if (thrown->s.saberInFlight) { // spinning
+            BG_EvaluateTrajectory(&thrown->s.pos, level.tickTime + 50, saberOrg);
+            BG_EvaluateTrajectory(&thrown->s.apos, level.tickTime + 50, saberAngles);
+        }
+        else { // coming right back
+            vec3_t saberDir;
+            BG_EvaluateTrajectory(&thrown->s.pos, level.tickTime, saberOrg);
+            VectorSubtract(self->r.currentOrigin, saberOrg, saberDir);
+            vectoangles(saberDir, saberAngles);
+        }
+        trap->G2API_GetBoltMatrix(thrown->ghoul2, 0, bladeNum, &boltMatrix, saberAngles, saberOrg, level.time, nullptr, self->modelScale);
+    }
+    else {
+        trap->G2API_GetBoltMatrix(self->ghoul2, saberNum + 1, bladeNum, &boltMatrix, client->saberPoseAngles, client->saberPoseOrigin, level.time, nullptr,
+                                  self->modelScale);
+    }
+    int& next = client->saberSampleNext[saberNum][bladeNum];
+    const int newest = (next + SABER_WINDOW_SAMPLES - 1) % SABER_WINDOW_SAMPLES;
+    saberSample_t* slot = &client->saberSamples[saberNum][bladeNum][newest];
+    if (slot->time != level.tickTime) { // placed again at the same tick: the newest replaced
+        slot = &client->saberSamples[saberNum][bladeNum][next];
+        next = (next + 1) % SABER_WINDOW_SAMPLES;
+    }
+    saberSample_t& sample = *slot;
+    BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::ORIGIN, sample.base);
+    BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::NEGATIVE_Y, sample.dir);
+    sample.time = level.tickTime;
+}
+
+// The model posed for the tick: its animations started at the tick of the commands that changed them, its legs turned and
+// its torso twisted as the game draws it, at the player's origin; the blades sampled there.
+void WP_SaberPose(gentity_t* self)
+{
+    if (!self || !self->inuse || !self->client || !self->ghoul2 || !g2SaberInstance) {
+        return;
+    }
+#ifdef _DEBUG
+    if (g_disableServerG2.integer) {
+        return;
+    }
+#endif
+    gclient_t* const client = self->client;
+    G_UpdateClientAnims(self, WP_SaberAnimSpeedScale(self));
+
+    vec3_t properOrigin, properAngles;
+    matrix3_t legAxis;
+    gentity_t* vehEnt = nullptr;
+    VectorCopy(client->ps.origin, properOrigin);
+
+    properAngles[0] = 0;
+    if (self->s.number < MAX_CLIENTS && client->ps.m_iVehicleNum) {
+        vehEnt = &g_entities[client->ps.m_iVehicleNum];
+        if (vehEnt->inuse && vehEnt->client && vehEnt->m_pVehicle) {
+            properAngles[1] = vehEnt->m_pVehicle->m_vOrientation[YAW];
+        }
+        else {
+            properAngles[1] = client->ps.viewangles[YAW];
+            vehEnt = nullptr;
+        }
+    }
+    else {
+        properAngles[1] = client->ps.viewangles[YAW];
+    }
+    properAngles[2] = 0;
+
+    AnglesToAxis(properAngles, legAxis);
+    UpdateClientRenderinfo(self, properOrigin, properAngles);
+    G_G2PlayerAngles(self, legAxis, properAngles);
+    if (vehEnt) {
+        properAngles[1] = vehEnt->m_pVehicle->m_vOrientation[YAW];
+    }
+    VectorCopy(properAngles, client->renderInfo.modelAngles); // the chest the NPCs and the bots aim at (G_AimSpot)
+    // the Ghoul2 tests of the traces turn the model as it was posed here (G_G2TraceCollide, the engine's SV_ClipMoveToEntities)
+    VectorCopy(properAngles, self->r.modelAngles);
+    self->r.svFlags |= svFlags_t::SVF_MODEL_ANGLES;
+    VectorCopy(properOrigin, client->saberPoseOrigin);
+    VectorCopy(properAngles, client->saberPoseAngles);
+
+    if (WP_SaberBladesActive(self) && !BG_SabersOff(&client->ps)) {
+        WP_SaberWalkBlades(
+            self, [](int, int) {}, [&](int saberNum, int bladeNum, const gentity_t* thrown) { WP_SaberSampleBlade(self, saberNum, bladeNum, thrown); });
+    }
+}
+
+// At an instant, before the thrown saber's handling: blade 0's place (the "_Always" values) and the saber entity's on it.
+static void WP_SaberInstantAlways(gentity_t* self)
+{
+    if (!self || !self->inuse || !self->client || !self->ghoul2 || !g2SaberInstance || !WP_SaberBladesActive(self)) {
+        return;
+    }
+    gclient_t* const client = self->client;
+    vec3_t boltOrigin, boltAngles;
+    saberSample_t now;
+    if (!client->ps.saberInFlight && WP_SaberSampleAt(client, 0, 0, level.tickTime, now)) { // the same bolt, posed the same, sampled this tick
+        VectorCopy(now.base, boltOrigin);
+        VectorCopy(now.dir, boltAngles);
+    }
+    else {
+        mdxaBone_t boltMatrix;
+        trap->G2API_GetBoltMatrix(self->ghoul2, 1, 0, &boltMatrix, client->saberPoseAngles, client->saberPoseOrigin, level.time, nullptr, self->modelScale);
+        BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::ORIGIN, boltOrigin);
+        BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::NEGATIVE_Y, boltAngles);
+    }
+
+    if (client->lastSaberStorageTime && (level.time - client->lastSaberStorageTime) < 200) {
+        VectorCopy(client->lastSaberBase_Always, client->olderSaberBase);
+        client->olderIsValid = true;
+    }
+    else {
+        client->olderIsValid = false;
+    }
+    VectorCopy(boltOrigin, client->lastSaberBase_Always);
+    VectorCopy(boltAngles, client->lastSaberDir_Always);
+    client->lastSaberStorageTime = level.time;
+
+    if (client->ps.saberEntityNum) {
+        gentity_t* const mySaber = &g_entities[client->ps.saberEntityNum];
+        if ((Any(mySaber->r.contents & contentsFlags_t::CONTENTS_LIGHTSABER) || !Any(mySaber->r.contents)) &&
+            !client->ps.saberInFlight) { // place it roughly in the middle of the saber..
+            VectorMA(boltOrigin, client->saber[0].blade[0].lengthMax, boltAngles, mySaber->r.currentOrigin);
+        }
+    }
+}
+
+// At an instant: the saber entity's box around the blades, the blades' places of the instant, the old ones moved (not in a
+// saber lock), the entity linked when every player's blades are placed before any trace.
+static void WP_SaberInstantBlades(gentity_t* self)
+{
+    if (!self || !self->inuse || !self->client || !self->ghoul2 || !g2SaberInstance || !WP_SaberBladesActive(self) || BG_SabersOff(&self->client->ps)) {
+        return;
+    }
+    gclient_t* const client = self->client;
+    gentity_t* const saberent = &g_entities[client->ps.saberEntityNum ? client->ps.saberEntityNum : client->saberStoredIndex];
+    if (!client->ps.saberInFlight) {
+        saberent->r.svFlags |= (svFlags_t::SVF_NOCLIENT);
+        saberent->r.contents = contentsFlags_t::CONTENTS_LIGHTSABER;
+        SetSaberBoxSize(saberent);
+        saberent->s.loopSound = 0;
+        saberent->s.loopIsSoundset = false;
+    }
+    if (client->ps.saberLockTime > level.time && client->ps.saberEntityNum) {
+        return;
+    }
+    WP_SaberWalkBlades(
+        self,
+        [&](int saberNum, int bladeNum) {
+            bladeInfo_t& blade = client->saber[saberNum].blade[bladeNum];
+            VectorCopy(blade.muzzlePoint, blade.muzzlePointOld);
+            VectorCopy(blade.muzzleDir, blade.muzzleDirOld);
+        },
+        [&](int saberNum, int bladeNum, const gentity_t* thrown) {
+            bladeInfo_t& blade = client->saber[saberNum].blade[bladeNum];
+            saberSample_t now;
+            if (!WP_SaberSampleAt(client, saberNum, bladeNum, level.tickTime, now)) { // not posed at this tick: placed now
+                WP_SaberSampleBlade(self, saberNum, bladeNum, thrown);
+                WP_SaberSampleAt(client, saberNum, bladeNum, level.tickTime, now);
+            }
+            VectorCopy(now.base, blade.muzzlePoint);
+            VectorCopy(now.dir, blade.muzzleDir);
+            blade.storageTime = level.time;
+        });
+    trap->LinkEntity((sharedEntity_t*)saberent);
+}
+
+void WP_SaberBladesInstant(gentity_t* self)
+{
+    WP_SaberInstantAlways(self);
+    WP_SaberInstantBlades(self);
+}
+
 void WP_SaberPositionUpdate(gentity_t* self, usercmd_t* ucmd)
 { // rww - keep the saber position as updated as possible on the server so that we can try to do realistic-looking contact stuff
   // Note that this function also does the majority of working in maintaining the server g2 client instance (updating angles/anims/etc)
     gentity_t* mySaber = nullptr;
-    mdxaBone_t boltMatrix;
-    vec3_t properAngles, properOrigin;
     vec3_t boltAngles, boltOrigin;
     vec3_t end;
-    matrix3_t legAxis;
-    vec3_t addVel;
-    vec3_t rawAngles;
-    float fVSpeed = 0;
     int returnAfterUpdate = 0;
-    float animSpeedScale = 1.0f;
     int saberNum;
-    gentity_t* vehEnt = nullptr;
     int rSaberNum = 0;
     int rBladeNum = 0;
 
@@ -7263,81 +7814,6 @@ void WP_SaberPositionUpdate(gentity_t* self, usercmd_t* ucmd)
         }
     }
 nextStep:
-    if (self->client->ps.fd.forcePowersActive & Bit(forcePowers_t::FP_RAGE)) {
-        animSpeedScale = 2;
-    }
-
-    VectorCopy(self->client->ps.origin, properOrigin);
-
-    // try to predict the origin based on velocity so it's more like what the client is seeing
-    VectorCopy(self->client->ps.velocity, addVel);
-    VectorNormalize(addVel);
-
-    if (self->client->ps.velocity[0] < 0) {
-        fVSpeed += (-self->client->ps.velocity[0]);
-    }
-    else {
-        fVSpeed += self->client->ps.velocity[0];
-    }
-    if (self->client->ps.velocity[1] < 0) {
-        fVSpeed += (-self->client->ps.velocity[1]);
-    }
-    else {
-        fVSpeed += self->client->ps.velocity[1];
-    }
-    if (self->client->ps.velocity[2] < 0) {
-        fVSpeed += (-self->client->ps.velocity[2]);
-    }
-    else {
-        fVSpeed += self->client->ps.velocity[2];
-    }
-
-    // fVSpeed *= 0.08;
-    fVSpeed *= 1.6f / 20.0f; // the 20 Hz frame: the saber runs on the 20 Hz instants of the tick, not every tick
-
-    // Cap it off at reasonable values so the saber box doesn't go flying ahead of us or
-    // something if we get a big speed boost from something.
-    if (fVSpeed > 70) {
-        fVSpeed = 70;
-    }
-    if (fVSpeed < -70) {
-        fVSpeed = -70;
-    }
-
-    properOrigin[0] += addVel[0] * fVSpeed;
-    properOrigin[1] += addVel[1] * fVSpeed;
-    properOrigin[2] += addVel[2] * fVSpeed;
-
-    properAngles[0] = 0;
-    if (self->s.number < MAX_CLIENTS && self->client->ps.m_iVehicleNum) {
-        vehEnt = &g_entities[self->client->ps.m_iVehicleNum];
-        if (vehEnt->inuse && vehEnt->client && vehEnt->m_pVehicle) {
-            properAngles[1] = vehEnt->m_pVehicle->m_vOrientation[YAW];
-        }
-        else {
-            properAngles[1] = self->client->ps.viewangles[YAW];
-            vehEnt = nullptr;
-        }
-    }
-    else {
-        properAngles[1] = self->client->ps.viewangles[YAW];
-    }
-    properAngles[2] = 0;
-
-    AnglesToAxis(properAngles, legAxis);
-
-    UpdateClientRenderinfo(self, properOrigin, properAngles);
-
-    G_G2PlayerAngles(self, legAxis, properAngles);
-
-    if (vehEnt) {
-        properAngles[1] = vehEnt->m_pVehicle->m_vOrientation[YAW];
-    }
-    VectorCopy(properAngles, self->client->renderInfo.modelAngles); // the chest the NPCs and the bots aim at (G_AimSpot)
-    // the Ghoul2 tests of the traces turn the model as it was posed here (G_G2TraceCollide, the engine's SV_ClipMoveToEntities)
-    VectorCopy(properAngles, self->r.modelAngles);
-    self->r.svFlags |= svFlags_t::SVF_MODEL_ANGLES;
-
     if (returnAfterUpdate && saberNum) { // We don't even need to do GetBoltMatrix if we're only in here to keep the g2 server instance in sync
         // but keep our saber entity in sync too, just copy it over our origin.
 
@@ -7347,43 +7823,16 @@ nextStep:
             VectorCopy(self->client->ps.origin, mySaber->r.currentOrigin);
         }
 
-        goto finalUpdate;
+        return;
     }
 
     if (returnAfterUpdate) {
-        goto finalUpdate;
+        return;
     }
 
-    // We'll get data for blade 0 first no matter what it is and stick them into
-    // the constant ("_Always") values. Later we will handle going through each blade.
-    trap->G2API_GetBoltMatrix(self->ghoul2, 1, 0, &boltMatrix, properAngles, properOrigin, level.time, nullptr, self->modelScale);
-    BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::ORIGIN, boltOrigin);
-    BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::NEGATIVE_Y, boltAngles);
-
-    // immediately store these values so we don't have to recalculate this again
-    if (self->client->lastSaberStorageTime && (level.time - self->client->lastSaberStorageTime) < 200) { // alright
-        VectorCopy(self->client->lastSaberBase_Always, self->client->olderSaberBase);
-        self->client->olderIsValid = true;
-    }
-    else {
-        self->client->olderIsValid = false;
-    }
-
-    VectorCopy(boltOrigin, self->client->lastSaberBase_Always);
-    VectorCopy(boltAngles, self->client->lastSaberDir_Always);
-    self->client->lastSaberStorageTime = level.time;
-
-    VectorCopy(boltAngles, rawAngles);
-
+    VectorCopy(self->client->lastSaberBase_Always, boltOrigin);
+    VectorCopy(self->client->lastSaberDir_Always, boltAngles);
     VectorMA(boltOrigin, self->client->saber[0].blade[0].lengthMax, boltAngles, end);
-
-    if (self->client->ps.saberEntityNum) {
-        // I guess it's good to keep the position updated even when contents are 0
-        if (mySaber && (Any(mySaber->r.contents & contentsFlags_t::CONTENTS_LIGHTSABER) || !Any(mySaber->r.contents)) &&
-            !self->client->ps.saberInFlight) { // place it roughly in the middle of the saber..
-            VectorMA(boltOrigin, self->client->saber[0].blade[0].lengthMax, boltAngles, mySaber->r.currentOrigin);
-        }
-    }
 
     boltAngles[YAW] = self->client->ps.viewangles[YAW];
 
@@ -7508,16 +7957,6 @@ nextStep:
     */
 
     if (!BG_SabersOff(&self->client->ps)) {
-        gentity_t* saberent = &g_entities[saberNum];
-
-        if (!self->client->ps.saberInFlight && saberent) {
-            saberent->r.svFlags |= (svFlags_t::SVF_NOCLIENT);
-            saberent->r.contents = contentsFlags_t::CONTENTS_LIGHTSABER;
-            SetSaberBoxSize(saberent);
-            saberent->s.loopSound = 0;
-            saberent->s.loopIsSoundset = false;
-        }
-
         if (self->client->ps.saberLockTime > level.time && self->client->ps.saberEntityNum) {
             if (self->client->ps.saberIdleWound < level.time) {
                 gentity_t* te;
@@ -7551,7 +7990,7 @@ nextStep:
 
             self->client->ps.saberBlocked = saberBlockedType_t::BLOCKED_NONE;
 
-            goto finalUpdate;
+            return;
         }
 
         // reset it in case we used it for cycling before
@@ -7595,10 +8034,6 @@ nextStep:
             }
             rBladeNum = 0;
             while (rBladeNum < self->client->saber[rSaberNum].numBlades) {
-                // update muzzle data for the blade
-                VectorCopy(self->client->saber[rSaberNum].blade[rBladeNum].muzzlePoint, self->client->saber[rSaberNum].blade[rBladeNum].muzzlePointOld);
-                VectorCopy(self->client->saber[rSaberNum].blade[rBladeNum].muzzleDir, self->client->saber[rSaberNum].blade[rBladeNum].muzzleDirOld);
-
                 if (rBladeNum > 0                                   // more than one blade
                     && (!self->client->saber[1].model[0])           // not using dual blades
                     && self->client->saber[rSaberNum].numBlades > 1 // using a multi-bladed saber
@@ -7618,47 +8053,33 @@ nextStep:
                     }
                     else {
                         gentity_t* saberEnt = &g_entities[self->client->ps.saberEntityNum];
-                        vec3_t saberOrg, saberAngles;
                         if (!saberEnt || !saberEnt->inuse || !saberEnt->ghoul2) { // wtf?
                             rSaberNum++;
                             rBladeNum = 0;
                             continue;
                         }
-                        if (saberent->s.saberInFlight) { // spinning
-                            BG_EvaluateTrajectory(&saberEnt->s.pos, level.time + 50, saberOrg);
-                            BG_EvaluateTrajectory(&saberEnt->s.apos, level.time + 50, saberAngles);
-                        }
-                        else { // coming right back
-                            vec3_t saberDir;
-                            BG_EvaluateTrajectory(&saberEnt->s.pos, level.time, saberOrg);
-                            VectorSubtract(self->r.currentOrigin, saberOrg, saberDir);
-                            vectoangles(saberDir, saberAngles);
-                        }
-                        trap->G2API_GetBoltMatrix(saberEnt->ghoul2, 0, rBladeNum, &boltMatrix, saberAngles, saberOrg, level.time, nullptr, self->modelScale);
-                        BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::ORIGIN, self->client->saber[rSaberNum].blade[rBladeNum].muzzlePoint);
-                        BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::NEGATIVE_Y, self->client->saber[rSaberNum].blade[rBladeNum].muzzleDir);
+                        // placed again: its trajectory may have been set above, as the saber was thrown
+                        saberSample_t now;
+                        WP_SaberSampleBlade(self, rSaberNum, rBladeNum, saberEnt);
+                        WP_SaberSampleAt(self->client, rSaberNum, rBladeNum, level.tickTime, now);
+                        VectorCopy(now.base, self->client->saber[rSaberNum].blade[rBladeNum].muzzlePoint);
+                        VectorCopy(now.dir, self->client->saber[rSaberNum].blade[rBladeNum].muzzleDir);
                         VectorCopy(self->client->saber[rSaberNum].blade[rBladeNum].muzzlePoint, boltOrigin);
                         VectorMA(boltOrigin, self->client->saber[rSaberNum].blade[rBladeNum].lengthMax,
                                  self->client->saber[rSaberNum].blade[rBladeNum].muzzleDir, end);
                     }
                 }
                 else {
-                    trap->G2API_GetBoltMatrix(self->ghoul2, rSaberNum + 1, rBladeNum, &boltMatrix, properAngles, properOrigin, level.time, nullptr,
-                                              self->modelScale);
-                    BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::ORIGIN, self->client->saber[rSaberNum].blade[rBladeNum].muzzlePoint);
-                    BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::NEGATIVE_Y, self->client->saber[rSaberNum].blade[rBladeNum].muzzleDir);
                     VectorCopy(self->client->saber[rSaberNum].blade[rBladeNum].muzzlePoint, boltOrigin);
                     VectorMA(boltOrigin, self->client->saber[rSaberNum].blade[rBladeNum].lengthMax, self->client->saber[rSaberNum].blade[rBladeNum].muzzleDir,
                              end);
                 }
 
-                self->client->saber[rSaberNum].blade[rBladeNum].storageTime = level.time;
-
                 if (self->client->hasCurrentPosition && d_saberInterpolate.integer) {
                     if (self->client->ps.weaponTime <=
                         0) { // rww - 07/17/02 - don't bother doing the extra stuff unless actually attacking. This is in attempt to save CPU.
                         CheckSaberDamage(self, rSaberNum, rBladeNum, boltOrigin, end, false,
-                                         (MASK_PLAYERSOLID | contentsFlags_t::CONTENTS_LIGHTSABER | MASK_SHOT), false);
+                                         (MASK_PLAYERSOLID | contentsFlags_t::CONTENTS_LIGHTSABER | MASK_SHOT));
                     }
                     else if (d_saberInterpolate.integer == 1) {
                         contentsFlags_t trMask = contentsFlags_t::CONTENTS_LIGHTSABER | contentsFlags_t::CONTENTS_BODY;
@@ -7694,8 +8115,8 @@ nextStep:
                         }
 
                         while (!gotHit) {
-                            if (!CheckSaberDamage(self, rSaberNum, rBladeNum, boltOrigin, end, false, trMask, false)) {
-                                if (!CheckSaberDamage(self, rSaberNum, rBladeNum, boltOrigin, end, true, trMask, false)) {
+                            if (!CheckSaberDamage(self, rSaberNum, rBladeNum, boltOrigin, end, false, trMask)) {
+                                if (!CheckSaberDamage(self, rSaberNum, rBladeNum, boltOrigin, end, true, trMask)) {
                                     vec3_t oldSaberStart;
                                     vec3_t oldSaberEnd;
                                     vec3_t saberAngleNow;
@@ -7748,7 +8169,7 @@ nextStep:
                                         saberMidEnd[2] = saberMidPoint[2] + saberMidDir[2] * self->client->saber[rSaberNum].blade[rBladeNum].lengthMax;
 
                                         // I'll just trace straight out and not even trace between positions to save speed.
-                                        if (CheckSaberDamage(self, rSaberNum, rBladeNum, saberMidPoint, saberMidEnd, false, trMask, false)) {
+                                        if (CheckSaberDamage(self, rSaberNum, rBladeNum, saberMidPoint, saberMidEnd, false, trMask)) {
                                             gotHit = true;
                                         }
                                     }
@@ -7786,19 +8207,28 @@ nextStep:
                     else if (d_saberInterpolate.integer) // anything but 0 or 1, use the old plain method.
                     {
                         if (!CheckSaberDamage(self, rSaberNum, rBladeNum, boltOrigin, end, false,
-                                              (MASK_PLAYERSOLID | contentsFlags_t::CONTENTS_LIGHTSABER | MASK_SHOT), false)) {
+                                              (MASK_PLAYERSOLID | contentsFlags_t::CONTENTS_LIGHTSABER | MASK_SHOT))) {
                             CheckSaberDamage(self, rSaberNum, rBladeNum, boltOrigin, end, true,
-                                             (MASK_PLAYERSOLID | contentsFlags_t::CONTENTS_LIGHTSABER | MASK_SHOT), false);
+                                             (MASK_PLAYERSOLID | contentsFlags_t::CONTENTS_LIGHTSABER | MASK_SHOT));
                         }
                     }
                 }
                 else if (d_saberSPStyleDamage.integer) {
-                    G_SPSaberDamageTraceLerped(self, rSaberNum, rBladeNum, boltOrigin, end,
-                                               (MASK_PLAYERSOLID | contentsFlags_t::CONTENTS_LIGHTSABER | MASK_SHOT));
+                    // the path through the blade's places at the ticks since the instant before; without them (a first
+                    // instant), the move since then
+                    saberSample_t window[SABER_WINDOW_SAMPLES];
+                    const int count = WP_SaberWindow(self->client, rSaberNum, rBladeNum, window);
+                    if (count > 2) {
+                        G_SPSaberDamageTracePath(self, rSaberNum, rBladeNum, window, count,
+                                                 (MASK_PLAYERSOLID | contentsFlags_t::CONTENTS_LIGHTSABER | MASK_SHOT));
+                    }
+                    else {
+                        G_SPSaberDamageTraceLerped(self, rSaberNum, rBladeNum, boltOrigin, end,
+                                                   (MASK_PLAYERSOLID | contentsFlags_t::CONTENTS_LIGHTSABER | MASK_SHOT));
+                    }
                 }
                 else {
-                    CheckSaberDamage(self, rSaberNum, rBladeNum, boltOrigin, end, false, (MASK_PLAYERSOLID | contentsFlags_t::CONTENTS_LIGHTSABER | MASK_SHOT),
-                                     false);
+                    CheckSaberDamage(self, rSaberNum, rBladeNum, boltOrigin, end, false, (MASK_PLAYERSOLID | contentsFlags_t::CONTENTS_LIGHTSABER | MASK_SHOT));
                 }
 
                 VectorCopy(boltOrigin, self->client->saber[rSaberNum].blade[rBladeNum].trail.base);
@@ -7832,8 +8262,40 @@ nextStep:
             self->client->ps.saberEntityState = 0;
         }
     }
-finalUpdate:
-    G_UpdateClientAnims(self, animSpeedScale);
+}
+
+// At an instant, once every player has traced (G_RunFrame): the sabers' clashes resolved, the stronger attack first, then
+// the earlier contact along the blades' paths, the players' numbers only last; then the blades' damage, the earlier contact
+// first. Every trace met the others as they stood at the instant's start, whatever the numbers.
+void WP_SaberResolveInstant(void)
+{
+    std::sort(saberClashes, saberClashes + numSaberClashes, [](const saberClash_t& a, const saberClash_t& b) {
+        if (a.selfSaberLevel != b.selfSaberLevel) {
+            return a.selfSaberLevel > b.selfSaberLevel;
+        }
+        if (a.when != b.when) {
+            return a.when < b.when;
+        }
+        return std::tie(a.self, a.saberNum, a.bladeNum, a.other) < std::tie(b.self, b.saberNum, b.bladeNum, b.other);
+    });
+    for (int i = 0; i < numSaberClashes; i++) {
+        WP_SaberResolveClash(saberClashes[i]);
+    }
+    numSaberClashes = 0;
+
+    std::sort(saberDamages, saberDamages + numSaberDamages, [](const saberDamage_t& a, const saberDamage_t& b) {
+        if (a.when != b.when) {
+            return a.when < b.when;
+        }
+        return std::tie(a.attacker, a.victim) < std::tie(b.attacker, b.victim);
+    });
+    for (int i = 0; i < numSaberDamages; i++) {
+        gentity_t* const attacker = &g_entities[saberDamages[i].attacker];
+        if (attacker->inuse && attacker->client) {
+            WP_SaberDamageVictim(attacker, saberDamages[i]);
+        }
+    }
+    numSaberDamages = 0;
 }
 
 saberBlockedType_t WP_MissileBlockForBlock(saberBlockedType_t saberBlock)

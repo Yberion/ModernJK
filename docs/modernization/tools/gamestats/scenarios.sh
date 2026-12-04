@@ -11,10 +11,11 @@
 #   GOLDEN=scenarios_golden_step14.txt scenarios.sh <prefix> E:/Git/jka/ModernJK_golden/build-clang/jampgamex86_64.dll
 # Usage (Linux; gamestats.sh's arguments in the environment):
 #   DED=<modernjkded> BASE=<fs_basepath> scenarios.sh <prefix> <jampgame .so> [servers at a time, 18]
-# 30 servers at a time on the development machine, 18 on the VPS (1 vCPU, 2 GB; 12 took 5 min 44 s, its core 35 % busy
-# at most, 24 took 4 min 58 s, the core saturated, on 20 November 2026): in fast mode a server waits at least
-# 1 ms between two frames (Com_Frame), so it plays at most 10 times faster than real time and sleeps most of that time
-# (a scenario's frame takes about 0.06 ms on the VPS). The runs' files: GAMESTATS_DIR, by default the user's
+# 30 servers at a time on the development machine (32 logical cores), 18 on the VPS (1 vCPU, 2 GB; 12 took 5 min 44 s,
+# its core 35 % busy at most, 24 took 4 min 58 s, the core saturated, on 20 November 2026, when a server in fast mode
+# still waited 1 ms between two frames): in fast mode a server runs its frames back to back (Com_Frame), each server
+# taking a core while it runs, so the servers at a time set the processor's load (the whole run 2 min 37 s with the
+# wait of 1 ms, 24 s without, the same bytes, on 4 December 2026). The runs' files: GAMESTATS_DIR, by default the user's
 # Temp/gamestats on Windows, ${XDG_CACHE_HOME:-$HOME/.cache}/gamestats on Linux (not /tmp, often in memory).
 set -u
 PREFIX=$1

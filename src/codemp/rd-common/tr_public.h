@@ -36,7 +36,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 enum class ragCallbackType_t; // cgame/cg_public.h
 
-inline constexpr int REF_API_VERSION = 14;
+inline constexpr int REF_API_VERSION = 15;
 
 //
 // these are the functions exported by the refresh module
