@@ -23,9 +23,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #pragma once
 
+#include <utility>
 #include <vector>
 #include <map>
 
+#include <shared/ghoul2/skeleton.h>
 #include <shared/rd-common/mdx_format.h>
 #include <rd-common/tr_types.h>
 #include <qcommon/matcomp.h>
@@ -139,6 +141,21 @@ struct boneInfo_t {
     int airTime; // base is in air, be more quick and sensitive about collisions
     // rww - RAGDOLL_END
 
+    // the inputs the angles' matrix was last computed from (G2_Set_Bone_Angles) and the matrix they gave: the same inputs
+    // give it again, so it is not computed again while the matrix is still that one
+    struct anglesInputs_t {
+        float angles[3] = {};
+        boneFlags_t flags = boneFlags_t::BONE_NONE;
+        Eorientations up = {};
+        Eorientations left = {};
+        Eorientations forward = {};
+        int boneNumber = -1;
+        const mdxaHeader_t* skeleton = nullptr;
+        int generation = -1; // the models' cache's (R_ModelGeneration)
+        mdxaBone_t matrix = {};
+        bool valid = false;
+    } anglesInputs;
+
     boneInfo_t()
         : boneNumber(-1), flags(boneFlags_t::BONE_NONE), startFrame(0), endFrame(0), startTime(0), pauseTime(0), animSpeed(0), blendFrame(0), blendLerpFrame(0),
           blendTime(0), blendStart(0), boneBlendTime(0), boneBlendStart(0), lastTime(0), RagFlags(ragBoneFlags_t::RAG_NONE)
@@ -183,7 +200,57 @@ struct SSkinGoreData {
 #endif // _SOF2
 
 typedef std::vector<surfaceInfo_t> surfaceInfo_v;
-typedef std::vector<boneInfo_t> boneInfo_v;
+// a model's bone overrides; its version changes with each change of its entries' bones (an entry added or freed, the
+// list resized, cleared, copied or moved), so that what was built from one version (the skeleton's index of each
+// bone's override) knows it is stale
+class boneInfo_v : public std::vector<boneInfo_t> {
+public:
+    boneInfo_v() = default;
+    boneInfo_v(const boneInfo_v& other) : std::vector<boneInfo_t>(other) {}
+    boneInfo_v(boneInfo_v&& other) noexcept : std::vector<boneInfo_t>(std::move(other)) { other.Changed(); }
+    boneInfo_v& operator=(const boneInfo_v& other)
+    {
+        std::vector<boneInfo_t>::operator=(other);
+        Changed();
+        return *this;
+    }
+    boneInfo_v& operator=(boneInfo_v&& other) noexcept
+    {
+        std::vector<boneInfo_t>::operator=(std::move(other));
+        Changed();
+        other.Changed();
+        return *this;
+    }
+    ~boneInfo_v() = default;
+
+    // an entry's bone changed, or the list's size
+    void Changed() { mVersion = NextVersion(); }
+
+    // the list's version, its own among the module's lists
+    unsigned long long Version() const { return mVersion; }
+
+    // the place of bone's first entry, -1 for none: the search from the list's start, through an index built again when
+    // the list has changed
+    int Find(int bone) const
+    {
+        if (mIndexVersion != mVersion) {
+            mIndex.Build(size(), [this](size_t i) { return (*this)[i].boneNumber; });
+            mIndexVersion = mVersion;
+        }
+        return mIndex.Find(bone);
+    }
+
+private:
+    // every list of the module a version of its own (0 none)
+    static unsigned long long NextVersion()
+    {
+        static unsigned long long last = 0;
+        return ++last;
+    }
+    unsigned long long mVersion = NextVersion();
+    mutable ghoul2::OverrideIndex mIndex;
+    mutable unsigned long long mIndexVersion = 0;
+};
 typedef std::vector<boltInfo_t> boltInfo_v;
 typedef std::vector<std::pair<int, mdxaBone_t>> mdxaBone_v;
 

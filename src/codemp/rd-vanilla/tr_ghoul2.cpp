@@ -26,6 +26,13 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/matcomp.h>
 #include <qcommon/qcommon.h>
 #include <ghoul2/G2.h>
+#include <shared/ghoul2/skeleton.h>
+
+#include <bit>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <utility>
 #include <ghoul2/g2_local.h>
 #ifdef _G2_GORE
 #include <ghoul2/G2_gore.h>
@@ -163,14 +170,13 @@ public:
     }
 };
 
-struct SBoneCalc {
-    int newFrame;
-    int currentFrame;
-    float backlerp;
-    float blendFrame;
-    int blendOldFrame;
-    bool blendMode;
-    float blendLerp;
+// a bone's frames of animation and blend, the library's
+using SBoneCalc = ghoul2::BoneFrames;
+
+// an entry of a model's overrides as a bone's evaluation reads it (G2_OverrideView), its angles' matrix copied
+struct SOverrideInputs {
+    ghoul2::BoneOverride view;
+    mdxaBone_t angles;
 };
 
 class CBoneCache;
@@ -293,6 +299,20 @@ public:
     boneInfo_v* rootBoneList;
     mdxaBone_t rootMatrix;
     int incomingTime;
+
+    // the inputs of the last construction outside the client's drawing (G2_TransformGhoulBones): a construction with the
+    // same inputs keeps the bones evaluated since, as long as each of them read its override as it was kept
+    struct SConstruction {
+        bool valid = false;
+        int time = 0;
+        mdxaBone_t rootMatrix = {};
+        const model_t* mod = nullptr;
+        const mdxaHeader_t* header = nullptr;
+        int generation = 0;
+        const boneInfo_v* boneList = nullptr;
+        unsigned long long boneListVersion = 0;
+        std::vector<SOverrideInputs> overrides; // the list's entries, in its order
+    } mLastConstruction;
 
     int mCurrentTouch;
     // rww - RAGDOLL_BEGIN
@@ -941,244 +961,64 @@ void G2_CreateMatrixFromQuaterion(mdxaBone_t* mat, vec4_t quat)
 }
 
 // nasty little matrix multiply going on here..
+// out = in2 * in: Ghoul2's library's product (src/shared/ghoul2/skeleton.h), the bits of the scalar code before
 void Multiply_3x4Matrix(mdxaBone_t* out, mdxaBone_t* in2, mdxaBone_t* in)
 {
-    // first row of out
-    out->matrix[0][0] = (in2->matrix[0][0] * in->matrix[0][0]) + (in2->matrix[0][1] * in->matrix[1][0]) + (in2->matrix[0][2] * in->matrix[2][0]);
-    out->matrix[0][1] = (in2->matrix[0][0] * in->matrix[0][1]) + (in2->matrix[0][1] * in->matrix[1][1]) + (in2->matrix[0][2] * in->matrix[2][1]);
-    out->matrix[0][2] = (in2->matrix[0][0] * in->matrix[0][2]) + (in2->matrix[0][1] * in->matrix[1][2]) + (in2->matrix[0][2] * in->matrix[2][2]);
-    out->matrix[0][3] =
-        (in2->matrix[0][0] * in->matrix[0][3]) + (in2->matrix[0][1] * in->matrix[1][3]) + (in2->matrix[0][2] * in->matrix[2][3]) + in2->matrix[0][3];
-    // second row of outf out
-    out->matrix[1][0] = (in2->matrix[1][0] * in->matrix[0][0]) + (in2->matrix[1][1] * in->matrix[1][0]) + (in2->matrix[1][2] * in->matrix[2][0]);
-    out->matrix[1][1] = (in2->matrix[1][0] * in->matrix[0][1]) + (in2->matrix[1][1] * in->matrix[1][1]) + (in2->matrix[1][2] * in->matrix[2][1]);
-    out->matrix[1][2] = (in2->matrix[1][0] * in->matrix[0][2]) + (in2->matrix[1][1] * in->matrix[1][2]) + (in2->matrix[1][2] * in->matrix[2][2]);
-    out->matrix[1][3] =
-        (in2->matrix[1][0] * in->matrix[0][3]) + (in2->matrix[1][1] * in->matrix[1][3]) + (in2->matrix[1][2] * in->matrix[2][3]) + in2->matrix[1][3];
-    // third row of out  out
-    out->matrix[2][0] = (in2->matrix[2][0] * in->matrix[0][0]) + (in2->matrix[2][1] * in->matrix[1][0]) + (in2->matrix[2][2] * in->matrix[2][0]);
-    out->matrix[2][1] = (in2->matrix[2][0] * in->matrix[0][1]) + (in2->matrix[2][1] * in->matrix[1][1]) + (in2->matrix[2][2] * in->matrix[2][1]);
-    out->matrix[2][2] = (in2->matrix[2][0] * in->matrix[0][2]) + (in2->matrix[2][1] * in->matrix[1][2]) + (in2->matrix[2][2] * in->matrix[2][2]);
-    out->matrix[2][3] =
-        (in2->matrix[2][0] * in->matrix[0][3]) + (in2->matrix[2][1] * in->matrix[1][3]) + (in2->matrix[2][2] * in->matrix[2][3]) + in2->matrix[2][3];
+    *out = ghoul2::MultiplyBones(*in2, *in);
 }
 
-static int G2_GetBonePoolIndex(const mdxaHeader_t* pMDXAHeader, int iFrame, int iBone)
+// a skeleton's animation as Ghoul2's library reads it
+static ghoul2::Animation G2_Animation(const mdxaHeader_t* header)
 {
-    const int iOffsetToIndex = (iFrame * pMDXAHeader->numBones * 3) + (iBone * 3);
-    mdxaIndex_t* pIndex = (mdxaIndex_t*)((byte*)pMDXAHeader + pMDXAHeader->ofsFrames + iOffsetToIndex);
-
-    return (pIndex->iIndex[2] << 16) + (pIndex->iIndex[1] << 8) + (pIndex->iIndex[0]);
+    const std::uint8_t* const file = (const std::uint8_t*)header;
+    return {.indices = std::span<const std::uint8_t>(file + header->ofsFrames, (size_t)(header->ofsEnd - header->ofsFrames)),
+            .pool = std::span<const std::uint8_t>(file + header->ofsCompBonePool, (size_t)(header->ofsEnd - header->ofsCompBonePool)),
+            .numBones = header->numBones,
+            .numFrames = header->numFrames};
 }
 
-/*static inline*/ void UnCompressBone(float mat[3][4], int iBoneIndex, const mdxaHeader_t* pMDXAHeader, int iFrame)
+// a bone's matrix at a frame of the animation
+void UnCompressBone(float mat[3][4], int iBoneIndex, const mdxaHeader_t* pMDXAHeader, int iFrame)
 {
-    mdxaCompQuatBone_t* pCompBonePool = (mdxaCompQuatBone_t*)((byte*)pMDXAHeader + pMDXAHeader->ofsCompBonePool);
-    MC_UnCompressQuat(mat, pCompBonePool[G2_GetBonePoolIndex(pMDXAHeader, iFrame, iBoneIndex)].Comp);
+    const mdxaBone_t bone = ghoul2::AnimationBone(G2_Animation(pMDXAHeader), iFrame, iBoneIndex);
+    memcpy(mat, bone.matrix, sizeof(bone.matrix));
 }
 
 #define DEBUG_G2_TIMING (0)
 #define DEBUG_G2_TIMING_RENDER_ONLY (1)
 
-void G2_TimingModel(boneInfo_t& bone, int currentTime, int numFramesInFile, int& currentFrame, int& newFrame, float& lerp)
+// a bone's override as Ghoul2's library reads it
+static ghoul2::BoneOverride G2_OverrideView(const boneInfo_t& bone)
 {
-    assert(bone.startFrame >= 0);
-    assert(bone.startFrame <= numFramesInFile);
-    assert(bone.endFrame >= 0);
-    assert(bone.endFrame <= numFramesInFile);
+    ghoul2::BoneOverride view;
+    view.flags = static_cast<ghoul2::OverrideFlags>(std::to_underlying(bone.flags & (boneFlags_t::BONE_ANGLES_TOTAL | boneFlags_t::BONE_ANIM_TOTAL)));
+    view.startFrame = bone.startFrame;
+    view.endFrame = bone.endFrame;
+    view.startTime = bone.startTime;
+    view.pauseTime = bone.pauseTime;
+    view.animSpeed = bone.animSpeed;
+    view.blendFrame = bone.blendFrame;
+    view.blendLerpFrame = bone.blendLerpFrame;
+    view.blendTime = bone.blendTime;
+    view.blendStart = bone.blendStart;
+    // the client draws with the matrix it lerps, the server evaluates the one it was given
+    view.angles = HackadelicOnClient ? &bone.newMatrix : &bone.matrix;
+    view.anglesBlendTime = bone.boneBlendTime;
+    view.anglesBlendStart = bone.boneBlendStart;
+    return view;
+}
 
-    // yes - add in animation speed to current frame
-    float animSpeed = bone.animSpeed;
-    float time;
-    if (bone.pauseTime) {
-        time = (bone.pauseTime - bone.startTime) / 50.0f;
+// the frames of a bone's own animation at a time; an animation that has ended, neither looping nor frozen, loses its flags
+void G2_TimingModel(boneInfo_t& bone, int currentTime, int /*numFramesInFile*/, int& currentFrame, int& newFrame, float& lerp)
+{
+    if (const std::optional<ghoul2::AnimationFrames> timed = ghoul2::TimeAnimation(G2_OverrideView(bone), currentTime)) {
+        currentFrame = timed->current;
+        newFrame = timed->next;
+        lerp = timed->lerp;
     }
     else {
-        time = (currentTime - bone.startTime) / 50.0f;
+        bone.flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
     }
-    if (time < 0.0f) {
-        time = 0.0f;
-    }
-    float newFrame_g = bone.startFrame + (time * animSpeed);
-
-    int animSize = bone.endFrame - bone.startFrame;
-    float endFrame = (float)bone.endFrame;
-    // we are supposed to be animating right?
-    if (animSize) {
-        // did we run off the end?
-        if (((animSpeed > 0.0f) && (newFrame_g > endFrame - 1)) || ((animSpeed < 0.0f) && (newFrame_g < endFrame + 1))) {
-            // yep - decide what to do
-            if (Any(bone.flags & boneFlags_t::BONE_ANIM_OVERRIDE_LOOP)) {
-                // get our new animation frame back within the bounds of the animation set
-                if (animSpeed < 0.0f) {
-                    // we don't use this case, or so I am told
-                    // if we do, let me know, I need to insure the mod works
-
-                    // should we be creating a virtual frame?
-                    if ((newFrame_g < endFrame + 1) && (newFrame_g >= endFrame)) {
-                        // now figure out what we are lerping between
-                        // delta is the fraction between this frame and the next, since the new anim is always at a .0f;
-                        lerp = float(endFrame + 1) - newFrame_g;
-                        // frames are easy to calculate
-                        currentFrame = endFrame;
-                        assert(currentFrame >= 0 && currentFrame < numFramesInFile);
-                        newFrame = bone.startFrame;
-                        assert(newFrame >= 0 && newFrame < numFramesInFile);
-                    }
-                    else {
-                        if (newFrame_g <= endFrame + 1) {
-                            newFrame_g = endFrame + Q_fmod(newFrame_g - endFrame, animSize) - animSize;
-                        }
-                        // now figure out what we are lerping between
-                        // delta is the fraction between this frame and the next, since the new anim is always at a .0f;
-                        lerp = (Q_ceil(newFrame_g) - newFrame_g);
-                        // frames are easy to calculate
-                        currentFrame = Q_ceil(newFrame_g);
-                        assert(currentFrame >= 0 && currentFrame < numFramesInFile);
-                        // should we be creating a virtual frame?
-                        if (currentFrame <= endFrame + 1) {
-                            newFrame = bone.startFrame;
-                            assert(newFrame >= 0 && newFrame < numFramesInFile);
-                        }
-                        else {
-                            newFrame = currentFrame - 1;
-                            assert(newFrame >= 0 && newFrame < numFramesInFile);
-                        }
-                    }
-                }
-                else {
-                    // should we be creating a virtual frame?
-                    if ((newFrame_g > endFrame - 1) && (newFrame_g < endFrame)) {
-                        // now figure out what we are lerping between
-                        // delta is the fraction between this frame and the next, since the new anim is always at a .0f;
-                        lerp = (newFrame_g - (int)newFrame_g);
-                        // frames are easy to calculate
-                        currentFrame = (int)newFrame_g;
-                        assert(currentFrame >= 0 && currentFrame < numFramesInFile);
-                        newFrame = bone.startFrame;
-                        assert(newFrame >= 0 && newFrame < numFramesInFile);
-                    }
-                    else {
-                        if (newFrame_g >= endFrame) {
-                            newFrame_g = endFrame + Q_fmod(newFrame_g - endFrame, animSize) - animSize;
-                        }
-                        // now figure out what we are lerping between
-                        // delta is the fraction between this frame and the next, since the new anim is always at a .0f;
-                        lerp = (newFrame_g - (int)newFrame_g);
-                        // frames are easy to calculate
-                        currentFrame = (int)newFrame_g;
-                        assert(currentFrame >= 0 && currentFrame < numFramesInFile);
-                        // should we be creating a virtual frame?
-                        if (newFrame_g >= endFrame - 1) {
-                            newFrame = bone.startFrame;
-                            assert(newFrame >= 0 && newFrame < numFramesInFile);
-                        }
-                        else {
-                            newFrame = currentFrame + 1;
-                            assert(newFrame >= 0 && newFrame < numFramesInFile);
-                        }
-                    }
-                }
-                // sanity check
-                assert(((newFrame < endFrame) && (newFrame >= bone.startFrame)) || (animSize < 10));
-            }
-            else {
-                if (((bone.flags & (boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE)) == (boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE))) {
-                    // if we are supposed to reset the default anim, then do so
-                    if (animSpeed > 0.0f) {
-                        currentFrame = bone.endFrame - 1;
-                        assert(currentFrame >= 0 && currentFrame < numFramesInFile);
-                    }
-                    else {
-                        currentFrame = bone.endFrame + 1;
-                        assert(currentFrame >= 0 && currentFrame < numFramesInFile);
-                    }
-
-                    newFrame = currentFrame;
-                    assert(newFrame >= 0 && newFrame < numFramesInFile);
-                    lerp = 0;
-                }
-                else {
-                    bone.flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
-                }
-            }
-        }
-        else {
-            if (animSpeed > 0.0) {
-                // frames are easy to calculate
-                currentFrame = (int)newFrame_g;
-
-                // figure out the difference between the two frames	- we have to decide what frame and what percentage of that
-                // frame we want to display
-                lerp = (newFrame_g - currentFrame);
-
-                assert(currentFrame >= 0 && currentFrame < numFramesInFile);
-
-                newFrame = currentFrame + 1;
-                // are we now on the end frame?
-                assert((int)endFrame <= numFramesInFile);
-                if (newFrame >= (int)endFrame) {
-                    // we only want to lerp with the first frame of the anim if we are looping
-                    if (Any(bone.flags & boneFlags_t::BONE_ANIM_OVERRIDE_LOOP)) {
-                        newFrame = bone.startFrame;
-                        assert(newFrame >= 0 && newFrame < numFramesInFile);
-                    }
-                    // if we intend to end this anim or freeze after this, then just keep on the last frame
-                    else {
-                        newFrame = bone.endFrame - 1;
-                        assert(newFrame >= 0 && newFrame < numFramesInFile);
-                    }
-                }
-                assert(newFrame >= 0 && newFrame < numFramesInFile);
-            }
-            else {
-                lerp = (Q_ceil(newFrame_g) - newFrame_g);
-                // frames are easy to calculate
-                currentFrame = Q_ceil(newFrame_g);
-                if (currentFrame > bone.startFrame) {
-                    currentFrame = bone.startFrame;
-                    newFrame = currentFrame;
-                    lerp = 0.0f;
-                }
-                else {
-                    newFrame = currentFrame - 1;
-                    // are we now on the end frame?
-                    if (newFrame < endFrame + 1) {
-                        // we only want to lerp with the first frame of the anim if we are looping
-                        if (Any(bone.flags & boneFlags_t::BONE_ANIM_OVERRIDE_LOOP)) {
-                            newFrame = bone.startFrame;
-                            assert(newFrame >= 0 && newFrame < numFramesInFile);
-                        }
-                        // if we intend to end this anim or freeze after this, then just keep on the last frame
-                        else {
-                            newFrame = bone.endFrame + 1;
-                            assert(newFrame >= 0 && newFrame < numFramesInFile);
-                        }
-                    }
-                }
-                assert(currentFrame >= 0 && currentFrame < numFramesInFile);
-                assert(newFrame >= 0 && newFrame < numFramesInFile);
-            }
-        }
-    }
-    else {
-        if (animSpeed < 0.0) {
-            currentFrame = bone.endFrame + 1;
-        }
-        else {
-            currentFrame = bone.endFrame - 1;
-        }
-        if (currentFrame < 0) {
-            currentFrame = 0;
-        }
-        assert(currentFrame >= 0 && currentFrame < numFramesInFile);
-        newFrame = currentFrame;
-        assert(newFrame >= 0 && newFrame < numFramesInFile);
-        lerp = 0;
-    }
-    assert(currentFrame >= 0 && currentFrame < numFramesInFile);
-    assert(newFrame >= 0 && newFrame < numFramesInFile);
-    assert(lerp >= 0.0f && lerp <= 1.0f);
 }
 
 #ifdef _RAG_PRINT_TEST
@@ -1299,419 +1139,121 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
     matrix = bone.animFrameMatrix;
 }
 
+// the library's flags carry the engines' values
+static_assert(std::cmp_equal(std::to_underlying(boneFlags_t::BONE_ANGLES_PREMULT), std::to_underlying(ghoul2::OverrideFlags::AnglesPreMultiply)));
+static_assert(std::cmp_equal(std::to_underlying(boneFlags_t::BONE_ANGLES_POSTMULT), std::to_underlying(ghoul2::OverrideFlags::AnglesPostMultiply)));
+static_assert(std::cmp_equal(std::to_underlying(boneFlags_t::BONE_ANGLES_REPLACE), std::to_underlying(ghoul2::OverrideFlags::AnglesReplace)));
+static_assert(std::cmp_equal(std::to_underlying(boneFlags_t::BONE_ANIM_OVERRIDE), std::to_underlying(ghoul2::OverrideFlags::AnimOverride)));
+static_assert(std::cmp_equal(std::to_underlying(boneFlags_t::BONE_ANIM_OVERRIDE_LOOP), std::to_underlying(ghoul2::OverrideFlags::AnimOverrideLoop)));
+static_assert(std::cmp_equal(std::to_underlying(boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE), std::to_underlying(ghoul2::OverrideFlags::AnimOverrideFreeze)));
+static_assert(std::cmp_equal(std::to_underlying(boneFlags_t::BONE_ANIM_BLEND), std::to_underlying(ghoul2::OverrideFlags::AnimBlend)));
+
+// the view's twelve members and its pointer, each compared in G2_SameOverride: a member added changes this size
+static_assert(sizeof(ghoul2::BoneOverride) == 12 * 4 + sizeof(const mdxaBone_t*));
+
+// a float's bits: -0 and +0 differ and a NaN equals itself, as the evaluation's results would
+static std::uint32_t G2_Bits(float f)
+{
+    return std::bit_cast<std::uint32_t>(f);
+}
+
+// whether two matrices hold the same bits, their twelve floats compared where they lie, without a branch
+static bool G2_SameMatrix(const mdxaBone_t& a, const mdxaBone_t& b)
+{
+    std::uint32_t different = 0;
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 4; j++) {
+            different |= G2_Bits(a.matrix[i][j]) ^ G2_Bits(b.matrix[i][j]);
+        }
+    }
+    return different == 0;
+}
+
+// whether a bone's evaluation reads the entry as it was kept: the same bits, member by member, so that the view stays in
+// registers (written to memory a member at a time and read back by wider words, it would stall the processor); in each
+// caller, which GCC left calling it at every bone evaluated
+Q_ALWAYS_INLINE static bool G2_SameOverride(const SOverrideInputs& kept, const boneInfo_t& bone)
+{
+    const ghoul2::BoneOverride view = G2_OverrideView(bone);
+    const ghoul2::BoneOverride& k = kept.view;
+    return view.flags == k.flags && view.startFrame == k.startFrame && view.endFrame == k.endFrame && view.startTime == k.startTime &&
+           view.pauseTime == k.pauseTime && G2_Bits(view.animSpeed) == G2_Bits(k.animSpeed) && G2_Bits(view.blendFrame) == G2_Bits(k.blendFrame) &&
+           view.blendLerpFrame == k.blendLerpFrame && view.blendTime == k.blendTime && view.blendStart == k.blendStart && view.angles == k.angles &&
+           view.anglesBlendTime == k.anglesBlendTime && view.anglesBlendStart == k.anglesBlendStart && G2_SameMatrix(*view.angles, kept.angles);
+}
+
+// whether a construction reads what the last one kept: the time, the root matrix, the model and its animation, and each
+// entry of the overrides
+static bool G2_SameConstruction(const CBoneCache::SConstruction& last, const boneInfo_v& boneList, const mdxaBone_t& rootMatrix, const CGhoul2Info& ghoul2,
+                                int time)
+{
+    if (!last.valid || last.time != time || last.mod != ghoul2.currentModel || last.header != ghoul2.aHeader || last.generation != R_ModelGeneration() ||
+        last.boneList != &boneList || last.boneListVersion != boneList.Version() || last.overrides.size() != boneList.size() ||
+        !G2_SameMatrix(last.rootMatrix, rootMatrix)) {
+        return false;
+    }
+    for (size_t i = 0; i < boneList.size(); i++) {
+        if (!G2_SameOverride(last.overrides[i], boneList[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// a construction's inputs kept for the next, outside the client's drawing
+static void G2_KeepConstruction(CBoneCache::SConstruction& last, const boneInfo_v& boneList, const mdxaBone_t& rootMatrix, const CGhoul2Info& ghoul2, int time)
+{
+    last.valid = !HackadelicOnClient;
+    if (!last.valid) {
+        return;
+    }
+    last.time = time;
+    last.rootMatrix = rootMatrix;
+    last.mod = ghoul2.currentModel;
+    last.header = ghoul2.aHeader;
+    last.generation = R_ModelGeneration();
+    last.boneList = &boneList;
+    last.boneListVersion = boneList.Version();
+    last.overrides.resize(boneList.size());
+    for (size_t i = 0; i < boneList.size(); i++) {
+        last.overrides[i].view = G2_OverrideView(boneList[i]);
+        last.overrides[i].angles = *last.overrides[i].view.angles;
+    }
+}
+
+// a bone of the skeleton evaluated by Ghoul2's library (src/shared/ghoul2/skeleton.h), its override read as it is now
 void G2_TransformBone(int child, CBoneCache& BC)
 {
     SBoneCalc& TB = BC.mBones[child];
-    static mdxaBone_t tbone[6];
-    // 	mdxaFrame_t		*aFrame=0;
-    //	mdxaFrame_t		*bFrame=0;
-    //	mdxaFrame_t		*aoldFrame=0;
-    //	mdxaFrame_t		*boldFrame=0;
-    static mdxaSkel_t* skel;
-    static mdxaSkelOffsets_t* offsets;
     boneInfo_v& boneList = *BC.rootBoneList;
-    static int j, boneListIndex;
-    boneFlags_t angleOverride = boneFlags_t::BONE_NONE;
+    const int boneListIndex = G2_Find_Bone_In_List(boneList, child);
+    boneInfo_t* const bone = boneListIndex != -1 ? &boneList[boneListIndex] : nullptr;
 
-#if DEBUG_G2_TIMING
-    bool printTiming = false;
-#endif
-    // should this bone be overridden by a bone in the bone list?
-    boneListIndex = G2_Find_Bone_In_List(boneList, child);
-    if (boneListIndex != -1) {
-        // we found a bone in the list - we need to override something here.
-
-        // do we override the rotational angles?
-        if (Any((boneList[boneListIndex].flags) & (boneFlags_t::BONE_ANGLES_TOTAL))) {
-            angleOverride = (boneList[boneListIndex].flags) & (boneFlags_t::BONE_ANGLES_TOTAL);
-        }
-
-        // set blending stuff if we need to
-        if (Any(boneList[boneListIndex].flags & boneFlags_t::BONE_ANIM_BLEND)) {
-            float blendTime = BC.incomingTime - boneList[boneListIndex].blendStart;
-            // only set up the blend anim if we actually have some blend time left on this bone anim - otherwise we might corrupt some blend higher up the
-            // hiearchy
-            if (blendTime >= 0.0f && blendTime < boneList[boneListIndex].blendTime) {
-                TB.blendFrame = boneList[boneListIndex].blendFrame;
-                TB.blendOldFrame = boneList[boneListIndex].blendLerpFrame;
-                TB.blendLerp = (blendTime / boneList[boneListIndex].blendTime);
-                TB.blendMode = true;
-            }
-            else {
-                TB.blendMode = false;
-            }
-        }
-        else if (/*r_Ghoul2NoBlend->integer||*/ Any((boneList[boneListIndex].flags) & (boneFlags_t::BONE_ANIM_OVERRIDE_LOOP | boneFlags_t::BONE_ANIM_OVERRIDE)))
-        // turn off blending if we are just doing a straing animation override
-        {
-            TB.blendMode = false;
-        }
-
-        // should this animation be overridden by an animation in the bone list?
-        if (Any((boneList[boneListIndex].flags) & (boneFlags_t::BONE_ANIM_OVERRIDE_LOOP | boneFlags_t::BONE_ANIM_OVERRIDE))) {
-            G2_TimingModel(boneList[boneListIndex], BC.incomingTime, BC.header->numFrames, TB.currentFrame, TB.newFrame, TB.backlerp);
-        }
-#if DEBUG_G2_TIMING
-        printTiming = true;
-#endif
-        /*
-        if ((r_Ghoul2NoLerp->integer)||((boneList[boneListIndex].flags) & (BONE_ANIM_NO_LERP)))
-        {
-            TB.backlerp = 0.0f;
-        }
-        */
-        // rwwFIXMEFIXME: Use?
-    }
-    // figure out where the location of the bone animation data is
-    assert(TB.newFrame >= 0 && TB.newFrame < BC.header->numFrames);
-    if (!(TB.newFrame >= 0 && TB.newFrame < BC.header->numFrames)) {
-        TB.newFrame = 0;
-    }
-    //	aFrame = (mdxaFrame_t *)((byte *)BC.header + BC.header->ofsFrames + TB.newFrame * BC.frameSize );
-    assert(TB.currentFrame >= 0 && TB.currentFrame < BC.header->numFrames);
-    if (!(TB.currentFrame >= 0 && TB.currentFrame < BC.header->numFrames)) {
-        TB.currentFrame = 0;
-    }
-    //	aoldFrame = (mdxaFrame_t *)((byte *)BC.header + BC.header->ofsFrames + TB.currentFrame * BC.frameSize );
-
-    // figure out where the location of the blended animation data is
-    assert(!(TB.blendFrame < 0.0 || TB.blendFrame >= (BC.header->numFrames + 1)));
-    if (TB.blendFrame < 0.0 || TB.blendFrame >= (BC.header->numFrames + 1)) {
-        TB.blendFrame = 0.0;
-    }
-    //	bFrame = (mdxaFrame_t *)((byte *)BC.header + BC.header->ofsFrames + (int)TB.blendFrame * BC.frameSize );
-    assert(TB.blendOldFrame >= 0 && TB.blendOldFrame < BC.header->numFrames);
-    if (!(TB.blendOldFrame >= 0 && TB.blendOldFrame < BC.header->numFrames)) {
-        TB.blendOldFrame = 0;
-    }
-#if DEBUG_G2_TIMING
-
-#if DEBUG_G2_TIMING_RENDER_ONLY
-    if (!HackadelicOnClient) {
-        printTiming = false;
-    }
-#endif
-    if (printTiming) {
-        char mess[1000];
-        if (TB.blendMode) {
-            Q_FormatTo(mess, "b {:2} {:5}   {:4} {:4} {:4} {:4}  {:f} {:f}", boneListIndex, BC.incomingTime, (int)TB.newFrame, (int)TB.currentFrame,
-                       (int)TB.blendFrame, (int)TB.blendOldFrame, TB.backlerp, TB.blendLerp);
-        }
-        else {
-            Q_FormatTo(mess, "a {:2} {:5}   {:4} {:4}            {:f}", boneListIndex, BC.incomingTime, TB.newFrame, TB.currentFrame, TB.backlerp);
-        }
-        Q_DPrintln("{}", mess);
-        const boneInfo_t& bone = boneList[boneListIndex];
-        if (bone.flags & boneFlags_t::BONE_ANIM_BLEND) {
-            Q_FormatTo(mess,
-                       "                                                                    bfb[{:2}] {:5}  {:5}  ({:5}-{:5}) {:4.2f} {:4x}   bt({:5}-{:5}) "
-                       "{:7.2f} {:5}\n",
-                       boneListIndex, BC.incomingTime, bone.startTime, bone.startFrame, bone.endFrame, bone.animSpeed, bone.flags, bone.blendStart,
-                       bone.blendStart + bone.blendTime, bone.blendFrame, bone.blendLerpFrame);
-        }
-        else {
-            Q_FormatTo(mess, "                                                                    bfa[{:2}] {:5}  {:5}  ({:5}-{:5}) {:4.2f} {:4x}\n",
-                       boneListIndex, BC.incomingTime, bone.startTime, bone.startFrame, bone.endFrame, bone.animSpeed, bone.flags);
-        }
-        //		Q_DPrintln("{}", mess);
-    }
-#endif
-    //	boldFrame = (mdxaFrame_t *)((byte *)BC.header + BC.header->ofsFrames + TB.blendOldFrame * BC.frameSize );
-
-    //	mdxaCompBone_t	*compBonePointer = (mdxaCompBone_t *)((byte *)BC.header + BC.header->ofsCompBonePool);
-
-    assert(child >= 0 && child < BC.header->numBones);
-    //	assert(bFrame->boneIndexes[child]>=0);
-    //	assert(boldFrame->boneIndexes[child]>=0);
-    //	assert(aFrame->boneIndexes[child]>=0);
-    //	assert(aoldFrame->boneIndexes[child]>=0);
-
-    // decide where the transformed bone is going
-
-    // are we blending with another frame of anim?
-    if (TB.blendMode) {
-        float backlerp = TB.blendFrame - (int)TB.blendFrame;
-        float frontlerp = 1.0 - backlerp;
-
-        // 		MC_UnCompress(tbone[3].matrix,compBonePointer[bFrame->boneIndexes[child]].Comp);
-        // 		MC_UnCompress(tbone[4].matrix,compBonePointer[boldFrame->boneIndexes[child]].Comp);
-        UnCompressBone(tbone[3].matrix, child, BC.header, TB.blendFrame);
-        UnCompressBone(tbone[4].matrix, child, BC.header, TB.blendOldFrame);
-
-        for (j = 0; j < 12; j++) {
-            ((float*)&tbone[5])[j] = (backlerp * ((float*)&tbone[3])[j]) + (frontlerp * ((float*)&tbone[4])[j]);
-        }
+    // a bone evaluated with an override other than the one the last construction kept: its bones can no longer be kept
+    CBoneCache::SConstruction& last = BC.mLastConstruction;
+    if (last.valid && (boneList.Version() != last.boneListVersion || (bone && !G2_SameOverride(last.overrides[boneListIndex], *bone)))) {
+        last.valid = false;
     }
 
-    //
-    // lerp this bone - use the temp space on the ref entity to put the bone transforms into
-    //
-    if (!TB.backlerp) {
-        // 		MC_UnCompress(tbone[2].matrix,compBonePointer[aoldFrame->boneIndexes[child]].Comp);
-        UnCompressBone(tbone[2].matrix, child, BC.header, TB.currentFrame);
-
-        // blend in the other frame if we need to
-        if (TB.blendMode) {
-            float blendFrontlerp = 1.0 - TB.blendLerp;
-            for (j = 0; j < 12; j++) {
-                ((float*)&tbone[2])[j] = (TB.blendLerp * ((float*)&tbone[2])[j]) + (blendFrontlerp * ((float*)&tbone[5])[j]);
-            }
+    ghoul2::BoneOverride boneOverride;
+    ghoul2::BoneInputs inputs{.bone = child, .time = BC.incomingTime, .root = &BC.rootMatrix};
+    if (bone) {
+        boneOverride = G2_OverrideView(*bone);
+        if (Any(bone->flags & boneFlags_t::BONE_ANGLES_REPLACE)) {
+            const mdxaSkelOffsets_t* offsets = (const mdxaSkelOffsets_t*)((const byte*)BC.header + sizeof(mdxaHeader_t));
+            const mdxaSkel_t* skel = (const mdxaSkel_t*)((const byte*)BC.header + sizeof(mdxaHeader_t) + offsets->offsets[child]);
+            inputs.basePose = &skel->BasePoseMat;
+            inputs.basePoseInverse = &skel->BasePoseMatInv;
         }
-
-        if (!child) {
-            // now multiply by the root matrix, so we can offset this model should we need to
-            Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &BC.rootMatrix, &tbone[2]);
-        }
+        inputs.override = &boneOverride;
     }
-    else {
-        float frontlerp = 1.0 - TB.backlerp;
-        // 		MC_UnCompress(tbone[0].matrix,compBonePointer[aFrame->boneIndexes[child]].Comp);
-        //		MC_UnCompress(tbone[1].matrix,compBonePointer[aoldFrame->boneIndexes[child]].Comp);
-        UnCompressBone(tbone[0].matrix, child, BC.header, TB.newFrame);
-        UnCompressBone(tbone[1].matrix, child, BC.header, TB.currentFrame);
-
-        for (j = 0; j < 12; j++) {
-            ((float*)&tbone[2])[j] = (TB.backlerp * ((float*)&tbone[0])[j]) + (frontlerp * ((float*)&tbone[1])[j]);
-        }
-
-        // blend in the other frame if we need to
-        if (TB.blendMode) {
-            float blendFrontlerp = 1.0 - TB.blendLerp;
-            for (j = 0; j < 12; j++) {
-                ((float*)&tbone[2])[j] = (TB.blendLerp * ((float*)&tbone[2])[j]) + (blendFrontlerp * ((float*)&tbone[5])[j]);
-            }
-        }
-
-        if (!child) {
-            // now multiply by the root matrix, so we can offset this model should we need to
-            Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &BC.rootMatrix, &tbone[2]);
-        }
+    const int parent = BC.mFinalBones[child].parent;
+    inputs.parent = parent >= 0 ? &BC.mFinalBones[parent].boneMatrix : nullptr;
+    const ghoul2::BoneResult result = ghoul2::EvaluateBone(inputs, G2_Animation(BC.header), TB);
+    if (result.animationEnded) {
+        bone->flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
     }
-    // figure out where the bone hirearchy info is
-    offsets = (mdxaSkelOffsets_t*)((byte*)BC.header + sizeof(mdxaHeader_t));
-    skel = (mdxaSkel_t*)((byte*)BC.header + sizeof(mdxaHeader_t) + offsets->offsets[child]);
-    //	skel = BC.mSkels[child];
-    // rww - removed mSkels
-
-    int parent = BC.mFinalBones[child].parent;
-    assert((parent == -1 && child == 0) || (parent >= 0 && parent < (int)BC.mBones.size()));
-    if (Any(angleOverride & boneFlags_t::BONE_ANGLES_REPLACE)) {
-        bool isRag = !!Any(angleOverride & boneFlags_t::BONE_ANGLES_RAGDOLL);
-        if (!isRag) { // do the same for ik.. I suppose.
-            isRag = !!Any(angleOverride & boneFlags_t::BONE_ANGLES_IK);
-        }
-
-        mdxaBone_t& bone = BC.mFinalBones[child].boneMatrix;
-        boneInfo_t& boneOverride = boneList[boneListIndex];
-
-        if (isRag) {
-            mdxaBone_t temp, firstPass;
-            // give us the matrix the animation thinks we should have, so we can get the correct X&Y coors
-            Multiply_3x4Matrix(&firstPass, &BC.mFinalBones[parent].boneMatrix, &tbone[2]);
-            // this is crazy, we are gonna drive the animation to ID while we are doing post mults to compensate.
-            Multiply_3x4Matrix(&temp, &firstPass, &skel->BasePoseMat);
-            float matrixScale = VectorLength((float*)&temp);
-            static mdxaBone_t toMatrix = {{{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}}};
-            toMatrix.matrix[0][0] = matrixScale;
-            toMatrix.matrix[1][1] = matrixScale;
-            toMatrix.matrix[2][2] = matrixScale;
-            toMatrix.matrix[0][3] = temp.matrix[0][3];
-            toMatrix.matrix[1][3] = temp.matrix[1][3];
-            toMatrix.matrix[2][3] = temp.matrix[2][3];
-
-            Multiply_3x4Matrix(&temp, &toMatrix, &skel->BasePoseMatInv); // dest first arg
-
-            float blendTime = BC.incomingTime - boneList[boneListIndex].boneBlendStart;
-            float blendLerp = (blendTime / boneList[boneListIndex].boneBlendTime);
-            if (blendLerp > 0.0f) {
-                // has started
-                if (blendLerp > 1.0f) {
-                    // done
-                    //					Multiply_3x4Matrix(&bone, &BC.mFinalBones[parent].boneMatrix,&temp);
-                    memcpy(&bone, &temp, sizeof(mdxaBone_t));
-                }
-                else {
-                    //					mdxaBone_t lerp;
-                    // now do the blend into the destination
-                    float blendFrontlerp = 1.0 - blendLerp;
-                    for (j = 0; j < 12; j++) {
-                        ((float*)&bone)[j] = (blendLerp * ((float*)&temp)[j]) + (blendFrontlerp * ((float*)&tbone[2])[j]);
-                    }
-                    //					Multiply_3x4Matrix(&bone, &BC.mFinalBones[parent].boneMatrix,&lerp);
-                }
-            }
-        }
-        else {
-            mdxaBone_t temp, firstPass;
-
-            // give us the matrix the animation thinks we should have, so we can get the correct X&Y coors
-            Multiply_3x4Matrix(&firstPass, &BC.mFinalBones[parent].boneMatrix, &tbone[2]);
-
-            // are we attempting to blend with the base animation? and still within blend time?
-            if (boneOverride.boneBlendTime && (((boneOverride.boneBlendTime + boneOverride.boneBlendStart) < BC.incomingTime))) {
-                // ok, we are supposed to be blending. Work out lerp
-                float blendTime = BC.incomingTime - boneList[boneListIndex].boneBlendStart;
-                float blendLerp = (blendTime / boneList[boneListIndex].boneBlendTime);
-
-                if (blendLerp <= 1) {
-                    if (blendLerp < 0) {
-                        assert(0);
-                    }
-
-                    // now work out the matrix we want to get *to* - firstPass is where we are coming *from*
-                    Multiply_3x4Matrix(&temp, &firstPass, &skel->BasePoseMat);
-
-                    float matrixScale = VectorLength((float*)&temp);
-
-                    mdxaBone_t newMatrixTemp;
-
-                    if (HackadelicOnClient) {
-                        for (int i = 0; i < 3; i++) {
-                            for (int x = 0; x < 3; x++) {
-                                newMatrixTemp.matrix[i][x] = boneOverride.newMatrix.matrix[i][x] * matrixScale;
-                            }
-                        }
-
-                        newMatrixTemp.matrix[0][3] = temp.matrix[0][3];
-                        newMatrixTemp.matrix[1][3] = temp.matrix[1][3];
-                        newMatrixTemp.matrix[2][3] = temp.matrix[2][3];
-                    }
-                    else {
-                        for (int i = 0; i < 3; i++) {
-                            for (int x = 0; x < 3; x++) {
-                                newMatrixTemp.matrix[i][x] = boneOverride.matrix.matrix[i][x] * matrixScale;
-                            }
-                        }
-
-                        newMatrixTemp.matrix[0][3] = temp.matrix[0][3];
-                        newMatrixTemp.matrix[1][3] = temp.matrix[1][3];
-                        newMatrixTemp.matrix[2][3] = temp.matrix[2][3];
-                    }
-
-                    Multiply_3x4Matrix(&temp, &newMatrixTemp, &skel->BasePoseMatInv);
-
-                    // now do the blend into the destination
-                    float blendFrontlerp = 1.0 - blendLerp;
-                    for (j = 0; j < 12; j++) {
-                        ((float*)&bone)[j] = (blendLerp * ((float*)&temp)[j]) + (blendFrontlerp * ((float*)&firstPass)[j]);
-                    }
-                }
-                else {
-                    bone = firstPass;
-                }
-            }
-            // no, so just override it directly
-            else {
-
-                Multiply_3x4Matrix(&temp, &firstPass, &skel->BasePoseMat);
-                float matrixScale = VectorLength((float*)&temp);
-
-                mdxaBone_t newMatrixTemp;
-
-                if (HackadelicOnClient) {
-                    for (int i = 0; i < 3; i++) {
-                        for (int x = 0; x < 3; x++) {
-                            newMatrixTemp.matrix[i][x] = boneOverride.newMatrix.matrix[i][x] * matrixScale;
-                        }
-                    }
-
-                    newMatrixTemp.matrix[0][3] = temp.matrix[0][3];
-                    newMatrixTemp.matrix[1][3] = temp.matrix[1][3];
-                    newMatrixTemp.matrix[2][3] = temp.matrix[2][3];
-                }
-                else {
-                    for (int i = 0; i < 3; i++) {
-                        for (int x = 0; x < 3; x++) {
-                            newMatrixTemp.matrix[i][x] = boneOverride.matrix.matrix[i][x] * matrixScale;
-                        }
-                    }
-
-                    newMatrixTemp.matrix[0][3] = temp.matrix[0][3];
-                    newMatrixTemp.matrix[1][3] = temp.matrix[1][3];
-                    newMatrixTemp.matrix[2][3] = temp.matrix[2][3];
-                }
-
-                Multiply_3x4Matrix(&bone, &newMatrixTemp, &skel->BasePoseMatInv);
-            }
-        }
-    }
-    else if (Any(angleOverride & boneFlags_t::BONE_ANGLES_PREMULT)) {
-        if (Any(angleOverride & boneFlags_t::BONE_ANGLES_RAGDOLL) || Any(angleOverride & boneFlags_t::BONE_ANGLES_IK)) {
-            mdxaBone_t tmp;
-            if (!child) {
-                if (HackadelicOnClient) {
-                    Multiply_3x4Matrix(&tmp, &BC.rootMatrix, &boneList[boneListIndex].newMatrix);
-                }
-                else {
-                    Multiply_3x4Matrix(&tmp, &BC.rootMatrix, &boneList[boneListIndex].matrix);
-                }
-            }
-            else {
-                if (HackadelicOnClient) {
-                    Multiply_3x4Matrix(&tmp, &BC.mFinalBones[parent].boneMatrix, &boneList[boneListIndex].newMatrix);
-                }
-                else {
-                    Multiply_3x4Matrix(&tmp, &BC.mFinalBones[parent].boneMatrix, &boneList[boneListIndex].matrix);
-                }
-            }
-            Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &tmp, &tbone[2]);
-        }
-        else {
-            if (!child) {
-                // use the in coming root matrix as our basis
-                if (HackadelicOnClient) {
-                    Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &BC.rootMatrix, &boneList[boneListIndex].newMatrix);
-                }
-                else {
-                    Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &BC.rootMatrix, &boneList[boneListIndex].matrix);
-                }
-            }
-            else {
-                // convert from 3x4 matrix to a 4x4 matrix
-                if (HackadelicOnClient) {
-                    Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &BC.mFinalBones[parent].boneMatrix, &boneList[boneListIndex].newMatrix);
-                }
-                else {
-                    Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &BC.mFinalBones[parent].boneMatrix, &boneList[boneListIndex].matrix);
-                }
-            }
-        }
-    }
-    else
-        // now transform the matrix by it's parent, asumming we have a parent, and we aren't overriding the angles absolutely
-        if (child) {
-            Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &BC.mFinalBones[parent].boneMatrix, &tbone[2]);
-        }
-
-    // now multiply our resulting bone by an override matrix should we need to
-    if (Any(angleOverride & boneFlags_t::BONE_ANGLES_POSTMULT)) {
-        mdxaBone_t tempMatrix;
-        memcpy(&tempMatrix, &BC.mFinalBones[child].boneMatrix, sizeof(mdxaBone_t));
-        if (HackadelicOnClient) {
-            Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &tempMatrix, &boneList[boneListIndex].newMatrix);
-        }
-        else {
-            Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &tempMatrix, &boneList[boneListIndex].matrix);
-        }
-    }
-    /*
-    if (r_Ghoul2UnSqash->integer)
-    {
-        mdxaBone_t tempMatrix;
-        Multiply_3x4Matrix(&tempMatrix,&BC.mFinalBones[child].boneMatrix, &skel->BasePoseMat);
-        float maxl;
-        maxl=VectorLength(&skel->BasePoseMat.matrix[0][0]);
-        VectorNormalize(&tempMatrix.matrix[0][0]);
-        VectorNormalize(&tempMatrix.matrix[1][0]);
-        VectorNormalize(&tempMatrix.matrix[2][0]);
-
-        VectorScale(&tempMatrix.matrix[0][0],maxl,&tempMatrix.matrix[0][0]);
-        VectorScale(&tempMatrix.matrix[1][0],maxl,&tempMatrix.matrix[1][0]);
-        VectorScale(&tempMatrix.matrix[2][0],maxl,&tempMatrix.matrix[2][0]);
-        Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix,&tempMatrix,&skel->BasePoseMatInv);
-    }
-    */
-    // rwwFIXMEFIXME: Care?
+    BC.mFinalBones[child].boneMatrix = result.matrix;
 }
 
 void G2_SetUpBolts(mdxaHeader_t* header, CGhoul2Info& ghoul2, mdxaBone_v& bonePtr, boltInfo_v& boltList)
@@ -1840,6 +1382,16 @@ void G2_TransformGhoulBones(boneInfo_v& rootBoneList, mdxaBone_t& rootMatrix, CG
         ghoul2.mBoneCache->mSmoothFactor = 1.0f;
     }
 
+    // a construction with the last one's inputs keeps the bones evaluated since: evaluated again, they would give the same
+    // bits (the client's drawing evaluates them again, its smoothing untouched)
+    CBoneCache::SConstruction& last = ghoul2.mBoneCache->mLastConstruction;
+    if (!HackadelicOnClient && G2_SameConstruction(last, rootBoneList, rootMatrix, ghoul2, time)) {
+#ifdef G2_PERFORMANCE_ANALYSIS
+        G2Time_G2_TransformGhoulBones += G2PerformanceTimer_G2_TransformGhoulBones.End();
+#endif
+        return;
+    }
+
     ghoul2.mBoneCache->mCurrentTouch++;
 
     // rww - RAGDOLL_BEGIN
@@ -1866,6 +1418,8 @@ void G2_TransformGhoulBones(boneInfo_v& rootBoneList, mdxaBone_t& rootMatrix, CG
     TB.blendOldFrame = 0;
     TB.blendMode = false;
     TB.blendLerp = 0;
+
+    G2_KeepConstruction(last, rootBoneList, rootMatrix, ghoul2, time);
 
 #ifdef G2_PERFORMANCE_ANALYSIS
     G2Time_G2_TransformGhoulBones += G2PerformanceTimer_G2_TransformGhoulBones.End();

@@ -852,6 +852,7 @@ bool G2API_RemoveGhoul2Model(CGhoul2Info_v** ghlRemove, const int modelIndex)
 
         // clear out the vectors this model used.
         ghlInfo[modelIndex].mBlist.clear();
+        ghlInfo[modelIndex].mBlist.Changed();
         ghlInfo[modelIndex].mBltlist.clear();
         ghlInfo[modelIndex].mSlist.clear();
 
@@ -926,6 +927,7 @@ bool G2API_RemoveGhoul2Models(CGhoul2Info_v** ghlRemove)
 
         // clear out the vectors this model used.
         ghlInfo[modelIndex].mBlist.clear();
+        ghlInfo[modelIndex].mBlist.Changed();
         ghlInfo[modelIndex].mBltlist.clear();
         ghlInfo[modelIndex].mSlist.clear();
 

@@ -1212,6 +1212,7 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
             memcpy(&ghoul2[i].mBlist[x], buffer, BONE_SAVE_BLOCK_SIZE);
             buffer += BONE_SAVE_BLOCK_SIZE;
         }
+        ghoul2[i].mBlist.Changed();
 
         // give us enough bolts to load up the data
         ghoul2[i].mBltlist.resize(*(int*)buffer);

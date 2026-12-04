@@ -2306,3 +2306,39 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 14.
 
 </details>
+
+### 55. The Ghoul2 skeleton's evaluation written once, the same bits, less work
+
+**Before.** Each renderer evaluated a model's bones with Raven's scalar code: every bone looked its override up by a search from the start of the model's list, every `G2API_SetBoneAngles` computed the angles' matrix again even with the same angles, and every `G2API_SetBoneAngles` or `G2API_SetBoneAnim` made the next bolt evaluate the whole skeleton again, even when it wrote the values already there.
+
+**Now.** The evaluation is written once in the shared library (`src/shared/ghoul2/skeleton.h`), its kernels with SSE2 or NEON and every result the code before's to the bit; each bone finds its override through an index that the list's version keeps exact; an angles' matrix is computed again only when its inputs change; a skeleton whose inputs are the last construction's to the bit keeps the bones it evaluated (34.9 % of the constructions in games of 16 saber bots), except the client's drawing, whose smoothing is untouched.
+
+**Why.** Section 54 poses every player at every tick: the bones' work became a large share of the server's frame. Making it cheaper keeps section 54's precision and changes no result.
+
+**Gain.** The server's tick 3.4 to 4.2 % shorter than section 54's on the quiet development machine (clang, 16 saber bots: `mp/ffa3` 101.3 to 97.2 µs, `mp/ctf5` 106.8 to 102.3, `mp/ffa2` 99.3 to 95.9); on the VPS (GCC) within its noise of section 54's (+2.5 %, +2.7 %, -0.6 %). The same games to the byte: the scenarios golden: SAME, 30 free games of 16 saber bots identical, a listen server's counts a dedicated server's. Against upstream OpenJK in real time, a second of game with 16 saber bots costs 38 to 50 % less processor than OpenJK at its `sv_fps` 40, about as much as at `sv_fps` 20 (-21 % to +16 % by map and run), with five times its frames.
+
+| change | before | now |
+|---|---|---|
+| a bone's override | a search from the list's start at each bone evaluated | an index of each bone's first entry, built again when the list's version changes |
+| the bones' arithmetic | scalar | SSE2 or NEON kernels, the same operations in the same order, no fused multiply-add: the same bits |
+| a compressed bone | four divisions by 16383 and three by 64 | one vector division for the four, multiplications by 1/64 (exact for a power of two): the same bits |
+| an angles' matrix | computed at every `G2API_SetBoneAngles` | computed again only when its angles, flags, orientations, bone or skeleton change (31 % of the calls skipped in games, 76 % in the scenarios) |
+| a skeleton's construction | every bone evaluated again after any `G2API_SetBoneAngles` or `G2API_SetBoneAnim`, the same values included | the bones kept while the inputs are the last construction's to the bit, each bone checking its override when it is evaluated |
+| a root bone with replaced angles (defect, never met in the games) | read the matrix before its array (its parent is -1) | takes the root matrix |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The library | `G2_TransformBone`, `G2_TimingModel`, `UnCompressBone`, `MC_UnCompressQuat`, `Multiply_3x4Matrix` in each renderer | `src/shared/ghoul2/skeleton.h` and `skeleton.cpp`: `DecompressBone`, `BlendBones`, `MultiplyBones`, `AnimationBone`, `TimeAnimation`, `EvaluateBone`, `OverrideIndex`; the renderers' functions call it, `SBoneCalc` is `ghoul2::BoneFrames`; the ragdoll's and the inverse kinematics' branches the code before never reached not taken |
+| The bone type | `mdxaBone_t` in `q_math.h` | moved unchanged to `src/shared/qcommon/q_bone.h`, the library's `ghoul2::Bone`: the engines' matrices read where they lie |
+| The overrides' list | `std::vector<boneInfo_t>` | `boneInfo_v`: a version changed at each change of its entries' bones and at each copy and move, its index (`Find`, `Version`) |
+| The angles | `G2_Generate_Matrix` at each call | `boneInfo_t::anglesInputs`, checked in `G2_Set_Bone_Angles_Matrix` |
+| The constructions | `mCurrentTouch` advanced at each `G2_TransformGhoulBones` | `CBoneCache::mLastConstruction` (104 bytes an entry of the list), `G2_SameConstruction`, `G2_KeepConstruction`, the check in `G2_TransformBone`; `G2_SameOverride` compares member by member and is always inlined (`Q_ALWAYS_INLINE`, `src/shared/qcommon/q_platform.h`) |
+| Tried and removed | | the bones' names in a sorted table (2.5 points of the frame slower than `Q_stricmp`'s loop); each bone's last decompressed frames kept (no faster: 15 KB a model read at each tick for 17 bytes already in the cache) |
+| The checks | | the code before kept beside the library by temporary switches, every bone compared to the bit (131.5 million in the scenarios, 191 million in 30 free games, 1.5 million on a listen server) and every kept bone of the skipped constructions evaluated again (52 million, 124 million, 787,000): 0 different; the tests in `test/ghoul2` |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 14.5 items 8 and 9.
+
+</details>

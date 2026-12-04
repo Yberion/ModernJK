@@ -132,6 +132,13 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define NORETURN_PTR /* nothing */
 #endif
 
+// a function compiled into each of its callers, where a compiler would keep a small hot function a call
+#if defined(_MSC_VER)
+#define Q_ALWAYS_INLINE __forceinline
+#else
+#define Q_ALWAYS_INLINE [[gnu::always_inline]] inline
+#endif
+
 // Ignore __attribute__ on non-gcc platforms
 #if !defined(__GNUC__) && !defined(__attribute__)
 #define __attribute__(x)

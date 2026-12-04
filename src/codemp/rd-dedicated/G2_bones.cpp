@@ -124,6 +124,7 @@ int G2_Add_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName)
         else {
             // if we found an entry that had a -1 for the bonenumber, then we hit a bone slot that was empty
             blist[i].boneNumber = x;
+            blist.Changed();
             blist[i].flags = boneFlags_t::BONE_NONE;
             return i;
         }
@@ -136,6 +137,7 @@ int G2_Add_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName)
     tempBone.boneNumber = x;
     tempBone.flags = boneFlags_t::BONE_NONE;
     blist.push_back(tempBone);
+    blist.Changed();
     return blist.size() - 1;
 }
 
@@ -155,6 +157,7 @@ bool G2_Remove_Bone_Index(boneInfo_v& blist, int index)
 
             // set this bone to not used
             blist[index].boneNumber = -1;
+            blist.Changed();
 
             unsigned int newSize = blist.size();
             // now look through the list from the back and see if there is a block of -1's we can resize off the end of the list
@@ -171,6 +174,7 @@ bool G2_Remove_Bone_Index(boneInfo_v& blist, int index)
             if (newSize != blist.size()) {
                 // yes, so lets do it
                 blist.resize(newSize);
+                blist.Changed();
             }
 
             return true;
@@ -183,15 +187,10 @@ bool G2_Remove_Bone_Index(boneInfo_v& blist, int index)
 }
 
 // given a bone number, see if there is an override bone in the bone list
+// the place of the bone's first override, -1 for none
 int G2_Find_Bone_In_List(boneInfo_v& blist, const int boneNum)
 {
-    // look through entire list
-    for (size_t i = 0; i < blist.size(); i++) {
-        if (blist[i].boneNumber == boneNum) {
-            return i;
-        }
-    }
-    return -1;
+    return blist.Find(boneNum);
 }
 
 // given a model, bonelist and bonename, lets stop an anim if it's playing.
@@ -453,6 +452,33 @@ bool G2_Set_Bone_Angles_Index(boneInfo_v& blist, const int index, const float* a
 }
 
 // Given a model handle, and a bone name, we want to set angles specifically for overriding
+// the override's angles' matrix (G2_Generate_Matrix), computed again only when its inputs, or the matrix itself, have
+// changed since it was last computed: the same inputs give the same bits
+static void G2_Set_Bone_Angles_Matrix(const model_t* mod, boneInfo_v& blist, int index, const float* angles, const boneFlags_t flags, const Eorientations up,
+                                      const Eorientations left, const Eorientations forward)
+{
+    boneInfo_t& bone = blist[index];
+    boneInfo_t::anglesInputs_t& last = bone.anglesInputs;
+    const bool same = last.valid && !memcmp(last.angles, angles, sizeof(last.angles)) && last.flags == flags && last.up == up && last.left == left &&
+                      last.forward == forward && last.boneNumber == bone.boneNumber && last.skeleton == mod->mdxa && last.generation == R_ModelGeneration() &&
+                      !memcmp(&last.matrix, &bone.matrix, sizeof(mdxaBone_t));
+    if (same) {
+        memcpy(&bone.newMatrix, &bone.matrix, sizeof(mdxaBone_t)); // what G2_Generate_Matrix ends with
+        return;
+    }
+    G2_Generate_Matrix(mod, blist, index, angles, flags, up, left, forward);
+    memcpy(last.angles, angles, sizeof(last.angles));
+    last.flags = flags;
+    last.up = up;
+    last.left = left;
+    last.forward = forward;
+    last.boneNumber = bone.boneNumber;
+    last.skeleton = mod->mdxa;
+    last.generation = R_ModelGeneration();
+    last.matrix = bone.matrix;
+    last.valid = true;
+}
+
 bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const float* angles, const boneFlags_t flags, const Eorientations up,
                         const Eorientations left, const Eorientations forward, qhandle_t* modelList, const int modelIndex, const int blendTime,
                         const int currentTime)
@@ -479,8 +505,7 @@ bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* bon
             Q_Format("{:2} {:6}   ({:6.2f},{:6.2f},{:6.2f}) {} {} {} {}\n", index, currentTime, angles[0], angles[1], angles[2], up, left, forward, flags)
                 .c_str());
 #endif
-
-        G2_Generate_Matrix(mod_a, blist, index, angles, flags, up, left, forward);
+        G2_Set_Bone_Angles_Matrix(mod_a, blist, index, angles, flags, up, left, forward);
         return true;
     }
 
@@ -500,7 +525,7 @@ bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* bon
                 .c_str());
 #endif
 
-        G2_Generate_Matrix(mod_a, blist, index, angles, flags, up, left, forward);
+        G2_Set_Bone_Angles_Matrix(mod_a, blist, index, angles, flags, up, left, forward);
         return true;
     }
     //	assert(0);
@@ -4134,6 +4159,7 @@ bool G2_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params)
 void G2_Init_Bone_List(boneInfo_v& blist, int numBones)
 {
     blist.clear();
+    blist.Changed();
     blist.reserve(numBones);
 }
 

@@ -21,9 +21,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // The tests of src/shared/ghoul2
 
 #include <check.h>
+#include <shared/ghoul2/skeleton.h>
 #include <shared/ghoul2/skin.h>
 #include <shared/ghoul2/skin_cache.h>
 #include <shared/ghoul2/trace.h>
+#include <shared/qcommon/q_libm.h>
 #include <shared/qcommon/q_rand.h>
 
 #include <fmt/base.h>
@@ -34,6 +36,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -389,10 +393,694 @@ void TestTheTreesShape()
     CHECK(empty.nodes.empty() && !ghoul2::SweepTree({.start = {0, 0, 1}, .end = {0, 0, -1}}, empty, {}, {}, {}, none));
 }
 
+// the engines' MC_UnCompressQuat (src/codemp/qcommon/matcomp.cpp), written again
+void ReferenceDecompress(float mat[3][4], const unsigned char* comp)
+{
+    float w, x, y, z, f;
+    std::array<unsigned short, 7> pw{};
+    std::memcpy(pw.data(), comp, sizeof(pw));
+    const unsigned short* pwIn = pw.data();
+    w = *pwIn++;
+    w /= 16383.0f;
+    w -= 2.0f;
+    x = *pwIn++;
+    x /= 16383.0f;
+    x -= 2.0f;
+    y = *pwIn++;
+    y /= 16383.0f;
+    y -= 2.0f;
+    z = *pwIn++;
+    z /= 16383.0f;
+    z -= 2.0f;
+    const float fTx = 2.0f * x;
+    const float fTy = 2.0f * y;
+    const float fTz = 2.0f * z;
+    const float fTwx = fTx * w;
+    const float fTwy = fTy * w;
+    const float fTwz = fTz * w;
+    const float fTxx = fTx * x;
+    const float fTxy = fTy * x;
+    const float fTxz = fTz * x;
+    const float fTyy = fTy * y;
+    const float fTyz = fTz * y;
+    const float fTzz = fTz * z;
+    mat[0][0] = 1.0f - (fTyy + fTzz);
+    mat[0][1] = fTxy - fTwz;
+    mat[0][2] = fTxz + fTwy;
+    mat[1][0] = fTxy + fTwz;
+    mat[1][1] = 1.0f - (fTxx + fTzz);
+    mat[1][2] = fTyz - fTwx;
+    mat[2][0] = fTxz - fTwy;
+    mat[2][1] = fTyz + fTwx;
+    mat[2][2] = 1.0f - (fTxx + fTyy);
+    f = *pwIn++;
+    f /= 64;
+    f -= 512;
+    mat[0][3] = f;
+    f = *pwIn++;
+    f /= 64;
+    f -= 512;
+    mat[1][3] = f;
+    f = *pwIn++;
+    f /= 64;
+    f -= 512;
+    mat[2][3] = f;
+}
+
+// the engines' Multiply_3x4Matrix (the renderers' tr_ghoul2.cpp), written again
+void ReferenceMultiply(mdxaBone_t* out, const mdxaBone_t* in2, const mdxaBone_t* in)
+{
+    out->matrix[0][0] = (in2->matrix[0][0] * in->matrix[0][0]) + (in2->matrix[0][1] * in->matrix[1][0]) + (in2->matrix[0][2] * in->matrix[2][0]);
+    out->matrix[0][1] = (in2->matrix[0][0] * in->matrix[0][1]) + (in2->matrix[0][1] * in->matrix[1][1]) + (in2->matrix[0][2] * in->matrix[2][1]);
+    out->matrix[0][2] = (in2->matrix[0][0] * in->matrix[0][2]) + (in2->matrix[0][1] * in->matrix[1][2]) + (in2->matrix[0][2] * in->matrix[2][2]);
+    out->matrix[0][3] =
+        (in2->matrix[0][0] * in->matrix[0][3]) + (in2->matrix[0][1] * in->matrix[1][3]) + (in2->matrix[0][2] * in->matrix[2][3]) + in2->matrix[0][3];
+    out->matrix[1][0] = (in2->matrix[1][0] * in->matrix[0][0]) + (in2->matrix[1][1] * in->matrix[1][0]) + (in2->matrix[1][2] * in->matrix[2][0]);
+    out->matrix[1][1] = (in2->matrix[1][0] * in->matrix[0][1]) + (in2->matrix[1][1] * in->matrix[1][1]) + (in2->matrix[1][2] * in->matrix[2][1]);
+    out->matrix[1][2] = (in2->matrix[1][0] * in->matrix[0][2]) + (in2->matrix[1][1] * in->matrix[1][2]) + (in2->matrix[1][2] * in->matrix[2][2]);
+    out->matrix[1][3] =
+        (in2->matrix[1][0] * in->matrix[0][3]) + (in2->matrix[1][1] * in->matrix[1][3]) + (in2->matrix[1][2] * in->matrix[2][3]) + in2->matrix[1][3];
+    out->matrix[2][0] = (in2->matrix[2][0] * in->matrix[0][0]) + (in2->matrix[2][1] * in->matrix[1][0]) + (in2->matrix[2][2] * in->matrix[2][0]);
+    out->matrix[2][1] = (in2->matrix[2][0] * in->matrix[0][1]) + (in2->matrix[2][1] * in->matrix[1][1]) + (in2->matrix[2][2] * in->matrix[2][1]);
+    out->matrix[2][2] = (in2->matrix[2][0] * in->matrix[0][2]) + (in2->matrix[2][1] * in->matrix[1][2]) + (in2->matrix[2][2] * in->matrix[2][2]);
+    out->matrix[2][3] =
+        (in2->matrix[2][0] * in->matrix[0][3]) + (in2->matrix[2][1] * in->matrix[1][3]) + (in2->matrix[2][2] * in->matrix[2][3]) + in2->matrix[2][3];
+}
+
+// a float for the kernels' tests: often a signed zero, sometimes a subnormal or a large value, else a bone's range
+float KernelFloat(qrand_t& rng)
+{
+    switch (Q_RandInt(&rng, 0, 9)) {
+    case 0:
+        return 0.0f;
+    case 1:
+        return -0.0f;
+    case 2:
+        return Q_RandFloat(&rng, -1.0f, 1.0f) * 1e-39f;
+    case 3:
+        return Q_RandFloat(&rng, -1.0f, 1.0f) * 1e30f;
+    default:
+        return Q_RandFloat(&rng, -600.0f, 600.0f);
+    }
+}
+
+mdxaBone_t KernelBone(qrand_t& rng)
+{
+    mdxaBone_t b{};
+    for (auto& row : b.matrix) {
+        for (float& x : row) {
+            x = KernelFloat(rng);
+        }
+    }
+    return b;
+}
+
+bool SameBits(const mdxaBone_t& a, const mdxaBone_t& b)
+{
+    return std::memcmp(&a, &b, sizeof(a)) == 0;
+}
+
+void TestTheBonesKernelsAreTheEnginesToTheBit()
+{
+    qrand_t rng;
+    Q_RandSeed(&rng, 25);
+    // the decompression: every edge of the 16-bit values, then values drawn at random
+    int different = 0;
+    const std::array<unsigned short, 6> edges{0, 1, 16383, 32766, 49149, 65535};
+    for (int n = 0; n < 200000; n++) {
+        mdxaCompQuatBone_t c{};
+        std::array<unsigned short, 7> v{};
+        for (std::size_t k = 0; k < v.size(); k++) {
+            v[k] = n < 6 * 7 ? edges[(static_cast<std::size_t>(n) + k) % edges.size()] : static_cast<unsigned short>(Q_RandInt(&rng, 0, 65535));
+        }
+        std::memcpy(c.Comp, v.data(), sizeof(c.Comp));
+        mdxaBone_t expected{};
+        ReferenceDecompress(expected.matrix, c.Comp);
+        different += SameBits(expected, ghoul2::DecompressBone(c.Comp)) ? 0 : 1;
+    }
+    CHECK(different == 0);
+    // the product and the blend
+    different = 0;
+    for (int n = 0; n < 200000; n++) {
+        const mdxaBone_t a = KernelBone(rng);
+        const mdxaBone_t b = KernelBone(rng);
+        mdxaBone_t expected{};
+        ReferenceMultiply(&expected, &a, &b);
+        different += SameBits(expected, ghoul2::MultiplyBones(a, b)) ? 0 : 1;
+        // the engines' weights: one and one minus it, computed in double then stored in a float
+        const float wa = Q_RandInt(&rng, 0, 3) == 0 ? static_cast<float>(Q_RandInt(&rng, 0, 1)) : Q_RandFloat(&rng, 0.0f, 1.0f);
+        const float wb = 1.0 - wa;
+        mdxaBone_t blended{};
+        for (int j = 0; j < 12; j++) {
+            (&blended.matrix[0][0])[j] = (wa * (&a.matrix[0][0])[j]) + (wb * (&b.matrix[0][0])[j]);
+        }
+        different += SameBits(blended, ghoul2::BlendBones(wa, a, wb, b)) ? 0 : 1;
+    }
+    CHECK(different == 0);
+    // a product whose sums are negative zeros keeps their sign, as the engine's does
+    mdxaBone_t a{};
+    mdxaBone_t b{};
+    a.matrix[0][0] = 1.0f;
+    a.matrix[0][1] = 1.0f;
+    a.matrix[0][2] = 1.0f;
+    b.matrix[0][0] = -0.0f;
+    b.matrix[1][0] = -0.0f;
+    b.matrix[2][0] = -0.0f;
+    mdxaBone_t expected{};
+    ReferenceMultiply(&expected, &a, &b);
+    const mdxaBone_t got = ghoul2::MultiplyBones(a, b);
+    CHECK(std::signbit(expected.matrix[0][0]) && SameBits(expected, got));
+}
+
+// the engines' boneFlags_t bits the code before reads
+constexpr unsigned REF_PREMULT = 0x0001;
+constexpr unsigned REF_POSTMULT = 0x0002;
+constexpr unsigned REF_REPLACE = 0x0004;
+constexpr unsigned REF_ANGLES_TOTAL = REF_PREMULT | REF_POSTMULT | REF_REPLACE;
+constexpr unsigned REF_OVERRIDE = 0x0008;
+constexpr unsigned REF_LOOP = 0x0010;
+constexpr unsigned REF_FREEZE = 0x0040 | REF_OVERRIDE;
+constexpr unsigned REF_BLEND = 0x0080;
+constexpr unsigned REF_ANIM_TOTAL = REF_OVERRIDE | REF_LOOP | REF_FREEZE | REF_BLEND;
+constexpr unsigned REF_RAGDOLL = 0x2000;
+constexpr unsigned REF_IK = 0x4000;
+
+// the fields of the engines' boneInfo_t the evaluation reads
+struct RefBone {
+    int boneNumber = -1;
+    unsigned flags = 0;
+    int startFrame = 0;
+    int endFrame = 0;
+    int startTime = 0;
+    int pauseTime = 0;
+    float animSpeed = 0.0f;
+    float blendFrame = 0.0f;
+    int blendLerpFrame = 0;
+    int blendTime = 0;
+    int blendStart = 0;
+    int boneBlendTime = 0;
+    int boneBlendStart = 0;
+    mdxaBone_t matrix{};
+    mdxaBone_t newMatrix{};
+};
+
+// a skeleton and its animation for the evaluation's test
+struct RefSkeleton {
+    int numBones = 0;
+    int numFrames = 0;
+    std::vector<int> parents;
+    std::vector<mdxaBone_t> basePose;
+    std::vector<mdxaBone_t> basePoseInverse;
+    std::vector<std::uint8_t> indices; // one frame more than numFrames: a blend frame may reach it, as in the files
+    std::vector<std::uint8_t> pool;
+};
+
+float RefVectorLength(const float* v)
+{
+    return (float)Q_sqrt((double)v[0] * v[0] + (double)v[1] * v[1] + (double)v[2] * v[2]);
+}
+
+void RefUnCompressBone(float mat[3][4], int iBoneIndex, const RefSkeleton& k, int iFrame)
+{
+    const int iOffsetToIndex = (iFrame * k.numBones * 3) + (iBoneIndex * 3);
+    const std::uint8_t* pIndex = &k.indices[static_cast<std::size_t>(iOffsetToIndex)];
+    const int index = (pIndex[2] << 16) + (pIndex[1] << 8) + (pIndex[0]);
+    ReferenceDecompress(mat, &k.pool[static_cast<std::size_t>(index) * 14]);
+}
+
+// the engines' G2_TimingModel, written again (its asserts left out)
+void RefTimingModel(RefBone& bone, int currentTime, int& currentFrame, int& newFrame, float& lerp)
+{
+    float animSpeed = bone.animSpeed;
+    float time;
+    if (bone.pauseTime) {
+        time = (bone.pauseTime - bone.startTime) / 50.0f;
+    }
+    else {
+        time = (currentTime - bone.startTime) / 50.0f;
+    }
+    if (time < 0.0f) {
+        time = 0.0f;
+    }
+    float newFrame_g = bone.startFrame + (time * animSpeed);
+    int animSize = bone.endFrame - bone.startFrame;
+    float endFrame = (float)bone.endFrame;
+    if (animSize) {
+        if (((animSpeed > 0.0f) && (newFrame_g > endFrame - 1)) || ((animSpeed < 0.0f) && (newFrame_g < endFrame + 1))) {
+            if (bone.flags & REF_LOOP) {
+                if (animSpeed < 0.0f) {
+                    if ((newFrame_g < endFrame + 1) && (newFrame_g >= endFrame)) {
+                        lerp = float(endFrame + 1) - newFrame_g;
+                        currentFrame = endFrame;
+                        newFrame = bone.startFrame;
+                    }
+                    else {
+                        if (newFrame_g <= endFrame + 1) {
+                            newFrame_g = endFrame + Q_fmod(newFrame_g - endFrame, animSize) - animSize;
+                        }
+                        lerp = (Q_ceil(newFrame_g) - newFrame_g);
+                        currentFrame = Q_ceil(newFrame_g);
+                        if (currentFrame <= endFrame + 1) {
+                            newFrame = bone.startFrame;
+                        }
+                        else {
+                            newFrame = currentFrame - 1;
+                        }
+                    }
+                }
+                else {
+                    if ((newFrame_g > endFrame - 1) && (newFrame_g < endFrame)) {
+                        lerp = (newFrame_g - (int)newFrame_g);
+                        currentFrame = (int)newFrame_g;
+                        newFrame = bone.startFrame;
+                    }
+                    else {
+                        if (newFrame_g >= endFrame) {
+                            newFrame_g = endFrame + Q_fmod(newFrame_g - endFrame, animSize) - animSize;
+                        }
+                        lerp = (newFrame_g - (int)newFrame_g);
+                        currentFrame = (int)newFrame_g;
+                        if (newFrame_g >= endFrame - 1) {
+                            newFrame = bone.startFrame;
+                        }
+                        else {
+                            newFrame = currentFrame + 1;
+                        }
+                    }
+                }
+            }
+            else {
+                if (((bone.flags & (REF_FREEZE)) == (REF_FREEZE))) {
+                    if (animSpeed > 0.0f) {
+                        currentFrame = bone.endFrame - 1;
+                    }
+                    else {
+                        currentFrame = bone.endFrame + 1;
+                    }
+                    newFrame = currentFrame;
+                    lerp = 0;
+                }
+                else {
+                    bone.flags &= ~(REF_ANIM_TOTAL);
+                }
+            }
+        }
+        else {
+            if (animSpeed > 0.0) {
+                currentFrame = (int)newFrame_g;
+                lerp = (newFrame_g - currentFrame);
+                newFrame = currentFrame + 1;
+                if (newFrame >= (int)endFrame) {
+                    if (bone.flags & REF_LOOP) {
+                        newFrame = bone.startFrame;
+                    }
+                    else {
+                        newFrame = bone.endFrame - 1;
+                    }
+                }
+            }
+            else {
+                lerp = (Q_ceil(newFrame_g) - newFrame_g);
+                currentFrame = Q_ceil(newFrame_g);
+                if (currentFrame > bone.startFrame) {
+                    currentFrame = bone.startFrame;
+                    newFrame = currentFrame;
+                    lerp = 0.0f;
+                }
+                else {
+                    newFrame = currentFrame - 1;
+                    if (newFrame < endFrame + 1) {
+                        if (bone.flags & REF_LOOP) {
+                            newFrame = bone.startFrame;
+                        }
+                        else {
+                            newFrame = bone.endFrame + 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    else {
+        if (animSpeed < 0.0) {
+            currentFrame = bone.endFrame + 1;
+        }
+        else {
+            currentFrame = bone.endFrame - 1;
+        }
+        if (currentFrame < 0) {
+            currentFrame = 0;
+        }
+        newFrame = currentFrame;
+        lerp = 0;
+    }
+}
+
+// the engines' G2_TransformBone, written again (its asserts and debug prints left out), on the test's skeleton; the
+// root's replaced angles, which read the matrix before the array there, are not drawn
+void RefTransformBone(int child, ghoul2::BoneFrames& TB, std::vector<RefBone>& boneList, const RefSkeleton& k, int incomingTime, const mdxaBone_t& rootMatrix,
+                      std::vector<mdxaBone_t>& finalBones, bool hackadelicOnClient)
+{
+    mdxaBone_t tbone[6]{};
+    int j = 0;
+    int boneListIndex = -1;
+    for (std::size_t i = 0; i < boneList.size(); i++) {
+        if (boneList[i].boneNumber == child) {
+            boneListIndex = static_cast<int>(i);
+            break;
+        }
+    }
+    unsigned angleOverride = 0;
+    if (boneListIndex != -1) {
+        RefBone& b = boneList[static_cast<std::size_t>(boneListIndex)];
+        if (b.flags & REF_ANGLES_TOTAL) {
+            angleOverride = b.flags & REF_ANGLES_TOTAL;
+        }
+        if (b.flags & REF_BLEND) {
+            float blendTime = incomingTime - b.blendStart;
+            if (blendTime >= 0.0f && blendTime < b.blendTime) {
+                TB.blendFrame = b.blendFrame;
+                TB.blendOldFrame = b.blendLerpFrame;
+                TB.blendLerp = (blendTime / b.blendTime);
+                TB.blendMode = true;
+            }
+            else {
+                TB.blendMode = false;
+            }
+        }
+        else if (b.flags & (REF_LOOP | REF_OVERRIDE)) {
+            TB.blendMode = false;
+        }
+        if (b.flags & (REF_LOOP | REF_OVERRIDE)) {
+            RefTimingModel(b, incomingTime, TB.currentFrame, TB.newFrame, TB.backlerp);
+        }
+    }
+    if (!(TB.newFrame >= 0 && TB.newFrame < k.numFrames)) {
+        TB.newFrame = 0;
+    }
+    if (!(TB.currentFrame >= 0 && TB.currentFrame < k.numFrames)) {
+        TB.currentFrame = 0;
+    }
+    if (TB.blendFrame < 0.0 || TB.blendFrame >= (k.numFrames + 1)) {
+        TB.blendFrame = 0.0;
+    }
+    if (!(TB.blendOldFrame >= 0 && TB.blendOldFrame < k.numFrames)) {
+        TB.blendOldFrame = 0;
+    }
+    if (TB.blendMode) {
+        float backlerp = TB.blendFrame - (int)TB.blendFrame;
+        float frontlerp = 1.0 - backlerp;
+        RefUnCompressBone(tbone[3].matrix, child, k, (int)TB.blendFrame);
+        RefUnCompressBone(tbone[4].matrix, child, k, TB.blendOldFrame);
+        for (j = 0; j < 12; j++) {
+            (&tbone[5].matrix[0][0])[j] = (backlerp * (&tbone[3].matrix[0][0])[j]) + (frontlerp * (&tbone[4].matrix[0][0])[j]);
+        }
+    }
+    if (!TB.backlerp) {
+        RefUnCompressBone(tbone[2].matrix, child, k, TB.currentFrame);
+        if (TB.blendMode) {
+            float blendFrontlerp = 1.0 - TB.blendLerp;
+            for (j = 0; j < 12; j++) {
+                (&tbone[2].matrix[0][0])[j] = (TB.blendLerp * (&tbone[2].matrix[0][0])[j]) + (blendFrontlerp * (&tbone[5].matrix[0][0])[j]);
+            }
+        }
+        if (!child) {
+            ReferenceMultiply(&finalBones[0], &rootMatrix, &tbone[2]);
+        }
+    }
+    else {
+        float frontlerp = 1.0 - TB.backlerp;
+        RefUnCompressBone(tbone[0].matrix, child, k, TB.newFrame);
+        RefUnCompressBone(tbone[1].matrix, child, k, TB.currentFrame);
+        for (j = 0; j < 12; j++) {
+            (&tbone[2].matrix[0][0])[j] = (TB.backlerp * (&tbone[0].matrix[0][0])[j]) + (frontlerp * (&tbone[1].matrix[0][0])[j]);
+        }
+        if (TB.blendMode) {
+            float blendFrontlerp = 1.0 - TB.blendLerp;
+            for (j = 0; j < 12; j++) {
+                (&tbone[2].matrix[0][0])[j] = (TB.blendLerp * (&tbone[2].matrix[0][0])[j]) + (blendFrontlerp * (&tbone[5].matrix[0][0])[j]);
+            }
+        }
+        if (!child) {
+            ReferenceMultiply(&finalBones[0], &rootMatrix, &tbone[2]);
+        }
+    }
+    const int parent = k.parents[static_cast<std::size_t>(child)];
+    const mdxaBone_t* const basePose = &k.basePose[static_cast<std::size_t>(child)];
+    const mdxaBone_t* const basePoseInv = &k.basePoseInverse[static_cast<std::size_t>(child)];
+    mdxaBone_t& bone = finalBones[static_cast<std::size_t>(child)];
+    if (angleOverride & REF_REPLACE) {
+        RefBone& boneOverride = boneList[static_cast<std::size_t>(boneListIndex)];
+        const bool isRag = (angleOverride & REF_RAGDOLL) || (angleOverride & REF_IK);
+        CHECK(!isRag); // the mask holds neither bit
+        mdxaBone_t temp, firstPass;
+        ReferenceMultiply(&firstPass, &finalBones[static_cast<std::size_t>(parent)], &tbone[2]);
+        const mdxaBone_t& angles = hackadelicOnClient ? boneOverride.newMatrix : boneOverride.matrix;
+        if (boneOverride.boneBlendTime && (((boneOverride.boneBlendTime + boneOverride.boneBlendStart) < incomingTime))) {
+            float blendTime = incomingTime - boneOverride.boneBlendStart;
+            float blendLerp = (blendTime / boneOverride.boneBlendTime);
+            if (blendLerp <= 1) {
+                ReferenceMultiply(&temp, &firstPass, basePose);
+                float matrixScale = RefVectorLength(&temp.matrix[0][0]);
+                mdxaBone_t newMatrixTemp;
+                for (int i = 0; i < 3; i++) {
+                    for (int x = 0; x < 3; x++) {
+                        newMatrixTemp.matrix[i][x] = angles.matrix[i][x] * matrixScale;
+                    }
+                }
+                newMatrixTemp.matrix[0][3] = temp.matrix[0][3];
+                newMatrixTemp.matrix[1][3] = temp.matrix[1][3];
+                newMatrixTemp.matrix[2][3] = temp.matrix[2][3];
+                ReferenceMultiply(&temp, &newMatrixTemp, basePoseInv);
+                float blendFrontlerp = 1.0 - blendLerp;
+                for (j = 0; j < 12; j++) {
+                    (&bone.matrix[0][0])[j] = (blendLerp * (&temp.matrix[0][0])[j]) + (blendFrontlerp * (&firstPass.matrix[0][0])[j]);
+                }
+            }
+            else {
+                bone = firstPass;
+            }
+        }
+        else {
+            ReferenceMultiply(&temp, &firstPass, basePose);
+            float matrixScale = RefVectorLength(&temp.matrix[0][0]);
+            mdxaBone_t newMatrixTemp;
+            for (int i = 0; i < 3; i++) {
+                for (int x = 0; x < 3; x++) {
+                    newMatrixTemp.matrix[i][x] = angles.matrix[i][x] * matrixScale;
+                }
+            }
+            newMatrixTemp.matrix[0][3] = temp.matrix[0][3];
+            newMatrixTemp.matrix[1][3] = temp.matrix[1][3];
+            newMatrixTemp.matrix[2][3] = temp.matrix[2][3];
+            ReferenceMultiply(&bone, &newMatrixTemp, basePoseInv);
+        }
+    }
+    else if (angleOverride & REF_PREMULT) {
+        const RefBone& b = boneList[static_cast<std::size_t>(boneListIndex)];
+        const mdxaBone_t& angles = hackadelicOnClient ? b.newMatrix : b.matrix;
+        if (!child) {
+            ReferenceMultiply(&bone, &rootMatrix, &angles);
+        }
+        else {
+            ReferenceMultiply(&bone, &finalBones[static_cast<std::size_t>(parent)], &angles);
+        }
+    }
+    else if (child) {
+        ReferenceMultiply(&bone, &finalBones[static_cast<std::size_t>(parent)], &tbone[2]);
+    }
+    if (angleOverride & REF_POSTMULT) {
+        const RefBone& b = boneList[static_cast<std::size_t>(boneListIndex)];
+        const mdxaBone_t tempMatrix = bone;
+        ReferenceMultiply(&bone, &tempMatrix, hackadelicOnClient ? &b.newMatrix : &b.matrix);
+    }
+}
+
+RefSkeleton RandomSkeleton(qrand_t& rng)
+{
+    RefSkeleton k;
+    k.numBones = Q_RandInt(&rng, 1, 16);
+    k.numFrames = Q_RandInt(&rng, 1, 24);
+    for (int b = 0; b < k.numBones; b++) {
+        k.parents.push_back(b == 0 ? -1 : Q_RandInt(&rng, 0, b - 1));
+        k.basePose.push_back(KernelBone(rng));
+        k.basePoseInverse.push_back(KernelBone(rng));
+    }
+    const int poolSize = Q_RandInt(&rng, 1, 64);
+    for (int i = 0; i < poolSize * 14; i++) {
+        k.pool.push_back(static_cast<std::uint8_t>(Q_RandInt(&rng, 0, 255)));
+    }
+    for (int i = 0; i < (k.numFrames + 1) * k.numBones; i++) {
+        const int index = Q_RandInt(&rng, 0, poolSize - 1);
+        k.indices.push_back(static_cast<std::uint8_t>(index & 0xff));
+        k.indices.push_back(static_cast<std::uint8_t>((index >> 8) & 0xff));
+        k.indices.push_back(static_cast<std::uint8_t>((index >> 16) & 0xff));
+    }
+    return k;
+}
+
+RefBone RandomOverride(qrand_t& rng, const RefSkeleton& k, int bone, int time)
+{
+    static constexpr std::array<unsigned, 8> anim{
+        0, REF_OVERRIDE, REF_LOOP, REF_OVERRIDE | REF_LOOP, REF_FREEZE, REF_BLEND | REF_OVERRIDE, REF_BLEND | REF_LOOP, REF_BLEND};
+    static constexpr std::array<unsigned, 6> angles{0, REF_PREMULT, REF_POSTMULT, REF_REPLACE, REF_REPLACE | REF_POSTMULT, REF_PREMULT | REF_POSTMULT};
+    RefBone b;
+    b.boneNumber = bone;
+    b.flags = anim[static_cast<std::size_t>(Q_RandInt(&rng, 0, 7))] | angles[static_cast<std::size_t>(Q_RandInt(&rng, 0, 5))];
+    if (bone == 0) {
+        b.flags &= ~REF_REPLACE; // the code before read the matrix before its array there
+    }
+    if (Q_RandInt(&rng, 0, 4) == 0) {
+        b.flags |= Q_RandInt(&rng, 0, 1) ? REF_RAGDOLL : REF_IK;
+    }
+    b.startFrame = Q_RandInt(&rng, 0, k.numFrames - 1);
+    b.endFrame = Q_RandInt(&rng, 0, 3) == 0 ? b.startFrame : Q_RandInt(&rng, 0, k.numFrames - 1);
+    b.startTime = time - Q_RandInt(&rng, -200, 3000);
+    b.pauseTime = Q_RandInt(&rng, 0, 4) == 0 ? time - Q_RandInt(&rng, -100, 2000) : 0;
+    b.animSpeed = Q_RandInt(&rng, 0, 5) == 0 ? 0.0f : Q_RandFloat(&rng, -2.0f, 2.0f);
+    b.blendFrame = Q_RandInt(&rng, 0, 9) == 0 ? Q_RandFloat(&rng, -2.0f, k.numFrames + 2.0f) : Q_RandFloat(&rng, 0.0f, static_cast<float>(k.numFrames));
+    b.blendLerpFrame = Q_RandInt(&rng, -2, k.numFrames + 1);
+    b.blendTime = Q_RandInt(&rng, 0, 600);
+    b.blendStart = time - Q_RandInt(&rng, -100, 700);
+    b.boneBlendTime = Q_RandInt(&rng, 0, 2) == 0 ? 0 : Q_RandInt(&rng, 1, 400);
+    b.boneBlendStart = time - Q_RandInt(&rng, -100, 900);
+    b.matrix = KernelBone(rng);
+    b.newMatrix = KernelBone(rng);
+    return b;
+}
+
+ghoul2::BoneOverride ViewOf(const RefBone& b, bool hackadelicOnClient)
+{
+    ghoul2::BoneOverride v;
+    v.flags = static_cast<ghoul2::OverrideFlags>(b.flags & (REF_ANGLES_TOTAL | REF_ANIM_TOTAL));
+    v.startFrame = b.startFrame;
+    v.endFrame = b.endFrame;
+    v.startTime = b.startTime;
+    v.pauseTime = b.pauseTime;
+    v.animSpeed = b.animSpeed;
+    v.blendFrame = b.blendFrame;
+    v.blendLerpFrame = b.blendLerpFrame;
+    v.blendTime = b.blendTime;
+    v.blendStart = b.blendStart;
+    v.angles = hackadelicOnClient ? &b.newMatrix : &b.matrix;
+    v.anglesBlendTime = b.boneBlendTime;
+    v.anglesBlendStart = b.boneBlendStart;
+    return v;
+}
+
+bool SameFrames(const ghoul2::BoneFrames& a, const ghoul2::BoneFrames& b)
+{
+    return a.newFrame == b.newFrame && a.currentFrame == b.currentFrame &&
+           std::bit_cast<std::uint32_t>(a.backlerp) == std::bit_cast<std::uint32_t>(b.backlerp) &&
+           std::bit_cast<std::uint32_t>(a.blendFrame) == std::bit_cast<std::uint32_t>(b.blendFrame) && a.blendOldFrame == b.blendOldFrame &&
+           a.blendMode == b.blendMode && std::bit_cast<std::uint32_t>(a.blendLerp) == std::bit_cast<std::uint32_t>(b.blendLerp);
+}
+
+void TestTheEvaluationIsTheEnginesToTheBit()
+{
+    qrand_t rng;
+    Q_RandSeed(&rng, 26);
+    int bones = 0;
+    int different = 0;
+    for (int n = 0; n < 4000; n++) {
+        const RefSkeleton k = RandomSkeleton(rng);
+        const int time = Q_RandInt(&rng, 1000, 100000);
+        std::vector<RefBone> list;
+        for (int b = 0; b < k.numBones; b++) {
+            if (Q_RandInt(&rng, 0, 9) < 6) {
+                list.push_back(RandomOverride(rng, k, b, time));
+            }
+            if (Q_RandInt(&rng, 0, 9) == 0) {
+                list.push_back(RefBone{}); // a free entry
+            }
+        }
+        if (!list.empty() && Q_RandInt(&rng, 0, 4) == 0) {
+            list.push_back(list[static_cast<std::size_t>(Q_RandInt(&rng, 0, static_cast<int>(list.size()) - 1))]); // a bone twice: the first counts
+        }
+        const bool hackadelicOnClient = Q_RandInt(&rng, 0, 1) == 1;
+        const mdxaBone_t root = KernelBone(rng);
+        std::vector<RefBone> refList = list;
+        std::vector<RefBone> libList = list;
+        const ghoul2::Animation animation{.indices = k.indices, .pool = k.pool, .numBones = k.numBones, .numFrames = k.numFrames};
+        ghoul2::OverrideIndex index;
+        index.Build(libList.size(), [&](std::size_t i) { return libList[i].boneNumber; });
+        // three instants a few ticks apart
+        for (int instant = 0, now = time; instant < 3; instant++, now += 10 * Q_RandInt(&rng, 0, 12)) {
+            std::vector<mdxaBone_t> refFinal(static_cast<std::size_t>(k.numBones));
+            std::vector<mdxaBone_t> libFinal(static_cast<std::size_t>(k.numBones));
+            std::vector<ghoul2::BoneFrames> refFrames(static_cast<std::size_t>(k.numBones));
+            std::vector<ghoul2::BoneFrames> libFrames(static_cast<std::size_t>(k.numBones));
+            for (int b = 0; b < k.numBones; b++) {
+                const auto ub = static_cast<std::size_t>(b);
+                const int parent = k.parents[ub];
+                // a bone starts from its parent's frames (CBoneCache::EvalLow), the root from none
+                if (parent >= 0) {
+                    refFrames[ub] = refFrames[static_cast<std::size_t>(parent)];
+                    libFrames[ub] = libFrames[static_cast<std::size_t>(parent)];
+                }
+                RefTransformBone(b, refFrames[ub], refList, k, now, root, refFinal, hackadelicOnClient);
+                const int place = index.Find(b);
+                ghoul2::BoneOverride view;
+                ghoul2::BoneInputs in{.bone = b, .time = now, .root = &root};
+                if (place != -1) {
+                    view = ViewOf(libList[static_cast<std::size_t>(place)], hackadelicOnClient);
+                    in.override = &view;
+                    in.basePose = &k.basePose[ub];
+                    in.basePoseInverse = &k.basePoseInverse[ub];
+                }
+                in.parent = parent >= 0 ? &libFinal[static_cast<std::size_t>(parent)] : nullptr;
+                const ghoul2::BoneResult result = ghoul2::EvaluateBone(in, animation, libFrames[ub]);
+                libFinal[ub] = result.matrix;
+                if (result.animationEnded) {
+                    libList[static_cast<std::size_t>(place)].flags &= ~REF_ANIM_TOTAL;
+                }
+                bones++;
+                const bool same = SameBits(refFinal[ub], libFinal[ub]) && SameFrames(refFrames[ub], libFrames[ub]);
+                different += same ? 0 : 1;
+            }
+        }
+        for (std::size_t i = 0; i < list.size(); i++) {
+            different += refList[i].flags == libList[i].flags ? 0 : 1;
+        }
+    }
+    fmt::println("the evaluation against the code before: {} bones, {} different", bones, different);
+    CHECK(bones > 10000 && different == 0);
+}
+
+void TestTheIndexIsTheSearch()
+{
+    qrand_t rng;
+    Q_RandSeed(&rng, 27);
+    int different = 0;
+    for (int n = 0; n < 20000; n++) {
+        std::vector<int> list(static_cast<std::size_t>(Q_RandInt(&rng, 0, 30)));
+        for (int& bone : list) {
+            bone = Q_RandInt(&rng, 0, 4) == 0 ? -1 : Q_RandInt(&rng, 0, 40);
+        }
+        ghoul2::OverrideIndex index;
+        index.Build(list.size(), [&](std::size_t i) { return list[i]; });
+        for (int bone = -5; bone < 50; bone++) {
+            int search = -1;
+            for (std::size_t i = 0; i < list.size(); i++) {
+                if (list[i] == bone) {
+                    search = static_cast<int>(i);
+                    break;
+                }
+            }
+            different += index.Find(bone) == search || bone < 0 ? 0 : 1;
+        }
+        CHECK(index.Find(-1) == -1); // a free entry is no bone's
+    }
+    CHECK(different == 0);
+}
+
 } // namespace
 
 int main()
 {
+    TestTheBonesKernelsAreTheEnginesToTheBit();
+    TestTheEvaluationIsTheEnginesToTheBit();
+    TestTheIndexIsTheSearch();
     TestTheSkinningIsTheEnginesToTheBit();
     TestTheCacheKeepsOnePose();
     TestTheSweepAgainstOneTriangle();
