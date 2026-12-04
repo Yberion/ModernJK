@@ -47,6 +47,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <rd-common/tr_common.h>
 
+#include <chrono>
+#include <ctime>
+
 /*
 ================================================================================
  Decoding
@@ -209,4 +212,16 @@ int RE_SavePNG(const char* filename, byte* buf, size_t width, size_t height, int
                                   static_cast<int>(width) * byteDepth)
                ? 0
                : -1;
+}
+
+void R_ScreenshotFilename(char* buf, int bufSize, const char* ext)
+{
+    const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
+    const std::time_t rawtime = std::chrono::system_clock::to_time_t(now);
+    const long long milliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000;
+    char timeStr[32] = {0}; // should really only reach ~19 chars
+
+    strftime(timeStr, sizeof(timeStr), "%Y-%m-%d_%H-%M-%S", localtime(&rawtime)); // or gmtime
+
+    Q_FormatTo(std::span(buf, bufSize), "screenshots/shot{}-{:03}{}", timeStr, milliseconds, ext);
 }

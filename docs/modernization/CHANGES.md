@@ -39,7 +39,9 @@ This page lists every change of the branch, with its reason and what it gives. T
 22. **The collision's defects fixed, the curved patches as drawn, the client clipping as the server**: a player lands 0.125 units above a floor as everywhere, a shot no longer passes a thin wall to hit client 0 behind it, a turned door is traced as turned, a curved patch stops what is drawn (no more shots through light fixtures or between two curved walls), the client predicts against the other entities by the server's rules, and of several entities a trace meets, the geometry names the one hit, no longer the order the server linked them in (section [52](#52-the-collisions-defects-fixed-the-curved-patches-as-drawn-one-clipping-rule-for-the-client-and-the-server)).
 23. **Hits on the models exact**: a saber, a shot or a missile that meets a player, an NPC or a vehicle hits its drawn model, the mesh drawn at a fight's distance turned to its legs, where the blade or the shot really touches it, the nearest body part, no longer a farther triangle or a graze of an approximate test on a coarser mesh; the client's effects follow the same rules; the blade keeps the damage and deaths per minute of before, measured in games of bots, and the server's tick its time, the model skinned once per pose and its triangles found through a tree (section [53](#53-ghoul2s-hits-exact-on-the-drawn-mesh-turned-to-the-legs)).
 24. **The saber where the animation puts it, every player equal**: the server poses every player's and NPC's model at each of its 100 ticks and follows each blade's real path between its 20 Hz decisions, 50 to 90 ms nearer the command and what the clients draw; each point of the blade is traced over its whole move, no longer 16 units from where it was; every blade and body is taken at the same tick and the sabers' clashes and damage are resolved once every player has traced, so that a player's number decides nothing; a game hosted from the menu poses its models at the server's time, as a dedicated server does; the damage is summed and rounded once; in games of bots the damage and the deaths as before, more wounds each smaller; the server's tick 29 to 38 % longer for now (section [54](#54-the-sabers-path-from-the-animation-at-every-tick-the-players-order-gone)).
-25. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+25. **The saber's pose cheaper, the same game**: the bones of the players' models are computed by one library for the renderers, with the processor's vector units, every result the same to the bit, and only the work that changed is done again; the server's tick 3 to 4 % shorter with 16 saber bots (section [55](#55-the-ghoul2-skeletons-evaluation-written-once-the-same-bits-less-work)).
+26. **Screenshots to the millisecond**: several screenshots in a second each get a file of their own, where a second one in the same second was refused (section [56](#56-screenshots-named-to-the-millisecond)).
+27. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2340,5 +2342,26 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | The checks | | the code before kept beside the library by temporary switches, every bone compared to the bit (131.5 million in the scenarios, 191 million in 30 free games, 1.5 million on a listen server) and every kept bone of the skipped constructions evaluated again (52 million, 124 million, 787,000): 0 different; the tests in `test/ghoul2` |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 14.5 items 8 and 9.
+
+</details>
+
+## O. The screenshots
+
+### 56. Screenshots named to the millisecond
+
+**Before.** A screenshot's file was named after the local date and time to the second (`screenshots/shot2026-12-04_20-38-55.jpg`): a second screenshot in the same second had the same name, and the game refused it (`ScreenShot: Couldn't create a file`).
+
+**Now.** The name carries the milliseconds too (`screenshots/shot2026-12-04_20-43-48-010.jpg`): three screenshots a frame apart in the same second gave three files. The check that refuses an existing file stays.
+
+**Why.** A key held or pressed quickly takes every screenshot asked.
+
+**Gain.** One more reading of the clock per screenshot.
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The name | `R_ScreenshotFilename` in each tree's `rd-vanilla/tr_init.cpp`, two copies: `time` and `strftime` to the second | one definition in `src/shared/rd-common/tr_image_codec.cpp`, beside the functions that write the screenshots, declared in both `rd-common/tr_common.h`: `std::chrono::system_clock`, the seconds by `strftime`, then `-` and the milliseconds on three digits; the three renderers (`rd-vanilla`, `rdsp-vanilla`, `rdjosp-vanilla`) |
 
 </details>

@@ -930,22 +930,6 @@ void R_TakeScreenshotJPEG(int x, int y, int width, int height, char* fileName)
 }
 
 /*
-==================
-R_ScreenshotFilename
-==================
-*/
-void R_ScreenshotFilename(char* buf, int bufSize, const char* ext)
-{
-    time_t rawtime;
-    char timeStr[32] = {0}; // should really only reach ~19 chars
-
-    time(&rawtime);
-    strftime(timeStr, sizeof(timeStr), "%Y-%m-%d_%H-%M-%S", localtime(&rawtime)); // or gmtime
-
-    Q_FormatTo(std::span(buf, bufSize), "screenshots/shot{}{}", timeStr, ext);
-}
-
-/*
 ====================
 R_LevelShot
 
