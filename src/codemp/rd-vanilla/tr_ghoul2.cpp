@@ -970,11 +970,11 @@ void Multiply_3x4Matrix(mdxaBone_t* out, mdxaBone_t* in2, mdxaBone_t* in)
     *out = ghoul2::MultiplyBones(*in2, *in);
 }
 
-// a skeleton's animation as Ghoul2's library reads it
+// a skeleton's animation as Ghoul2's library reads it, its file checked whole when it was read (ghoul2::CheckAnimationFile)
 static ghoul2::Animation G2_Animation(const mdxaHeader_t* header)
 {
     const std::uint8_t* const file = (const std::uint8_t*)header;
-    return {.indices = std::span<const std::uint8_t>(file + header->ofsFrames, (size_t)(header->ofsEnd - header->ofsFrames)),
+    return {.indices = std::span<const std::uint8_t>(file + header->ofsFrames, (size_t)header->numFrames * (size_t)header->numBones * 3),
             .pool = std::span<const std::uint8_t>(file + header->ofsCompBonePool, (size_t)(header->ofsEnd - header->ofsCompBonePool)),
             .numBones = header->numBones,
             .numFrames = header->numFrames};
@@ -3404,15 +3404,21 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
         return false;
     }
 
+    // the bones its surfaces name within the animation's (an old model's 72 renamed into the new skeleton's), checked at
+    // each registration: the animation may come from another pk3 than the mesh the cache keeps
+    const bool isAnOldModelFile = mdxm->numBones == 72 && strstr(mdxm->animName, "_humanoid");
+    const int bonesNamed = isAnOldModelFile ? std::ranges::max(OldToNewRemapTable) + 1 : mdxm->numBones;
+    const int animationBones = R_GetModelByHandle(mdxm->animIndex)->mdxa->numBones;
+    if (bonesNamed > animationBones) {
+        Q_Println(S_COLOR_YELLOW "R_LoadMDXM: {}: its surfaces name {} bones, more than the {} of {}.gla", mod_name, bonesNamed, animationBones,
+                  mdxm->animName);
+        return false;
+    }
+
     mod->numLods = mdxm->numLODs - 1; // copy this up to the model for ease of use - it wil get inced after this.
 
     if (bAlreadyFound) {
         return true; // All done. Stop, go no further, do not LittleLong(), do not pass Go...
-    }
-
-    bool isAnOldModelFile = false;
-    if (mdxm->numBones == 72 && strstr(mdxm->animName, "_humanoid")) {
-        isAnOldModelFile = true;
     }
 
     surfInfo = (mdxmSurfHierarchy_t*)((byte*)mdxm + mdxm->ofsSurfHierarchy);
@@ -3425,7 +3431,7 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
         LL(surfInfo->parentIndex);
 
         Q_strlwr(surfInfo->name); // just in case
-        if (!strcmp(&surfInfo->name[strlen(surfInfo->name) - 4], "_off")) {
+        if (std::string_view(surfInfo->name).ends_with("_off")) {
             surfInfo->name[strlen(surfInfo->name) - 4] = 0; // remove "_off" from name
         }
 
@@ -3473,14 +3479,6 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
             LL(surf->numBoneReferences);
             LL(surf->ofsBoneReferences);
             LL(surf->ofsEnd);
-
-            if (surf->numVerts > SHADER_MAX_VERTEXES) {
-                Q_Error(errorParm_t::ERR_DROP, "R_LoadMDXM: {} has more than {} verts on a surface ({})", mod_name, SHADER_MAX_VERTEXES, surf->numVerts);
-            }
-            if (surf->numTriangles * 3 > SHADER_MAX_INDEXES) {
-                Q_Error(errorParm_t::ERR_DROP, "R_LoadMDXM: {} has more than {} triangles on a surface ({})", mod_name, SHADER_MAX_INDEXES / 3,
-                        surf->numTriangles);
-            }
 
             // change to surface identifier
             surf->ident = std::to_underlying(surfaceType_t::SF_MDX);

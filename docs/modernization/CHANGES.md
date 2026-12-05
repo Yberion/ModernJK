@@ -2442,3 +2442,39 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 14.7, decisions 130 to 132.
 
 </details>
+
+### 59. The models' files checked before they are read
+
+**Before.** A player's or an object's model is two files, a mesh (`.glm`) and its skeleton with its animations (`.gla`), which any pk3 can bring: a server sends them to its players, a player adds them. The renderers followed every number these files hold without a check: where each surface, triangle list or bone lies, which vertex a triangle uses, which bone a vertex follows, which compressed bone a frame names. A file that lies, damaged or made on purpose, made the game read or write outside it: a crash, or memory corrupted. A file named as an animation that held a mesh naming itself as its animation crashed the server or the client loading it.
+
+**Now.** Each model's file is checked whole when it is read from the disk, before anything follows its numbers: every element where the format places it, every index within its array, the bones and the surfaces each a tree. A malformed file is refused with a line naming what is wrong (a copy of Desann's model broken on purpose: `RE_RegisterModel: models/players/desann_broken/model.glm: LOD 0 surface 0 triangle 0 names vertex 103, out of its 3`), and the game takes its usual fallback, as for a missing file: the player appears as Kyle (or Jan). The 193 model files of the game are all accepted.
+
+**Why.** A file from outside is checked before its numbers are followed (GUIDELINES.md section 6), as the maps have been since section 51. The order of the elements is the one Raven's tool and the Blender exporter write, so that no two elements overlap and the loaders' own writes into the file cannot change a number already checked.
+
+**Gain.** A malformed model no longer crashes or corrupts the game; the game's models behave as before (the scenarios golden: SAME). **Cost**: 0.32 ms at most for a file, once, when it is read from the disk (the largest animation, 10 MB); the server's tick the same (16 bots, three maps: +0.1, -0.0 and +0.0 %, the same games).
+
+| fix | before | now |
+|---|---|---|
+| a model's file from a pk3 | every offset, count and index followed as the file gives it | checked whole when read from the disk; a malformed one refused with why, the game's fallback model |
+| a file named `.gla` holding a mesh whose animation is itself | registered again and again until the stack overflowed: the server or the client crashed (reproduced on the server) | refused: `it is named as an animation but is not one` |
+| a mesh naming more bones than its animation has | its vertices read past the skeleton's bones | refused, checked at each load (the animation may come from another pk3) |
+| a surface of more than 1,000 vertices or 2,000 triangles | `ERR_DROP`: every client loading the model sent back to the menu | the model refused, the game goes on with the fallback |
+| a blend from a frame past the animation's last (frames given beyond the file) | the compressed bones' first bytes read as indices, up to 16.7 million: past the file | the animation's first frame, as for the other frames out of the animation |
+| a surface named with fewer than 4 letters (`top` of the turret chair) | the `_off` suffix's test read a byte before the name | `ends_with` |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The check | none: `R_LoadMDXM`, `R_LoadMDXA`, `ServerLoadMDXM`, `ServerLoadMDXA` (`rd-vanilla`, `rd-dedicated`) followed the offsets | `ghoul2::CheckAnimationFile`, `ghoul2::CheckMeshFile` (`src/shared/ghoul2/file.h`): Carcass's order (the tables, then the elements one after the other, the file ending with the last; the frames padded to 4 bytes), each hierarchy a tree (each child listed once by its parent, no loop, at most 256 bones, 256 surfaces deep), each index within its array, at most `SHADER_MAX_VERTEXES` vertices and `SHADER_MAX_INDEXES / 3` triangles on a surface |
+| Where | | `G2_CheckFile` (`src/codemp/ghoul2/G2_file.cpp`, both renderers) from `RE_RegisterModels_GetDiskFile`, with the length `FS_ReadFile` returns (dropped before); a refused file freed, never in the models' cache; a file named `.gla` an animation; a file shorter than its identifier refused |
+| The mesh against its animation | not compared in the multiplayer | at each registration in `R_LoadMDXM` and `ServerLoadMDXM`: the mesh's `numBones` (an old model of 72 bones: 53, its table's largest bone plus one) within the animation's |
+| The blend frame | `blendFrame < numFrames + 1` (`EvaluateBone`) | below `numFrames`; `G2_Animation` spans `numFrames * numBones` indices |
+| `mdx_format.h` | included `q_math.h` | `q_bone.h` and `q_platform.h`, its vectors `float[3]` and `float[2]` (`vec3_t`'s and `vec2_t`'s type), its weights' conversions written (`static_cast`, the same values): the library includes it under its strict warnings |
+| The tests | | 23 malformed animations and 21 malformed meshes refused with their messages (`test/ghoul2`); `modernjk_test_ghoul2 --check <files>` |
+| The fuzzer | | `ghoul2_fuzz_load` (`src/shared/ghoul2/fuzz/fuzz_load.cpp`): any file checked, an accepted one read as the renderers read it |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 14.8, decisions 133 to 136.
+
+</details>

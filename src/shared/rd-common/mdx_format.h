@@ -38,9 +38,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //	- All offset fields are relative to the address of the structure they occur in
 //	- So far, the only external symbol needed is MAX_QPATH, plus the typedefs for vec3_t, vec2_t etc
 //	- One definition for the three games: the names the files store are MDX_NAME_LENGTH bytes (the engines' MAX_QPATH),
-//	  the bone matrix mdxaBone_t is q_math.h's
+//	  the bone matrix mdxaBone_t is q_bone.h's, the vectors arrays of floats (vec3_t's and vec2_t's type): the format
+//	  reads no math header, so that Ghoul2's library checks the files under its strict warnings
 
-#include <shared/qcommon/q_math.h>
+#include <shared/qcommon/q_bone.h>
 #include <shared/qcommon/q_platform.h>
 
 #include <cstring>
@@ -251,8 +252,8 @@ typedef struct mdxmTriangle_s {
 // mdxVertex_t - this is an array with number of verts from the surface definition as its bounds. It contains normal info, texture coors and number of
 // weightings for this bone (this is now kept at 32 bytes for cache-aligning)
 typedef struct mdxmVertex_s {
-    vec3_t normal;
-    vec3_t vertCoords;
+    float normal[3];
+    float vertCoords[3];
 
     // packed int...
     unsigned int uiNmWeightsAndBoneIndexes; // 32 bits.  format:
@@ -275,7 +276,7 @@ typedef struct mdxmVertex_s {
 //
 static inline int G2_GetVertWeights(const mdxmVertex_t* pVert)
 {
-    int iNumWeights = (pVert->uiNmWeightsAndBoneIndexes >> 30) + 1; // 1..4 count
+    int iNumWeights = static_cast<int>(pVert->uiNmWeightsAndBoneIndexes >> 30) + 1; // 1..4 count
 
     return iNumWeights;
 }
@@ -296,9 +297,10 @@ static inline float G2_GetVertBoneWeight(const mdxmVertex_t* pVert, const int iW
     }
     else {
         int iTemp = pVert->BoneWeightings[iWeightNum];
-        iTemp |= (pVert->uiNmWeightsAndBoneIndexes >> (iG2_BONEWEIGHT_TOPBITS_SHIFT + (iWeightNum * 2))) & iG2_BONEWEIGHT_TOPBITS_AND;
+        iTemp |= static_cast<int>((pVert->uiNmWeightsAndBoneIndexes >> (iG2_BONEWEIGHT_TOPBITS_SHIFT + (iWeightNum * 2))) &
+                                  static_cast<unsigned int>(iG2_BONEWEIGHT_TOPBITS_AND));
 
-        fBoneWeight = fG2_BONEWEIGHT_RECIPROCAL_MULT * iTemp;
+        fBoneWeight = fG2_BONEWEIGHT_RECIPROCAL_MULT * static_cast<float>(iTemp);
         fTotalWeight += fBoneWeight;
     }
 
@@ -311,7 +313,7 @@ static inline float G2_GetVertBoneWeight(const mdxmVertex_t* pVert, const int iW
 // weightings for this bone
 
 typedef struct mdxmVertexTexCoord_s {
-    vec2_t texCoords;
+    float texCoords[2];
 } mdxmVertexTexCoord_t;
 
 // } vert

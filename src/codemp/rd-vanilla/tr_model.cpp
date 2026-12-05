@@ -155,12 +155,18 @@ bool RE_RegisterModels_GetDiskFile(const char* psModelFileName, void** ppvBuffer
             return true;
         }
 
-        ri.FS_ReadFile(sModelName, ppvBuffer);
+        const long length = ri.FS_ReadFile(sModelName, ppvBuffer);
         *pqbAlreadyCached = false;
         bool bSuccess = !!(*ppvBuffer) ? true : false;
 
         if (bSuccess) {
             Q_DPrintln("RE_RegisterModels_GetDiskFile(): Disk-loading \"{}\"", psModelFileName);
+            // a Ghoul2 file checked whole before its numbers are followed: a refused one never reaches the cache
+            if (!G2_CheckFile(sModelName, *ppvBuffer, length)) {
+                ri.FS_FreeFile(*ppvBuffer);
+                *ppvBuffer = nullptr;
+                bSuccess = false;
+            }
         }
 
         return bSuccess;
@@ -835,15 +841,21 @@ bool ServerLoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlr
         return false;
     }
 
+    // the bones its surfaces name within the animation's (an old model's 72 renamed into the new skeleton's), checked at
+    // each registration: the animation may come from another pk3 than the mesh the cache keeps
+    const bool isAnOldModelFile = mdxm->numBones == 72 && strstr(mdxm->animName, "_humanoid");
+    const int bonesNamed = isAnOldModelFile ? std::ranges::max(OldToNewRemapTable) + 1 : mdxm->numBones;
+    const int animationBones = R_GetModelByHandle(mdxm->animIndex)->mdxa->numBones;
+    if (bonesNamed > animationBones) {
+        Q_Println(S_COLOR_YELLOW "ServerLoadMDXM: {}: its surfaces name {} bones, more than the {} of {}.gla", mod_name, bonesNamed, animationBones,
+                  mdxm->animName);
+        return false;
+    }
+
     mod->numLods = mdxm->numLODs - 1; // copy this up to the model for ease of use - it wil get inced after this.
 
     if (bAlreadyFound) {
         return true; // All done. Stop, go no further, do not LittleLong(), do not pass Go...
-    }
-
-    bool isAnOldModelFile = false;
-    if (mdxm->numBones == 72 && strstr(mdxm->animName, "_humanoid")) {
-        isAnOldModelFile = true;
     }
 
     surfInfo = (mdxmSurfHierarchy_t*)((byte*)mdxm + mdxm->ofsSurfHierarchy);
@@ -893,13 +905,6 @@ bool ServerLoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlr
             LL(surf->numBoneReferences);
             LL(surf->ofsBoneReferences);
             LL(surf->ofsEnd);
-
-            if (surf->numVerts > SHADER_MAX_VERTEXES) {
-                return false;
-            }
-            if (surf->numTriangles * 3 > SHADER_MAX_INDEXES) {
-                return false;
-            }
 
             // change to surface identifier
             surf->ident = std::to_underlying(surfaceType_t::SF_MDX);

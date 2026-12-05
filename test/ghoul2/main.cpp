@@ -21,6 +21,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // The tests of src/shared/ghoul2
 
 #include <check.h>
+#include <shared/ghoul2/file.h>
 #include <shared/ghoul2/skeleton.h>
 #include <shared/ghoul2/skin.h>
 #include <shared/ghoul2/skin_cache.h>
@@ -29,14 +30,21 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/qcommon/q_rand.h>
 
 #include <fmt/base.h>
+#include <fmt/format.h>
 
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <expected>
+#include <fstream>
+#include <iterator>
 #include <limits>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -592,7 +600,7 @@ struct RefSkeleton {
     std::vector<int> parents;
     std::vector<mdxaBone_t> basePose;
     std::vector<mdxaBone_t> basePoseInverse;
-    std::vector<std::uint8_t> indices; // one frame more than numFrames: a blend frame may reach it, as in the files
+    std::vector<std::uint8_t> indices; // numFrames frames, as in the files
     std::vector<std::uint8_t> pool;
 };
 
@@ -782,7 +790,8 @@ void RefTransformBone(int child, ghoul2::BoneFrames& TB, std::vector<RefBone>& b
     if (!(TB.currentFrame >= 0 && TB.currentFrame < k.numFrames)) {
         TB.currentFrame = 0;
     }
-    if (TB.blendFrame < 0.0 || TB.blendFrame >= (k.numFrames + 1)) {
+    // the frames the files hold: none past their last, which the engines' rule (below numFrames + 1) read
+    if (TB.blendFrame < 0.0 || TB.blendFrame >= k.numFrames) {
         TB.blendFrame = 0.0;
     }
     if (!(TB.blendOldFrame >= 0 && TB.blendOldFrame < k.numFrames)) {
@@ -911,7 +920,7 @@ RefSkeleton RandomSkeleton(qrand_t& rng)
     for (int i = 0; i < poolSize * 14; i++) {
         k.pool.push_back(static_cast<std::uint8_t>(Q_RandInt(&rng, 0, 255)));
     }
-    for (int i = 0; i < (k.numFrames + 1) * k.numBones; i++) {
+    for (int i = 0; i < k.numFrames * k.numBones; i++) {
         const int index = Q_RandInt(&rng, 0, poolSize - 1);
         k.indices.push_back(static_cast<std::uint8_t>(index & 0xff));
         k.indices.push_back(static_cast<std::uint8_t>((index >> 8) & 0xff));
@@ -1269,10 +1278,376 @@ void TestTheIndexIsTheSearch()
     CHECK(different == 0);
 }
 
+// a model's file as the format lays it out, little-endian, built for the checks' tests
+struct FileBuilder {
+    std::vector<std::byte> bytes;
+
+    std::size_t Int(std::int64_t value)
+    {
+        const std::size_t at = bytes.size();
+        bytes.resize(at + 4);
+        SetInt(at, value);
+        return at;
+    }
+    void Float(float value) { Int(std::bit_cast<std::int32_t>(value)); }
+    void Name(std::string_view name)
+    {
+        const std::size_t at = bytes.size();
+        bytes.resize(at + MDX_NAME_LENGTH);
+        std::memcpy(&bytes[at], name.data(), name.size());
+    }
+    void SetInt(std::size_t at, std::int64_t value)
+    {
+        const auto v = static_cast<std::int32_t>(value);
+        std::memcpy(&bytes[at], &v, sizeof(v));
+    }
+    [[nodiscard]] std::int64_t GetInt(std::size_t at) const
+    {
+        std::int32_t v = 0;
+        std::memcpy(&v, &bytes[at], sizeof(v));
+        return v;
+    }
+    // a name's bytes without an end
+    void Unterminate(std::size_t at) { std::fill_n(&bytes[at], MDX_NAME_LENGTH, std::byte{'a'}); }
+};
+
+struct AnimationFile {
+    FileBuilder f;
+    std::vector<std::size_t> bones; // each bone's byte
+    std::size_t frames = 0;
+    std::size_t pool = 0;
+};
+
+// an animation of 2 frames whose bones have the parents and the children given (by default 3: bone 0 the root, the
+// parent of bone 2, which is the parent of bone 1, after it, as the humanoids' bones 16 to 23 are bone 52's), 4
+// compressed bones
+AnimationFile SmallAnimation(const std::vector<int>& parents = {-1, 2, 0}, const std::vector<std::vector<int>>& children = {{2}, {}, {1}})
+{
+    AnimationFile a;
+    FileBuilder& f = a.f;
+    const auto numBones = static_cast<int>(parents.size());
+    constexpr int numFrames = 2;
+    constexpr int compressed = 4;
+    f.Int(MDXA_IDENT);
+    f.Int(MDXA_VERSION);
+    f.Name("test/skeleton");
+    f.Float(1.0f);
+    f.Int(numFrames);
+    const std::size_t ofsFrames = f.Int(0);
+    f.Int(numBones);
+    const std::size_t ofsPool = f.Int(0);
+    const std::size_t ofsSkel = f.Int(0);
+    const std::size_t ofsEnd = f.Int(0);
+    const std::size_t table = f.bytes.size();
+    for (int b = 0; b < numBones; b++) {
+        f.Int(0);
+    }
+    f.SetInt(ofsSkel, static_cast<std::int64_t>(f.bytes.size()));
+    for (int b = 0; b < numBones; b++) {
+        a.bones.push_back(f.bytes.size());
+        f.SetInt(table + (4 * static_cast<std::size_t>(b)), static_cast<std::int64_t>(f.bytes.size() - table));
+        f.Name(fmt::format("bone{}", b));
+        f.Int(0); // flags
+        f.Int(parents[static_cast<std::size_t>(b)]);
+        for (int m = 0; m < 2; m++) { // the base pose and its inverse
+            for (int r = 0; r < 3; r++) {
+                for (int c = 0; c < 4; c++) {
+                    f.Float(r == c ? 1.0f : 0.0f);
+                }
+            }
+        }
+        const std::vector<int>& list = children[static_cast<std::size_t>(b)];
+        f.Int(static_cast<std::int64_t>(list.size()));
+        for (const int c : list) {
+            f.Int(c);
+        }
+    }
+    a.frames = f.bytes.size();
+    f.SetInt(ofsFrames, static_cast<std::int64_t>(a.frames));
+    for (int k = 0; k < numFrames * numBones; k++) {
+        f.bytes.push_back(static_cast<std::byte>(k % compressed));
+        f.bytes.push_back(std::byte{0});
+        f.bytes.push_back(std::byte{0});
+    }
+    while (f.bytes.size() % 4 != 0) {
+        f.bytes.push_back(std::byte{0});
+    }
+    a.pool = f.bytes.size();
+    f.SetInt(ofsPool, static_cast<std::int64_t>(a.pool));
+    f.bytes.resize(a.pool + (compressed * 14));
+    f.SetInt(ofsEnd, static_cast<std::int64_t>(f.bytes.size()));
+    return a;
+}
+
+struct MeshFile {
+    FileBuilder f;
+    std::vector<std::size_t> infos;                 // each surface's record in the hierarchy
+    std::vector<std::size_t> lods;                  // each level of detail's byte
+    std::vector<std::vector<std::size_t>> surfaces; // per level of detail, each surface's byte
+};
+
+// a mesh of numLODs levels of detail whose surfaces have the parents given (their children those whose parent they
+// are), each surface 3 vertices of 2 weights, a triangle and 2 bone references (bones 0 and 2 of the file's 3)
+MeshFile SmallMesh(const std::vector<int>& parents = {-1, 0}, int numLODs = 2)
+{
+    MeshFile m;
+    FileBuilder& f = m.f;
+    const auto numSurfaces = static_cast<int>(parents.size());
+    f.Int(MDXM_IDENT);
+    f.Int(MDXM_VERSION);
+    f.Name("test/model.glm");
+    f.Name("test/skeleton");
+    f.Int(0); // animIndex
+    f.Int(3); // numBones
+    f.Int(numLODs);
+    const std::size_t ofsLODs = f.Int(0);
+    f.Int(numSurfaces);
+    const std::size_t ofsHierarchy = f.Int(0);
+    const std::size_t ofsEnd = f.Int(0);
+    const std::size_t table = f.bytes.size();
+    for (int s = 0; s < numSurfaces; s++) {
+        f.Int(0);
+    }
+    f.SetInt(ofsHierarchy, static_cast<std::int64_t>(f.bytes.size()));
+    for (int s = 0; s < numSurfaces; s++) {
+        m.infos.push_back(f.bytes.size());
+        f.SetInt(table + (4 * static_cast<std::size_t>(s)), static_cast<std::int64_t>(f.bytes.size() - table));
+        f.Name(fmt::format("surface{}", s));
+        f.Int(0); // flags
+        f.Name("textures/test");
+        f.Int(0); // shaderIndex
+        f.Int(parents[static_cast<std::size_t>(s)]);
+        std::vector<int> children;
+        for (int c = 0; c < numSurfaces; c++) {
+            if (parents[static_cast<std::size_t>(c)] == s) {
+                children.push_back(c);
+            }
+        }
+        f.Int(static_cast<std::int64_t>(children.size()));
+        for (const int c : children) {
+            f.Int(c);
+        }
+    }
+    f.SetInt(ofsLODs, static_cast<std::int64_t>(f.bytes.size()));
+    for (int lod = 0; lod < numLODs; lod++) {
+        const std::size_t lodAt = f.bytes.size();
+        m.lods.push_back(lodAt);
+        f.Int(0); // its end
+        const std::size_t lodTable = f.bytes.size();
+        for (int s = 0; s < numSurfaces; s++) {
+            f.Int(0);
+        }
+        m.surfaces.emplace_back();
+        for (int s = 0; s < numSurfaces; s++) {
+            const std::size_t at = f.bytes.size();
+            m.surfaces.back().push_back(at);
+            f.SetInt(lodTable + (4 * static_cast<std::size_t>(s)), static_cast<std::int64_t>(at - lodTable));
+            f.Int(0); // ident
+            f.Int(s);
+            f.Int(-static_cast<std::int64_t>(at));
+            f.Int(3);   // numVerts
+            f.Int(52);  // ofsVerts: after the header and the triangle
+            f.Int(1);   // numTriangles
+            f.Int(40);  // ofsTriangles: after the header
+            f.Int(2);   // numBoneReferences
+            f.Int(172); // ofsBoneReferences: after the vertices and their texture coordinates
+            f.Int(180); // ofsEnd
+            for (int corner = 0; corner < 3; corner++) {
+                f.Int(corner);
+            }
+            for (int v = 0; v < 3; v++) {
+                f.Float(0.0f);
+                f.Float(0.0f);
+                f.Float(1.0f);
+                f.Float(static_cast<float>(v));
+                f.Float(0.0f);
+                f.Float(0.0f);
+                f.Int((1 << 30) | (1 << iG2_BITS_PER_BONEREF)); // 2 weights, bone references 0 and 1
+                f.Int(128);
+            }
+            for (int v = 0; v < 3; v++) {
+                f.Float(0.0f);
+                f.Float(0.0f);
+            }
+            f.Int(0);
+            f.Int(2);
+        }
+        f.SetInt(lodAt, static_cast<std::int64_t>(f.bytes.size() - lodAt));
+    }
+    f.SetInt(ofsEnd, static_cast<std::int64_t>(f.bytes.size()));
+    return m;
+}
+
+// a check's refusal, or nothing for a file accepted
+std::string Why(const std::expected<void, std::string>& checked)
+{
+    return checked ? std::string{} : checked.error();
+}
+
+void TestTheAnimationFilesAreChecked()
+{
+    const auto check = [](const FileBuilder& f) { return Why(ghoul2::CheckAnimationFile(f.bytes)); };
+    const AnimationFile good = SmallAnimation();
+    const auto changed = [&](std::size_t at, std::int64_t value) {
+        FileBuilder f = good.f;
+        f.SetInt(at, value);
+        return check(f);
+    };
+    const std::size_t size = good.f.bytes.size();
+    CHECK_EQUAL(check(good.f), "");
+
+    FileBuilder shorter = good.f;
+    shorter.bytes.pop_back();
+    CHECK_EQUAL(check(shorter), fmt::format("it ends at byte {} by its header, not at its size {}", size, size - 1));
+    CHECK_EQUAL(check(FileBuilder{.bytes = {good.f.bytes.begin(), good.f.bytes.begin() + 99}}), "its 99 bytes are fewer than its header's 100");
+    CHECK_EQUAL(changed(offsetof(mdxaHeader_t, ident), 0), "its identifier 0x0 is not an animation's");
+    CHECK_EQUAL(changed(offsetof(mdxaHeader_t, version), 5), "its version 5 is not 6");
+    FileBuilder unnamed = good.f;
+    unnamed.Unterminate(offsetof(mdxaHeader_t, name));
+    CHECK_EQUAL(check(unnamed), "its name has no end within its 64 bytes");
+    CHECK_EQUAL(changed(offsetof(mdxaHeader_t, numBones), 0), "its 0 bones are out of 1 to 256");
+    CHECK_EQUAL(changed(offsetof(mdxaHeader_t, numBones), 257), "its 257 bones are out of 1 to 256");
+    CHECK_EQUAL(changed(offsetof(mdxaHeader_t, numFrames), 0), "its 0 frames are fewer than 1");
+    CHECK_EQUAL(changed(offsetof(mdxaHeader_t, ofsSkel), 116), "its bones start at byte 116, not at 112 after their offsets");
+
+    // the bones: one after the other, a tree
+    CHECK_EQUAL(changed(104, good.f.GetInt(104) + 4),
+                fmt::format("bone 1 lies at byte {}, not at {} after the one before it", good.bones[1] + 4, good.bones[1]));
+    CHECK_EQUAL(changed(good.bones[1] + offsetof(mdxaSkel_t, parent), 3), "bone 1 names parent 3, out of the file's 3");
+    CHECK_EQUAL(changed(good.bones[1] + offsetof(mdxaSkel_t, parent), 1), "bone 1 names itself as its parent");
+    CHECK_EQUAL(changed(good.bones[0] + offsetof(mdxaSkel_t, numChildren), 3), "bone 0 lists 3 children, out of the file's 3");
+    CHECK_EQUAL(changed(good.bones[2] + offsetof(mdxaSkel_t, children), 5), "bone 2 lists child 5, out of the file's 3");
+    CHECK_EQUAL(changed(good.bones[0] + offsetof(mdxaSkel_t, children), 1), "bone 0 lists child 1, whose parent is 2");
+    CHECK_EQUAL(check(SmallAnimation({-1, 2, 0}, {{2}, {}, {1, 1}}).f), "bone 2 lists child 1 twice");
+    CHECK_EQUAL(check(SmallAnimation({-1, 2, 0}, {{2}, {}, {}}).f), "bone 1 has parent 2, which does not list it");
+    CHECK_EQUAL(check(SmallAnimation({-1, 2, 1}, {{}, {2}, {1}}).f), "bone 1 lies more than 3 deep, or its parents loop");
+
+    // the frames, then the compressed bones they name
+    CHECK_EQUAL(changed(offsetof(mdxaHeader_t, ofsFrames), static_cast<std::int64_t>(good.frames + 4)),
+                fmt::format("its frames start at byte {}, not at {} after the bones", good.frames + 4, good.frames));
+    CHECK_EQUAL(changed(offsetof(mdxaHeader_t, numFrames), 1000), fmt::format("its 1000 frames end at byte {}, past the file's {}", good.frames + 9000, size));
+    CHECK_EQUAL(changed(offsetof(mdxaHeader_t, ofsCompBonePool), static_cast<std::int64_t>(good.pool + 4)),
+                fmt::format("its compressed bones start at byte {}, not at {} after the frames", good.pool + 4, good.pool));
+    FileBuilder longer = good.f;
+    longer.bytes.push_back(std::byte{0});
+    longer.SetInt(offsetof(mdxaHeader_t, ofsEnd), static_cast<std::int64_t>(size + 1));
+    CHECK_EQUAL(check(longer), fmt::format("its compressed bones from byte {} to its end, byte {}, are not a whole number of 14 bytes", good.pool, size + 1));
+    FileBuilder beyond = good.f;
+    beyond.bytes[good.frames + ((3 + 2) * 3)] = std::byte{4};
+    CHECK_EQUAL(check(beyond), "frame 1 bone 2 names compressed bone 4, out of the file's 4");
+}
+
+void TestTheMeshFilesAreChecked()
+{
+    const auto check = [](const FileBuilder& f) { return Why(ghoul2::CheckMeshFile(f.bytes)); };
+    const MeshFile good = SmallMesh();
+    const auto changed = [&](std::size_t at, std::int64_t value) {
+        FileBuilder f = good.f;
+        f.SetInt(at, value);
+        return check(f);
+    };
+    const std::size_t size = good.f.bytes.size();
+    CHECK_EQUAL(check(good.f), "");
+
+    FileBuilder shorter = good.f;
+    shorter.bytes.pop_back();
+    CHECK_EQUAL(check(shorter), fmt::format("it ends at byte {} by its header, not at its size {}", size, size - 1));
+    CHECK_EQUAL(changed(offsetof(mdxmHeader_t, ident), MDXA_IDENT), fmt::format("its identifier {:#x} is not a mesh's", MDXA_IDENT));
+    FileBuilder unnamed = good.f;
+    unnamed.Unterminate(offsetof(mdxmHeader_t, animName));
+    CHECK_EQUAL(check(unnamed), "its animation's name has no end within its 64 bytes");
+    CHECK_EQUAL(changed(offsetof(mdxmHeader_t, numSurfaces), 0), "its 0 surfaces are fewer than 1");
+    CHECK_EQUAL(changed(offsetof(mdxmHeader_t, numLODs), 0), "its 0 levels of detail are fewer than 1");
+    CHECK_EQUAL(changed(offsetof(mdxmHeader_t, ofsSurfHierarchy), 176), "its surfaces' hierarchy starts at byte 176, not at 172 after their offsets");
+
+    // the hierarchy: one after the other, a tree at most 256 deep
+    CHECK_EQUAL(changed(good.infos[1] + offsetof(mdxmSurfHierarchy_t, parentIndex), 7), "surface 1 names parent 7, out of the file's 2");
+    FileBuilder unshaded = good.f;
+    unshaded.Unterminate(good.infos[0] + offsetof(mdxmSurfHierarchy_t, shader));
+    CHECK_EQUAL(check(unshaded), "surface 0's shader has no end within its 64 bytes");
+    std::vector<int> chain(ghoul2::MAX_SURFACE_DEPTH);
+    for (std::size_t s = 0; s < chain.size(); s++) {
+        chain[s] = static_cast<int>(s) - 1;
+    }
+    CHECK_EQUAL(check(SmallMesh(chain, 1).f), "");
+    chain.push_back(static_cast<int>(chain.size()) - 1);
+    CHECK_EQUAL(check(SmallMesh(chain, 1).f), "surface 256 lies more than 256 deep, or its parents loop");
+
+    // the levels of detail and their surfaces: one after the other, each index within its array
+    CHECK_EQUAL(changed(offsetof(mdxmHeader_t, ofsLODs), static_cast<std::int64_t>(good.lods[0] + 4)),
+                fmt::format("its levels of detail start at byte {}, not at {} after the surfaces' hierarchy", good.lods[0] + 4, good.lods[0]));
+    CHECK_EQUAL(changed(good.lods[1] + 8, good.f.GetInt(good.lods[1] + 8) + 4),
+                fmt::format("LOD 1 surface 1 lies at byte {}, not at {} after the one before it", good.surfaces[1][1] + 4, good.surfaces[1][1]));
+    CHECK_EQUAL(changed(good.surfaces[1][0] + offsetof(mdxmSurface_t, thisSurfaceIndex), 1), "LOD 1 surface 0 is numbered 1");
+    CHECK_EQUAL(changed(good.surfaces[0][1] + offsetof(mdxmSurface_t, ofsHeader), -4),
+                fmt::format("LOD 0 surface 1 names its header -4 bytes away, not {}", -static_cast<std::int64_t>(good.surfaces[0][1])));
+    CHECK_EQUAL(changed(good.surfaces[0][0] + offsetof(mdxmSurface_t, numVerts), 1001), "LOD 0 surface 0 has 1001 vertices, out of 0 to 1000");
+    CHECK_EQUAL(changed(good.surfaces[0][0] + offsetof(mdxmSurface_t, numTriangles), 2001), "LOD 0 surface 0 has 2001 triangles, out of 0 to 2000");
+    CHECK_EQUAL(changed(good.surfaces[0][0] + offsetof(mdxmSurface_t, ofsVerts), 56),
+                "LOD 0 surface 0's vertices start at its byte 56, not at 52 after its triangles");
+    CHECK_EQUAL(changed(good.surfaces[0][1] + 40 + 8, 3), "LOD 0 surface 1 triangle 0 names vertex 3, out of its 3");
+    CHECK_EQUAL(changed(good.surfaces[1][0] + 52 + (2 * 32) + 24, (1 << 30) | (2 << iG2_BITS_PER_BONEREF)),
+                "LOD 1 surface 0 vertex 2 names bone reference 2, out of its 2");
+    CHECK_EQUAL(changed(good.surfaces[0][0] + 172 + 4, 3), "LOD 0 surface 0 bone reference 1 names bone 3, out of the file's 3");
+    CHECK_EQUAL(changed(good.lods[0], good.f.GetInt(good.lods[0]) + 4),
+                fmt::format("LOD 0 ends at byte {}, not at {} after its surfaces", good.lods[1] + 4, good.lods[1]));
+    FileBuilder longer = good.f;
+    longer.Int(0);
+    longer.SetInt(offsetof(mdxmHeader_t, ofsEnd), static_cast<std::int64_t>(size + 4));
+    CHECK_EQUAL(check(longer), fmt::format("its levels of detail end at byte {}, not at its end, byte {}", size, size + 4));
+}
+
+// the files given, each checked as the renderers check a Ghoul2 file they read: the refused ones printed with why, and
+// the longest check (the fastest of 5); the exit status is the count refused
+int CheckFiles(std::span<char* const> paths)
+{
+    int refused = 0;
+    double longest = 0.0;
+    std::string longestName;
+    for (const char* path : paths) {
+        std::ifstream in(path, std::ios::binary);
+        const std::vector<char> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        const std::span<const std::byte> file = std::as_bytes(std::span(data));
+        std::int32_t ident = 0;
+        if (file.size() >= sizeof(ident)) {
+            std::memcpy(&ident, file.data(), sizeof(ident));
+        }
+        if (ident != MDXA_IDENT && ident != MDXM_IDENT) {
+            fmt::println("{}: not a Ghoul2 file", path);
+            refused++;
+            continue;
+        }
+        std::expected<void, std::string> checked;
+        double fastest = std::numeric_limits<double>::max();
+        for (int run = 0; run < 5; run++) {
+            const auto start = std::chrono::steady_clock::now();
+            checked = ident == MDXA_IDENT ? ghoul2::CheckAnimationFile(file) : ghoul2::CheckMeshFile(file);
+            fastest = std::min(fastest, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+        }
+        if (fastest > longest) {
+            longest = fastest;
+            longestName = path;
+        }
+        if (!checked) {
+            fmt::println("{}: {}", path, checked.error());
+            refused++;
+        }
+    }
+    fmt::println("{} files, {} refused; the longest check {:.3f} ms ({})", paths.size(), refused, longest, longestName);
+    return refused;
+}
+
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
+    // modernjk_test_ghoul2 --check <files>: the files checked as the renderers check them
+    const std::span<char* const> args(argv, static_cast<std::size_t>(argc));
+    if (args.size() > 2 && std::string_view(args[1]) == "--check") {
+        return CheckFiles(args.subspan(2));
+    }
+    TestTheAnimationFilesAreChecked();
+    TestTheMeshFilesAreChecked();
     TestTheBonesKernelsAreTheEnginesToTheBit();
     TestTheEvaluationIsTheEnginesToTheBit();
     TestTheBlendFollowsTheJoints();

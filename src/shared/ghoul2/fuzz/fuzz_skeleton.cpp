@@ -99,7 +99,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         b = in.Byte();
     }
     std::vector<std::uint8_t> indices;
-    for (int i = 0; i < (numFrames + 1) * numBones; i++) {
+    for (int i = 0; i < numFrames * numBones; i++) {
         const int index = in.Byte() % poolSize;
         indices.push_back(static_cast<std::uint8_t>(index & 0xff));
         indices.push_back(0);

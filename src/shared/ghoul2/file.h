@@ -1,0 +1,57 @@
+/*
+===========================================================================
+Copyright (C) 2026, ModernJK contributors
+
+This file is part of the ModernJK source code.
+
+ModernJK is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 2 as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; if not, see <http://www.gnu.org/licenses/>.
+===========================================================================
+*/
+
+// A Ghoul2 model's files (mdx_format.h), a mesh (.glm) and its animation (.gla), checked whole before the engines follow
+// their numbers: every offset, count and index they hold, each element where the format places it (the order Raven's
+// Carcass and the Blender exporter write: the tables, then the elements one after the other, the file ending with the
+// last), each hierarchy a tree, each index within its array; a malformed file refused with the element, its number, the
+// value and the array. A file comes from any pk3 a server or a player adds.
+#pragma once
+
+#include <cstddef>
+#include <expected>
+#include <span>
+#include <string>
+
+namespace ghoul2 {
+
+// the bones an animation may hold: the ragdoll's tables have as many entries, one per bone number (the game's files: 53
+// at most)
+inline constexpr int MAX_BONES = 256;
+
+// the surfaces from a mesh's root to its deepest, both counted: the engines walk the hierarchy recursively (the game's
+// files: 9 at most)
+inline constexpr int MAX_SURFACE_DEPTH = 256;
+
+// an animation's file whole (mdxaHeader_t): nothing, or why it is refused. Its bones (at most MAX_BONES) one after the
+// other after their offsets, each bone's parent another bone (or none) and its children those whose parent it is, each
+// listed once, no loop; then numFrames frames of a 3-byte index per bone, each within the compressed bones that follow
+// from the next multiple of 4 bytes to the file's end
+[[nodiscard]] std::expected<void, std::string> CheckAnimationFile(std::span<const std::byte> file);
+
+// a mesh's file whole (mdxmHeader_t): nothing, or why it is refused. Its surfaces' hierarchy one after the other after
+// their offsets, a tree as the bones' at most MAX_SURFACE_DEPTH deep; then its levels of detail, each its surfaces'
+// offsets and its surfaces, each surface numbered by its place, its header, triangles, vertices, texture coordinates and
+// bone references one after the other, at most SHADER_MAX_VERTEXES vertices and SHADER_MAX_INDEXES / 3 triangles; each
+// triangle's corners within its vertices, each vertex's weights within its bone references, each of those within the
+// file's numBones (the animation's count, which the engines compare when they read the animation)
+[[nodiscard]] std::expected<void, std::string> CheckMeshFile(std::span<const std::byte> file);
+
+} // namespace ghoul2

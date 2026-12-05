@@ -130,6 +130,7 @@ if(modernjk_BUILD_MP_SERVER)
 	set_target_properties(modernjkded PROPERTIES OUTPUT_NAME "modernjkded.${modernjk_ARCH}")
 	# the dedicated server's renderer (the models' bones and tags, for the server's traces) and the null client
 	target_sources(modernjkded PRIVATE
+		ghoul2/G2_file.cpp
 		ghoul2/G2_gore.cpp
 		ghoul2/G2_skin_cache.cpp
 		ghoul2/G2_triangle_trees.cpp

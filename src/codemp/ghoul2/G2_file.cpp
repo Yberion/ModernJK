@@ -1,0 +1,65 @@
+/*
+===========================================================================
+Copyright (C) 2026, ModernJK contributors
+
+This file is part of the ModernJK source code.
+
+ModernJK is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 2 as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; if not, see <http://www.gnu.org/licenses/>.
+===========================================================================
+*/
+
+// The models' files the renderers read from the disk, a Ghoul2 mesh or animation checked whole before its numbers are
+// followed (ghoul2::CheckMeshFile, ghoul2::CheckAnimationFile), so that a malformed one never reaches the models'
+// cache. Both renderers, the server's and the client's, compile it.
+
+#include "g2_local.h"
+
+#include <shared/ghoul2/file.h>
+#include <shared/qcommon/q_color.h>
+#include <shared/qcommon/q_fmt.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <expected>
+#include <span>
+#include <string>
+#include <string_view>
+
+bool G2_CheckFile(const char* name, const void* buffer, long length)
+{
+    const std::span<const std::byte> file(static_cast<const std::byte*>(buffer), static_cast<std::size_t>(length));
+    std::int32_t ident = 0;
+    if (file.size() >= sizeof(ident)) {
+        std::memcpy(&ident, file.data(), sizeof(ident));
+    }
+    std::expected<void, std::string> checked;
+    if (file.size() < sizeof(ident)) {
+        checked = std::unexpected("its " + std::to_string(file.size()) + " bytes hold no identifier");
+    }
+    // a mesh's animation is its animation's name with .gla: a file so named read as a mesh would name its own
+    // animation in turn, without end
+    else if (std::string_view(name).ends_with(".gla") && ident != MDXA_IDENT) {
+        checked = std::unexpected(std::string("it is named as an animation but is not one"));
+    }
+    else if (ident == MDXA_IDENT) {
+        checked = ghoul2::CheckAnimationFile(file);
+    }
+    else if (ident == MDXM_IDENT) {
+        checked = ghoul2::CheckMeshFile(file);
+    }
+    if (!checked) {
+        Q_Println(S_COLOR_YELLOW "RE_RegisterModel: {}: {}", name, checked.error());
+    }
+    return checked.has_value();
+}

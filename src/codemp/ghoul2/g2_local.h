@@ -241,6 +241,9 @@ inline constexpr int G2_TRACE_LOD = 0;
 // the models skinned for a Ghoul2 test, kept per entity for the pose they were skinned in (G2_skin_cache.cpp)
 void G2_TransformModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace);
 void G2_ForgetSkinnedModels(int handle);
+// a model's file read from the disk (G2_file.cpp): a Ghoul2 mesh or animation checked whole, a file named .gla an
+// animation; a refused one printed with why
+[[nodiscard]] bool G2_CheckFile(const char* name, const void* buffer, long length);
 // the triangles' trees of a model's surfaces at G2_TRACE_LOD, by the file's data (G2_triangle_trees.cpp): built when
 // the file is read, found for a test, forgotten when the models' cache frees the file
 void G2_BuildTriangleTrees(const mdxmHeader_t* mdxm);

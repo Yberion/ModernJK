@@ -530,7 +530,8 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
             }
         }
     }
-    // a frame out of the animation reads its first
+    // a frame out of the animation reads its first; a blend frame's whole part too (the files hold no frame past their
+    // last, which the engines' rule, below the frames' count plus one, read from the compressed bones' bytes)
     if (frames.newFrame < 0 || frames.newFrame >= animation.numFrames) {
         frames.newFrame = 0;
     }
@@ -538,7 +539,7 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
         frames.currentFrame = 0;
     }
     const auto blendFrame = static_cast<double>(frames.blendFrame);
-    if (Q_isnan(blendFrame) != 0 || blendFrame < 0.0 || blendFrame >= static_cast<double>(animation.numFrames + 1)) {
+    if (Q_isnan(blendFrame) != 0 || blendFrame < 0.0 || blendFrame >= static_cast<double>(animation.numFrames)) {
         frames.blendFrame = 0.0f;
     }
     if (frames.blendOldFrame < 0 || frames.blendOldFrame >= animation.numFrames) {

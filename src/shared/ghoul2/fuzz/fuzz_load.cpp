@@ -1,0 +1,223 @@
+/*
+===========================================================================
+Copyright (C) 2026, ModernJK contributors
+
+This file is part of the ModernJK source code.
+
+ModernJK is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 2 as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; if not, see <http://www.gnu.org/licenses/>.
+===========================================================================
+*/
+
+// fuzz_load.cpp -- libFuzzer target on the check of Ghoul2's files (file.h), whose files come from any pk3: each input
+// checked as an animation and as a mesh (CheckAnimationFile, CheckMeshFile), and a file accepted read as the engines
+// read it, through the records the format lays out (the renderers' casts of the file's bytes): an animation's bones up
+// their parents and down their children, each frame's bone decompressed (AnimationBone, from the spans the renderers
+// give it); a mesh's surfaces' hierarchy down from its roots, each level of detail found through the chain of their
+// ends and each surface through its level's table (G2_FindSurface) and one after the other (the loaders), its tree
+// built on its rest pose and refitted to it once skinned (G2_BuildTriangleTrees, the traces), each bone reference within
+// the file's bones. The casts of the bytes and the pointers' arithmetic are the renderers' own reads, on purpose (the
+// exceptions to Type.1 and Bounds.1 of the C++ Core Guidelines this target makes). A starting corpus: the game's .glm
+// and .gla files under 100 KB. A wrong walk stops the fuzzer and names it. Example:
+//   ghoul2_fuzz_load -max_len=102400 <work folder> <files' folder>
+
+#include <shared/ghoul2/file.h>
+#include <shared/ghoul2/skeleton.h>
+#include <shared/ghoul2/skin.h>
+#include <shared/ghoul2/tree.h>
+#include <shared/ghoul2/vertex.h>
+#include <shared/rd-common/mdx_format.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <span>
+#include <string_view>
+#include <vector>
+
+namespace {
+
+// a walk failed: its name, then the fuzzer stops
+[[noreturn]] void Fail(const char* what)
+{
+    std::fputs(what, stderr);
+    std::fputs("\n", stderr);
+    std::abort();
+}
+
+// a record of the file at a byte, as the renderers read it
+template <typename T> const T* At(const std::uint8_t* file, std::int64_t at)
+{
+    return reinterpret_cast<const T*>(file + at);
+}
+
+// the bones' children from each root, as the ragdoll walks a bone's dependents
+int CountBones(const std::uint8_t* file, const mdxaHeader_t* header, int bone, int depth)
+{
+    if (depth > header->numBones) {
+        Fail("the bones' children go deeper than the bones");
+    }
+    const auto* offsets = At<mdxaSkelOffsets_t>(file, sizeof(mdxaHeader_t));
+    const auto* skel = At<mdxaSkel_t>(file, static_cast<std::int64_t>(sizeof(mdxaHeader_t)) + offsets->offsets[bone]);
+    int count = 1;
+    for (int c = 0; c < skel->numChildren; c++) {
+        count += CountBones(file, header, skel->children[c], depth + 1);
+    }
+    return count;
+}
+
+void ReadAnimation(const std::uint8_t* file)
+{
+    const auto* header = At<mdxaHeader_t>(file, 0);
+    const auto* offsets = At<mdxaSkelOffsets_t>(file, sizeof(mdxaHeader_t));
+    int reached = 0;
+    for (int bone = 0; bone < header->numBones; bone++) {
+        // up the parents, as the skeleton's evaluation asks each bone's parent first
+        int steps = 0;
+        for (int up = bone; up != -1; up = At<mdxaSkel_t>(file, static_cast<std::int64_t>(sizeof(mdxaHeader_t)) + offsets->offsets[up])->parent) {
+            if (++steps > header->numBones) {
+                Fail("a bone's parents loop");
+            }
+        }
+        if (At<mdxaSkel_t>(file, static_cast<std::int64_t>(sizeof(mdxaHeader_t)) + offsets->offsets[bone])->parent == -1) {
+            reached += CountBones(file, header, bone, 1);
+        }
+    }
+    if (reached != header->numBones) {
+        Fail("the bones' children from the roots are not every bone once");
+    }
+    // every frame's bones, from the spans the renderers give the library (G2_Animation)
+    const ghoul2::Animation animation{
+        .indices = std::span(file + header->ofsFrames, static_cast<std::size_t>(header->numFrames) * static_cast<std::size_t>(header->numBones) * 3),
+        .pool = std::span(file + header->ofsCompBonePool, static_cast<std::size_t>(header->ofsEnd - header->ofsCompBonePool)),
+        .numBones = header->numBones,
+        .numFrames = header->numFrames};
+    float sum = 0.0f;
+    for (int frame = 0; frame < header->numFrames; frame++) {
+        for (int bone = 0; bone < header->numBones; bone++) {
+            sum += ghoul2::AnimationBone(animation, frame, bone).matrix[0][3];
+        }
+    }
+    static_cast<void>(sum);
+}
+
+// the surfaces' children from a surface, as the renderers walk the hierarchy
+int CountSurfaces(const std::uint8_t* file, const mdxmHeader_t* header, int surface, int depth)
+{
+    if (depth > ghoul2::MAX_SURFACE_DEPTH) {
+        Fail("the surfaces' children go deeper than allowed");
+    }
+    const auto* offsets = At<mdxmHierarchyOffsets_t>(file, sizeof(mdxmHeader_t));
+    const auto* info = At<mdxmSurfHierarchy_t>(file, static_cast<std::int64_t>(sizeof(mdxmHeader_t)) + offsets->offsets[surface]);
+    static_cast<void>(std::string_view(info->name).ends_with("_off"));
+    int count = 1;
+    for (int c = 0; c < info->numChildren; c++) {
+        count += CountSurfaces(file, header, info->childIndexes[c], depth + 1);
+    }
+    return count;
+}
+
+void ReadSurface(const mdxmHeader_t* header, const mdxmSurface_t* surface)
+{
+    const auto* bytes = reinterpret_cast<const std::uint8_t*>(surface);
+    const std::span vertices(reinterpret_cast<const mdxmVertex_t*>(bytes + surface->ofsVerts), static_cast<std::size_t>(surface->numVerts));
+    const std::span texCoords(reinterpret_cast<const mdxmVertexTexCoord_t*>(vertices.data() + vertices.size()), vertices.size());
+    const std::span references(reinterpret_cast<const int*>(bytes + surface->ofsBoneReferences), static_cast<std::size_t>(surface->numBoneReferences));
+    const std::span triangles(reinterpret_cast<const int*>(bytes + surface->ofsTriangles), static_cast<std::size_t>(surface->numTriangles) * 3);
+    if (reinterpret_cast<const std::uint8_t*>(header) - bytes != surface->ofsHeader) {
+        Fail("a surface's header offset does not lead back to the header");
+    }
+
+    std::vector<std::array<float, 3>> rest;
+    for (const mdxmVertex_t& v : vertices) {
+        rest.push_back({v.vertCoords[0], v.vertCoords[1], v.vertCoords[2]});
+    }
+    const ghoul2::TriangleTree tree = ghoul2::BuildTriangleTree(rest, triangles);
+
+    // skinned by bones each the identity, each bone asked within the file's bones
+    const mdxaBone_t identity{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}};
+    std::vector<float> skinned(vertices.size() * ghoul2::FLOATS_PER_VERTEX);
+    const auto bone = [&](int b) -> const mdxaBone_t& {
+        if (b < 0 || b >= header->numBones) {
+            Fail("a bone reference out of the file's bones");
+        }
+        return identity;
+    };
+    ghoul2::SkinSurface({.vertices = vertices, .texCoords = texCoords, .boneReferences = references}, {1.0f, 1.0f, 1.0f}, bone, skinned);
+    std::vector<ghoul2::TreeBoxes> boxes(tree.nodes.size());
+    ghoul2::RefitTriangleTree(tree, skinned, triangles, boxes);
+    if (!vertices.empty()) {
+        static_cast<void>(ghoul2::BoundVertices(skinned));
+    }
+}
+
+void ReadMesh(const std::uint8_t* file)
+{
+    const auto* header = At<mdxmHeader_t>(file, 0);
+    const auto* offsets = At<mdxmHierarchyOffsets_t>(file, sizeof(mdxmHeader_t));
+    int reached = 0;
+    for (int s = 0; s < header->numSurfaces; s++) {
+        if (At<mdxmSurfHierarchy_t>(file, static_cast<std::int64_t>(sizeof(mdxmHeader_t)) + offsets->offsets[s])->parentIndex == -1) {
+            reached += CountSurfaces(file, header, s, 1);
+        }
+    }
+    if (reached != header->numSurfaces) {
+        Fail("the surfaces' children from the roots are not every surface once");
+    }
+
+    // the levels of detail through the chain of their ends; each surface through its level's table and one after the other
+    std::int64_t lod = header->ofsLODs;
+    for (int l = 0; l < header->numLODs; l++) {
+        const auto* indexes = At<mdxmLODSurfOffset_t>(file, lod + static_cast<std::int64_t>(sizeof(mdxmLOD_t)));
+        std::int64_t next = lod + static_cast<std::int64_t>(sizeof(mdxmLOD_t)) + (std::int64_t{header->numSurfaces} * 4);
+        for (int s = 0; s < header->numSurfaces; s++) {
+            const std::int64_t found = lod + static_cast<std::int64_t>(sizeof(mdxmLOD_t)) + indexes->offsets[s];
+            if (found != next) {
+                Fail("a surface found through its table is not the one after the one before it");
+            }
+            const auto* surface = At<mdxmSurface_t>(file, found);
+            if (surface->thisSurfaceIndex != s) {
+                Fail("a surface numbered another");
+            }
+            ReadSurface(header, surface);
+            next += surface->ofsEnd;
+        }
+        if (lod + At<mdxmLOD_t>(file, lod)->ofsEnd != next) {
+            Fail("a level of detail's end is not after its surfaces");
+        }
+        lod = next;
+    }
+    if (lod != header->ofsEnd) {
+        Fail("the levels of detail do not end the file");
+    }
+}
+
+} // namespace
+
+// one input: a model's file, copied into memory of its size aligned as the engines' file buffers (operator new's
+// alignment), so that a read past its end meets AddressSanitizer
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size)
+{
+    const std::vector<std::uint8_t> copy(data, data + size);
+    const std::uint8_t* file = copy.data();
+    const std::span<const std::byte> bytes = std::as_bytes(std::span(copy));
+    if (ghoul2::CheckAnimationFile(bytes)) {
+        ReadAnimation(file);
+    }
+    if (ghoul2::CheckMeshFile(bytes)) {
+        ReadMesh(file);
+    }
+    return 0;
+}

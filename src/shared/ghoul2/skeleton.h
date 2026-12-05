@@ -50,10 +50,10 @@ using Bone = mdxaBone_t;
 [[nodiscard]] Bone MultiplyBones(const Bone& a, const Bone& b) noexcept;
 
 // a skeleton's animation as its file stores it (mdxaHeader_t): for each frame and bone a 3-byte index into a pool of
-// compressed bones of 14 bytes each
+// compressed bones of 14 bytes each, every index within the pool (CheckAnimationFile, file.h)
 struct Animation {
-    std::span<const std::uint8_t> indices; // from the frames' offset (ofsFrames) to the file's end
-    std::span<const std::uint8_t> pool;    // from the compressed bones' offset (ofsCompBonePool) to the file's end
+    std::span<const std::uint8_t> indices; // numFrames * numBones indices from the frames' offset (ofsFrames)
+    std::span<const std::uint8_t> pool;    // the compressed bones, from their offset (ofsCompBonePool) to the file's end
     int numBones = 0;
     int numFrames = 0;
 };
