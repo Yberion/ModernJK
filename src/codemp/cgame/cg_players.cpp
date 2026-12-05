@@ -2497,23 +2497,11 @@ static void CG_SetLerpFrameAnimation(centity_t* cent, clientInfo_t* ci, lerpFram
             lastFrame = anim->firstFrame + anim->numFrames;
         }
 
+        // none into or out of a death, longer for a flip: the server's rule too
         if (cg_animBlend.integer) {
-            flags |= boneFlags_t::BONE_ANIM_BLEND;
-        }
-
-        if (BG_InDeathAnim(newAnimation)) {
-            flags &= ~boneFlags_t::BONE_ANIM_BLEND;
-        }
-        else if (oldAnim != animNumber_t::ANIM_NONE && BG_InDeathAnim(oldAnim)) {
-            flags &= ~boneFlags_t::BONE_ANIM_BLEND;
-        }
-
-        if (Any(flags & boneFlags_t::BONE_ANIM_BLEND)) {
-            if (BG_FlippingAnim(newAnimation)) {
-                blendTime = 200;
-            }
-            else if (oldAnim != animNumber_t::ANIM_NONE && (BG_FlippingAnim(oldAnim))) {
-                blendTime = 200;
+            blendTime = BG_AnimBlendTime(oldAnim, newAnimation);
+            if (blendTime) {
+                flags |= boneFlags_t::BONE_ANIM_BLEND;
             }
         }
 
@@ -2837,11 +2825,11 @@ static void CG_RunLerpFrame(centity_t* cent, clientInfo_t* ci, lerpFrame_t* lf, 
             boneFlags_t flags = boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND;
             float animSpeed = 1.0f;
             trap->G2API_SetBoneAnim(cent->ghoul2, 0, "lower_lumbar", cent->currentState.forceFrame, cent->currentState.forceFrame + 1, flags, animSpeed,
-                                    cg.time, -1, 150);
+                                    cg.time, -1, SABER_LOCK_BLEND_TIME);
             trap->G2API_SetBoneAnim(cent->ghoul2, 0, "model_root", cent->currentState.forceFrame, cent->currentState.forceFrame + 1, flags, animSpeed, cg.time,
-                                    -1, 150);
+                                    -1, SABER_LOCK_BLEND_TIME);
             trap->G2API_SetBoneAnim(cent->ghoul2, 0, "Motion", cent->currentState.forceFrame, cent->currentState.forceFrame + 1, flags, animSpeed, cg.time, -1,
-                                    150);
+                                    SABER_LOCK_BLEND_TIME);
         }
 
         lf->lastForcedFrame = cent->currentState.forceFrame;
@@ -3786,7 +3774,7 @@ static void CG_G2PlayerAngles(centity_t* cent, matrix3_t legs, vec3_t legsAngles
         BG_G2PlayerAngles(cent->ghoul2, ci->bolt_motion, &cent->currentState, cg.time, cent->lerpOrigin, cent->lerpAngles, legs, legsAngles,
                           &cent->pe.torso.yawing, &cent->pe.torso.pitching, &cent->pe.legs.yawing, &cent->pe.torso.yawAngle, &cent->pe.torso.pitchAngle,
                           &cent->pe.legs.yawAngle, cg.frametime, cent->turAngles, cent->modelScale, ci->legsAnim, ci->torsoAnim, &ci->corrTime, lookAngles,
-                          ci->lastHeadAngles, ci->lookTime, emplaced, &ci->superSmoothTime);
+                          ci->lastHeadAngles, ci->lookTime, emplaced, &ci->superSmoothTime, &ci->spineCorrection, cg.time, cg_animBlend.integer != 0);
 
         if (cent->currentState.heldByClient && cent->currentState.heldByClient <= MAX_CLIENTS) { // then put our arm in this client's hand
             // is index+1 because index 0 is valid.

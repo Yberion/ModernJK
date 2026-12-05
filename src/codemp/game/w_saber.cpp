@@ -815,9 +815,6 @@ static QINLINE void G_G2NPCAngles(gentity_t* ent, matrix3_t legs, vec3_t angles)
 
 static QINLINE void G_G2PlayerAngles(gentity_t* ent, matrix3_t legs, vec3_t legsAngles)
 {
-    bool tPitching = false, tYawing = false, lYawing = false;
-    float tYawAngle = ent->client->ps.viewangles[YAW], tPitchAngle = 0, lYawAngle = ent->client->ps.viewangles[YAW];
-
     animNumber_t ciLegs = ent->client->ps.legsAnim;
     animNumber_t ciTorso = ent->client->ps.torsoAnim;
 
@@ -865,9 +862,24 @@ static QINLINE void G_G2PlayerAngles(gentity_t* ent, matrix3_t legs, vec3_t legs
             emplaced = &g_entities[ent->client->ps.emplacedIndex].s;
         }
 
-        BG_G2PlayerAngles(ent->ghoul2, ent->client->renderInfo.motionBolt, &ent->s, level.time, lerpOrg, lerpAng, legs, legsAngles, &tYawing, &tPitching,
-                          &lYawing, &tYawAngle, &tPitchAngle, &lYawAngle, FRAMETIME, turAngles, ent->modelScale, ciLegs, ciTorso, &ent->client->corrTime,
-                          lookAngles, ent->client->lastHeadAngles, ent->client->lookTime, emplaced, nullptr);
+        // the swings from the last pose, advanced by the time since it: started again from the view, as the client starts
+        // them, at the first pose, after a teleport or after a pause longer than a 20 Hz frame
+        gclient_t* const client = ent->client;
+        const entityFlags_t teleport = client->ps.eFlags & entityFlags_t::EF_TELEPORT_BIT;
+        int frametime = level.tickTime - client->poseSwingTime;
+        if (!client->poseSwingTime || frametime < 0 || frametime > FRAMETIME || teleport != client->poseTeleport) {
+            client->poseLegsYaw = client->poseTorsoYaw = client->ps.viewangles[YAW];
+            client->poseTorsoPitch = ent->s.eType == entityType_t::ET_NPC ? 0.0f : client->ps.viewangles[PITCH];
+            client->poseLegsYawing = client->poseTorsoYawing = client->poseTorsoPitching = false;
+            frametime = TICK_MSEC;
+        }
+        client->poseSwingTime = level.tickTime;
+        client->poseTeleport = teleport;
+
+        BG_G2PlayerAngles(ent->ghoul2, client->renderInfo.motionBolt, &ent->s, level.time, lerpOrg, lerpAng, legs, legsAngles, &client->poseTorsoYawing,
+                          &client->poseTorsoPitching, &client->poseLegsYawing, &client->poseTorsoYaw, &client->poseTorsoPitch, &client->poseLegsYaw, frametime,
+                          turAngles, ent->modelScale, ciLegs, ciTorso, &client->corrTime, lookAngles, client->lastHeadAngles, client->lookTime, emplaced,
+                          nullptr, &client->spineCorrection, level.tickTime, true);
 
         if (ent->client->ps.heldByClient && ent->client->ps.heldByClient <= MAX_CLIENTS) { // then put our arm in this client's hand
             // is index+1 because index 0 is valid.

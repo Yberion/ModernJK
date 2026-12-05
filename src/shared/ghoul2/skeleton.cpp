@@ -180,7 +180,220 @@ namespace {
     return MultiplyBones(m, basePoseInverse);
 }
 
+// a bone's matrix from its parent's (the root's: the root matrix) and its animation's: its angles replaced, premultiplied
+// or postmultiplied when its override has some
+[[nodiscard]] Bone Composed(const BoneInputs& in, OverrideFlags angles, const Bone& parent, const Bone& local) noexcept
+{
+    const BoneOverride* const o = in.override;
+    Bone out{};
+    if (Any(angles & OverrideFlags::AnglesReplace)) {
+        // the matrix the animation gives, for its scale and its translation
+        const Bone posed = MultiplyBones(parent, local);
+        if (o->anglesBlendTime != 0 && (o->anglesBlendTime + o->anglesBlendStart) < in.time) {
+            const auto blendTime = static_cast<float>(in.time - o->anglesBlendStart);
+            const float blendLerp = blendTime / static_cast<float>(o->anglesBlendTime);
+            out = blendLerp <= 1.0f ? BlendBones(blendLerp, ReplacedAngles(*o->angles, posed, *in.basePose, *in.basePoseInverse), Complement(blendLerp), posed)
+                                    : posed;
+        }
+        else {
+            out = ReplacedAngles(*o->angles, posed, *in.basePose, *in.basePoseInverse);
+        }
+    }
+    else if (Any(angles & OverrideFlags::AnglesPreMultiply)) {
+        out = MultiplyBones(parent, *o->angles); // the angles in place of the animation's matrix
+    }
+    else {
+        out = MultiplyBones(parent, local); // the root's parent, the root matrix, offsets the model
+    }
+    if (Any(angles & OverrideFlags::AnglesPostMultiply)) {
+        out = MultiplyBones(out, *o->angles);
+    }
+    return out;
+}
+
+// a matrix's inverse, its 3 by 3 part by its cofactors; none when it has no inverse
+[[nodiscard]] std::optional<Bone> Inverted(const Bone& m) noexcept
+{
+    const auto& a = m.matrix;
+    const float c00 = (a[1][1] * a[2][2]) - (a[1][2] * a[2][1]);
+    const float c01 = (a[1][2] * a[2][0]) - (a[1][0] * a[2][2]);
+    const float c02 = (a[1][0] * a[2][1]) - (a[1][1] * a[2][0]);
+    const float determinant = (a[0][0] * c00) + (a[0][1] * c01) + (a[0][2] * c02);
+    if (!(determinant > 0.0f || determinant < 0.0f)) { // 0, or not a number
+        return std::nullopt;
+    }
+    const float d = 1.0f / determinant;
+    Bone out{};
+    auto& r = out.matrix;
+    r[0][0] = c00 * d;
+    r[0][1] = ((a[0][2] * a[2][1]) - (a[0][1] * a[2][2])) * d;
+    r[0][2] = ((a[0][1] * a[1][2]) - (a[0][2] * a[1][1])) * d;
+    r[1][0] = c01 * d;
+    r[1][1] = ((a[0][0] * a[2][2]) - (a[0][2] * a[2][0])) * d;
+    r[1][2] = ((a[0][2] * a[1][0]) - (a[0][0] * a[1][2])) * d;
+    r[2][0] = c02 * d;
+    r[2][1] = ((a[0][1] * a[2][0]) - (a[0][0] * a[2][1])) * d;
+    r[2][2] = ((a[0][0] * a[1][1]) - (a[0][1] * a[1][0])) * d;
+    for (std::size_t row = 0; row < 3; row++) {
+        r[row][3] = -((r[row][0] * a[0][3]) + (r[row][1] * a[1][3]) + (r[row][2] * a[2][3]));
+    }
+    return out;
+}
+
+// the longest a bone's last evaluation may lie behind the start of a blend for that blend to start from its pose: older
+// than the longest blend (a flip's), it is no longer the pose shown
+constexpr int SHOWN_POSE_AGE = 200;
+
+// for a blend starting on a bone: whether the bone's last evaluation, a moment ago, was in a blend still in progress, and
+// then its matrix from its parent's as shown (poses.shownLocal), the angles its override multiplies it by after taken off;
+// the bones whose angles replace the animation's or take its place keep the animation before's frame, their matrix not
+// coming from it
+[[nodiscard]] bool ShownLocal(const BoneInputs& in, OverrideFlags angles, BlendPoses& poses) noexcept
+{
+    if (!poses.shownInBlend || in.time - poses.shownTime > SHOWN_POSE_AGE || Any(angles & (OverrideFlags::AnglesReplace | OverrideFlags::AnglesPreMultiply))) {
+        return false;
+    }
+    const std::optional<Bone> parentInverse = Inverted(poses.shownParent);
+    if (!parentInverse) {
+        return false;
+    }
+    Bone local = MultiplyBones(*parentInverse, *in.previous);
+    if (Any(angles & OverrideFlags::AnglesPostMultiply)) {
+        const std::optional<Bone> anglesInverse = Inverted(*in.override->angles);
+        if (!anglesInverse) {
+            return false;
+        }
+        local = MultiplyBones(local, *anglesInverse);
+    }
+    poses.shownLocal = local;
+    return true;
+}
+
+using Quaternion = std::array<float, 4>; // w, x, y, z
+
+[[nodiscard]] float Dot(const Quaternion& a, const Quaternion& b) noexcept
+{
+    return (a[0] * b[0]) + (a[1] * b[1]) + (a[2] * b[2]) + (a[3] * b[3]);
+}
+
+// a's conjugate times b: the rotation from a to b
+[[nodiscard]] Quaternion Between(const Quaternion& a, const Quaternion& b) noexcept
+{
+    return {(a[0] * b[0]) + (a[1] * b[1]) + (a[2] * b[2]) + (a[3] * b[3]), (a[0] * b[1]) - (a[1] * b[0]) - (a[2] * b[3]) + (a[3] * b[2]),
+            (a[0] * b[2]) + (a[1] * b[3]) - (a[2] * b[0]) - (a[3] * b[1]), (a[0] * b[3]) - (a[1] * b[2]) + (a[2] * b[1]) - (a[3] * b[0])};
+}
+
+// a joint's rotation and the scale of its rows (the rest pose's matrices have one, the root matrix may scale each axis:
+// both scale whole rows)
+struct Joint {
+    Quaternion rotation{};
+    std::array<float, 3> scale{};
+};
+
+// the joint of a matrix: its rows' lengths, and the rotation of its rows divided by them as a quaternion (Shepperd's
+// method: from the largest of the trace and the diagonal, the most precise)
+[[nodiscard]] Joint JointOf(const Bone& m) noexcept
+{
+    Joint j;
+    std::array<std::array<float, 3>, 3> r{};
+    for (std::size_t row = 0; row < 3; row++) {
+        const float x = m.matrix[row][0];
+        const float y = m.matrix[row][1];
+        const float z = m.matrix[row][2];
+        j.scale[row] = Q_sqrtf((x * x) + (y * y) + (z * z));
+        for (std::size_t c = 0; c < 3; c++) {
+            r[row][c] = m.matrix[row][c] / j.scale[row];
+        }
+    }
+    Quaternion& q = j.rotation;
+    const float trace = r[0][0] + r[1][1] + r[2][2];
+    if (trace > 0.0f) {
+        const float s = Q_sqrtf(trace + 1.0f) * 2.0f;
+        q = {0.25f * s, (r[2][1] - r[1][2]) / s, (r[0][2] - r[2][0]) / s, (r[1][0] - r[0][1]) / s};
+    }
+    else if (r[0][0] > r[1][1] && r[0][0] > r[2][2]) {
+        const float s = Q_sqrtf(1.0f + r[0][0] - r[1][1] - r[2][2]) * 2.0f;
+        q = {(r[2][1] - r[1][2]) / s, 0.25f * s, (r[0][1] + r[1][0]) / s, (r[0][2] + r[2][0]) / s};
+    }
+    else if (r[1][1] > r[2][2]) {
+        const float s = Q_sqrtf(1.0f + r[1][1] - r[0][0] - r[2][2]) * 2.0f;
+        q = {(r[0][2] - r[2][0]) / s, (r[0][1] + r[1][0]) / s, 0.25f * s, (r[1][2] + r[2][1]) / s};
+    }
+    else {
+        const float s = Q_sqrtf(1.0f + r[2][2] - r[0][0] - r[1][1]) * 2.0f;
+        q = {(r[1][0] - r[0][1]) / s, (r[0][2] + r[2][0]) / s, (r[1][2] + r[2][1]) / s, 0.25f * s};
+    }
+    const float length = Q_sqrtf(Dot(q, q));
+    for (float& v : q) {
+        v /= length;
+    }
+    return j;
+}
+
+// w of a and the rest of b, normalized; none when the two cancel
+[[nodiscard]] std::optional<Quaternion> Normalized(float w, const Quaternion& a, const Quaternion& b) noexcept
+{
+    Quaternion q{};
+    for (std::size_t i = 0; i < 4; i++) {
+        q[i] = (w * a[i]) + ((1.0f - w) * b[i]);
+    }
+    const float length = Q_sqrtf(Dot(q, q));
+    if (!(length > 0.0f)) {
+        return std::nullopt;
+    }
+    for (float& v : q) {
+        v /= length;
+    }
+    return q;
+}
+
 } // namespace
+
+Bone BlendJoints(float w, const Bone& now, const Bone& before, std::array<float, 4>& turn, bool newBlend) noexcept
+{
+    const Joint a = JointOf(now);
+    Joint b = JointOf(before);
+    // the way round: the shorter at the blend's first evaluation, then the one continuing the last evaluation's
+    Quaternion between = Between(a.rotation, b.rotation);
+    if ((newBlend ? between[0] : Dot(between, turn)) < 0.0f) {
+        for (std::size_t i = 0; i < 4; i++) {
+            b.rotation[i] = -b.rotation[i];
+            between[i] = -between[i];
+        }
+    }
+    std::optional<Quaternion> q = Normalized(w, a.rotation, b.rotation);
+    if (!q) {
+        // the way kept went round so far that the two joints cancel half way: the shorter way instead
+        for (std::size_t i = 0; i < 4; i++) {
+            b.rotation[i] = -b.rotation[i];
+            between[i] = -between[i];
+        }
+        q = Normalized(w, a.rotation, b.rotation);
+    }
+    if (!q) {
+        // a joint without a rotation (a row of length 0, or not a number): the two matrices mixed linearly, as the code
+        // before mixed them
+        return BlendBones(w, now, Complement(w), before);
+    }
+    turn = between;
+
+    const float qw = (*q)[0];
+    const float x = (*q)[1];
+    const float y = (*q)[2];
+    const float z = (*q)[3];
+    const std::array<std::array<float, 3>, 3> rotation{{{1.0f - (2.0f * ((y * y) + (z * z))), 2.0f * ((x * y) - (qw * z)), 2.0f * ((x * z) + (qw * y))},
+                                                        {2.0f * ((x * y) + (qw * z)), 1.0f - (2.0f * ((x * x) + (z * z))), 2.0f * ((y * z) - (qw * x))},
+                                                        {2.0f * ((x * z) - (qw * y)), 2.0f * ((y * z) + (qw * x)), 1.0f - (2.0f * ((x * x) + (y * y)))}}};
+    Bone out{};
+    for (std::size_t row = 0; row < 3; row++) {
+        const float scale = (w * a.scale[row]) + ((1.0f - w) * b.scale[row]);
+        for (std::size_t c = 0; c < 3; c++) {
+            out.matrix[row][c] = rotation[row][c] * scale;
+        }
+        out.matrix[row][3] = (w * now.matrix[row][3]) + ((1.0f - w) * before.matrix[row][3]);
+    }
+    return out;
+}
 
 std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int currentTime) noexcept
 {
@@ -276,6 +489,7 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
     BoneResult result;
     const BoneOverride* const o = in.override;
     OverrideFlags angles = OverrideFlags::None;
+    bool ownBlend = false; // the blend is this bone's override's, not one its parent's frames carry down
     if (o != nullptr) {
         angles = o->flags & OverrideFlags::AnglesTotal;
         const OverrideFlags animated = OverrideFlags::AnimOverrideLoop | OverrideFlags::AnimOverride;
@@ -287,6 +501,8 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
                 frames.blendOldFrame = o->blendLerpFrame;
                 frames.blendLerp = blendTime / static_cast<float>(o->blendTime);
                 frames.blendMode = true;
+                frames.blendStart = o->blendStart;
+                ownBlend = true;
             }
             else {
                 frames.blendMode = false;
@@ -320,48 +536,41 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
         frames.blendOldFrame = 0;
     }
 
-    // the animation's matrix at the bone's frames, blended from the animation before
-    Bone before{};
-    if (frames.blendMode) {
-        const float back = frames.blendFrame - static_cast<float>(static_cast<int>(frames.blendFrame));
-        before = BlendBones(back, AnimationBone(animation, static_cast<int>(frames.blendFrame), in.bone), Complement(back),
-                            AnimationBone(animation, frames.blendOldFrame, in.bone));
-    }
-    Bone local = frames.backlerp == 0.0f ? AnimationBone(animation, frames.currentFrame, in.bone)
-                                         : BlendBones(frames.backlerp, AnimationBone(animation, frames.newFrame, in.bone), Complement(frames.backlerp),
-                                                      AnimationBone(animation, frames.currentFrame, in.bone));
-    if (frames.blendMode) {
-        local = BlendBones(frames.blendLerp, local, Complement(frames.blendLerp), before);
-    }
-
-    Bone& out = result.matrix;
-    if (in.bone == 0) {
-        out = MultiplyBones(*in.root, local); // the root matrix offsets the model
-    }
+    // the animation's matrix at the bone's frames
+    const Bone local = frames.backlerp == 0.0f ? AnimationBone(animation, frames.currentFrame, in.bone)
+                                               : BlendBones(frames.backlerp, AnimationBone(animation, frames.newFrame, in.bone), Complement(frames.backlerp),
+                                                            AnimationBone(animation, frames.currentFrame, in.bone));
     // the root has no parent: its replaced angles are taken from the root matrix
     const Bone& parent = in.parent != nullptr ? *in.parent : *in.root;
-    if (Any(angles & OverrideFlags::AnglesReplace)) {
-        // the matrix the animation gives, for its scale and its translation
-        const Bone posed = MultiplyBones(parent, local);
-        if (o->anglesBlendTime != 0 && (o->anglesBlendTime + o->anglesBlendStart) < in.time) {
-            const auto blendTime = static_cast<float>(in.time - o->anglesBlendStart);
-            const float blendLerp = blendTime / static_cast<float>(o->anglesBlendTime);
-            out = blendLerp <= 1.0f ? BlendBones(blendLerp, ReplacedAngles(*o->angles, posed, *in.basePose, *in.basePoseInverse), Complement(blendLerp), posed)
-                                    : posed;
-        }
-        else {
-            out = ReplacedAngles(*o->angles, posed, *in.basePose, *in.basePoseInverse);
-        }
+    BlendPoses& poses = *in.blend;
+    if (!frames.blendMode) {
+        result.matrix = Composed(in, angles, parent, local);
+        poses.shownInBlend = false;
+        return result;
     }
-    else if (Any(angles & OverrideFlags::AnglesPreMultiply)) {
-        out = MultiplyBones(parent, *o->angles); // the angles in place of the animation's matrix
+
+    // during a blend, the animation before's matrix at the frame it was left at, and the bone with each animation composed
+    // down the blend's own bones: from the parent's evaluated matrix at the bone whose override blends, from the parent's
+    // two below it; the two joints then blended
+    const float back = frames.blendFrame - static_cast<float>(static_cast<int>(frames.blendFrame));
+    const Bone before = BlendBones(back, AnimationBone(animation, static_cast<int>(frames.blendFrame), in.bone), Complement(back),
+                                   AnimationBone(animation, frames.blendOldFrame, in.bone));
+    const bool newBlend = !poses.known || poses.blend != frames.blendStart;
+    if (newBlend) {
+        poses.known = true;
+        poses.blend = frames.blendStart;
+        poses.fromShown = ShownLocal(in, angles, poses);
     }
-    else if (in.bone != 0) {
-        out = MultiplyBones(parent, local);
-    }
-    if (Any(angles & OverrideFlags::AnglesPostMultiply)) {
-        out = MultiplyBones(out, *o->angles);
-    }
+    const bool fromParent = ownBlend || in.parentBlend == nullptr;
+    poses.before = Composed(in, angles, fromParent ? parent : in.parentBlend->before, poses.fromShown ? poses.shownLocal : before);
+    poses.now = Composed(in, angles, fromParent ? parent : in.parentBlend->now, local);
+    result.matrix =
+        MultiplyBones(BlendJoints(frames.blendLerp, MultiplyBones(poses.now, *in.basePose), MultiplyBones(poses.before, *in.basePose), poses.turn, newBlend),
+                      *in.basePoseInverse);
+    // the bone as shown now, for a blend that would start during this one
+    poses.shownInBlend = true;
+    poses.shownParent = parent;
+    poses.shownTime = in.time;
     return result;
 }
 

@@ -709,6 +709,7 @@ struct gclient_s {
     int g2LastSurfaceTime; // time when the surface index was set (to make sure it's up to date)
 
     int corrTime;
+    bgSpineCorrection_t spineCorrection; // the spine's correction kept from one pose to the next (BG_G2PlayerAngles)
 
     vec3_t lastHeadAngles;
     int lookTime;
@@ -745,6 +746,17 @@ struct gclient_s {
     int saberSampleNext[MAX_SABERS][MAX_BLADES];
     vec3_t saberPoseOrigin;
     vec3_t saberPoseAngles;
+    // the pose's swings kept from one tick to the next, as the client keeps them for the model it draws (BG_G2PlayerAngles):
+    // the legs' yaw, the torso's yaw and pitch, and whether each is swinging; the tick they were last advanced at (0 before
+    // the first pose) and the teleport bit then, a teleport starting them again as it does on the client
+    float poseTorsoYaw;
+    float poseTorsoPitch;
+    float poseLegsYaw;
+    bool poseTorsoYawing;
+    bool poseTorsoPitching;
+    bool poseLegsYawing;
+    int poseSwingTime;
+    entityFlags_t poseTeleport;
 
     bool hasCurrentPosition; // are lastSaberTip and lastSaberBase valid?
 

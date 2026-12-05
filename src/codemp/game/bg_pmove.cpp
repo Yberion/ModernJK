@@ -30,6 +30,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "bg_local.h"
 #include <ghoul2/G2.h>
 
+#include <algorithm>
+
 #ifdef _GAME
 #include "g_local.h"
 #elif _CGAME
@@ -7841,9 +7843,63 @@ static void BG_G2ClientNeckAngles(void* ghoul2, int time, const vec3_t lookAngle
 }
 
 // rww - Finally decided to convert all this stuff to BG form.
+// the spine's correction's weight at a pose's time: from the weight it had when it last changed to its target, over the fade
+static float BG_SpineCorrectionWeight(const bgSpineCorrection_t& correction, int poseTime)
+{
+    const float target = correction.on ? 1.0f : 0.0f;
+    if (poseTime >= correction.until) {
+        return target;
+    }
+    return correction.from +
+           (target - correction.from) * (static_cast<float>(poseTime - correction.since) / static_cast<float>(correction.until - correction.since));
+}
+
+// the spine's correction's state at a pose: the end of the animations' blend when one of them changes, the blend's time the
+// cgame and the server give the change (a saber lock's frames their own, none without blends: the cgame's cg_animBlend 0); a
+// switch of the correction fades from the weight reached until the blend in progress ends, at once without one (a
+// death, cg_animBlend 0, a switch without a change of animation), the first pose and a clock gone back from the target
+static void BG_UpdateSpineCorrection(bgSpineCorrection_t& correction, const entityState_t& cent, bool doCorr, int poseTime, bool animBlend)
+{
+    const animNumber_t legsAnim = ES_LegsAnim(cent);
+    const animNumber_t torsoAnim = ES_TorsoAnim(cent);
+    if (!correction.valid || poseTime < correction.since) {
+        correction.valid = true;
+        correction.on = doCorr;
+        correction.since = correction.until = correction.blendEnd = poseTime;
+        correction.from = doCorr ? 1.0f : 0.0f;
+        correction.legsAnim = legsAnim;
+        correction.torsoAnim = torsoAnim;
+        return;
+    }
+    if (legsAnim != correction.legsAnim || torsoAnim != correction.torsoAnim) {
+        int blendTime = 0;
+        if (cent.forceFrame) {
+            blendTime = SABER_LOCK_BLEND_TIME;
+        }
+        else if (animBlend) {
+            if (legsAnim != correction.legsAnim) {
+                blendTime = BG_AnimBlendTime(correction.legsAnim, legsAnim);
+            }
+            if (torsoAnim != correction.torsoAnim) {
+                blendTime = std::max(blendTime, BG_AnimBlendTime(correction.torsoAnim, torsoAnim));
+            }
+        }
+        correction.blendEnd = poseTime + blendTime;
+        correction.legsAnim = legsAnim;
+        correction.torsoAnim = torsoAnim;
+    }
+    if (doCorr != correction.on) {
+        correction.from = BG_SpineCorrectionWeight(correction, poseTime);
+        correction.on = doCorr;
+        correction.since = poseTime;
+        correction.until = std::max(correction.blendEnd, poseTime);
+    }
+}
+
 static void BG_G2ClientSpineAngles(void* ghoul2, int motionBolt, vec3_t cent_lerpOrigin, vec3_t cent_lerpAngles, entityState_t* cent, int time,
                                    vec3_t viewAngles, animNumber_t ciLegs, animNumber_t ciTorso, const vec3_t angles, vec3_t thoracicAngles, vec3_t ulAngles,
-                                   vec3_t llAngles, vec3_t modelScale, float* tPitchAngle, float* tYawAngle, int* corrTime)
+                                   vec3_t llAngles, vec3_t modelScale, float* tPitchAngle, float* tYawAngle, int* corrTime,
+                                   bgSpineCorrection_t* spineCorrection, int poseTime, bool animBlend)
 {
     bool doCorr = false;
 
@@ -7885,7 +7941,13 @@ static void BG_G2ClientSpineAngles(void* ghoul2, int motionBolt, vec3_t cent_ler
     }
 #endif
 
-    if (doCorr) { // FIXME: no need to do this if legs and torso on are same frame
+    // the correction fades over the animations' blend instead of switching at once when the legs join the torso's animation
+    // or leave it: the motion bone it compensates is blended over that time, and a switch turned the spine by the bone's
+    // whole angles in one frame (a strong attack's blade 34 to 39 units in one tick)
+    BG_UpdateSpineCorrection(*spineCorrection, *cent, doCorr, poseTime, animBlend);
+    const float weight = BG_SpineCorrectionWeight(*spineCorrection, poseTime);
+
+    if (weight > 0.0f) { // FIXME: no need to do this if legs and torso on are same frame
         // adjust for motion offset
         mdxaBone_t boltMatrix;
         vec3_t motionFwd, motionAngles;
@@ -7909,7 +7971,7 @@ static void BG_G2ClientSpineAngles(void* ghoul2, int motionBolt, vec3_t cent_ler
         motionAngles[ROLL] = -tempAng[PITCH];
 
         for (ang = 0; ang < 3; ang++) {
-            viewAngles[ang] = AngleNormalize180(viewAngles[ang] - AngleNormalize180(motionAngles[ang]));
+            viewAngles[ang] = AngleNormalize180(viewAngles[ang] - weight * AngleNormalize180(motionAngles[ang]));
         }
     }
 
@@ -8025,7 +8087,7 @@ extern bool BG_SaberLockBreakAnim(animNumber_t anim); // bg_panimate.cpp
 void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int time, vec3_t cent_lerpOrigin, vec3_t cent_lerpAngles, matrix3_t legs,
                        vec3_t legsAngles, bool* tYawing, bool* tPitching, bool* lYawing, float* tYawAngle, float* tPitchAngle, float* lYawAngle, int frametime,
                        vec3_t turAngles, vec3_t modelScale, animNumber_t ciLegs, animNumber_t ciTorso, int* corrTime, vec3_t lookAngles, vec3_t lastHeadAngles,
-                       int lookTime, entityState_t* emplaced, int* crazySmoothFactor)
+                       int lookTime, entityState_t* emplaced, int* crazySmoothFactor, bgSpineCorrection_t* spineCorrection, int poseTime, bool animBlend)
 {
     int adddir = 0;
     static int dir;
@@ -8305,7 +8367,7 @@ void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int ti
                 }
 
                 BG_G2ClientSpineAngles(ghoul2, motionBolt, cent_lerpOrigin, cent_lerpAngles, cent, time, viewAngles, ciLegs, ciTorso, angles, thoracicAngles,
-                                       ulAngles, llAngles, modelScale, tPitchAngle, tYawAngle, corrTime);
+                                       ulAngles, llAngles, modelScale, tPitchAngle, tYawAngle, corrTime, spineCorrection, poseTime, animBlend);
                 trap->G2API_SetBoneAngles(ghoul2, 0, "lower_lumbar", llAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
                                           orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0, time);
                 trap->G2API_SetBoneAngles(ghoul2, 0, "upper_lumbar", ulAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
@@ -8348,7 +8410,7 @@ void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int ti
     }
 
     BG_G2ClientSpineAngles(ghoul2, motionBolt, cent_lerpOrigin, cent_lerpAngles, cent, time, viewAngles, ciLegs, ciTorso, angles, thoracicAngles, ulAngles,
-                           llAngles, modelScale, tPitchAngle, tYawAngle, corrTime);
+                           llAngles, modelScale, tPitchAngle, tYawAngle, corrTime, spineCorrection, poseTime, animBlend);
 
     VectorCopy(cent_lerpAngles, eyeAngles);
 

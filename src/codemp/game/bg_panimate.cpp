@@ -959,6 +959,18 @@ bool BG_InDeathAnim(animNumber_t anim)
     }
 }
 
+int BG_AnimBlendTime(animNumber_t oldAnim, animNumber_t newAnim)
+{
+    const bool hadAnim = oldAnim != animNumber_t::ANIM_NONE;
+    if (BG_InDeathAnim(newAnim) || (hadAnim && BG_InDeathAnim(oldAnim))) {
+        return 0;
+    }
+    if (BG_FlippingAnim(newAnim) || (hadAnim && BG_FlippingAnim(oldAnim))) {
+        return 200;
+    }
+    return 100;
+}
+
 bool BG_InKnockDownOnly(animNumber_t anim)
 {
     switch (anim) {

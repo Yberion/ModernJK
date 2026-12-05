@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/qcommon/q_bone.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -150,6 +151,7 @@ struct BoneFrames {
     int blendOldFrame = 0;
     bool blendMode = false;
     float blendLerp = 0.0f;
+    int blendStart = 0; // the blend's start, the instant its override's animation changed
 };
 
 // the frames an override's animation gives at a time (the engines' currentFrame, newFrame and backlerp)
@@ -163,15 +165,39 @@ struct AnimationFrames {
 // nor frozen: the engine then clears the bone's animation flags, and the bone keeps its parent's frames
 [[nodiscard]] std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int currentTime) noexcept;
 
+// a bone during its override's blend from the animation before to the new one: its matrix with each animation, composed
+// down the blend's own bones from the one whose override blends (that bone from its parent's evaluated matrix), the way
+// round chosen between the two, and the pose the blend starts from; kept from one evaluation to the next
+struct BlendPoses {
+    Bone before{};
+    Bone now{};
+    bool known = false;          // false before the bone's first blend
+    int blend = 0;               // the blend the rest is for (BoneFrames::blendStart)
+    std::array<float, 4> turn{}; // the rotation from the new joint to the joint before, as last chosen (w, x, y, z)
+    // a blend started while the bone's last one was in progress starts from the pose shown then: the bone's matrix from
+    // its parent's at its last evaluation, its angles taken off, in place of the animation before's frame (the engine's
+    // blend keeps only the frame of the animation it interrupts, so that the pose jumped back to that animation's frame)
+    bool fromShown = false;
+    Bone shownLocal{};
+    // whether the bone's last evaluation was in a blend, and then its parent's matrix (the root matrix for the root) and
+    // its time
+    bool shownInBlend = false;
+    Bone shownParent{};
+    int shownTime = 0;
+};
+
 // what a bone's evaluation reads besides its frames
 struct BoneInputs {
     int bone = 0;                   // its number in the skeleton, 0 the root
     int time = 0;                   // the instant the skeleton is evaluated at
     const Bone* root = nullptr;     // the model's root matrix (never null)
-    const Bone* basePose = nullptr; // the bone's rest pose and its inverse, read only when its angles are replaced
+    const Bone* basePose = nullptr; // the bone's rest pose and its inverse (never null)
     const Bone* basePoseInverse = nullptr;
-    const Bone* parent = nullptr;           // the parent's evaluated matrix; none for the root
-    const BoneOverride* override = nullptr; // none when the bone has no override
+    const Bone* parent = nullptr;            // the parent's evaluated matrix; none for the root
+    const BoneOverride* override = nullptr;  // none when the bone has no override
+    BlendPoses* blend = nullptr;             // the bone's poses during a blend, kept from one evaluation to the next (never null)
+    const BlendPoses* parentBlend = nullptr; // the parent's; none for the root
+    const Bone* previous = nullptr;          // the bone's matrix at its last evaluation (never null), read when a blend starts
 };
 
 struct BoneResult {
@@ -179,8 +205,17 @@ struct BoneResult {
     bool animationEnded = false; // TimeAnimation gave none
 };
 
+// the blend of a bone's two joints (its matrices times its rest pose) at weight w of now: their rotations as quaternions,
+// normalized, the way round kept in turn (the shorter at a new blend's first evaluation, then the one continuing the last,
+// so that it never switches during the blend: Holden's dead blending keeps its direction likewise), their translations
+// and the scale of their rows linearly
+[[nodiscard]] Bone BlendJoints(float w, const Bone& now, const Bone& before, std::array<float, 4>& turn, bool newBlend) noexcept;
+
 // a bone's matrix, as G2_TransformBone computed it: its frames changed by its override's animation and blend, its
-// animation's matrix at them, then its angles replaced, premultiplied or postmultiplied
+// animation's matrix at them, then its angles replaced, premultiplied or postmultiplied; during a blend, its matrices with
+// the animation before and the new one each composed down the blend's own bones, their joints blended (BlendJoints): in
+// the space of the bone whose override blends, so that a bone turning far from its parent with each animation, as the
+// strong saber attacks' arms, follows its own turn and is not squashed through the parent's space by a linear blend
 [[nodiscard]] BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFrames& frames) noexcept;
 
 } // namespace ghoul2

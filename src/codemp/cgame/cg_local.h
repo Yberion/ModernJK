@@ -252,6 +252,7 @@ typedef struct clientInfo_s {
     char teamName[MAX_TEAMNAME];
 
     int corrTime;
+    bgSpineCorrection_t spineCorrection; // the spine's correction kept from one frame to the next (BG_G2PlayerAngles)
 
     vec3_t lastHeadAngles;
     int lookTime;

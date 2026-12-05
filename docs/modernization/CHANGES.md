@@ -41,7 +41,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 24. **The saber where the animation puts it, every player equal**: the server poses every player's and NPC's model at each of its 100 ticks and follows each blade's real path between its 20 Hz decisions, 50 to 90 ms nearer the command and what the clients draw; each point of the blade is traced over its whole move, no longer 16 units from where it was; every blade and body is taken at the same tick and the sabers' clashes and damage are resolved once every player has traced, so that a player's number decides nothing; a game hosted from the menu poses its models at the server's time, as a dedicated server does; the damage is summed and rounded once; in games of bots the damage and the deaths as before, more wounds each smaller; the server's tick 29 to 38 % longer for now (section [54](#54-the-sabers-path-from-the-animation-at-every-tick-the-players-order-gone)).
 25. **The saber's pose cheaper, the same game**: the bones of the players' models are computed by one library for the renderers, with the processor's vector units, every result the same to the bit, and only the work that changed is done again; the server's tick 3 to 4 % shorter with 16 saber bots (section [55](#55-the-ghoul2-skeletons-evaluation-written-once-the-same-bits-less-work)).
 26. **Screenshots to the millisecond**: several screenshots in a second each get a file of their own, where a second one in the same second was refused (section [56](#56-screenshots-named-to-the-millisecond)).
-27. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+27. **The pose as the client draws it, the blends without a fold**: the server turns each player's legs and torso as the client does (13° a tick, no longer 60° at once when a move starts or stops), fades the spine's correction over a blend instead of switching it (a strong attack's blade no longer jumps 34 to 39 units at its start), and blends the animations with the client's times; the models of every game blend each bone in the space of the bone whose animation changes, so that an arm turned far between two animations no longer folds and flips half way (the strong attacks' blade: 31 units in a tick before, 11 now), and an animation changed during its blend starts from the pose shown; the saber's damage scale 1.20 keeps the damage and the deaths per minute of games of bots; the server's tick 4 to 6 % longer (section [57](#57-the-pose-as-the-client-draws-it-the-blends-without-a-fold)).
+28. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2363,5 +2364,42 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | | before | now |
 |---|---|---|
 | The name | `R_ScreenshotFilename` in each tree's `rd-vanilla/tr_init.cpp`, two copies: `time` and `strftime` to the second | one definition in `src/shared/rd-common/tr_image_codec.cpp`, beside the functions that write the screenshots, declared in both `rd-common/tr_common.h`: `std::chrono::system_clock`, the seconds by `strftime`, then `-` and the milliseconds on three digits; the three renderers (`rd-vanilla`, `rdsp-vanilla`, `rdjosp-vanilla`) |
+
+</details>
+
+## P. The models' pose and blends
+
+### 57. The pose as the client draws it, the blends without a fold
+
+**Before.** The server turned a player's legs and torso from the view at each pose with a frame of 100 ms: the legs turned by their whole offset in one tick when a move started or stopped (60° on a step to the right), and the torso pitched at most 29° less than the client drew it, not at all within 20° of the horizon. The spine's correction for the torso's motion bone was switched off at once when the legs joined the torso's animation: at a strong attack's start the blade jumped 34 to 39 units in one tick. The server blended every animation over 150 ms; the client over 100 ms, 200 for a flip, none into or out of a death. Ghoul2 blended two animations by mixing each bone's matrix relative to its parent linearly: a bone that turns far from one animation to the other, as the right arm between a strong attack's start and its attack (the upper arm 143 to 179°), was squashed half way and flipped, the arm folding and the blade turning 41° in one tick, on the server's traces and on the clients' screens. An animation changed during its blend restarted from the frame of the animation it interrupted, not from the pose shown: at a staff attack's start with a step, the blade jumped 23 to 25 units.
+
+**Now.** The server keeps each player's swings and advances them by the time since its last pose, as the client: 13° a tick. The spine's correction fades until the blend in progress ends, at once when no blend runs. The server blends with the client's times, one rule for both. Each bone of a model in a blend is computed with the animation before and with the new one, both down the bones of that blend from the bone whose animation changes, and the two joints are blended: the rotation as a quaternion the shorter way, the way kept for the whole blend, the place and the scale in a straight line. A blend started during another starts from each bone as it was shown. The saber's damage scale is 1.20 (1.25 before).
+
+**Why.** The server traces the saber on the model the players see. Its legs, its torso and its blends now follow the client's, and the blends no longer fold a bone through its parent's space, so that the blade does not jump where neither the animation nor the client puts it. The usual alternatives were measured on the same two strong attacks: blending each bone's rotation by quaternions (ozz-animation, Unreal's transforms) and inertialization (Gears of War) both turn the arm the long way round, the blade up to 30 units higher, with a jump when a gap passes 180° (148 units in a tick); blending in the space of the blend's bones, as Unreal's mesh space option does, follows the hand's own turn.
+
+**Gain.** The largest step of the blade in one tick of the strong attacks replayed: to the right 15.7 to 10.9 units, forward and to the right 26.8 to 11.8, a staff attack's start 25 to 9. Games of 16 saber bots: the wounds per minute +8.5 to +16.3 %, the damage 0.0 to +7.4 % and the deaths +0.5 to +7.5 % by map, within 2 to 6 % of noise. **Cost**: the server's tick +3.8 to +5.0 µs (+4.0 to +5.1 %) on the development machine (clang), +4.8 to +6.9 µs on Windows with MSVC, +3.5 to +5.0 µs on Linux with GCC, +7.6 to +10.4 µs on the test server (+4.6 to +6.1 %), all of it in the game's frame (the games differ too: more wounds); a bone in a blend 2.9 to 53 ns, nothing outside the blends; 228 bytes a bone and model (12 KB for a player's 53 bones). The single-player games keep their own skeleton code and the linear blend until they move to the shared library.
+
+| fix | before | now |
+|---|---|---|
+| the server's legs and torso | turned from the view at each pose by a frame of 100 ms: the legs 60° in one tick, the torso up to 29° short | swings kept per player, advanced by the time since the last pose: 13° a tick, the client's angles |
+| the spine's correction | switched at once when the legs join the torso's animation or leave it: the blade 34 to 39 units in a tick | faded until the blend in progress ends, at once without a blend (a death, `cg_animBlend 0`) |
+| the server's blends | 150 ms, always | the client's: 100 ms, 200 for a flip, none into or out of a death |
+| a bone turned far between two animations | its matrix mixed linearly relative to its parent: squashed half way and flipped, the blade 31 units in a tick | its two poses composed down the blend's bones, the joints blended by quaternions, the way kept for the blend: no fold |
+| an animation changed during its blend | restarted from the interrupted animation's frame: the pose jumped back | starts from each bone as shown |
+| the saber's damage scale | 1.25 | 1.20: the damage and the deaths per minute of games of bots within their noise |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The legs' and torso's swings | locals of `G_G2PlayerAngles`, `FRAMETIME` | `gclient_t::poseTorsoYaw`, `poseTorsoPitch`, `poseLegsYaw`, their swinging flags, `poseSwingTime`, `poseTeleport`; started again from the view at the first pose, after a teleport or a pause longer than 100 ms |
+| The spine's correction | `BG_G2ClientSpineAngles`: on or off | `BG_UpdateSpineCorrection`, `bgSpineCorrection_t` (`gclient_t::spineCorrection`, `clientInfo_t::spineCorrection`): the weight from where it stands to its target until the end of the blend of the animations' last change; `BG_G2PlayerAngles` given the pose's time and whether the animations blend |
+| The blends' times | 150 in `G_UpdateClientAnims`, the rule in `CG_SetLerpFrameAnimation` | `BG_AnimBlendTime` (`bg_panimate.cpp`) for both; a saber lock's frames `SABER_LOCK_BLEND_TIME` (150 ms) |
+| The blend | `local = BlendBones(blendLerp, local, ..., before)` in `EvaluateBone` | `src/shared/ghoul2/skeleton.cpp`: `Composed` (the composition with the parent and the angles, the code before's to the bit), each blended bone's two poses (`BlendPoses`, `CBoneCache::mBlends` in `rd-vanilla` and `rd-dedicated`), `BlendJoints` (Shepperd's quaternions of the joints' rows, normalized, the way kept from the blend's first evaluation, Holden's dead blending's rule); `BoneFrames::blendStart` carried down with the frames |
+| A blend interrupting another | the interrupted animation's frame | `ShownLocal`: the bone's last matrix relative to its parent then, without its postmultiplied angles, kept for the blend (`BlendPoses::shownLocal`); not for replaced or premultiplied angles, nor a pose older than 200 ms |
+| The tests | the evaluation against the code before, every bone | the bones outside a blend to the bit, the frames of all; `TestTheBlendFollowsTheJoints`, `TestABlendInterruptedStartsFromTheShownPose` (`test/ghoul2`) |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 14.6, decisions 123 to 129; the scenarios: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) section 3.14.
 
 </details>

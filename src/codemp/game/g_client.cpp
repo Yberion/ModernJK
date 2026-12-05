@@ -2673,17 +2673,18 @@ void G_UpdateClientAnims(gentity_t* self, float animSpeedScale)
     static boneFlags_t aFlags;
     static float animSpeed, lAnimSpeedScale;
     bool setTorso = false;
+    int torsoBlendTime = 0;
 
     torsoAnim = (self->client->ps.torsoAnim);
     legsAnim = (self->client->ps.legsAnim);
 
     if (self->client->ps.saberLockFrame) {
         trap->G2API_SetBoneAnim(self->ghoul2, 0, "model_root", self->client->ps.saberLockFrame, self->client->ps.saberLockFrame + 1,
-                                boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, animSpeedScale, level.time, -1, 150);
+                                boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, animSpeedScale, level.time, -1, SABER_LOCK_BLEND_TIME);
         trap->G2API_SetBoneAnim(self->ghoul2, 0, "lower_lumbar", self->client->ps.saberLockFrame, self->client->ps.saberLockFrame + 1,
-                                boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, animSpeedScale, level.time, -1, 150);
+                                boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, animSpeedScale, level.time, -1, SABER_LOCK_BLEND_TIME);
         trap->G2API_SetBoneAnim(self->ghoul2, 0, "Motion", self->client->ps.saberLockFrame, self->client->ps.saberLockFrame + 1,
-                                boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, animSpeedScale, level.time, -1, 150);
+                                boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, animSpeedScale, level.time, -1, SABER_LOCK_BLEND_TIME);
         return;
     }
 
@@ -2712,10 +2713,13 @@ void G_UpdateClientAnims(gentity_t* self, float animSpeedScale)
             lastFrame = (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].firstFrame + (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].numFrames;
         }
 
-        aFlags |= boneFlags_t::BONE_ANIM_BLEND; // since client defaults to blend. Not sure if this will make much difference if any on server position, but
-                                                // it's here just for the sake of matching them.
+        // the blend the cgame gives the same change (BG_AnimBlendTime), so that the saber is traced on the model the players see
+        const int blendTime = BG_AnimBlendTime(self->client->legsAnimExecute, legsAnim);
+        if (blendTime) {
+            aFlags |= boneFlags_t::BONE_ANIM_BLEND;
+        }
 
-        trap->G2API_SetBoneAnim(self->ghoul2, 0, "model_root", firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, -1, 150);
+        trap->G2API_SetBoneAnim(self->ghoul2, 0, "model_root", firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, -1, blendTime);
         self->client->legsAnimExecute = legsAnim;
         self->client->legsLastFlip = self->client->ps.legsFlip;
     }
@@ -2749,8 +2753,11 @@ tryTorso:
             aFlags = boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE;
         }
 
-        aFlags |= boneFlags_t::BONE_ANIM_BLEND; // since client defaults to blend. Not sure if this will make much difference if any on client position, but
-                                                // it's here just for the sake of matching them.
+        // the blend the cgame gives the same change (BG_AnimBlendTime), so that the saber is traced on the model the players see
+        torsoBlendTime = BG_AnimBlendTime(self->client->torsoAnimExecute, torsoAnim);
+        if (torsoBlendTime) {
+            aFlags |= boneFlags_t::BONE_ANIM_BLEND;
+        }
 
         if (animSpeed < 0) {
             lastFrame = (*bgAllAnims[self->localAnimIndex].anims)[f].firstFrame;
@@ -2762,7 +2769,7 @@ tryTorso:
         }
 
         trap->G2API_SetBoneAnim(self->ghoul2, 0, "lower_lumbar", firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time,
-                                /*firstFrame why was it this before?*/ -1, 150);
+                                /*firstFrame why was it this before?*/ -1, torsoBlendTime);
 
         self->client->torsoAnimExecute = torsoAnim;
         self->client->torsoLastFlip = self->client->ps.torsoFlip;
@@ -2771,7 +2778,7 @@ tryTorso:
     }
 
     if (setTorso && self->localAnimIndex <= 1) { // only set the motion bone for humanoids.
-        trap->G2API_SetBoneAnim(self->ghoul2, 0, "Motion", firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, -1, 150);
+        trap->G2API_SetBoneAnim(self->ghoul2, 0, "Motion", firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, -1, torsoBlendTime);
     }
 
 #if 0 // disabled for now

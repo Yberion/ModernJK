@@ -1759,10 +1759,30 @@ void BG_GiveMeVectorFromMatrix(mdxaBone_t* boltMatrix, orientations_t flags, vec
 void BG_IK_MoveArm(void* ghoul2, int lHandBolt, int time, entityState_t* ent, animNumber_t basePose, vec3_t desiredPos, bool* ikInProgress, vec3_t origin,
                    vec3_t angles, vec3_t scale, int blendTime, bool forceHalt);
 
+// the spine's correction for the torso's motion bone (BG_G2ClientSpineAngles), kept from one pose to the next: it fades in
+// and out over the animations' blend instead of switching at once when the legs join the torso's animation or leave it
+struct bgSpineCorrection_t {
+    bool valid;            // false before the first pose
+    bool on;               // whether the correction applies
+    int since;             // the pose's time when it last changed
+    int until;             // the time its fade ends: the end of the animations' blend then in progress
+    float from;            // its weight then
+    animNumber_t legsAnim; // the animations at the last pose
+    animNumber_t torsoAnim;
+    int blendEnd; // the time the blend of their last change ends
+};
+
+// the time a model's blend from one animation to the next takes in milliseconds: none into or out of a death, 200 for a
+// flip, 100 otherwise; the cgame's rule (CG_SetLerpFrameAnimation), the server's too (G_UpdateClientAnims)
+int BG_AnimBlendTime(animNumber_t oldAnim, animNumber_t newAnim);
+
+// the blend of a saber lock's frames, on the server and the cgame
+constexpr int SABER_LOCK_BLEND_TIME = 150;
+
 void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int time, vec3_t cent_lerpOrigin, vec3_t cent_lerpAngles, matrix3_t legs,
                        vec3_t legsAngles, bool* tYawing, bool* tPitching, bool* lYawing, float* tYawAngle, float* tPitchAngle, float* lYawAngle, int frametime,
                        vec3_t turAngles, vec3_t modelScale, animNumber_t ciLegs, animNumber_t ciTorso, int* corrTime, vec3_t lookAngles, vec3_t lastHeadAngles,
-                       int lookTime, entityState_t* emplaced, int* crazySmoothFactor);
+                       int lookTime, entityState_t* emplaced, int* crazySmoothFactor, bgSpineCorrection_t* spineCorrection, int poseTime, bool animBlend);
 void BG_G2ATSTAngles(void* ghoul2, int time, vec3_t cent_lerpAngles);
 
 // BG anim utility functions:

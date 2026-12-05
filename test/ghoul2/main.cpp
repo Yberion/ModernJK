@@ -36,6 +36,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -976,11 +977,14 @@ bool SameFrames(const ghoul2::BoneFrames& a, const ghoul2::BoneFrames& b)
            a.blendMode == b.blendMode && std::bit_cast<std::uint32_t>(a.blendLerp) == std::bit_cast<std::uint32_t>(b.blendLerp);
 }
 
+// the evaluation against the engines' code before outside blends: during one, the bones' joints are blended in the space
+// of the bone whose override blends (TestTheBlendFollowsTheJoints), the code before blended their matrices linearly
 void TestTheEvaluationIsTheEnginesToTheBit()
 {
     qrand_t rng;
     Q_RandSeed(&rng, 26);
     int bones = 0;
+    int blended = 0;
     int different = 0;
     for (int n = 0; n < 4000; n++) {
         const RefSkeleton k = RandomSkeleton(rng);
@@ -1004,12 +1008,15 @@ void TestTheEvaluationIsTheEnginesToTheBit()
         const ghoul2::Animation animation{.indices = k.indices, .pool = k.pool, .numBones = k.numBones, .numFrames = k.numFrames};
         ghoul2::OverrideIndex index;
         index.Build(libList.size(), [&](std::size_t i) { return libList[i].boneNumber; });
+        std::vector<ghoul2::BlendPoses> blends(static_cast<std::size_t>(k.numBones));
+        std::vector<mdxaBone_t> libShown(static_cast<std::size_t>(k.numBones)); // the bones' matrices at the last instant, as the cache keeps them
         // three instants a few ticks apart
         for (int instant = 0, now = time; instant < 3; instant++, now += 10 * Q_RandInt(&rng, 0, 12)) {
             std::vector<mdxaBone_t> refFinal(static_cast<std::size_t>(k.numBones));
             std::vector<mdxaBone_t> libFinal(static_cast<std::size_t>(k.numBones));
             std::vector<ghoul2::BoneFrames> refFrames(static_cast<std::size_t>(k.numBones));
             std::vector<ghoul2::BoneFrames> libFrames(static_cast<std::size_t>(k.numBones));
+            std::vector<char> inBlend(static_cast<std::size_t>(k.numBones)); // the bone or a bone above it blends
             for (int b = 0; b < k.numBones; b++) {
                 const auto ub = static_cast<std::size_t>(b);
                 const int parent = k.parents[ub];
@@ -1021,21 +1028,25 @@ void TestTheEvaluationIsTheEnginesToTheBit()
                 RefTransformBone(b, refFrames[ub], refList, k, now, root, refFinal, hackadelicOnClient);
                 const int place = index.Find(b);
                 ghoul2::BoneOverride view;
-                ghoul2::BoneInputs in{.bone = b, .time = now, .root = &root};
+                ghoul2::BoneInputs in{
+                    .bone = b, .time = now, .root = &root, .basePose = &k.basePose[ub], .basePoseInverse = &k.basePoseInverse[ub], .blend = &blends[ub]};
                 if (place != -1) {
                     view = ViewOf(libList[static_cast<std::size_t>(place)], hackadelicOnClient);
                     in.override = &view;
-                    in.basePose = &k.basePose[ub];
-                    in.basePoseInverse = &k.basePoseInverse[ub];
                 }
                 in.parent = parent >= 0 ? &libFinal[static_cast<std::size_t>(parent)] : nullptr;
+                in.parentBlend = parent >= 0 ? &blends[static_cast<std::size_t>(parent)] : nullptr;
+                in.previous = &libShown[ub];
                 const ghoul2::BoneResult result = ghoul2::EvaluateBone(in, animation, libFrames[ub]);
                 libFinal[ub] = result.matrix;
+                libShown[ub] = result.matrix;
                 if (result.animationEnded) {
                     libList[static_cast<std::size_t>(place)].flags &= ~REF_ANIM_TOTAL;
                 }
                 bones++;
-                const bool same = SameBits(refFinal[ub], libFinal[ub]) && SameFrames(refFrames[ub], libFrames[ub]);
+                inBlend[ub] = static_cast<char>(libFrames[ub].blendMode || (parent >= 0 && inBlend[static_cast<std::size_t>(parent)] != 0));
+                blended += inBlend[ub] != 0 ? 1 : 0;
+                const bool same = (inBlend[ub] != 0 || SameBits(refFinal[ub], libFinal[ub])) && SameFrames(refFrames[ub], libFrames[ub]);
                 different += same ? 0 : 1;
             }
         }
@@ -1043,8 +1054,192 @@ void TestTheEvaluationIsTheEnginesToTheBit()
             different += refList[i].flags == libList[i].flags ? 0 : 1;
         }
     }
-    fmt::println("the evaluation against the code before: {} bones, {} different", bones, different);
-    CHECK(bones > 10000 && different == 0);
+    fmt::println("the evaluation against the code before: {} bones ({} in a blend: their frames only), {} different", bones, blended, different);
+    CHECK(bones > 10000 && blended > 1000 && bones - blended > 10000 && different == 0);
+}
+
+// a rotation of d degrees about z, its rows scaled, at a translation
+mdxaBone_t TurnedAboutZ(float degrees, float scale, float tx)
+{
+    const float c = Q_cospif(degrees / 180.0f);
+    const float sn = Q_sinpif(degrees / 180.0f);
+    return {{{c * scale, -sn * scale, 0.0f, tx}, {sn * scale, c * scale, 0.0f, 0.0f}, {0.0f, 0.0f, scale, 0.0f}}};
+}
+
+// the angle about z of a matrix whose rows turn about z, in degrees
+float AngleAboutZ(const mdxaBone_t& m)
+{
+    return static_cast<float>(Q_atan2(static_cast<double>(m.matrix[1][0]), static_cast<double>(m.matrix[0][0])) * 180.0 / Q_PI);
+}
+
+bool Near(const mdxaBone_t& a, const mdxaBone_t& b, float tolerance)
+{
+    for (std::size_t r = 0; r < 3; r++) {
+        for (std::size_t c = 0; c < 4; c++) {
+            if (std::fabs(a.matrix[r][c] - b.matrix[r][c]) > tolerance) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+void TestTheBlendFollowsTheJoints()
+{
+    // its ends: the joint before, the new one, the rows' scale and the translation with them
+    ghoul2::BlendPoses poses;
+    const mdxaBone_t before = TurnedAboutZ(30.0f, 2.0f, 4.0f);
+    const mdxaBone_t now = TurnedAboutZ(100.0f, 2.0f, 8.0f);
+    CHECK(Near(ghoul2::BlendJoints(0.0f, now, before, poses.turn, true), before, 1e-5f));
+    CHECK(Near(ghoul2::BlendJoints(1.0f, now, before, poses.turn, true), now, 1e-5f));
+    const mdxaBone_t half = ghoul2::BlendJoints(0.5f, now, before, poses.turn, true);
+    CHECK(std::fabs(AngleAboutZ(half) - 65.0f) < 1e-3f && std::fabs(half.matrix[0][3] - 6.0f) < 1e-5f);
+
+    // joints 170 degrees apart: the linear blend of their matrices nearly cancels their rows half way, the joints' keep their length
+    const mdxaBone_t far = TurnedAboutZ(170.0f, 1.0f, 0.0f);
+    const mdxaBone_t rest = TurnedAboutZ(0.0f, 1.0f, 0.0f);
+    const mdxaBone_t linear = ghoul2::BlendBones(0.5f, far, 0.5f, rest);
+    const mdxaBone_t joints = ghoul2::BlendJoints(0.5f, far, rest, poses.turn, true);
+    const auto rowLength = [](const mdxaBone_t& m) { return std::sqrt((m.matrix[0][0] * m.matrix[0][0]) + (m.matrix[0][1] * m.matrix[0][1])); };
+    CHECK(rowLength(linear) < 0.1f && std::fabs(rowLength(joints) - 1.0f) < 1e-5f && std::fabs(AngleAboutZ(joints) - 85.0f) < 1e-3f);
+
+    // the way round kept during a blend: the new joint going from 175 to 185 degrees from the one before, the blend goes
+    // on the same way (47 degrees at 0.3), where the shorter way would jump to the other side (-46)
+    const mdxaBone_t early = ghoul2::BlendJoints(0.2f, TurnedAboutZ(175.0f, 1.0f, 0.0f), rest, poses.turn, true);
+    const mdxaBone_t later = ghoul2::BlendJoints(0.3f, TurnedAboutZ(185.0f, 1.0f, 0.0f), rest, poses.turn, false);
+    CHECK(AngleAboutZ(early) > 0.0f && AngleAboutZ(later) > 40.0f);
+    ghoul2::BlendPoses fresh;
+    CHECK(AngleAboutZ(ghoul2::BlendJoints(0.3f, TurnedAboutZ(185.0f, 1.0f, 0.0f), rest, fresh.turn, true)) < -40.0f);
+    // a new blend chooses again
+    CHECK(AngleAboutZ(ghoul2::BlendJoints(0.3f, TurnedAboutZ(185.0f, 1.0f, 0.0f), rest, poses.turn, true)) < -40.0f);
+
+    // a joint without a rotation (its rows of length 0, or not a number): the matrices mixed linearly
+    const mdxaBone_t zero{};
+    const mdxaBone_t undefined{{{std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f, 2.0f}, {0.0f, 0.0f, 1.0f, 3.0f}}};
+    CHECK(SameBits(ghoul2::BlendJoints(0.25f, zero, rest, poses.turn, true), ghoul2::BlendBones(0.25f, zero, 0.75f, rest)));
+    CHECK(SameBits(ghoul2::BlendJoints(0.25f, rest, undefined, poses.turn, false), ghoul2::BlendBones(0.25f, rest, 0.75f, undefined)));
+}
+
+// a bone's compressed matrix (mdxaCompQuatBone_t) turned d degrees about z at a translation
+void PushTurnAboutZ(std::vector<std::uint8_t>& pool, float degrees, float tx)
+{
+    const float half = degrees / 360.0f;
+    const std::array<float, 4> q{Q_cospif(half), 0.0f, 0.0f, Q_sinpif(half)};
+    std::array<std::uint16_t, 7> in{};
+    for (std::size_t i = 0; i < 4; i++) {
+        in[i] = static_cast<std::uint16_t>(Q_lrintf((q[i] + 2.0f) * 16383.0f));
+    }
+    in[4] = static_cast<std::uint16_t>(Q_lrintf((tx + 512.0f) * 64.0f));
+    in[5] = static_cast<std::uint16_t>(512 * 64);
+    in[6] = static_cast<std::uint16_t>(512 * 64);
+    std::array<std::uint8_t, 14> bytes{};
+    std::memcpy(bytes.data(), in.data(), bytes.size());
+    pool.insert(pool.end(), bytes.begin(), bytes.end());
+}
+
+void TestABlendInterruptedStartsFromTheShownPose()
+{
+    // a chain of three bones; animation A (frames 0 to 3) at rest, B (4 to 7) turning bone 1 by 160 degrees and bone 2 by
+    // -150, C (8 to 11, and the frame after) bone 1 by 40; every bone 8 units from its parent
+    constexpr int numBones = 3;
+    constexpr int numFrames = 12;
+    std::vector<std::uint8_t> pool;
+    PushTurnAboutZ(pool, 0.0f, 8.0f);    // 0: rest
+    PushTurnAboutZ(pool, 160.0f, 8.0f);  // 1
+    PushTurnAboutZ(pool, -150.0f, 8.0f); // 2
+    PushTurnAboutZ(pool, 40.0f, 8.0f);   // 3
+    std::vector<std::uint8_t> indices;
+    for (int frame = 0; frame <= numFrames; frame++) {
+        for (int bone = 0; bone < numBones; bone++) {
+            int entry = 0;
+            if (frame >= 4 && frame < 8) {
+                entry = bone == 1 ? 1 : (bone == 2 ? 2 : 0);
+            }
+            else if (frame >= 8) {
+                entry = bone == 1 ? 3 : 0;
+            }
+            indices.push_back(static_cast<std::uint8_t>(entry));
+            indices.push_back(0);
+            indices.push_back(0);
+        }
+    }
+    const ghoul2::Animation animation{.indices = indices, .pool = pool, .numBones = numBones, .numFrames = numFrames};
+    const mdxaBone_t identity{{{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}}};
+    std::vector<ghoul2::BlendPoses> blends(numBones);
+    std::vector<mdxaBone_t> shown(numBones);
+    // the chain at a time, its root's override the one given, the cache's matrices and poses kept as the engine keeps them
+    const auto evaluate = [&](int time, const ghoul2::BoneOverride& rootOverride) {
+        std::vector<ghoul2::BoneFrames> frames(numBones);
+        std::vector<mdxaBone_t> final(numBones);
+        for (int b = 0; b < numBones; b++) {
+            const auto ub = static_cast<std::size_t>(b);
+            if (b > 0) {
+                frames[ub] = frames[ub - 1];
+            }
+            ghoul2::BoneInputs in{.bone = b,
+                                  .time = time,
+                                  .root = &identity,
+                                  .basePose = &identity,
+                                  .basePoseInverse = &identity,
+                                  .parent = b > 0 ? &final[ub - 1] : nullptr,
+                                  .override = b == 0 ? &rootOverride : nullptr,
+                                  .blend = &blends[ub],
+                                  .parentBlend = b > 0 ? &blends[ub - 1] : nullptr,
+                                  .previous = &shown[ub]};
+            final[ub] = ghoul2::EvaluateBone(in, animation, frames[ub]).matrix;
+            shown[ub] = final[ub];
+        }
+        return final;
+    };
+    const auto farthest = [](const std::vector<mdxaBone_t>& a, const std::vector<mdxaBone_t>& b) {
+        float d = 0.0f;
+        for (std::size_t i = 0; i < a.size(); i++) {
+            for (std::size_t r = 0; r < 3; r++) {
+                for (std::size_t c = 0; c < 4; c++) {
+                    d = std::max(d, std::fabs(a[i].matrix[r][c] - b[i].matrix[r][c]));
+                }
+            }
+        }
+        return d;
+    };
+
+    // B started at 1000 from A's frame 2 over 100 ms, the chain shown half way at 1050
+    ghoul2::BoneOverride toB;
+    toB.flags = ghoul2::OverrideFlags::AnimOverrideFreeze | ghoul2::OverrideFlags::AnimBlend;
+    toB.startFrame = 4;
+    toB.endFrame = 8;
+    toB.startTime = 1000;
+    toB.animSpeed = 1.0f;
+    toB.blendFrame = 2.0f;
+    toB.blendLerpFrame = 3;
+    toB.blendTime = 100;
+    toB.blendStart = 1000;
+    static_cast<void>(evaluate(1000, toB));
+    const std::vector<mdxaBone_t> half = evaluate(1050, toB);
+    // C started at 1050 during B's blend, from B's frame then as the engine sets it: the chain starts where it was shown
+    ghoul2::BoneOverride toC = toB;
+    toC.startFrame = 8;
+    toC.endFrame = 12;
+    toC.startTime = 1050;
+    toC.blendFrame = 5.0f;
+    toC.blendLerpFrame = 6;
+    toC.blendStart = 1050;
+    const std::vector<mdxaBone_t> start = evaluate(1050, toC);
+    // the engine's blend started from B's frame 5: bone 1 turned 160 degrees where half way it was near 80
+    ghoul2::BoneOverride onB = toB;
+    onB.flags = ghoul2::OverrideFlags::AnimOverrideFreeze;
+    onB.startTime = 1050;
+    onB.startFrame = 5;
+    std::vector<ghoul2::BlendPoses> unused(numBones);
+    std::swap(unused, blends);
+    const std::vector<mdxaBone_t> frameOfB = evaluate(1050, onB);
+    std::swap(unused, blends);
+    fmt::println("a blend interrupted: {:.6f} from the pose shown, {:.3f} from the interrupted animation's frame", farthest(start, half),
+                 farthest(frameOfB, half));
+    CHECK(farthest(start, half) < 1e-4f && farthest(frameOfB, half) > 1.0f);
+    // and then on to C
+    const std::vector<mdxaBone_t> later = evaluate(1060, toC);
+    CHECK(farthest(later, start) < 3.0f);
 }
 
 void TestTheIndexIsTheSearch()
@@ -1080,6 +1275,8 @@ int main()
 {
     TestTheBonesKernelsAreTheEnginesToTheBit();
     TestTheEvaluationIsTheEnginesToTheBit();
+    TestTheBlendFollowsTheJoints();
+    TestABlendInterruptedStartsFromTheShownPose();
     TestTheIndexIsTheSearch();
     TestTheSkinningIsTheEnginesToTheBit();
     TestTheCacheKeepsOnePose();

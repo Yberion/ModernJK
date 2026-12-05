@@ -199,6 +199,7 @@ class CBoneCache {
                 mBones[index].blendOldFrame = par.blendOldFrame;
                 mBones[index].blendMode = par.blendMode;
                 mBones[index].blendLerp = par.blendLerp;
+                mBones[index].blendStart = par.blendStart;
             }
             G2_TransformBone(index, *this);
             mFinalBones[index].touch = mCurrentTouch;
@@ -290,6 +291,7 @@ public:
     // these are split for better cpu cache behavior
     std::vector<SBoneCalc> mBones;
     std::vector<CTransformBone> mFinalBones;
+    std::vector<ghoul2::BlendPoses> mBlends; // each bone's poses during its blends (ghoul2::EvaluateBone)
 
     std::vector<CTransformBone> mSmoothBones; // for render smoothing
     // vector<mdxaSkel_t *>   mSkels;
@@ -335,6 +337,7 @@ public:
         int numBones = header->numBones;
         mBones.resize(numBones);
         mFinalBones.resize(numBones);
+        mBlends.resize(numBones);
         mSmoothBones.resize(numBones);
         //		mSkels.resize(numBones);
         // rww - removed mSkels
@@ -1098,19 +1101,22 @@ void G2_TransformBone(int child, CBoneCache& BC)
     }
 
     ghoul2::BoneOverride boneOverride;
-    ghoul2::BoneInputs inputs{.bone = child, .time = BC.incomingTime, .root = &BC.rootMatrix};
+    const mdxaSkelOffsets_t* offsets = (const mdxaSkelOffsets_t*)((const byte*)BC.header + sizeof(mdxaHeader_t));
+    const mdxaSkel_t* skel = (const mdxaSkel_t*)((const byte*)BC.header + sizeof(mdxaHeader_t) + offsets->offsets[child]);
+    ghoul2::BoneInputs inputs{.bone = child,
+                              .time = BC.incomingTime,
+                              .root = &BC.rootMatrix,
+                              .basePose = &skel->BasePoseMat,
+                              .basePoseInverse = &skel->BasePoseMatInv,
+                              .blend = &BC.mBlends[child]};
     if (bone) {
         boneOverride = G2_OverrideView(*bone);
-        if (Any(bone->flags & boneFlags_t::BONE_ANGLES_REPLACE)) {
-            const mdxaSkelOffsets_t* offsets = (const mdxaSkelOffsets_t*)((const byte*)BC.header + sizeof(mdxaHeader_t));
-            const mdxaSkel_t* skel = (const mdxaSkel_t*)((const byte*)BC.header + sizeof(mdxaHeader_t) + offsets->offsets[child]);
-            inputs.basePose = &skel->BasePoseMat;
-            inputs.basePoseInverse = &skel->BasePoseMatInv;
-        }
         inputs.override = &boneOverride;
     }
     const int parent = BC.mFinalBones[child].parent;
     inputs.parent = parent >= 0 ? &BC.mFinalBones[parent].boneMatrix : nullptr;
+    inputs.parentBlend = parent >= 0 ? &BC.mBlends[parent] : nullptr;
+    inputs.previous = &BC.mFinalBones[child].boneMatrix;
     const ghoul2::BoneResult result = ghoul2::EvaluateBone(inputs, G2_Animation(BC.header), TB);
     if (result.animationEnded) {
         bone->flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
