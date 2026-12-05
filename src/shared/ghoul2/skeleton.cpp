@@ -150,6 +150,14 @@ namespace {
                               static_cast<double>(animSize));
 }
 
+// a frame's whole part toward zero, as the engines' conversion of a float to an int gave it; -1, a frame out of every
+// animation, for a value beyond an int's range less one or not a number, whose conversion C++ leaves undefined (an
+// animation's speed or time far beyond any file's), so that the frame before and after it stay ints too
+[[nodiscard]] int Truncated(double frame) noexcept
+{
+    return frame > -2147483647.0 && frame < 2147483647.0 ? static_cast<int>(frame) : -1;
+}
+
 // one minus a weight, in double then stored in a float, as the engines' "1.0 - lerp"
 [[nodiscard]] float Complement(float weight) noexcept
 {
@@ -219,7 +227,7 @@ namespace {
     const float c01 = (a[1][2] * a[2][0]) - (a[1][0] * a[2][2]);
     const float c02 = (a[1][0] * a[2][1]) - (a[1][1] * a[2][0]);
     const float determinant = (a[0][0] * c00) + (a[0][1] * c01) + (a[0][2] * c02);
-    if (!(determinant > 0.0f || determinant < 0.0f)) { // 0, or not a number
+    if (Q_isnan(static_cast<double>(determinant)) != 0 || determinant == 0.0f) {
         return std::nullopt;
     }
     const float d = 1.0f / determinant;
@@ -234,8 +242,8 @@ namespace {
     r[2][0] = c02 * d;
     r[2][1] = ((a[0][1] * a[2][0]) - (a[0][0] * a[2][1])) * d;
     r[2][2] = ((a[0][0] * a[1][1]) - (a[0][1] * a[1][0])) * d;
-    for (std::size_t row = 0; row < 3; row++) {
-        r[row][3] = -((r[row][0] * a[0][3]) + (r[row][1] * a[1][3]) + (r[row][2] * a[2][3]));
+    for (auto& row : r) {
+        row[3] = -((row[0] * a[0][3]) + (row[1] * a[1][3]) + (row[2] * a[2][3]));
     }
     return out;
 }
@@ -429,22 +437,22 @@ std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int curre
                         newFrame = Wrapped(newFrame, endFrame, animSize);
                     }
                     lerp = static_cast<float>(Q_ceil(static_cast<double>(newFrame)) - static_cast<double>(newFrame));
-                    current = static_cast<int>(Q_ceil(static_cast<double>(newFrame)));
+                    current = Truncated(Q_ceil(static_cast<double>(newFrame)));
                     next = static_cast<float>(current) <= endFrame + 1.0f ? bone.startFrame : current - 1;
                 }
             }
             else {
                 if (newFrame > endFrame - 1.0f && newFrame < endFrame) { // a virtual frame between the end and the start
-                    lerp = newFrame - static_cast<float>(static_cast<int>(newFrame));
-                    current = static_cast<int>(newFrame);
+                    lerp = newFrame - static_cast<float>(Truncated(static_cast<double>(newFrame)));
+                    current = Truncated(static_cast<double>(newFrame));
                     next = bone.startFrame;
                 }
                 else {
                     if (newFrame >= endFrame) {
                         newFrame = Wrapped(newFrame, endFrame, animSize);
                     }
-                    lerp = newFrame - static_cast<float>(static_cast<int>(newFrame));
-                    current = static_cast<int>(newFrame);
+                    lerp = newFrame - static_cast<float>(Truncated(static_cast<double>(newFrame)));
+                    current = Truncated(static_cast<double>(newFrame));
                     next = newFrame >= endFrame - 1.0f ? bone.startFrame : current + 1;
                 }
             }
@@ -459,7 +467,7 @@ std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int curre
         return std::nullopt;
     }
     if (animSpeed > 0.0f) {
-        current = static_cast<int>(newFrame);
+        current = Truncated(static_cast<double>(newFrame));
         lerp = newFrame - static_cast<float>(current);
         next = current + 1;
         if (next >= static_cast<int>(endFrame)) {
@@ -469,7 +477,7 @@ std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int curre
         return frames;
     }
     lerp = static_cast<float>(Q_ceil(static_cast<double>(newFrame)) - static_cast<double>(newFrame));
-    current = static_cast<int>(Q_ceil(static_cast<double>(newFrame)));
+    current = Truncated(Q_ceil(static_cast<double>(newFrame)));
     if (current > bone.startFrame) {
         current = bone.startFrame;
         next = current;
@@ -529,7 +537,8 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
     if (frames.currentFrame < 0 || frames.currentFrame >= animation.numFrames) {
         frames.currentFrame = 0;
     }
-    if (static_cast<double>(frames.blendFrame) < 0.0 || static_cast<double>(frames.blendFrame) >= static_cast<double>(animation.numFrames + 1)) {
+    const auto blendFrame = static_cast<double>(frames.blendFrame);
+    if (Q_isnan(blendFrame) != 0 || blendFrame < 0.0 || blendFrame >= static_cast<double>(animation.numFrames + 1)) {
         frames.blendFrame = 0.0f;
     }
     if (frames.blendOldFrame < 0 || frames.blendOldFrame >= animation.numFrames) {

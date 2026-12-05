@@ -86,7 +86,7 @@ if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_MP_SERVER OR BUILD_TESTING OR mode
 endif()
 
 # Ghoul2's test of the traces, for the multiplayer's renderers
-if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_MP_SERVER OR BUILD_TESTING)
+if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_MP_SERVER OR BUILD_TESTING OR modernjk_BUILD_FUZZ_TESTS)
 	add_subdirectory(ghoul2)
 endif()
 

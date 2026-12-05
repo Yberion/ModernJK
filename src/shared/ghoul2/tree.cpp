@@ -87,7 +87,16 @@ struct Range {
 struct Binning {
     float from = 0.0f;
     float scale = 0.0f;
-    [[nodiscard]] std::size_t Bin(float x) const noexcept { return std::min(BINS - 1, static_cast<std::size_t>((x - from) * scale)); }
+    // the first bin for a centre below the range or not a number, the last beyond it: no conversion of a float out of
+    // a size's range, which C++ leaves undefined
+    [[nodiscard]] std::size_t Bin(float x) const noexcept
+    {
+        const float place = (x - from) * scale;
+        if (!(place >= 0.0f)) {
+            return 0;
+        }
+        return place < static_cast<float>(BINS - 1) ? static_cast<std::size_t>(place) : BINS - 1;
+    }
 };
 
 class Builder {
@@ -238,17 +247,27 @@ TriangleTree BuildTriangleTree(std::span<const std::array<float, 3>> positions, 
     return Builder(std::move(items)).Build();
 }
 
+namespace {
+
+// lo and hi grown by x, a coordinate not a number left out (std::min and std::max keep their first argument when the
+// second is not a number): from an empty box (infinities), the same bits as from the first coordinate for coordinates
+// that are numbers
+void GrowBy(float& lo, float& hi, float x) noexcept
+{
+    lo = std::min(lo, x);
+    hi = std::max(hi, x);
+}
+
+} // namespace
+
 SurfaceBounds BoundVertices(std::span<const float> vertices) noexcept
 {
     SurfaceBounds b;
-    for (std::size_t i = 0; i < 3; i++) {
-        b.min[i] = vertices[i];
-        b.max[i] = vertices[i];
-    }
-    for (std::size_t v = FLOATS_PER_VERTEX; v + 3 <= vertices.size(); v += FLOATS_PER_VERTEX) {
+    b.min.fill(std::numeric_limits<float>::infinity());
+    b.max.fill(-std::numeric_limits<float>::infinity());
+    for (std::size_t v = 0; v + 3 <= vertices.size(); v += FLOATS_PER_VERTEX) {
         for (std::size_t i = 0; i < 3; i++) {
-            b.min[i] = std::min(b.min[i], vertices[v + i]);
-            b.max[i] = std::max(b.max[i], vertices[v + i]);
+            GrowBy(b.min[i], b.max[i], vertices[v + i]);
         }
     }
     return b;
@@ -276,16 +295,15 @@ void RefitTriangleTree(const TriangleTree& tree, std::span<const float> vertices
                 }
             }
             else {
-                bool first = true;
+                lo.fill(std::numeric_limits<float>::infinity());
+                hi.fill(-std::numeric_limits<float>::infinity());
                 for (std::size_t j = node.first[c]; j < node.first[c] + node.count[c]; j++) {
                     const std::size_t k = tree.order[j];
                     for (std::size_t corner = 0; corner < 3; corner++) {
                         const std::span<const float> v = vertices.subspan(static_cast<std::size_t>(triangles[(k * 3) + corner]) * FLOATS_PER_VERTEX, 3);
                         for (std::size_t i = 0; i < 3; i++) {
-                            lo[i] = first ? v[i] : std::min(lo[i], v[i]);
-                            hi[i] = first ? v[i] : std::max(hi[i], v[i]);
+                            GrowBy(lo[i], hi[i], v[i]);
                         }
-                        first = false;
                     }
                 }
             }

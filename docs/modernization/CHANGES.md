@@ -42,7 +42,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 25. **The saber's pose cheaper, the same game**: the bones of the players' models are computed by one library for the renderers, with the processor's vector units, every result the same to the bit, and only the work that changed is done again; the server's tick 3 to 4 % shorter with 16 saber bots (section [55](#55-the-ghoul2-skeletons-evaluation-written-once-the-same-bits-less-work)).
 26. **Screenshots to the millisecond**: several screenshots in a second each get a file of their own, where a second one in the same second was refused (section [56](#56-screenshots-named-to-the-millisecond)).
 27. **The pose as the client draws it, the blends without a fold**: the server turns each player's legs and torso as the client does (13° a tick, no longer 60° at once when a move starts or stops), fades the spine's correction over a blend instead of switching it (a strong attack's blade no longer jumps 34 to 39 units at its start), and blends the animations with the client's times; the models of every game blend each bone in the space of the bone whose animation changes, so that an arm turned far between two animations no longer folds and flips half way (the strong attacks' blade: 31 units in a tick before, 11 now), and an animation changed during its blend starts from the pose shown; the saber's damage scale 1.20 keeps the damage and the deaths per minute of games of bots; the server's tick 4 to 6 % longer (section [57](#57-the-pose-as-the-client-draws-it-the-blends-without-a-fold)).
-28. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+28. **The players' models fuzzed**: the code that poses a model and tests a saber or a shot against it was given millions of random skeletons, animations and meshes; seven defects that only a malformed model or call could reach are fixed (a model with a coordinate that is not a number could make a hit be lost, be counted 47 units away or carry a position that is not a number; an animation's frame that is not a number could read outside the animation), and every real game is the same (section [58](#58-the-players-models-fuzzed-seven-defects-fixed)).
+29. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2401,5 +2402,43 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | The tests | the evaluation against the code before, every bone | the bones outside a blend to the bit, the frames of all; `TestTheBlendFollowsTheJoints`, `TestABlendInterruptedStartsFromTheShownPose` (`test/ghoul2`) |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 14.6, decisions 123 to 129; the scenarios: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) section 3.14.
+
+</details>
+
+### 58. The players' models fuzzed, seven defects fixed
+
+**Before.** The library that poses the players' and the NPCs' models (section 55) and tests a saber or a shot against their mesh (section 53) was checked against the code before on random skeletons and meshes in its tests, but never on the values a malformed model's file or call can give: a coordinate, a frame or a speed that is not a number, huge, or negative.
+
+**Now.** Two fuzzers run it under AddressSanitizer and UndefinedBehaviorSanitizer: one on any skeleton (an animation's frames of any compressed bones, a hierarchy, overrides with any animation, blend and angles, evaluations one after the other with blends interrupted), one on any surface (vertices with any weights, triangles, the bones' matrices, then sweeps of any coordinates and radius, each sweep through the tree compared to the bit with the sweep over every triangle). The seven defects they found are fixed; a value of a real model or call gives the same result as before.
+
+**Why.** A model reaches the server and the clients from any pk3; its file is the next to be checked (the collision's maps were in section 51).
+
+**Gain.** No defect left after 3 minutes of each fuzzer (1.75 to 1.88 million inputs); the tests, the scenarios golden and the replays the same.
+
+| fix | before | now |
+|---|---|---|
+| an animation's frame not a number or beyond an int (an animation's speed or time far beyond any file's) | converted to an int, which C++ leaves undefined | a frame out of every animation (-1), read as its first, as on the x86 processors before |
+| a blend frame not a number | passed its range check (both comparisons false for a NaN), then read the animation's data at frame `INT_MIN` on x86, out of its arrays | caught by the check: the animation's first frame |
+| a triangle's centre not a number in the tree's build | converted to a bin, which C++ leaves undefined | the first bin (the last one beyond the range) |
+| a sweep against a corner not a number | a contact with a fraction and a point not a number (an edge's or a corner's test let the NaN through) | no contact from that edge or corner |
+| a sweep's radius below 0 | every triangle touched (the distance compared to its square), the boxes shrunk: a surface skipped although it held a contact | a radius below 0 or not a number is a point's |
+| a corner not a number in a leaf of the tree | the leaf's box not a number, the leaf's other triangles never tested by the tree | the boxes grown from an empty box, a coordinate not a number left out |
+| a sliver of a triangle (its width below 1e-15 of its length) | its three edge tests passed by their rounding for a point on its long edges' line far beyond it: a point sweep counted 47 units away | the face's contact also within the triangle's box |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The fuzzers | | `src/shared/ghoul2/fuzz/fuzz_skeleton.cpp` (`ghoul2_fuzz_skeleton`), `fuzz_mesh.cpp` (`ghoul2_fuzz_mesh`), `reader.h`, in the `windows-clang-fuzz` preset as the collision's; a difference stops the mesh's fuzzer and names its check |
+| The frames | `static_cast<int>` in `TimeAnimation`; `blendFrame < 0 \|\| blendFrame >= numFrames + 1` | `Truncated` (-1 beyond an int's range less one or not a number); `Q_isnan(blendFrame) != 0 \|\| ...` |
+| The tree's bins | `std::min(BINS - 1, static_cast<std::size_t>(place))` | the first bin below 0 or for a NaN, the last from `BINS - 1` |
+| The edges' and corners' tests | `disc < 0`, `t < 0 \|\| t > 1`, `along < 0 \|\| along > nn` | `!(disc >= 0)`, `Q_isnan(t) != 0 \|\| ...`: a NaN fails them (`Q_isnan`, `q_libm.h`, as the guidelines ask) |
+| The radius | `sweep.radius` read as given | `RadiusOf`: 0 below 0 or for a NaN, for the triangles and the boxes |
+| The boxes | `std::min` and `std::max` from the first corner, which keep a NaN given first | `GrowBy` from infinities, the box first: a NaN given second is left out |
+| The face's contact | the three edge tests | and `WithinTriangleBox` (a margin of 1e-9 of the coordinates' magnitude) |
+| clang-tidy | eight findings in the library (part of them from section 57) | zero: the checks of a NaN written with `Q_isnan`, De Morgan's form the check proposes letting a NaN through again |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 14.7, decisions 130 to 132.
 
 </details>

@@ -22,6 +22,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "vertex.h"
 
+#include <shared/qcommon/q_libm.h>
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -168,15 +170,15 @@ struct Closest {
     const double b = (nn * Dot(m, d)) - (mn * nd);
     const double c = (nn * Dot(m, m)) - (mn * mn) - (r * r * nn);
     const double disc = (b * b) - (a * c);
-    if (disc < 0) {
+    if (!(disc >= 0)) { // negative, or not a number (a corner not a number)
         return std::nullopt;
     }
     const double t = (-b - std::sqrt(disc)) / a;
-    if (t < 0 || t > 1) {
+    if (Q_isnan(t) != 0 || t < 0 || t > 1) {
         return std::nullopt;
     }
     const double along = mn + (t * nd);
-    if (along < 0 || along > nn) {
+    if (Q_isnan(along) != 0 || along < 0 || along > nn) {
         return std::nullopt;
     }
     return t;
@@ -193,14 +195,29 @@ struct Closest {
     const double b = Dot(m, d);
     const double c = Dot(m, m) - (r * r);
     const double disc = (b * b) - (a * c);
-    if (disc < 0) {
+    if (!(disc >= 0)) { // negative, or not a number (a corner not a number)
         return std::nullopt;
     }
     const double t = (-b - std::sqrt(disc)) / a;
-    if (t < 0 || t > 1) {
+    if (Q_isnan(t) != 0 || t < 0 || t > 1) {
         return std::nullopt;
     }
     return t;
+}
+
+// whether p lies within the box of a b c, widened by a margin for p's rounding: a sliver's edge tests can all pass by
+// their rounding for a point on its long edges' line far beyond it, which its box excludes
+[[nodiscard]] bool WithinTriangleBox(const Vec& p, const Vec& a, const Vec& b, const Vec& c) noexcept
+{
+    for (std::size_t i = 0; i < 3; i++) {
+        const double lo = std::min({a[i], b[i], c[i]});
+        const double hi = std::max({a[i], b[i], c[i]});
+        const double margin = 1e-9 * std::max({std::abs(lo), std::abs(hi), std::abs(p[i]), 1.0});
+        if (p[i] < lo - margin || p[i] > hi + margin) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // the first contact time of the sweep with triangle a b c, if any
@@ -230,7 +247,8 @@ struct Closest {
             const double t = (side - startDistance) / nd;
             if (t >= 0 && t <= 1) {
                 const Vec p = Sub(Add(s, Scale(d, t)), Scale(n, side));
-                if (Dot(Cross(Sub(b, a), Sub(p, a)), n) >= 0 && Dot(Cross(Sub(c, b), Sub(p, b)), n) >= 0 && Dot(Cross(Sub(a, c), Sub(p, c)), n) >= 0) {
+                if (Dot(Cross(Sub(b, a), Sub(p, a)), n) >= 0 && Dot(Cross(Sub(c, b), Sub(p, b)), n) >= 0 && Dot(Cross(Sub(a, c), Sub(p, c)), n) >= 0 &&
+                    WithinTriangleBox(p, a, b, c)) {
                     return t;
                 }
             }
@@ -254,6 +272,12 @@ struct Closest {
     return first;
 }
 
+// the sweep's radius, 0 for one below 0 or not a number, the triangles' test and the boxes' alike
+[[nodiscard]] float RadiusOf(const Sweep& sweep) noexcept
+{
+    return sweep.radius > 0.0f ? sweep.radius : 0.0f;
+}
+
 // the sweep in double, and the surface it is tested against
 struct SweepInput {
     Vec s{};
@@ -263,7 +287,7 @@ struct SweepInput {
     std::span<const int> triangles;
 
     SweepInput(const Sweep& sweep, std::span<const float> v, std::span<const int> t) noexcept
-        : s(ToVec(sweep.start)), d(Sub(ToVec(sweep.end), s)), r(static_cast<double>(sweep.radius)), vertices(v), triangles(t)
+        : s(ToVec(sweep.start)), d(Sub(ToVec(sweep.end), s)), r(static_cast<double>(RadiusOf(sweep))), vertices(v), triangles(t)
     {
     }
 
@@ -392,7 +416,8 @@ struct ChildHits {
 [[nodiscard]] std::optional<BoxRay> MakeBoxRay(const Sweep& sweep, const TreeBoxes& node) noexcept
 {
     float magnitude = 0.0f;
-    bool within = Within(sweep.radius, magnitude);
+    const float radius = RadiusOf(sweep);
+    bool within = Within(radius, magnitude);
     for (std::size_t i = 0; i < 3; i++) {
         within = Within(sweep.start[i], magnitude) && within;
         within = Within(sweep.end[i], magnitude) && within;
@@ -404,7 +429,7 @@ struct ChildHits {
     if (!within) {
         return std::nullopt;
     }
-    const float reach = sweep.radius + TREE_MARGIN + (magnitude * TREE_MARGIN_PER_UNIT);
+    const float reach = radius + TREE_MARGIN + (magnitude * TREE_MARGIN_PER_UNIT);
     BoxRay ray;
     for (std::size_t i = 0; i < 3; i++) {
         const float move = sweep.end[i] - sweep.start[i];

@@ -38,7 +38,7 @@ namespace ghoul2 {
 struct Sweep {
     std::array<float, 3> start{};
     std::array<float, 3> end{};
-    float radius = 0.0f;
+    float radius = 0.0f; // below 0 or not a number: a point's (0)
 };
 
 // where the sweep first touches the mesh
