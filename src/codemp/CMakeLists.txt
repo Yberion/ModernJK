@@ -32,6 +32,45 @@ if(modernjk_BUILD_MP_CLIENT)
 	add_subdirectory(ui)
 	add_subdirectory(rd-vanilla)
 endif()
+# The dedicated server's renderer fuzzed through the Ghoul2 calls a game module makes (ghoul2/fuzz/fuzz_calls.cpp): its
+# sources built here as the server builds them, the engine's parts they call given by the target; the game's models
+# extracted into build/ghoul2/models (GHOUL2_FUZZ_MODELS for another folder). Clang only, instrumented for libFuzzer as
+# the other fuzzers (llvm-mingw's driver refuses -fsanitize=fuzzer: the coverage it implies and libFuzzer's archive)
+if(modernjk_BUILD_FUZZ_TESTS)
+	add_executable(ghoul2_fuzz_calls
+		ghoul2/fuzz/fuzz_calls.cpp
+		ghoul2/G2_file.cpp
+		ghoul2/G2_gore.cpp
+		ghoul2/G2_skin_cache.cpp
+		ghoul2/G2_triangle_trees.cpp
+		qcommon/matcomp.cpp
+		qcommon/q_shared.cpp
+		rd-dedicated/G2_API.cpp
+		rd-dedicated/G2_bolts.cpp
+		rd-dedicated/G2_bones.cpp
+		rd-dedicated/G2_misc.cpp
+		rd-dedicated/G2_surfaces.cpp
+		rd-dedicated/tr_backend.cpp
+		rd-dedicated/tr_ghoul2.cpp
+		rd-dedicated/tr_init.cpp
+		rd-dedicated/tr_main.cpp
+		rd-dedicated/tr_mesh.cpp
+		rd-dedicated/tr_model.cpp
+		rd-dedicated/tr_shader.cpp
+		rd-dedicated/tr_skin.cpp)
+	target_include_directories(ghoul2_fuzz_calls PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
+	target_compile_definitions(ghoul2_fuzz_calls PRIVATE DEDICATED "GHOUL2_FUZZ_MODELS_DEFAULT=\"${PROJECT_SOURCE_DIR}/build/ghoul2/models\"")
+	target_link_libraries(ghoul2_fuzz_calls PRIVATE modernjk_shared_common modernjk_ghoul2 modernjk_options modernjk_warnings modernjk_defines)
+	if(MINGW)
+		target_compile_options(ghoul2_fuzz_calls PRIVATE -fsanitize-coverage=inline-8bit-counters,pc-table,trace-cmp)
+		execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -print-resource-dir OUTPUT_VARIABLE clang_resources OUTPUT_STRIP_TRAILING_WHITESPACE)
+		target_link_libraries(ghoul2_fuzz_calls PRIVATE "${clang_resources}/lib/windows/libclang_rt.fuzzer-x86_64.a")
+	else()
+		target_compile_options(ghoul2_fuzz_calls PRIVATE -fsanitize=fuzzer-no-link)
+		target_link_options(ghoul2_fuzz_calls PRIVATE -fsanitize=fuzzer)
+	endif()
+endif()
+
 if(NOT modernjk_BUILD_MP_CLIENT AND NOT modernjk_BUILD_MP_SERVER)
 	return()
 endif()

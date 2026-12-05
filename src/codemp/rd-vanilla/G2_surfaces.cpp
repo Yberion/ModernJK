@@ -74,7 +74,7 @@ int G2_IsSurfaceLegal(void* mod, const char* surfaceName, g2SurfaceFlags_t* flag
             return i;
         }
         // find the next surface
-        surf = (mdxmSurfHierarchy_t*)((byte*)surf + (size_t)(&((mdxmSurfHierarchy_t*)nullptr)->childIndexes[surf->numChildren]));
+        surf = (mdxmSurfHierarchy_t*)((byte*)surf + G2_SurfaceInfoBytes(surf));
     }
     return -1;
 }
@@ -233,7 +233,7 @@ g2SurfaceFlags_t G2_IsSurfaceOff(CGhoul2Info* ghlInfo, surfaceInfo_v& slist, con
             return G2_SurfaceFlags(surface);
         }
         // find the next surface
-        surface = (mdxmSurfHierarchy_t*)((byte*)surface + (intptr_t)(&((mdxmSurfHierarchy_t*)nullptr)->childIndexes[surface->numChildren]));
+        surface = (mdxmSurfHierarchy_t*)((byte*)surface + G2_SurfaceInfoBytes(surface));
     }
 
     assert(0);
@@ -309,8 +309,8 @@ bool G2_SetRootSurface(CGhoul2Info_v& ghoul2, const int modelIndex, const char* 
     model_t* mod_m = (model_t*)ghoul2[modelIndex].currentModel;
     model_t* mod_a = (model_t*)ghoul2[modelIndex].animModel;
 
-    // did we find a ghoul 2 model or not?
-    if (!mod_m->mdxm) {
+    // did we find a ghoul 2 model or not? (none at a free index of the instance)
+    if (!mod_m || !mod_a || !mod_m->mdxm) {
         return false;
     }
 
@@ -353,9 +353,9 @@ bool G2_SetRootSurface(CGhoul2Info_v& ghoul2, const int modelIndex, const char* 
         // then remove all models on this ghoul2 instance that use those bolts that are being removed.
         for (int i = 0; i < ghoul2.size(); i++) {
             // are we even bolted to anything?
-            if (ghoul2[i].mModelBoltLink != -1) {
-                int boltMod = (ghoul2[i].mModelBoltLink >> MODEL_SHIFT) & MODEL_AND;
-                int boltNum = (ghoul2[i].mModelBoltLink >> BOLT_SHIFT) & BOLT_AND;
+            if (const std::optional<G2BoltLink> link = G2_BoltLinkOf(ghoul2[i].mModelBoltLink, i, ghoul2.size())) {
+                const int boltMod = link->model;
+                const int boltNum = link->bolt;
                 // if either the bolt list is too small, or the bolt we are pointing at references nothing, remove this model
                 if (((int)ghoul2[boltMod].mBltlist.size() <= boltNum) ||
                     ((ghoul2[boltMod].mBltlist[boltNum].boneNumber == -1) && (ghoul2[boltMod].mBltlist[boltNum].surfaceNumber == -1))) {

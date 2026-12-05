@@ -886,7 +886,7 @@ bool ServerLoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlr
 #endif
 
         // find the next surface
-        surfInfo = (mdxmSurfHierarchy_t*)((byte*)surfInfo + (intptr_t)(&((mdxmSurfHierarchy_t*)nullptr)->childIndexes[surfInfo->numChildren]));
+        surfInfo = (mdxmSurfHierarchy_t*)((byte*)surfInfo + G2_SurfaceInfoBytes(surfInfo));
     }
 
     // swap all the LOD's	(we need to do the middle part of this even for intel, because of shader reg and err-check)

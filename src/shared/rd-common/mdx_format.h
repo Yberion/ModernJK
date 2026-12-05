@@ -44,6 +44,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/qcommon/q_bone.h>
 #include <shared/qcommon/q_platform.h>
 
+#include <cstddef>
 #include <cstring>
 
 inline constexpr int MDX_NAME_LENGTH = 64;
@@ -189,6 +190,12 @@ typedef struct mdxmSurfHierarchy_s {
 inline g2SurfaceFlags_t G2_SurfaceFlags(const mdxmSurfHierarchy_t* surf)
 {
     return static_cast<g2SurfaceFlags_t>(surf->flags);
+}
+
+// the bytes of a surface's record in the hierarchy, its children's numbers included: the next record follows it
+inline std::size_t G2_SurfaceInfoBytes(const mdxmSurfHierarchy_t* surf)
+{
+    return offsetof(mdxmSurfHierarchy_t, childIndexes) + (static_cast<std::size_t>(surf->numChildren) * sizeof(int));
 }
 // }
 

@@ -197,8 +197,9 @@ namespace {
     if (Any(angles & OverrideFlags::AnglesReplace)) {
         // the matrix the animation gives, for its scale and its translation
         const Bone posed = MultiplyBones(parent, local);
-        if (o->anglesBlendTime != 0 && (o->anglesBlendTime + o->anglesBlendStart) < in.time) {
-            const auto blendTime = static_cast<float>(in.time - o->anglesBlendStart);
+        // the times in 64 bits: a call's blend time may be any int (the same values where an int's sum is exact)
+        if (o->anglesBlendTime != 0 && (std::int64_t{o->anglesBlendTime} + o->anglesBlendStart) < in.time) {
+            const auto blendTime = static_cast<float>(std::int64_t{in.time} - o->anglesBlendStart);
             const float blendLerp = blendTime / static_cast<float>(o->anglesBlendTime);
             out = blendLerp <= 1.0f ? BlendBones(blendLerp, ReplacedAngles(*o->angles, posed, *in.basePose, *in.basePoseInverse), Complement(blendLerp), posed)
                                     : posed;
@@ -406,7 +407,8 @@ Bone BlendJoints(float w, const Bone& now, const Bone& before, std::array<float,
 std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int currentTime) noexcept
 {
     const float animSpeed = bone.animSpeed;
-    float time = static_cast<float>((bone.pauseTime != 0 ? bone.pauseTime : currentTime) - bone.startTime) / 50.0f;
+    // in 64 bits: a start time a call's frame put far from now (the same values where an int's difference is exact)
+    float time = static_cast<float>(std::int64_t{bone.pauseTime != 0 ? bone.pauseTime : currentTime} - bone.startTime) / 50.0f;
     time = std::max(time, 0.0f); // -0 and a NaN stay, as the engines' test left them
     float newFrame = static_cast<float>(bone.startFrame) + (time * animSpeed);
     const int animSize = bone.endFrame - bone.startFrame;
@@ -503,7 +505,7 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
         const OverrideFlags animated = OverrideFlags::AnimOverrideLoop | OverrideFlags::AnimOverride;
         if (Any(o->flags & OverrideFlags::AnimBlend)) {
             // only while some of the blend is left, so that a blend higher up the hierarchy is not corrupted
-            const auto blendTime = static_cast<float>(in.time - o->blendStart);
+            const auto blendTime = static_cast<float>(std::int64_t{in.time} - o->blendStart);
             if (blendTime >= 0.0f && blendTime < static_cast<float>(o->blendTime)) {
                 frames.blendFrame = o->blendFrame;
                 frames.blendOldFrame = o->blendLerpFrame;

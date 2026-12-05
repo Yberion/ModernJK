@@ -615,9 +615,13 @@ bool G2_Set_Bone_Angles_Matrix(const char* fileName, boneInfo_v& blist, const ch
 
 // given a model, bone name, a bonelist, a start/end frame number, a anim speed and some anim flags, set up or modify an existing bone entry for a new set of
 // anims
-bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int startFrame, const int endFrame, const boneFlags_t flags, const float animSpeed,
+bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int AstartFrame, const int AendFrame, const boneFlags_t flags, const float animSpeed,
                             const int currentTime, const float setFrame, const int blendTime, const int numFrames)
 {
+    // the frames of every caller (the inverse kinematics' too) bounded as the API bounds them
+    int startFrame = AstartFrame;
+    int endFrame = AendFrame;
+    G2_BoundAnimFrames(startFrame, endFrame);
     boneFlags_t modFlags = flags;
 
     if ((index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
@@ -650,13 +654,14 @@ bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int startF
                 blist[index].blendTime = blendTime;
             }
             else {
+                // the frame after as an int, the first for one beyond an int or not a number (a speed not a number)
                 if (animSpeed < 0.0f) {
                     blist[index].blendFrame = Q_floor(currentFrame);
-                    blist[index].blendLerpFrame = Q_floor(currentFrame);
+                    blist[index].blendLerpFrame = G2_IntOr(Q_floor(currentFrame), 0);
                 }
                 else {
                     blist[index].blendFrame = currentFrame;
-                    blist[index].blendLerpFrame = currentFrame + 1;
+                    blist[index].blendLerpFrame = G2_IntOr(currentFrame + 1, 0);
 
                     // cope with if the lerp frame is actually off the end of the anim
                     if (blist[index].blendFrame >= endFrame) {
@@ -719,7 +724,8 @@ bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int startF
     blist[index].pauseTime = 0;
     // start up the animation:)
     if (setFrame != -1) {
-        blist[index].lastTime = blist[index].startTime = (currentTime - (((setFrame - (float)startFrame) * 50.0) / animSpeed));
+        // the start that puts the animation at setFrame now, or now for one beyond an int or not a number
+        blist[index].lastTime = blist[index].startTime = G2_IntOr(currentTime - (((setFrame - (float)startFrame) * 50.0) / animSpeed), currentTime);
     }
     else {
         blist[index].lastTime = blist[index].startTime = currentTime;
@@ -790,7 +796,7 @@ bool G2_Get_Bone_Anim_Range(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char*
 
 // given a model, bonelist and bonename, return the current frame, startframe and endframe of the current animation
 // NOTE if we aren't running an animation, then false is returned
-void G2_TimingModel(boneInfo_t& bone, int currentTime, int numFramesInFile, int& currentFrame, int& newFrame, float& lerp);
+bool G2_TimingModel(boneInfo_t& bone, int currentTime, int numFramesInFile, int& currentFrame, int& newFrame, float& lerp);
 
 bool G2_Get_Bone_Anim_Index(boneInfo_v& blist, const int index, const int currentTime, float* currentFrame, int* startFrame, int* endFrame, boneFlags_t* flags,
                             float* retAnimSpeed, qhandle_t* modelList, int numFrames)
@@ -803,14 +809,16 @@ bool G2_Get_Bone_Anim_Index(boneInfo_v& blist, const int index, const int curren
         if (Any(blist[index].flags & (boneFlags_t::BONE_ANIM_OVERRIDE_LOOP | boneFlags_t::BONE_ANIM_OVERRIDE))) {
             int lcurrentFrame, newFrame;
             float lerp;
-            G2_TimingModel(blist[index], currentTime, numFrames, lcurrentFrame, newFrame, lerp);
-
-            *currentFrame = float(lcurrentFrame) + lerp;
-            *startFrame = blist[index].startFrame;
-            *endFrame = blist[index].endFrame;
-            *flags = blist[index].flags;
-            *retAnimSpeed = blist[index].animSpeed;
-            return true;
+            // an animation that has ended without looping or freezing animates the bone no more, as below: its frames
+            // were left unset, then read
+            if (G2_TimingModel(blist[index], currentTime, numFrames, lcurrentFrame, newFrame, lerp)) {
+                *currentFrame = float(lcurrentFrame) + lerp;
+                *startFrame = blist[index].startFrame;
+                *endFrame = blist[index].endFrame;
+                *flags = blist[index].flags;
+                *retAnimSpeed = blist[index].animSpeed;
+                return true;
+            }
         }
     }
     *startFrame = 0;
@@ -1353,6 +1361,7 @@ bool G2_Set_Bone_Anim_No_BS(CGhoul2Info& ghoul2, const mdxaHeader_t* mod, boneIn
 
     int startFrame = argStartFrame;
     int endFrame = argEndFrame;
+    G2_BoundAnimFrames(startFrame, endFrame); // the ragdoll's frames, which the game gives, bounded as the API bounds them
 
     if (index != -1) {
         blist[index].blendFrame = blist[index].blendLerpFrame = 0;

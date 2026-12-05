@@ -1,0 +1,683 @@
+/*
+===========================================================================
+Copyright (C) 2026, ModernJK contributors
+
+This file is part of the ModernJK source code.
+
+ModernJK is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 2 as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; if not, see <http://www.gnu.org/licenses/>.
+===========================================================================
+*/
+
+// fuzz_calls.cpp -- libFuzzer target on the dedicated server's renderer (rd-dedicated): the Ghoul2 calls a game module
+// makes through the server's game API (server/sv_gameapi.cpp's wrappers, the same arguments: the instance the game
+// holds, the server's time), one after the other with any values the input gives: models created on the game's own
+// models, removed, copied and duplicated; bones' animations, angles and their removal; bolts and their matrices, with
+// and without the skeleton's reconstruction; the surfaces on and off and the root surface; a new origin; the ragdoll
+// set, animated, pushed and reset; the inverse kinematics; the traces' test. The renderer's sources are built here as the server builds them, against what this
+// file gives in place of the engine: its import table (the files read from a folder of the game's extracted models, GHOUL2_FUZZ_MODELS or the build's
+// build/ghoul2/models; silent commands; the cvars kept here; a world without walls for the ragdoll), the zone's memory from the C library, a silent print; an
+// error that drops the server's game (Q_Error) ends the input, as the map ends. Example:
+//   ghoul2_fuzz_calls <work folder>
+
+#include <ghoul2/G2.h>
+#include <ghoul2/G2_gore.h>
+#include <ghoul2/g2_local.h>
+#include <qcommon/MiniHeap.h>
+#include <rd-dedicated/tr_local.h>
+#include <shared/ghoul2/fuzz/reader.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <string>
+#include <vector>
+
+extern void R_SVModelInit(void);
+refexport_t* GetRefAPI(int apiVersion, refimport_t* rimp);
+
+// the engine's zone: the C library's memory
+void* Z_Malloc(int iSize, memtag_t /*eTag*/, bool bZeroit, int /*iAlign*/)
+{
+    void* p = std::malloc(static_cast<std::size_t>(iSize > 0 ? iSize : 1));
+    if (bZeroit) {
+        std::memset(p, 0, static_cast<std::size_t>(iSize > 0 ? iSize : 1));
+    }
+    return p;
+}
+void Z_Free(void* ptr)
+{
+    std::free(ptr);
+}
+void Z_MorphMallocTag(void* /*pvBuffer*/, memtag_t /*eDesiredTag*/) {}
+int Z_MemSize(memtag_t /*eTag*/)
+{
+    return 0;
+}
+void* Hunk_Alloc(int size, ha_pref /*preference*/)
+{
+    return std::calloc(1, static_cast<std::size_t>(size > 0 ? size : 1));
+}
+void R_IssuePendingRenderCommands() {}
+
+namespace {
+
+// an error that drops the server's game
+struct Dropped {};
+
+} // namespace
+
+// the engine's printing: nothing shown; an error ends the input
+void Q_VPrint(printLevel_t /*level*/, lineEnd_t /*end*/, fmt::string_view /*format*/, fmt::format_args /*args*/) {}
+void Q_VError(errorParm_t /*code*/, fmt::string_view /*format*/, fmt::format_args /*args*/)
+{
+    throw Dropped{};
+}
+
+namespace {
+
+std::string ModelsFolder()
+{
+    const char* folder = std::getenv("GHOUL2_FUZZ_MODELS");
+    return folder != nullptr ? folder : GHOUL2_FUZZ_MODELS_DEFAULT;
+}
+
+long ReadFile(const char* qpath, void** buffer)
+{
+    std::ifstream in(ModelsFolder() + "/" + qpath, std::ios::binary);
+    if (!in) {
+        if (buffer != nullptr) {
+            *buffer = nullptr;
+        }
+        return -1;
+    }
+    const std::vector<char> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (buffer != nullptr) {
+        auto* out = static_cast<char*>(Z_Malloc(static_cast<int>(data.size()) + 1, memtag::TAG_FILESYS, false, 4));
+        std::memcpy(out, data.data(), data.size());
+        out[data.size()] = 0;
+        *buffer = out;
+    }
+    return static_cast<long>(data.size());
+}
+
+void FreeFile(void* buffer)
+{
+    Z_Free(buffer);
+}
+
+// the cvars the renderer asks for, each kept at one address
+std::map<std::string, cvar_t>& Cvars()
+{
+    static std::map<std::string, cvar_t> cvars;
+    return cvars;
+}
+
+void SetString(cvar_t& cvar, const char* value)
+{
+    std::free(cvar.string);
+    cvar.string = strdup(value != nullptr ? value : "");
+    cvar.value = Q_atof(cvar.string);
+    cvar.integer = std::atoi(cvar.string);
+    cvar.modified = true;
+}
+
+cvar_t* CvarGet(const char* name, const char* value, cvarFlags_t flags, const char* /*description*/)
+{
+    auto [it, inserted] = Cvars().try_emplace(name);
+    if (inserted) {
+        it->second.name = strdup(name);
+        it->second.flags = flags;
+        SetString(it->second, value);
+    }
+    return &it->second;
+}
+
+cvar_t* CvarSet(const char* name, const char* value)
+{
+    cvar_t* cvar = CvarGet(name, value, cvarFlags_t::CVAR_NONE, nullptr);
+    SetString(*cvar, value);
+    return cvar;
+}
+
+int CvarInteger(const char* name)
+{
+    const auto it = Cvars().find(name);
+    return it != Cvars().end() ? it->second.integer : 0;
+}
+
+void CvarCheckRange(cvar_t* /*cvar*/, float /*low*/, float /*high*/, bool /*integral*/) {}
+
+int Milliseconds()
+{
+    return 0;
+}
+
+void* HunkAlloc(int size, ha_pref preference)
+{
+    return Hunk_Alloc(size, preference);
+}
+
+bool HunkMarkMade()
+{
+    return true;
+}
+
+bool LowMemory()
+{
+    return false;
+}
+
+int FileIsInPak(const char* /*name*/, int* checksum)
+{
+    if (checksum != nullptr) {
+        *checksum = 0;
+    }
+    return 0;
+}
+
+void AddCommand(const char* /*name*/, xcommand_t /*function*/, const char* /*description*/) {}
+void RemoveCommand(const char* /*name*/) {}
+
+// a world without walls: every trace goes through
+void BoxTrace(trace_t* results, const vec3_t /*start*/, const vec3_t end, const vec3_t /*mins*/, const vec3_t /*maxs*/, clipHandle_t /*model*/,
+              contentsFlags_t /*mask*/)
+{
+    *results = trace_t{};
+    results->fraction = 1.0f;
+    VectorCopy(end, results->endpos);
+    results->entityNum = ENTITYNUM_NONE;
+}
+
+// the calls come from the game's module, which registers the server's models
+vm_t* CurrentVM()
+{
+    static vm_t game{};
+    game.slot = vmSlots_t::VM_GAME;
+    return &game;
+}
+
+// the server's space for the models skinned by the traces' test (sv_init.cpp's)
+CMiniHeap& VertSpace()
+{
+    static CMiniHeap heap(256 * 1024);
+    return heap;
+}
+
+IHeapAllocator* VertSpaceServer()
+{
+    return &VertSpace();
+}
+
+// the renderer's exports, for the calls the game API makes through them
+refexport_t*& Exports()
+{
+    static refexport_t* re = nullptr;
+    return re;
+}
+
+void InitRenderer()
+{
+    if (Exports() != nullptr) {
+        return;
+    }
+    static refimport_t imports{};
+    imports.Milliseconds = Milliseconds;
+    imports.Hunk_Alloc = HunkAlloc;
+    imports.Z_Free = Z_Free;
+    imports.Cmd_AddCommand = AddCommand;
+    imports.Cmd_RemoveCommand = RemoveCommand;
+    imports.Cvar_Set = CvarSet;
+    imports.Cvar_Get = CvarGet;
+    imports.Cvar_CheckRange = CvarCheckRange;
+    imports.Cvar_VariableIntegerValue = CvarInteger;
+    imports.Sys_LowPhysicalMemory = LowMemory;
+    imports.FS_FreeFile = FreeFile;
+    imports.FS_ReadFile = ReadFile;
+    imports.FS_FileIsInPAK = FileIsInPak;
+    imports.CM_BoxTrace = BoxTrace;
+    imports.Com_TheHunkMarkHasBeenMade = HunkMarkMade;
+    imports.GetCurrentVM = CurrentVM;
+    imports.GetG2VertSpaceServer = VertSpaceServer;
+    CvarGet("dedicated", "1", cvarFlags_t::CVAR_NONE, nullptr);
+    refexport_t* re = GetRefAPI(REF_API_VERSION, &imports);
+    Exports() = re;
+    re->InitSkins();
+    re->InitShaders(true);
+    re->SVModelInit();
+}
+
+// the game's models the instances are made of: the players' skeleton, a player, a creature and a vehicle with their own
+// skeletons, a weapon on the built-in skeleton of one bone; a file missing, a name longer than an instance's record
+constexpr std::array<const char*, 7> MODELS{"models/players/kyle/model.glm",
+                                            "models/players/jedi_rm/model.glm",
+                                            "models/players/rancor/model.glm",
+                                            "models/players/swoop/model.glm",
+                                            "models/weapons2/saber/saber_w.glm",
+                                            "models/players/no_such_model/model.glm",
+                                            "models/players/a_name_longer_than_the_sixty_four_bytes_of_its_record/model.glm"};
+
+// bones and surfaces of those models, and names of none
+constexpr std::array<const char*, 20> BONES{"model_root", "pelvis",  "Motion",       "lower_lumbar", "upper_lumbar", "thoracic", "cervical", "cranium",
+                                            "rhumerus",   "rradius", "rhand",        "lhumerus",     "lhand",        "rfemurYZ", "rtibia",   "ltalus",
+                                            "face",       "",        "no_such_bone", "r_hand"};
+constexpr std::array<const char*, 12> SURFACES{"head",  "torso",  "hips",       "r_arm",          "l_arm", "r_leg",
+                                               "l_leg", "r_hand", "head_torso", "torso_cap_head", "",      "no_such_surface"};
+
+using ghoul2::fuzz::Reader;
+
+// a model's index in an instance: mostly the few it may hold, any int sometimes
+int ModelIndex(Reader& in)
+{
+    const std::uint8_t b = in.Byte();
+    return b < 224 ? b % 4 : in.IntWithin(0, 0, true);
+}
+
+// a frame of the players' animations (21,376 frames), one past them, or any int
+int Frame(Reader& in)
+{
+    return in.IntWithin(0, 21400, (in.Byte() & 7U) == 0);
+}
+
+float Value(Reader& in, float range)
+{
+    return in.Within(-range, range, (in.Byte() & 7U) == 0);
+}
+
+void Vector(Reader& in, float range, vec3_t out)
+{
+    for (int i = 0; i < 3; i++) {
+        out[i] = Value(in, range);
+    }
+}
+
+// one input: the calls, then every instance removed as the game's end removes them
+struct Session {
+    std::array<CGhoul2Info_v*, 3> instances{};
+    std::array<int, 3> bolts{};
+    int time = 1000;
+
+    CGhoul2Info_v*& Instance(Reader& in) { return instances[in.Byte() % instances.size()]; }
+
+    void Call(Reader& in);
+    void End()
+    {
+        for (CGhoul2Info_v*& instance : instances) {
+            if (instance != nullptr) {
+                G2API_CleanGhoul2Models(&instance);
+            }
+        }
+    }
+};
+
+void Session::Call(Reader& in)
+{
+    const std::uint8_t op = in.Byte();
+    const char* bone = BONES[in.Byte() % BONES.size()];
+    switch (op % 26) {
+    case 0: { // a model, as SV_G2API_InitGhoul2Model
+        CGhoul2Info_v*& g2 = Instance(in);
+        G2API_InitGhoul2Model(&g2, MODELS[in.Byte() % MODELS.size()], ModelIndex(in), 0, 0, in.IntWithin(0, 0, true), in.IntWithin(-2, 4, false));
+        break;
+    }
+    case 1: { // SV_G2API_CleanGhoul2Models
+        CGhoul2Info_v*& g2 = Instance(in);
+        if (g2 != nullptr) {
+            G2API_CleanGhoul2Models(&g2);
+        }
+        break;
+    }
+    case 2: { // SV_G2API_SetBoneAnim
+        CGhoul2Info_v* g2 = Instance(in);
+        const int modelIndex = ModelIndex(in);
+        const int start = Frame(in);
+        const int end = Frame(in);
+        const auto flags = static_cast<boneFlags_t>(in.Word());
+        const float speed = Value(in, 4.0f);
+        const float setFrame = (in.Byte() & 1U) != 0 ? -1.0f : Value(in, 21400.0f);
+        const int blend = in.IntWithin(-100, 1000, (in.Byte() & 7U) == 0);
+        if (g2 != nullptr) {
+            G2API_SetBoneAnim(*g2, modelIndex, bone, start, end, flags, speed, time, setFrame, blend);
+        }
+        break;
+    }
+    case 3: { // SV_G2API_SetBoneAngles
+        CGhoul2Info_v* g2 = Instance(in);
+        const int modelIndex = ModelIndex(in);
+        vec3_t angles;
+        Vector(in, 360.0f, angles);
+        const auto flags = static_cast<boneFlags_t>(in.Word());
+        const auto up = static_cast<Eorientations>(in.IntWithin(0, 6, (in.Byte() & 15U) == 0));
+        const auto right = static_cast<Eorientations>(in.IntWithin(0, 6, (in.Byte() & 15U) == 0));
+        const auto forward = static_cast<Eorientations>(in.IntWithin(0, 6, (in.Byte() & 15U) == 0));
+        const int blend = in.IntWithin(-100, 1000, (in.Byte() & 7U) == 0);
+        if (g2 != nullptr) {
+            G2API_SetBoneAngles(*g2, modelIndex, bone, angles, flags, up, right, forward, nullptr, blend, time);
+        }
+        break;
+    }
+    case 4: { // SV_G2API_GetBoneAnim
+        CGhoul2Info_v* g2 = Instance(in);
+        const int modelIndex = ModelIndex(in);
+        float frame = 0.0f;
+        int start = 0;
+        int end = 0;
+        boneFlags_t flags{};
+        float speed = 0.0f;
+        if (g2 != nullptr) {
+            G2API_GetBoneAnim(*g2, modelIndex, bone, time, &frame, &start, &end, &flags, &speed, nullptr);
+        }
+        break;
+    }
+    case 5: { // SV_G2API_RemoveBone
+        CGhoul2Info_v* g2 = Instance(in);
+        const int modelIndex = ModelIndex(in);
+        if (g2 != nullptr) {
+            G2API_RemoveBone(*g2, modelIndex, bone);
+        }
+        break;
+    }
+    case 6: { // SV_G2API_AddBolt
+        const std::size_t slot = in.Byte() % instances.size();
+        const int modelIndex = ModelIndex(in);
+        if (instances[slot] != nullptr) {
+            bolts[slot] = G2API_AddBolt(*instances[slot], modelIndex, (in.Byte() & 1U) != 0 ? bone : SURFACES[in.Byte() % SURFACES.size()]);
+        }
+        break;
+    }
+    case 7: { // SV_G2API_GetBoltMatrix
+        const std::size_t slot = in.Byte() % instances.size();
+        const int modelIndex = ModelIndex(in);
+        const int bolt = (in.Byte() & 3U) != 0 ? bolts[slot] : in.IntWithin(-2, 64, (in.Byte() & 1U) != 0);
+        vec3_t angles;
+        vec3_t position;
+        vec3_t scale;
+        Vector(in, 360.0f, angles);
+        Vector(in, 8192.0f, position);
+        Vector(in, 2.0f, scale);
+        mdxaBone_t matrix{};
+        const std::uint8_t method = in.Byte();
+        if (instances[slot] != nullptr) {
+            // SV_G2API_GetBoltMatrix, SV_G2API_GetBoltMatrix_NoReconstruct, SV_G2API_GetBoltMatrix_NoRecNoRot
+            if (method % 3 != 0) {
+                Exports()->G2API_BoltMatrixReconstruction(false);
+            }
+            if (method % 3 == 2) {
+                Exports()->G2API_BoltMatrixSPMethod(true);
+            }
+            G2API_GetBoltMatrix(*instances[slot], modelIndex, bolt, &matrix, angles, position, time, nullptr, scale);
+        }
+        break;
+    }
+    case 8: { // SV_G2API_SetSurfaceOnOff
+        CGhoul2Info_v* g2 = Instance(in);
+        const auto flags = static_cast<g2SurfaceFlags_t>(in.Word());
+        if (g2 != nullptr) {
+            G2API_SetSurfaceOnOff(*g2, SURFACES[in.Byte() % SURFACES.size()], flags);
+        }
+        break;
+    }
+    case 9: { // SV_G2API_SetRootSurface
+        CGhoul2Info_v* g2 = Instance(in);
+        const int modelIndex = ModelIndex(in);
+        if (g2 != nullptr) {
+            G2API_SetRootSurface(*g2, modelIndex, SURFACES[in.Byte() % SURFACES.size()]);
+        }
+        break;
+    }
+    case 10: { // SV_G2API_SetNewOrigin
+        const std::size_t slot = in.Byte() % instances.size();
+        const int bolt = (in.Byte() & 3U) != 0 ? bolts[slot] : in.IntWithin(-2, 64, (in.Byte() & 1U) != 0);
+        if (instances[slot] != nullptr) {
+            G2API_SetNewOrigin(*instances[slot], bolt);
+        }
+        break;
+    }
+    case 11: { // SV_G2API_SetRagDoll: a phase, or a reset
+        CGhoul2Info_v* g2 = Instance(in);
+        CRagDollParams params{};
+        Vector(in, 360.0f, params.angles);
+        Vector(in, 8192.0f, params.position);
+        Vector(in, 2.0f, params.scale);
+        Vector(in, 90.0f, params.pelvisAnglesOffset);
+        Vector(in, 64.0f, params.pelvisPositionOffset);
+        params.fImpactStrength = Value(in, 100.0f);
+        params.fShotStrength = Value(in, 100.0f);
+        params.me = in.IntWithin(0, 1023, false);
+        params.startFrame = Frame(in);
+        params.endFrame = Frame(in);
+        params.collisionType = in.IntWithin(0, 1, false);
+        params.RagPhase = static_cast<CRagDollParams::ERagPhase>(in.IntWithin(0, 6, false));
+        params.effectorsToTurnOff = static_cast<ragEffectorFlags_t>(in.Word());
+        if (g2 != nullptr) {
+            if ((in.Byte() & 7U) == 0) {
+                G2API_ResetRagDoll(*g2);
+            }
+            else {
+                G2API_SetRagDoll(*g2, &params);
+            }
+        }
+        break;
+    }
+    case 12: { // SV_G2API_AnimateG2Models
+        CGhoul2Info_v* g2 = Instance(in);
+        CRagDollUpdateParams params{};
+        Vector(in, 360.0f, params.angles);
+        Vector(in, 8192.0f, params.position);
+        Vector(in, 2.0f, params.scale);
+        Vector(in, 1000.0f, params.velocity);
+        params.me = in.IntWithin(0, 1023, false);
+        params.settleFrame = Frame(in);
+        if (g2 != nullptr) {
+            G2API_AnimateG2ModelsRag(*g2, time, &params);
+        }
+        break;
+    }
+    case 13: { // the ragdoll's effectors and constraints
+        CGhoul2Info_v* g2 = Instance(in);
+        vec3_t a;
+        vec3_t b;
+        vec3_t c;
+        vec3_t d;
+        Vector(in, 8192.0f, a);
+        Vector(in, 8192.0f, b);
+        Vector(in, 360.0f, c);
+        Vector(in, 2.0f, d);
+        const std::uint8_t which = in.Byte();
+        const float speed = Value(in, 10.0f);
+        if (g2 != nullptr) {
+            switch (which % 6) {
+            case 0:
+                G2API_RagPCJConstraint(*g2, bone, a, b);
+                break;
+            case 1:
+                G2API_RagPCJGradientSpeed(*g2, bone, speed);
+                break;
+            case 2:
+                G2API_RagEffectorGoal(*g2, bone, (which & 8U) != 0 ? nullptr : a);
+                break;
+            case 3:
+                G2API_GetRagBonePos(*g2, bone, a, c, b, d);
+                break;
+            case 4:
+                G2API_RagEffectorKick(*g2, bone, a);
+                break;
+            default:
+                G2API_RagForceSolve(*g2, (which & 8U) != 0);
+                break;
+            }
+        }
+        break;
+    }
+    case 14: { // SV_G2API_CollisionDetect
+        CGhoul2Info_v* g2 = Instance(in);
+        vec3_t angles;
+        vec3_t position;
+        vec3_t start;
+        vec3_t end;
+        vec3_t scale;
+        Vector(in, 360.0f, angles);
+        Vector(in, 256.0f, position);
+        Vector(in, 512.0f, start);
+        Vector(in, 512.0f, end);
+        Vector(in, 2.0f, scale);
+        const int flags = in.IntWithin(0, 0, true);
+        const float radius = Value(in, 16.0f);
+        std::array<CollisionRecord_t, MAX_G2_COLLISIONS> records{};
+        if (g2 != nullptr) {
+            G2API_CollisionDetect(records.data(), *g2, angles, position, time, ENTITYNUM_NONE, start, end, scale, &VertSpace(), flags, radius);
+        }
+        break;
+    }
+    case 15: { // SV_G2API_DuplicateGhoul2Instance
+        CGhoul2Info_v* from = Instance(in);
+        CGhoul2Info_v*& to = Instance(in);
+        if (from != nullptr && from != to) {
+            if (to != nullptr) {
+                G2API_CleanGhoul2Models(&to);
+            }
+            G2API_DuplicateGhoul2Instance(*from, &to);
+        }
+        break;
+    }
+    case 16: { // SV_G2API_CopyGhoul2Instance
+        CGhoul2Info_v* from = Instance(in);
+        CGhoul2Info_v* to = Instance(in);
+        const int modelIndex = ModelIndex(in);
+        if (from != nullptr && to != nullptr) {
+            G2API_CopyGhoul2Instance(*from, *to, modelIndex);
+        }
+        break;
+    }
+    case 17: { // SV_G2API_CopySpecificGhoul2Model
+        CGhoul2Info_v* from = Instance(in);
+        const int modelFrom = ModelIndex(in);
+        CGhoul2Info_v* to = Instance(in);
+        const int modelTo = ModelIndex(in);
+        if (from != nullptr && to != nullptr) {
+            G2API_CopySpecificG2Model(*from, modelFrom, *to, modelTo);
+        }
+        break;
+    }
+    case 18: { // SV_G2API_RemoveGhoul2Model
+        CGhoul2Info_v*& g2 = Instance(in);
+        const int modelIndex = ModelIndex(in);
+        if (g2 != nullptr) {
+            G2API_RemoveGhoul2Model(&g2, modelIndex);
+        }
+        break;
+    }
+    case 19: { // SV_G2API_SetBoltInfo, SV_G2API_DoesBoneExist, SV_G2API_GetGLAName, SV_G2API_GetSurfaceRenderStatus
+        CGhoul2Info_v* g2 = Instance(in);
+        const int modelIndex = ModelIndex(in);
+        const int info = in.IntWithin(0, 0, true);
+        if (g2 != nullptr) {
+            G2API_SetBoltInfo(*g2, modelIndex, info);
+            static_cast<void>(G2API_DoesBoneExist(*g2, modelIndex, bone));
+            static_cast<void>(G2API_GetGLAName(*g2, modelIndex));
+            static_cast<void>(G2API_GetSurfaceRenderStatus(*g2, modelIndex, SURFACES[in.Byte() % SURFACES.size()]));
+        }
+        break;
+    }
+    case 20: { // SV_G2API_SetSkin, SV_G2API_AbsurdSmoothing, SV_G2API_HaveWeGhoul2Models, SV_G2API_Ghoul2Size
+        CGhoul2Info_v* g2 = Instance(in);
+        const int modelIndex = ModelIndex(in);
+        if (g2 != nullptr) {
+            G2API_SetSkin(*g2, modelIndex, 0, 0);
+            G2API_AbsurdSmoothing(*g2, (in.Byte() & 1U) != 0);
+            static_cast<void>(G2API_HaveWeGhoul2Models(*g2));
+            static_cast<void>(G2API_Ghoul2Size(*g2));
+        }
+        break;
+    }
+    case 21: { // SV_G2API_GetSurfaceName
+        CGhoul2Info_v* g2 = Instance(in);
+        const int modelIndex = ModelIndex(in);
+        const int surface = in.IntWithin(-2, 64, (in.Byte() & 1U) != 0);
+        if (g2 != nullptr) {
+            static_cast<void>(G2API_GetSurfaceName(*g2, modelIndex, surface));
+        }
+        break;
+    }
+    case 22: // the server's next frames, or a jump of up to a few hours; the server's time within an int
+        time += (in.Byte() & 31U) != 0 ? in.IntWithin(0, 200, false) : in.IntWithin(0, 1 << 24, false);
+        if (time > (1 << 30)) {
+            time = 1000;
+        }
+        break;
+    case 24: { // SV_G2API_SetBoneIKState
+        CGhoul2Info_v* g2 = Instance(in);
+        sharedSetBoneIKStateParams_t params{};
+        Vector(in, 90.0f, params.pcjMins);
+        Vector(in, 90.0f, params.pcjMaxs);
+        Vector(in, 8192.0f, params.origin);
+        Vector(in, 360.0f, params.angles);
+        Vector(in, 2.0f, params.scale);
+        params.radius = Value(in, 16.0f);
+        params.blendTime = in.IntWithin(-100, 1000, (in.Byte() & 7U) == 0);
+        params.pcjOverrides = static_cast<ragBoneFlags_t>(in.Word());
+        params.startFrame = Frame(in);
+        params.endFrame = Frame(in);
+        params.forceAnimOnBone = (in.Byte() & 1U) != 0;
+        const auto state = static_cast<sharedEIKMoveState>(in.IntWithin(0, 1, false));
+        if (g2 != nullptr) {
+            G2API_SetBoneIKState(*g2, time, bone, state, (in.Byte() & 7U) == 0 && state == sharedEIKMoveState::IKS_NONE ? nullptr : &params);
+        }
+        break;
+    }
+    case 25: { // SV_G2API_IKMove
+        CGhoul2Info_v* g2 = Instance(in);
+        sharedIKMoveParams_t params{};
+        std::strncpy(params.boneName, bone, sizeof(params.boneName) - 1);
+        Vector(in, 8192.0f, params.desiredOrigin);
+        Vector(in, 8192.0f, params.origin);
+        params.movementSpeed = Value(in, 10.0f);
+        if (g2 != nullptr) {
+            G2API_IKMove(*g2, time, &params);
+        }
+        break;
+    }
+    default: // a model removed by its index, as the game's SV_G2API_HasGhoul2ModelOnIndex then SV_G2API_RemoveGhoul2Models
+    {
+        CGhoul2Info_v*& g2 = Instance(in);
+        const int modelIndex = ModelIndex(in);
+        if (g2 != nullptr && G2API_HasGhoul2ModelOnIndex(&g2, modelIndex)) {
+            G2API_RemoveGhoul2Models(&g2);
+        }
+        break;
+    }
+    }
+}
+
+} // namespace
+
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size)
+{
+    InitRenderer();
+    Reader in({data, size});
+    Session session;
+    try {
+        for (int step = 0; step < 256 && !in.Done(); step++) {
+            session.Call(in);
+        }
+    }
+    catch (const Dropped&) {
+        // the server's game ends: its instances go with it
+    }
+    session.End();
+    return 0;
+}

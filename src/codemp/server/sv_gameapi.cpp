@@ -1889,11 +1889,15 @@ static bool SV_G2API_RagForceSolve(void* ghoul2, bool force)
 
 static bool SV_G2API_SetBoneIKState(void* ghoul2, int /*time*/, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params)
 {
+    if (!ghoul2)
+        return false;
     return re->G2API_SetBoneIKState(*((CGhoul2Info_v*)ghoul2), sv.time, boneName, ikState, params);
 }
 
 static bool SV_G2API_IKMove(void* ghoul2, int /*time*/, sharedIKMoveParams_t* params)
 {
+    if (!ghoul2)
+        return false;
     return re->G2API_IKMove(*((CGhoul2Info_v*)ghoul2), sv.time, params);
 }
 

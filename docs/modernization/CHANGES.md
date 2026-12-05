@@ -2478,3 +2478,43 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 14.8, decisions 133 to 136.
 
 </details>
+
+### 60. The game's calls to the models fuzzed, fourteen defects fixed
+
+**Before.** The game module drives the models through the renderer's Ghoul2 calls: animations, angles, bolts (the points a saber or a weapon hangs on), the ragdoll, the inverse kinematics, copies of instances, the traces' test. The calls took the game's values as they came: a model's index, a bolt's link, an animation's frames and speed, a blend's time. A wrong value from a bug in a game module read or wrote outside the renderer's lists, left a model without a skeleton that the traces then read, or overflowed an int. Two defects reached real games: a model copied onto another instance (a saber onto a player) shared its skeleton cache with its source, freed twice once the source had been evaluated; and an animation that had ended without looping or freezing left its frames unset, then read when a blend started from it.
+
+**Now.** A fuzzer runs the dedicated server's renderer with the calls the game API makes, in sequence, with any values, under AddressSanitizer and UndefinedBehaviorSanitizer. Every value a call gives is defined where it is first followed, in both renderers; the game's own calls give the same results as before.
+
+**Why.** The server runs the game's calls every tick; a game module's bug must not corrupt the server's memory. The models' files were checked in section 59; the calls are the other input of the same code.
+
+**Gain.** No defect left after 20 minutes of the fuzzer (792,783 inputs); the scenarios golden: SAME. **Cost**: none; the server's tick -0.2 to -0.0 % on three maps (16 bots, the same games), once the checks of the bolt links read the instance's size once per skeleton built rather than at each model (a first version cost +1.4 to +1.7 %).
+
+| fix | before | now |
+|---|---|---|
+| a model's index out of the instance (negative, or past its models) | read out of the list in 11 calls, a negative one passed the check of 8 more | each call checks it and answers as for a model not set up |
+| a model copied onto another instance | kept its source's skeleton cache: freed twice when both instances went (once the source had been evaluated) | makes its own when it is first evaluated, as a copy of a whole instance did |
+| an animation ended without looping or freezing | its frames left unset, then read by a blend starting from it or by `G2API_GetBoneAnim`: whatever was on the stack | the bone animates no more: no blend from it, `G2API_GetBoneAnim` false |
+| a bolt link naming no model, the model itself, or a loop | the model never got a skeleton, then the traces' test read it; a bolt past the model's bolts read out of the list | such a link attaches to nothing; models in a loop built last; a bolt past the bolts gives the identity matrix |
+| a copy's target index | negative: written out of the list; huge: the instance resized to billions | among the five models an instance holds |
+| a model's name of 64 bytes or more | copied past its record (`strcpy`) | refused |
+| the ragdoll's and the inverse kinematics' frames | set as the game gave them: their difference overflowed an int | bounded as the animation call bounds them (0 to 100,000) |
+| an animation's speed of 0, a blend's time or frame far beyond an int | converted to an int or summed past an int (undefined in C++) | the sums in 64 bits; a conversion only within an int, else now or the first frame |
+| the first model of an empty instance (smoothing, ragdoll, inverse kinematics) | read out of the list | nothing done |
+| a model's records' size at each load | computed through a null pointer (undefined in C++) | `offsetof` |
+| the server's two calls of the inverse kinematics | no check of a null instance | checked, as every other call |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The fuzzer | | `ghoul2_fuzz_calls` (`src/codemp/ghoul2/fuzz/fuzz_calls.cpp`, the `windows-clang-fuzz` preset): `rd-dedicated`'s sources with the engine's import table, zone and printing given by the target, the game's models from `build/ghoul2/models` (`GHOUL2_FUZZ_MODELS`), `Q_Error` ending the input |
+| One definition for both renderers (`src/codemp/ghoul2/g2_local.h`) | | `CGhoul2Info_v::InRange`, `G2_MAX_INSTANCE_MODELS` (5), `G2_BoltLinkOf`, `G2_BoundAnimFrames`, `G2_IntOr`; `G2_SurfaceInfoBytes` (`mdx_format.h`) |
+| The bolt link's readers | `(mModelBoltLink >> MODEL_SHIFT) & MODEL_AND` used as an index | `G2_BoltLinkOf` in `G2_Sort_Models` (the models in a loop appended last), `G2_ConstructGhoulSkeleton`, `G2_SetRootSurface`; `G2_GetBoltMatrixLow` the identity past the bolts |
+| The timing | `G2_TimingModel` void | `bool`: whether the animation runs; `G2_Get_Bone_Anim_Index` reads the frames only then |
+| The copy | `ghoul2To[modelTo] = ghoul2From[modelFrom]` | then `mBoneCache`, `mTransformedVertsArray` null, `mSkelFrameNum`, `mMeshFrameNum` 0, the gore set's `mRefCount` + 1 |
+| The library | `int` sums of the times | `std::int64_t` (`TimeAnimation`, `Composed`, the blend's time): the same values where an int's was exact |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 14.9, decisions 137 to 139.
+
+</details>

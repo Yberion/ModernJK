@@ -254,7 +254,7 @@ void G2_List_Model_Surfaces(const char* fileName)
             }
         }
         // find the next surface
-        surf = (mdxmSurfHierarchy_t*)((byte*)surf + (size_t)(&((mdxmSurfHierarchy_t*)nullptr)->childIndexes[surf->numChildren]));
+        surf = (mdxmSurfHierarchy_t*)((byte*)surf + G2_SurfaceInfoBytes(surf));
         surface = (mdxmSurface_t*)((byte*)surface + surface->ofsEnd);
     }
 }

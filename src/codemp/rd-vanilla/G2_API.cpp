@@ -659,6 +659,10 @@ int G2API_InitGhoul2Model(CGhoul2Info_v** ghoul2Ptr, const char* fileName, int m
         assert(0);
         return -1;
     }
+    // a name its record holds
+    if (strlen(fileName) >= sizeof(CGhoul2Info::mFileName)) {
+        return -1;
+    }
 
     if (!(*ghoul2Ptr)) {
         *ghoul2Ptr = new CGhoul2Info_v;
@@ -685,6 +689,10 @@ int G2API_InitGhoul2Model(CGhoul2Info_v** ghoul2Ptr, const char* fileName, int m
     }
     if (model == ghoul2.size()) {  // init should not be used to create additional models, only the first one
         assert(ghoul2.size() < 4); // use G2API_CopySpecificG2Model to add models
+        // no more than an instance holds (its skeletons are built in a list of 256)
+        if (ghoul2.size() >= G2_MAX_INSTANCE_MODELS) {
+            return -1;
+        }
         ghoul2.push_back(CGhoul2Info());
     }
 
@@ -720,6 +728,9 @@ bool G2API_SetLodBias(CGhoul2Info* ghlInfo, int lodBias)
 void G2_SetSurfaceOnOffFromSkin(CGhoul2Info* ghlInfo, qhandle_t renderSkin);
 bool G2API_SetSkin(CGhoul2Info_v& ghoul2, int modelIndex, qhandle_t customSkin, qhandle_t renderSkin)
 {
+    if (!ghoul2.InRange(modelIndex)) {
+        return false;
+    }
     CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
 
     if (G2_SetupModelPointers(ghlInfo)) {
@@ -768,7 +779,7 @@ std::optional<g2SurfaceFlags_t> G2API_GetSurfaceOnOff(CGhoul2Info* ghlInfo, cons
 
 bool G2API_SetRootSurface(CGhoul2Info_v& ghoul2, const int modelIndex, const char* surfaceName)
 {
-    if (G2_SetupModelPointers(ghoul2)) {
+    if (ghoul2.InRange(modelIndex) && G2_SetupModelPointers(ghoul2)) {
         return G2_SetRootSurface(ghoul2, modelIndex, surfaceName);
     }
 
@@ -805,6 +816,9 @@ int G2API_GetParentSurface(CGhoul2Info* ghlInfo, const int index)
 
 std::optional<g2SurfaceFlags_t> G2API_GetSurfaceRenderStatus(CGhoul2Info_v& ghoul2, int modelIndex, const char* surfaceName)
 {
+    if (!ghoul2.InRange(modelIndex)) {
+        return std::nullopt;
+    }
     CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
 
     if (G2_SetupModelPointers(ghlInfo)) {
@@ -817,7 +831,7 @@ bool G2API_HasGhoul2ModelOnIndex(CGhoul2Info_v** ghlRemove, const int modelIndex
 {
     CGhoul2Info_v& ghlInfo = **ghlRemove;
 
-    if (!ghlInfo.size() || (ghlInfo.size() <= modelIndex) || (ghlInfo[modelIndex].mModelindex == -1)) {
+    if (!ghlInfo.InRange(modelIndex) || (ghlInfo[modelIndex].mModelindex == -1)) {
         return false;
     }
 
@@ -829,14 +843,14 @@ bool G2API_RemoveGhoul2Model(CGhoul2Info_v** ghlRemove, const int modelIndex)
     CGhoul2Info_v& ghlInfo = **ghlRemove;
 
     // sanity check
-    if (!ghlInfo.size() || (ghlInfo.size() <= modelIndex) || (ghlInfo[modelIndex].mModelindex == -1)) {
+    if (!ghlInfo.InRange(modelIndex) || (ghlInfo[modelIndex].mModelindex == -1)) {
         // if we hit this assert then we are trying to delete a ghoul2 model on a ghoul2 instance that
         // one way or another is already gone.
         assert(0);
         return false;
     }
 
-    if (ghlInfo.size() > modelIndex) {
+    if (ghlInfo.InRange(modelIndex)) {
 #ifdef _G2_GORE
         // Cleanup the gore attached to this model
         if (ghlInfo[modelIndex].mGoreSetTag) {
@@ -972,6 +986,9 @@ bool G2API_RemoveGhoul2Models(CGhoul2Info_v** ghlRemove)
 // check if a bone exists on skeleton without actually adding to the bone list -rww
 bool G2API_DoesBoneExist(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneName)
 {
+    if (!ghoul2.InRange(modelIndex)) {
+        return false;
+    }
     CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
 
     if (G2_SetupModelPointers(ghlInfo)) { // model is valid
@@ -1024,18 +1041,7 @@ bool G2API_SetBoneAnimIndex(CGhoul2Info* ghlInfo, const int index, const int Ast
     assert(startFrame < 100000);
     assert(setFrame >= 0.0f || setFrame == -1.0f);
     assert(setFrame <= 100000.0f);
-    if (endFrame <= 0) {
-        endFrame = 1;
-    }
-    if (endFrame >= 100000) {
-        endFrame = 1;
-    }
-    if (startFrame < 0) {
-        startFrame = 0;
-    }
-    if (startFrame >= 100000) {
-        startFrame = 0;
-    }
+    G2_BoundAnimFrames(startFrame, endFrame);
     if (setFrame < 0.0f && setFrame != -1.0f) {
         setFrame = 0.0f;
     }
@@ -1071,25 +1077,14 @@ bool G2API_SetBoneAnim(CGhoul2Info_v& ghoul2, const int modelIndex, const char* 
     assert(setFrame >= 0.0f || setFrame == -1.0f);
     assert(setFrame <= 100000.0f);
 #endif
-    if (endFrame <= 0) {
-        endFrame = 1;
-    }
-    if (endFrame >= 100000) {
-        endFrame = 1;
-    }
-    if (startFrame < 0) {
-        startFrame = 0;
-    }
-    if (startFrame >= 100000) {
-        startFrame = 0;
-    }
+    G2_BoundAnimFrames(startFrame, endFrame);
     if (setFrame < 0.0f && setFrame != -1.0f) {
         setFrame = 0.0f;
     }
     if (setFrame > 100000.0f) {
         setFrame = 0.0f;
     }
-    if (ghoul2.size() > modelIndex) {
+    if (ghoul2.InRange(modelIndex)) {
         CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
         bool setPtrs = false;
         bool res = false;
@@ -1128,6 +1123,9 @@ bool G2API_GetBoneAnim(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneNa
     assert(static_cast<void*>(endFrame) != static_cast<void*>(flags));   // this is bad
     assert(currentFrame != animSpeed);                                   // this is bad
 
+    if (!ghoul2.InRange(modelIndex)) {
+        return false;
+    }
     CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
 
     if (G2_SetupModelPointers(ghlInfo)) {
@@ -1261,7 +1259,7 @@ bool G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_
 bool G2API_SetBoneAngles(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName, const vec3_t angles, const boneFlags_t flags,
                          const Eorientations up, const Eorientations left, const Eorientations forward, qhandle_t* modelList, int blendTime, int currentTime)
 {
-    if (ghoul2.size() > modelIndex) {
+    if (ghoul2.InRange(modelIndex)) {
         CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
         bool setPtrs = false;
         bool res = false;
@@ -1338,6 +1336,9 @@ bool G2API_StopBoneAngles(CGhoul2Info* ghlInfo, const char* boneName)
 void G2API_AbsurdSmoothing(CGhoul2Info_v& ghoul2, bool status)
 {
     assert(ghoul2.size());
+    if (!ghoul2.InRange(0)) { // no model
+        return;
+    }
     CGhoul2Info* ghlInfo = &ghoul2[0];
 
     if (status) { // turn it on
@@ -1365,6 +1366,9 @@ void G2API_ResetRagDoll(CGhoul2Info_v& ghoul2)
 
 bool G2API_RemoveBone(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneName)
 {
+    if (!ghoul2.InRange(modelIndex)) {
+        return false;
+    }
     CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
 
     if (G2_SetupModelPointers(ghlInfo)) {
@@ -1419,6 +1423,9 @@ int G2_Find_Bone_Rag(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneNa
 static inline boneInfo_t* G2_GetRagBoneConveniently(CGhoul2Info_v& ghoul2, const char* boneName)
 {
     assert(ghoul2.size());
+    if (!ghoul2.InRange(0)) { // no model
+        return nullptr;
+    }
     CGhoul2Info* ghlInfo = &ghoul2[0];
 
     if (!Any(ghlInfo->mFlags & ghoul2Flags_t::GHOUL2_RAG_STARTED)) { // can't do this if not in ragdoll
@@ -1524,6 +1531,9 @@ bool G2API_RagEffectorKick(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t v
 bool G2API_RagForceSolve(CGhoul2Info_v& ghoul2, bool force)
 {
     assert(ghoul2.size());
+    if (!ghoul2.InRange(0)) { // no model
+        return false;
+    }
     CGhoul2Info* ghlInfo = &ghoul2[0];
 
     if (!Any(ghlInfo->mFlags & ghoul2Flags_t::GHOUL2_RAG_STARTED)) { // can't do this if not in ragdoll
@@ -1543,12 +1553,18 @@ bool G2API_RagForceSolve(CGhoul2Info_v& ghoul2, bool force)
 bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params);
 bool G2API_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params)
 {
+    if (!ghoul2.InRange(0)) { // the inverse kinematics of the instance's first model: none
+        return false;
+    }
     return G2_SetBoneIKState(ghoul2, time, boneName, ikState, params);
 }
 
 bool G2_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params);
 bool G2API_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params)
 {
+    if (!ghoul2.InRange(0)) { // the inverse kinematics of the instance's first model: none
+        return false;
+    }
     return G2_IKMove(ghoul2, time, params);
 }
 
@@ -1564,7 +1580,7 @@ int G2API_AddBolt(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneN
 {
     //	assert(ghoul2.size()>modelIndex);
 
-    if (ghoul2.size() > modelIndex) {
+    if (ghoul2.InRange(modelIndex)) {
         CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
         if (G2_SetupModelPointers(ghlInfo)) {
             return G2_Add_Bolt(ghlInfo, ghlInfo->mBltlist, ghlInfo->mSlist, boneName);
@@ -1603,7 +1619,7 @@ bool G2API_AttachG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2Info_v
 
 void G2API_SetBoltInfo(CGhoul2Info_v& ghoul2, int modelIndex, int boltInfo)
 {
-    if (ghoul2.size() > modelIndex) {
+    if (ghoul2.InRange(modelIndex)) {
         ghoul2[modelIndex].mModelBoltLink = boltInfo;
     }
 }
@@ -1619,6 +1635,9 @@ bool G2API_DetachG2Model(CGhoul2Info* ghlInfo)
 
 bool G2API_AttachEnt(int* boltInfo, CGhoul2Info_v& ghoul2, int modelIndex, int toBoltIndex, int entNum, int toModelNum)
 {
+    if (!ghoul2.InRange(modelIndex)) {
+        return false;
+    }
     CGhoul2Info* ghlInfoTo = &ghoul2[modelIndex];
 
     if (boltInfo && G2_SetupModelPointers(ghlInfoTo)) {
@@ -1641,9 +1660,9 @@ bool gG2_GBMUseSPMethod;
 bool G2API_GetBoltMatrix_SPMethod(CGhoul2Info_v& ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
                                   const vec3_t position, const int frameNum, qhandle_t* modelList, const vec3_t scale)
 {
-    assert(ghoul2.size() > modelIndex);
+    assert(ghoul2.InRange(modelIndex));
 
-    if ((ghoul2.size() > modelIndex)) {
+    if ((ghoul2.InRange(modelIndex))) {
         CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
 
         // assert(boltIndex < ghlInfo->mBltlist.size());
@@ -2024,8 +2043,8 @@ void G2API_CopySpecificG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2
        // might have been a bug in the reconstruct checking which has since been
        // mangled and probably fixed. -rww
 
-    // assume we actually have a model to copy from
-    if (ghoul2From.size() > modelFrom) {
+    // assume we actually have a model to copy from, onto one of the models an instance may hold
+    if (ghoul2From.InRange(modelFrom) && modelTo >= 0 && modelTo < G2_MAX_INSTANCE_MODELS) {
         // if we don't have enough models on the to side, resize us so we do
         if (ghoul2To.size() <= modelTo) {
             assert(modelTo < 5);
@@ -2043,6 +2062,17 @@ void G2API_CopySpecificG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2
             }
         }
         ghoul2To[modelTo] = ghoul2From[modelFrom];
+        // the copy's own skeleton and skinned vertices, made when it is first evaluated, as an instance's copy makes them
+        // (DeepCopy): the source's freed with the source, not twice; one more owner of the gore set both name
+        ghoul2To[modelTo].mBoneCache = nullptr;
+        ghoul2To[modelTo].mTransformedVertsArray = nullptr;
+        ghoul2To[modelTo].mSkelFrameNum = 0;
+        ghoul2To[modelTo].mMeshFrameNum = 0;
+#ifdef _G2_GORE
+        if (CGoreSet* gore = ghoul2To[modelTo].mGoreSetTag ? FindGoreSet(ghoul2To[modelTo].mGoreSetTag) : nullptr) {
+            gore->mRefCount++;
+        }
+#endif
 
 #if 0
 		if (forceReconstruct)
@@ -2086,6 +2116,9 @@ void G2API_DuplicateGhoul2Instance(CGhoul2Info_v& g2From, CGhoul2Info_v** g2To)
 char* G2API_GetSurfaceName(CGhoul2Info_v& ghoul2, int modelIndex, int surfNumber)
 {
     static char noSurface[1] = "";
+    if (!ghoul2.InRange(modelIndex)) {
+        return noSurface;
+    }
     CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
 
     if (G2_SetupModelPointers(ghlInfo)) {
@@ -2132,12 +2165,15 @@ int G2API_GetSurfaceIndex(CGhoul2Info* ghlInfo, const char* surfaceName)
 char* G2API_GetGLAName(CGhoul2Info_v& ghoul2, int modelIndex)
 {
     if (G2_SetupModelPointers(ghoul2)) {
-        if ((ghoul2.size() > modelIndex)) {
+        if ((ghoul2.InRange(modelIndex))) {
             // model_t	*mod = R_GetModelByHandle(RE_RegisterModel(ghoul2[modelIndex].mFileName));
             // return mod->mdxm->animName;
 
             assert(ghoul2[modelIndex].currentModel && ghoul2[modelIndex].currentModel->mdxm);
-            return ghoul2[modelIndex].currentModel->mdxm->animName;
+            // none for a free index of the instance
+            if (ghoul2[modelIndex].currentModel && ghoul2[modelIndex].currentModel->mdxm) {
+                return ghoul2[modelIndex].currentModel->mdxm->animName;
+            }
         }
     }
     return nullptr;
@@ -2208,6 +2244,10 @@ void G2API_LoadSaveCodeDestructGhoul2Info(CGhoul2Info_v& ghoul2)
 // see if surfs have any shader info...
 bool G2API_SkinlessModel(CGhoul2Info_v& ghoul2, int modelIndex)
 {
+    // no model: no surface with a shader, as for a model not set up
+    if (!ghoul2.InRange(modelIndex)) {
+        return true;
+    }
     CGhoul2Info* g2 = &ghoul2[modelIndex];
 
     if (G2_SetupModelPointers(g2)) {
@@ -2224,7 +2264,7 @@ bool G2API_SkinlessModel(CGhoul2Info_v& ghoul2, int modelIndex)
                     return false;
                 }
 
-                surf = (mdxmSurfHierarchy_t*)((byte*)surf + (intptr_t)(&((mdxmSurfHierarchy_t*)nullptr)->childIndexes[surf->numChildren]));
+                surf = (mdxmSurfHierarchy_t*)((byte*)surf + G2_SurfaceInfoBytes(surf));
             }
         }
     }
@@ -2245,6 +2285,9 @@ void ResetGoreTag(); // put here to reduce coupling
 // way of seeing how many marks are on a model currently -rww
 int G2API_GetNumGoreMarks(CGhoul2Info_v& ghoul2, int modelIndex)
 {
+    if (!ghoul2.InRange(modelIndex)) {
+        return 0;
+    }
     CGhoul2Info* g2 = &ghoul2[modelIndex];
 
     if (g2->mGoreSetTag) {
@@ -2469,5 +2512,8 @@ bool G2API_IsGhoul2InfovValid(CGhoul2Info_v& ghoul2)
 
 const char* G2API_GetModelName(CGhoul2Info_v& ghoul2, int modelIndex)
 {
+    if (!ghoul2.InRange(modelIndex)) {
+        return "";
+    }
     return ghoul2[modelIndex].mFileName;
 }

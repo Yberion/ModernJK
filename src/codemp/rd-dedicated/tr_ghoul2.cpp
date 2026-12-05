@@ -874,16 +874,18 @@ static ghoul2::BoneOverride G2_OverrideView(const boneInfo_t& bone)
 }
 
 // the frames of a bone's own animation at a time; an animation that has ended, neither looping nor frozen, loses its flags
-void G2_TimingModel(boneInfo_t& bone, int currentTime, int /*numFramesInFile*/, int& currentFrame, int& newFrame, float& lerp)
+// whether the bone's animation still runs, its frames given; an animation neither looping nor frozen that has ended
+// animates the bone no more (its flags cleared), its frames not given
+bool G2_TimingModel(boneInfo_t& bone, int currentTime, int /*numFramesInFile*/, int& currentFrame, int& newFrame, float& lerp)
 {
     if (const std::optional<ghoul2::AnimationFrames> timed = ghoul2::TimeAnimation(G2_OverrideView(bone), currentTime)) {
         currentFrame = timed->current;
         newFrame = timed->next;
         lerp = timed->lerp;
+        return true;
     }
-    else {
-        bone.flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
-    }
+    bone.flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
+    return false;
 }
 
 #ifdef _RAG_PRINT_TEST
@@ -1658,15 +1660,19 @@ void G2_ConstructUsedBoneList(CConstructBoneList& CBL)
 // on the previous model, since it ensures the model being attached to is built and rendered first.
 
 // NOTE!! This assumes at least one model will NOT have a parent. If it does - we are screwed
-static void G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* const modelCount)
+// (no longer: the models bolted in a loop come last, as models without a parent, so that every model is built)
+// returns the instance's count of models, read once (an instance's size asks its table through two virtual calls)
+static int G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* const modelCount)
 {
     int startPoint, endPoint;
     int i, boltTo, j;
 
     *modelCount = 0;
+    const int models = ghoul2.size();
+    int validModels = 0;
 
     // first walk all the possible ghoul2 models, and stuff the out array with those with no parents
-    for (i = 0; i < ghoul2.size(); i++) {
+    for (i = 0; i < models; i++) {
         // have a ghoul model here?
         if (ghoul2[i].mModelindex == -1) {
             continue;
@@ -1675,9 +1681,10 @@ static void G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* con
         if (!ghoul2[i].mValid) {
             continue;
         }
+        validModels++;
 
-        // are we attached to anything?
-        if (ghoul2[i].mModelBoltLink == -1) {
+        // are we attached to anything? (a link naming no other model of the instance attaches to nothing)
+        if (!G2_BoltLinkOf(ghoul2[i].mModelBoltLink, i, models)) {
             // no, insert us first
             modelList[(*modelCount)++] = i;
         }
@@ -1688,7 +1695,7 @@ static void G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* con
 
     // now, using that list of parentless models, walk the descendant tree for each of them, inserting the descendents in the list
     while (startPoint != endPoint) {
-        for (i = 0; i < ghoul2.size(); i++) {
+        for (i = 0; i < models; i++) {
             // have a ghoul model here?
             if (ghoul2[i].mModelindex == -1) {
                 continue;
@@ -1699,8 +1706,8 @@ static void G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* con
             }
 
             // what does this model think it's attached to?
-            if (ghoul2[i].mModelBoltLink != -1) {
-                boltTo = (ghoul2[i].mModelBoltLink >> MODEL_SHIFT) & MODEL_AND;
+            if (const std::optional<G2BoltLink> link = G2_BoltLinkOf(ghoul2[i].mModelBoltLink, i, models)) {
+                boltTo = link->model;
                 // is it any of the models we just added to the list?
                 for (j = startPoint; j < endPoint; j++) {
                     // is this my parent model?
@@ -1716,6 +1723,16 @@ static void G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* con
         startPoint = endPoint;
         endPoint = *modelCount;
     }
+
+    // the models bolted in a loop, each to another of the loop, never reached from a model without a parent: last (looked
+    // for only when a model is missing)
+    for (i = 0; *modelCount < validModels && i < models; i++) {
+        if (ghoul2[i].mModelindex == -1 || !ghoul2[i].mValid || std::find(modelList, modelList + *modelCount, i) != modelList + *modelCount) {
+            continue;
+        }
+        modelList[(*modelCount)++] = i;
+    }
+    return models;
 }
 
 void* G2_FindSurface_BC(const model_s* mod, int index, int lod)
@@ -1975,7 +1992,8 @@ void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, m
     assert(boneCache.mod);
     boltInfo_v& boltList = ghoul2.mBltlist;
 
-    if (boltList.size() < 1) {
+    // no bolts, or a bolt a model's link names beyond them
+    if (boltNum < 0 || boltNum >= (int)boltList.size()) {
         retMatrix = identityMatrix;
         return;
     }
@@ -2133,7 +2151,7 @@ void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool c
         rootMatrix = identityMatrix;
     }
 
-    G2_Sort_Models(ghoul2, modelList, &modelCount);
+    const int models = G2_Sort_Models(ghoul2, modelList, &modelCount);
     assert(modelList[255] == 548);
 
     for (j = 0; j < modelCount; j++) {
@@ -2141,12 +2159,10 @@ void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool c
         i = modelList[j];
 
         if (ghoul2[i].mValid) {
-            if (j && ghoul2[i].mModelBoltLink != -1) {
-                int boltMod = (ghoul2[i].mModelBoltLink >> MODEL_SHIFT) & MODEL_AND;
-                int boltNum = (ghoul2[i].mModelBoltLink >> BOLT_SHIFT) & BOLT_AND;
-
+            const std::optional<G2BoltLink> link = j ? G2_BoltLinkOf(ghoul2[i].mModelBoltLink, i, models) : std::nullopt;
+            if (link) {
                 mdxaBone_t bolt;
-                G2_GetBoltMatrixLow(ghoul2[boltMod], boltNum, scale, bolt);
+                G2_GetBoltMatrixLow(ghoul2[link->model], link->bolt, scale, bolt);
                 G2_TransformGhoulBones(ghoul2[i].mBlist, bolt, ghoul2[i], frameNum, checkForNewOrigin);
             }
             else {
@@ -2618,7 +2634,7 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
         RE_RegisterModels_StoreShaderRequest(mod_name, &surfInfo->shader[0], &surfInfo->shaderIndex);
 
         // find the next surface
-        surfInfo = (mdxmSurfHierarchy_t*)((byte*)surfInfo + (size_t)(&((mdxmSurfHierarchy_t*)nullptr)->childIndexes[surfInfo->numChildren]));
+        surfInfo = (mdxmSurfHierarchy_t*)((byte*)surfInfo + G2_SurfaceInfoBytes(surfInfo));
     }
 
     // swap all the LOD's	(we need to do the middle part of this even for intel, because of shader reg and err-check)
