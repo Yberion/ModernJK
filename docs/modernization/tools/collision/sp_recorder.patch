@@ -1,0 +1,135 @@
+diff --git a/src/code/client/cl_input.cpp b/src/code/client/cl_input.cpp
+index 6597ed96e..200ff8afc 100644
+--- a/src/code/client/cl_input.cpp
++++ b/src/code/client/cl_input.cpp
+@@ -272,7 +272,9 @@ void CL_CreateNewCommands(void)
+     //		return;
+ 
+     // Com_Frame has just read the input (Platform_Frame)
+-    CL_InputRead(com_frameTime, Platform_InputNanoseconds());
++    // TMP (step 24 part 4 recordings): under fixedtime the held keys' shares follow the fixed time, not the real one
++    extern cvar_t* com_fixedtime;
++    CL_InputRead(com_frameTime, com_fixedtime->integer ? static_cast<int64_t>(cls.realtime) * 1'000'000 : Platform_InputNanoseconds());
+     CL_UpdateViewAngles();
+ 
+     // generate a command for this frame
+diff --git a/src/code/qcommon/cm_load.cpp b/src/code/qcommon/cm_load.cpp
+index b896f8135..7cfd019b3 100644
+--- a/src/code/qcommon/cm_load.cpp
++++ b/src/code/qcommon/cm_load.cpp
+@@ -25,6 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
+ // cmodel.c -- model loading
+ 
+ #include "cm_local.h"
++#include "tmptrace_sp.h"
+ #include "ojk_saved_game.h"
+ #include "ojk_saved_game_helper.h"
+ 
+@@ -817,6 +818,9 @@ void CM_LoadMap(const char* name, bool clientload, int* checksum, bool subBSP)
+         gbUsingCachedMapDataRightNow = true; // !!!!!!!!!!!!!!!!!!
+ 
+         CM_LoadMap_Actual(name, clientload, checksum, cmg);
++        if (!clientload) {
++            TMP_MapLoaded();
++        }
+ 
+         gbUsingCachedMapDataRightNow = false; // !!!!!!!!!!!!!!!!!!
+     }
+@@ -850,6 +854,7 @@ CM_ClearMap
+ void CM_ClearMap(void)
+ {
+     int i;
++    TMP_MapCleared();
+ 
+     CM_OrOfAllContentsFlagsInMap = contentsFlags_t::CONTENTS_BODY;
+ 
+@@ -1021,6 +1026,9 @@ BSP trees instead of being compared directly.
+ */
+ clipHandle_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs)
+ { //, const contentsFlags_t contents ) {
++    if (tmp_recording) {
++        TMP_RecTempBox(mins, maxs);
++    }
+     box_planes[0].dist = maxs[0];
+     box_planes[1].dist = -maxs[0];
+     box_planes[2].dist = mins[0];
+diff --git a/src/code/qcommon/cm_test.cpp b/src/code/qcommon/cm_test.cpp
+index 683f50796..7e341e9af 100644
+--- a/src/code/qcommon/cm_test.cpp
++++ b/src/code/qcommon/cm_test.cpp
+@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+ #include "cm_local.h"
++#include "tmptrace_sp.h"
+ 
+ class CPoint {
+ public:
+@@ -263,7 +264,16 @@ CM_PointContents
+ 
+ #if 1
+ 
++static contentsFlags_t CM_PointContents_Real(const vec3_t p, clipHandle_t model);
+ contentsFlags_t CM_PointContents(const vec3_t p, clipHandle_t model)
++{
++    const contentsFlags_t c = CM_PointContents_Real(p, model);
++    if (tmp_recording) {
++        TMP_RecPC(2, c, p, model, nullptr, nullptr);
++    }
++    return c;
++}
++static contentsFlags_t CM_PointContents_Real(const vec3_t p, clipHandle_t model)
+ {
+     int leafnum = 0;
+     int i, k;
+@@ -465,7 +475,11 @@ contentsFlags_t CM_TransformedPointContents(const vec3_t p, clipHandle_t model,
+         p_l[2] = DotProduct(temp, up);
+     }
+ 
+-    return CM_PointContents(p_l, model);
++    const contentsFlags_t c = CM_PointContents_Real(p_l, model);
++    if (tmp_recording) {
++        TMP_RecPC(3, c, p, model, origin, angles);
++    }
++    return c;
+ }
+ 
+ /*
+diff --git a/src/code/qcommon/cm_trace.cpp b/src/code/qcommon/cm_trace.cpp
+index 9eceea655..e51b1c614 100644
+--- a/src/code/qcommon/cm_trace.cpp
++++ b/src/code/qcommon/cm_trace.cpp
+@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+ #include "cm_local.h"
++#include "tmptrace_sp.h"
+ 
+ /*
+ ===============================================================================
+@@ -860,6 +861,9 @@ void CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const v
+     }
+ 
+     *results = tw.trace;
++    if (tmp_recording) {
++        TMP_RecBox(0, results, start, end, mins, maxs, model, brushmask, nullptr, nullptr);
++    }
+ }
+ 
+ /*
+@@ -946,6 +950,9 @@ void CM_TransformedBoxTrace(trace_t* results, const vec3_t start, const vec3_t e
+     trace.endpos[2] = start[2] + trace.fraction * (end[2] - start[2]);
+ 
+     *results = trace;
++    if (tmp_recording) {
++        TMP_RecBox(1, results, start, end, mins, maxs, model, brushmask, origin, angles);
++    }
+ }
+ 
+ /*
+@@ -998,3 +1005,5 @@ bool CM_CullWorldBox(const cplane_t* frustum, const vec3pair_t bounds)
+     // rwwFIXMEFIXME: Was not ! before. But that seems the way it should be and it works that way. Why?
+     return (!CM_CullBox(frustum, transformed));
+ }
++
++#include "tmptrace_sp.inc"
