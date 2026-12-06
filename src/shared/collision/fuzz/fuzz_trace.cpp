@@ -123,7 +123,7 @@ constexpr std::array<std::uint32_t, 6> MASKS{0x1, 0x11, 0x111, 0x301, 0x20007, 0
     return sweep;
 }
 
-void Print(const char* what, const trace_t& t)
+void Print(const char* what, const traceResult_t& t)
 {
     fmt::println(stderr, "  {}: fraction {}, solid {} {}, end ({} {} {}), plane ({} {} {}) {} type {} signbits {}, surface {:#x}, contents {:#x}", what,
                  t.fraction, t.startsolid, t.allsolid, t.endpos[0], t.endpos[1], t.endpos[2], t.plane.normal[0], t.plane.normal[1], t.plane.normal[2],
@@ -132,11 +132,11 @@ void Print(const char* what, const trace_t& t)
 
 void CheckWorldTrace(const collision::Sweep& sweep)
 {
-    trace_t hierarchy{};
-    trace_t every{};
+    traceResult_t hierarchy{};
+    traceResult_t every{};
     world->Trace(hierarchy, 0, sweep);
     collision::Oracle::TraceEveryPrimitive(*world, every, sweep);
-    if (std::memcmp(&hierarchy, &every, sizeof(trace_t)) != 0) {
+    if (std::memcmp(&hierarchy, &every, sizeof(traceResult_t)) != 0) {
         fmt::println(stderr, "the hierarchy's trace differs from every primitive tested, from ({} {} {}) to ({} {} {}), box ({} {} {}) ({} {} {}), mask {:#x}",
                      sweep.start[0], sweep.start[1], sweep.start[2], sweep.end[0], sweep.end[1], sweep.end[2], sweep.mins[0], sweep.mins[1], sweep.mins[2],
                      sweep.maxs[0], sweep.maxs[1], sweep.maxs[2], std::to_underlying(sweep.mask));
@@ -177,7 +177,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         b.maxs[i] += 64;
     }
     while (!in.Done()) {
-        trace_t trace{};
+        traceResult_t trace{};
         switch (in.Byte() % 6) {
         case 0:
             CheckWorldTrace(MakeSweep(in, b, false));
@@ -197,9 +197,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             world->TransformedTrace(trace, model, sweep, placement, copies);
             // a turned model's copy the cache gives is the one its angles build
             if (placement.angles != collision::Vec3{}) {
-                trace_t fresh{};
+                traceResult_t fresh{};
                 collision::TurnedModel(*world, model, placement.angles).Trace(fresh, sweep, placement.origin);
-                if (std::memcmp(&trace, &fresh, sizeof(trace_t)) != 0) {
+                if (std::memcmp(&trace, &fresh, sizeof(traceResult_t)) != 0) {
                     fmt::println(stderr, "a turned model's kept copy differs from the one its angles build");
                     Print("kept ", trace);
                     Print("fresh", fresh);

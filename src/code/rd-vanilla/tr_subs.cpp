@@ -57,6 +57,17 @@ void R_Free(void* ptr)
     ri.Z_Free(ptr);
 }
 
+// the zone under the engine's names, as the multiplayer's renderer has them, for the code both renderers compile
+void* Z_Malloc(int iSize, memtag_t eTag, bool bZeroit, int iAlign)
+{
+    return ri.Malloc(iSize, eTag, bZeroit, iAlign);
+}
+
+int Z_Free(void* ptr)
+{
+    return ri.Z_Free(ptr);
+}
+
 int R_MemSize(memtag_t eTag)
 {
     return ri.Z_MemSize(eTag);

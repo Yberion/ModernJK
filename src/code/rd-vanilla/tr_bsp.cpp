@@ -620,6 +620,37 @@ static void ParseFlare(dsurface_t* ds, mapVert_t* verts, msurface_t* surf, int* 
 
 /*
 ===============
+R_MovePatchSurfacesToHunk
+
+The grids out of the zone, where the stitching replaced them, to the hunk
+===============
+*/
+static void R_MovePatchSurfacesToHunk(world_t& worldData)
+{
+    for (int i = 0; i < worldData.numsurfaces; i++) {
+        srfGridMesh_t* grid = (srfGridMesh_t*)worldData.surfaces[i].data;
+        // if this surface is not a grid
+        if (grid->surfaceType != surfaceType_t::SF_GRID) {
+            continue;
+        }
+        const int size = (grid->width * grid->height - 1) * sizeof(drawVert_t) + sizeof(*grid);
+        srfGridMesh_t* hunkgrid = (srfGridMesh_t*)R_Hunk_Alloc(size, false);
+        memcpy(hunkgrid, grid, size);
+
+        hunkgrid->widthLodError = (float*)R_Hunk_Alloc(grid->width * 4, false);
+        memcpy(hunkgrid->widthLodError, grid->widthLodError, grid->width * 4);
+
+        hunkgrid->heightLodError = (float*)R_Hunk_Alloc(grid->height * 4, false);
+        memcpy(hunkgrid->heightLodError, grid->heightLodError, grid->height * 4);
+
+        R_FreeSurfaceGridMesh(grid);
+
+        worldData.surfaces[i].data = (surfaceType_t*)hunkgrid;
+    }
+}
+
+/*
+===============
 R_LoadSurfaces
 ===============
 */
@@ -706,6 +737,11 @@ static void R_LoadSurfaces(lump_t* surfs, lump_t* verts, lump_t* indexLump, worl
             Q_Error(errorParm_t::ERR_DROP, "Bad surfaceType");
         }
     }
+
+    // the patches drawn as the multiplayer's renderer draws them, and as the collision makes them
+    R_StitchAllPatches(worldData);
+    R_FixSharedVertexLodError(worldData);
+    R_MovePatchSurfacesToHunk(worldData);
 
     Q_Println("...loaded {} faces, {} meshes, {} trisurfs, {} flares", numFaces, numMeshes, numTriSurfs, numFlares);
 }
@@ -1319,10 +1355,10 @@ void RE_LoadWorldMap_Actual(const char* name, world_t& worldData, int index)
         tr.world = nullptr;
     }
 
-    // check for cached disk file from the server first...
+    // check for cached disk file from the server first: the collision keeps the world's file only, never a sub-BSP's
     //
     if (ri.gpvCachedMapDiskImage()) {
-        if (!strcmp(name, ri.gsCachedMapDiskImage())) {
+        if (!index) {
             // we should always get here, if inside the first IF...
             //
             buffer = (byte*)ri.gpvCachedMapDiskImage();

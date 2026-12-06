@@ -987,9 +987,9 @@ void CNavigator::CheckBlockedEdges(void)
                          EG2_Collision::G2_NOCOLLIDE, 0);
 
                 if (trace.entityNum < ENTITYNUM_WORLD &&
-                    (trace.fraction < 1.0f || trace.startsolid == true || trace.allsolid == true)) { // could be assumed, since failed before
-                    if (G_EntIsDoor(trace.entityNum)) {                                              // door
-                        if (!G_EntIsUnlockedDoor(trace.entityNum)) {                                 // locked door
+                    (trace.fraction < 1.0f || trace.startsolid || trace.allsolid)) { // could be assumed, since failed before
+                    if (G_EntIsDoor(trace.entityNum)) {                              // door
+                        if (!G_EntIsUnlockedDoor(trace.entityNum)) {                 // locked door
                             failed = true;
                         }
                     }
@@ -1046,7 +1046,7 @@ void CNavigator::HardConnect(int first, int second)
 
     int cost = Distance(p1, p2);
 
-    if (trace.fraction != 1.0f || trace.startsolid == true || trace.allsolid == true) {
+    if (trace.fraction != 1.0f || trace.startsolid || trace.allsolid) {
         flags |= navEdgeFlags_t::EFLAG_BLOCKED;
     }
 
@@ -1932,7 +1932,7 @@ bool CNavigator::CheckFailedEdge(failedEdge_t* failedEdge)
             gi.trace(&trace, start, mins, maxs, end, ignore, clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP,
                      EG2_Collision::G2_NOCOLLIDE, 0); // NOTE: should we really always include monsterclip (physically blocks NPCs) and botclip (do not enter)?
 
-            if (trace.startsolid == true || trace.allsolid == true) {
+            if (trace.startsolid || trace.allsolid) {
                 return false;
             }
             hitEntNum = trace.entityNum;

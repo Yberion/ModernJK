@@ -92,6 +92,7 @@ target_sources(mp_engine_common INTERFACE
 	icarus/TaskManager.cpp
 	qcommon/GenericParser2.cpp
 	qcommon/RoffSystem.cpp
+	qcommon/cm_engine.cpp
 	qcommon/cmd.cpp
 	qcommon/common.cpp
 	qcommon/cvar.cpp

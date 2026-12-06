@@ -37,7 +37,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 namespace shots {
 
 // a trace through the world by another collision code: the engine's before the library
-using WorldTrace = std::function<void(trace_t& trace, const collision::Sweep& sweep)>;
+using WorldTrace = std::function<void(traceResult_t& trace, const collision::Sweep& sweep)>;
 
 // the counts for the map, printed; segments spread over the patches by their drawn area, 64 at least for each patch;
 // 0, or 1 when the map's file cannot be read again

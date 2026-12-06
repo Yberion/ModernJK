@@ -339,7 +339,7 @@ std::size_t DebugMesh::Bytes() const noexcept
     return bytes;
 }
 
-std::optional<DebugMesh::Hit> DebugMesh::FindHit(const ClipMap& map, int model, const trace_t& trace, contentsFlags_t mask) const
+std::optional<DebugMesh::Hit> DebugMesh::FindHit(const ClipMap& map, int model, const traceResult_t& trace, contentsFlags_t mask) const
 {
     if (trace.fraction >= 1.0f || trace.allsolid != 0) {
         return std::nullopt;

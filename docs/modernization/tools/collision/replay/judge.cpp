@@ -253,7 +253,7 @@ std::optional<Exact> Judge::Sweep(const collision::ClipMap& map, int model, cons
     return exact;
 }
 
-std::optional<double> ContactError(const trace_t& trace, const Exact& exact, const collision::Sweep& sweep)
+std::optional<double> ContactError(const traceResult_t& trace, const Exact& exact, const collision::Sweep& sweep)
 {
     if ((trace.startsolid != 0) != exact.startSolid) {
         return std::nullopt;

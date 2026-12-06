@@ -33,7 +33,7 @@ session() {
 	rm -rf "$home"
 	mkdir -p "$home/base"
 	cp "$BIN/$module" "$home/base/"
-	printf '%b' "wait 50\ndevmap $map\nwait 200\ngod\ngive all\nnpc spawn reborn\nwait 50\nnpc spawn stormtrooper\nwait 50\nnpc spawn $ally\nwait 50\n${MOVES}entitylist\nquit\n" > "$home/base/session.cfg"
+	printf '%b' "wait 50\ndevmap $map\nwait 200\ngod\ngive all\nnpc spawn reborn\nwait 50\nnpc spawn stormtrooper\nwait 50\nnpc spawn $ally\nwait 50\n${MOVES}viewpos\nentitylist\nquit\n" > "$home/base/session.cfg"
 	local trc
 	trc=$(cygpath -m "$OUT/${TAG}_${name}.trc")
 	rm -f "$OUT/${TAG}_${name}.trc"*

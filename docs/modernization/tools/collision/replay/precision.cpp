@@ -192,14 +192,14 @@ void Oracle::Describe(const collision_part5::Sweep& sweep) const
     }
 }
 
-void Oracle::Trace(trace_t& trace, int model, const collision_part5::Sweep& sweep) const noexcept
+void Oracle::Trace(traceResult_t& trace, int model, const collision_part5::Sweep& sweep) const noexcept
 {
     const Shapes<Quad> s = data_->ShapesOf();
     const std::vector<collision_part5::Primitive> candidates = collision_part5::Oracle::Candidates(*data_->map, sweep);
     WriteTrace(trace, TraceModel(s, s.g->models[static_cast<std::size_t>(model)], ToSweep<Quad>(sweep), CandidatePrimitives(s, candidates)), sweep, nullptr);
 }
 
-void Oracle::TransformedTrace(trace_t& trace, int model, const collision_part5::Sweep& sweep, const collision_part5::Placement& placement) const noexcept
+void Oracle::TransformedTrace(traceResult_t& trace, int model, const collision_part5::Sweep& sweep, const collision_part5::Placement& placement) const noexcept
 {
     const Shapes<Quad> s = data_->ShapesOf();
     const Model& m = s.g->models[static_cast<std::size_t>(model)];
@@ -222,13 +222,13 @@ contentsFlags_t Oracle::TransformedPointContents(const collision_part5::Vec3& po
     return ContentsAt(g, g.models[static_cast<std::size_t>(model)], ToModelFrame<Quad>(point, placement, true), g.hierarchy.primitives);
 }
 
-void Oracle::BoxTrace(const collision_part5::BoxModel& box, trace_t& trace, const collision_part5::Sweep& sweep) noexcept
+void Oracle::BoxTrace(const collision_part5::BoxModel& box, traceResult_t& trace, const collision_part5::Sweep& sweep) noexcept
 {
     const Shapes<Quad> s{.g = &collision_part5::Oracle::GeometryOf(box), .patches = {}};
     WriteTrace(trace, TraceModel(s, s.g->models[0], ToSweep<Quad>(sweep), EveryPrimitive(s)), sweep, nullptr);
 }
 
-void Oracle::BoxTransformedTrace(const collision_part5::BoxModel& box, trace_t& trace, const collision_part5::Sweep& sweep,
+void Oracle::BoxTransformedTrace(const collision_part5::BoxModel& box, traceResult_t& trace, const collision_part5::Sweep& sweep,
                                  const collision_part5::Placement& placement) noexcept
 {
     const Shapes<Quad> s{.g = &collision_part5::Oracle::GeometryOf(box), .patches = {}};
@@ -267,9 +267,9 @@ std::vector<Oracle::PatchSize> Oracle::PatchSizes() const
 
 void Oracle::Describe(const collision_part5::Sweep& /*sweep*/) const {}
 
-void Oracle::Trace(trace_t& /*trace*/, int /*model*/, const collision_part5::Sweep& /*sweep*/) const noexcept {}
+void Oracle::Trace(traceResult_t& /*trace*/, int /*model*/, const collision_part5::Sweep& /*sweep*/) const noexcept {}
 
-void Oracle::TransformedTrace(trace_t& /*trace*/, int /*model*/, const collision_part5::Sweep& /*sweep*/,
+void Oracle::TransformedTrace(traceResult_t& /*trace*/, int /*model*/, const collision_part5::Sweep& /*sweep*/,
                               const collision_part5::Placement& /*placement*/) const noexcept
 {
 }
@@ -285,9 +285,9 @@ contentsFlags_t Oracle::TransformedPointContents(const collision_part5::Vec3& /*
     return contentsFlags_t::CONTENTS_NONE;
 }
 
-void Oracle::BoxTrace(const collision_part5::BoxModel& /*box*/, trace_t& /*trace*/, const collision_part5::Sweep& /*sweep*/) noexcept {}
+void Oracle::BoxTrace(const collision_part5::BoxModel& /*box*/, traceResult_t& /*trace*/, const collision_part5::Sweep& /*sweep*/) noexcept {}
 
-void Oracle::BoxTransformedTrace(const collision_part5::BoxModel& /*box*/, trace_t& /*trace*/, const collision_part5::Sweep& /*sweep*/,
+void Oracle::BoxTransformedTrace(const collision_part5::BoxModel& /*box*/, traceResult_t& /*trace*/, const collision_part5::Sweep& /*sweep*/,
                                  const collision_part5::Placement& /*placement*/) noexcept
 {
 }

@@ -50,13 +50,13 @@ public:
     ~Oracle();
 
     // as ClipMap's and BoxModel's, each primitive tested
-    void Trace(trace_t& trace, int model, const collision_part5::Sweep& sweep) const noexcept;
-    void TransformedTrace(trace_t& trace, int model, const collision_part5::Sweep& sweep, const collision_part5::Placement& placement) const noexcept;
+    void Trace(traceResult_t& trace, int model, const collision_part5::Sweep& sweep) const noexcept;
+    void TransformedTrace(traceResult_t& trace, int model, const collision_part5::Sweep& sweep, const collision_part5::Placement& placement) const noexcept;
     [[nodiscard]] contentsFlags_t PointContents(const collision_part5::Vec3& point, int model) const noexcept;
     [[nodiscard]] contentsFlags_t TransformedPointContents(const collision_part5::Vec3& point, int model,
                                                            const collision_part5::Placement& placement) const noexcept;
-    static void BoxTrace(const collision_part5::BoxModel& box, trace_t& trace, const collision_part5::Sweep& sweep) noexcept;
-    static void BoxTransformedTrace(const collision_part5::BoxModel& box, trace_t& trace, const collision_part5::Sweep& sweep,
+    static void BoxTrace(const collision_part5::BoxModel& box, traceResult_t& trace, const collision_part5::Sweep& sweep) noexcept;
+    static void BoxTransformedTrace(const collision_part5::BoxModel& box, traceResult_t& trace, const collision_part5::Sweep& sweep,
                                     const collision_part5::Placement& placement) noexcept;
     [[nodiscard]] static contentsFlags_t BoxTransformedPointContents(const collision_part5::BoxModel& box, const collision_part5::Vec3& point,
                                                                      const collision_part5::Placement& placement) noexcept;

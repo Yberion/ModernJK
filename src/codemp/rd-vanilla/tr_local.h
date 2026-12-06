@@ -1443,6 +1443,10 @@ srfGridMesh_t* R_SubdividePatchToGrid(int width, int height, drawVert_t points[M
 srfGridMesh_t* R_GridInsertColumn(srfGridMesh_t* grid, int column, int row, vec3_t point, float loderror);
 srfGridMesh_t* R_GridInsertRow(srfGridMesh_t* grid, int row, int column, vec3_t point, float loderror);
 void R_FreeSurfaceGridMesh(srfGridMesh_t* grid);
+// the cracks between neighbouring patches closed, their shared points' levels of detail made the same
+// (src/shared/rd-common/tr_patch_stitch.cpp)
+void R_StitchAllPatches(world_t& worldData);
+void R_FixSharedVertexLodError(world_t& worldData);
 /*
 Ghoul2 Insert Start
 */
@@ -1694,6 +1698,8 @@ extern backEndData_t* backEndData;
 void RB_ExecuteRenderCommands(const void* data);
 
 void R_IssuePendingRenderCommands(void);
+// the collision drawn for debugging, the bots' areas (src/shared/rd-common/tr_debug_draw.cpp)
+void R_DebugGraphics(void);
 
 void R_AddDrawSurfCmd(drawSurf_t* drawSurfs, int numDrawSurfs);
 

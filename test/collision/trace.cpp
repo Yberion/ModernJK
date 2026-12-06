@@ -52,7 +52,7 @@ collision::ClipMap Load()
 
 void TestBoxFallsOnTheFloor(collision::ClipMap& map)
 {
-    trace_t trace;
+    traceResult_t trace;
     map.Trace(trace, 0, {.start = {0, 0, 100}, .end = {0, 0, -100}, .mins = PLAYER_MINS, .maxs = PLAYER_MAXS, .mask = contentsFlags_t::CONTENTS_SOLID});
 
     // the box's bottom (24 under its origin) stops 0.125 above the floor's top, z = 0
@@ -74,7 +74,7 @@ void TestBoxFallsOnTheFloor(collision::ClipMap& map)
 
 void TestStartInside(collision::ClipMap& map)
 {
-    trace_t trace;
+    traceResult_t trace;
     map.Trace(trace, 0, {.start = {0, 0, -10}, .end = {0, 0, -20}, .mask = contentsFlags_t::CONTENTS_SOLID});
     CHECK_EQUAL(trace.startsolid, 1);
     CHECK_EQUAL(trace.allsolid, 1);
@@ -90,7 +90,7 @@ void TestStartInside(collision::ClipMap& map)
 
 void TestPositions(collision::ClipMap& map)
 {
-    trace_t trace;
+    traceResult_t trace;
     map.Trace(trace, 0, {.start = {0, 0, -10}, .end = {0, 0, -10}, .mask = contentsFlags_t::CONTENTS_SOLID});
     CHECK_EQUAL(trace.allsolid, 1);
     map.Trace(trace, 0, {.start = {0, 0, 10}, .end = {0, 0, 10}, .mask = contentsFlags_t::CONTENTS_SOLID});
@@ -101,7 +101,7 @@ void TestPositions(collision::ClipMap& map)
 // a box that does not move, across the patch's surface (z = 200): it starts in the patch; above it, it does not
 void TestABoxStandingInThePatch(collision::ClipMap& map)
 {
-    trace_t trace;
+    traceResult_t trace;
     map.Trace(trace, 0, {.start = {32, 32, 200}, .end = {32, 32, 200}, .mins = {-4, -4, -4}, .maxs = {4, 4, 4}, .mask = contentsFlags_t::CONTENTS_SOLID});
     CHECK_EQUAL(trace.startsolid, 1);
     CHECK_EQUAL(trace.allsolid, 1);
@@ -115,7 +115,7 @@ void TestABoxStandingInThePatch(collision::ClipMap& map)
 
 void TestTheDoor(collision::ClipMap& map)
 {
-    trace_t trace;
+    traceResult_t trace;
     collision::TurnedModels copies;
 
     // a point along x meets the door's -x side at x = 100, pulled back by 0.125
@@ -152,7 +152,7 @@ void TestTheTurnedDoor(const collision::ClipMap& map)
     collision::TurnedModels copies;
     const collision::Placement turned{.origin = {}, .angles = {0, 45, 0}};
     constexpr double WEST = 84.0 * 0.70710678118654752;
-    trace_t trace;
+    traceResult_t trace;
     map.TransformedTrace(trace, 1,
                          {.start = {0, 82, 32}, .end = {100, 82, 32}, .mins = {-8, -8, -8}, .maxs = {8, 8, 8}, .mask = contentsFlags_t::CONTENTS_SOLID}, turned,
                          copies);
@@ -163,7 +163,7 @@ void TestTheTurnedDoor(const collision::ClipMap& map)
     CHECK_EQUAL(trace.startsolid, 0);
 
     // moved by its origin too: the same contact, 1000 units along x
-    trace_t moved;
+    traceResult_t moved;
     map.TransformedTrace(moved, 1,
                          {.start = {1000, 82, 32}, .end = {1100, 82, 32}, .mins = {-8, -8, -8}, .maxs = {8, 8, 8}, .mask = contentsFlags_t::CONTENTS_SOLID},
                          {.origin = {1000, 0, 0}, .angles = turned.angles}, copies);
@@ -193,7 +193,7 @@ void TestTheTemporaryBox()
     box.SetBounds({-16, -16, -16}, {16, 16, 16});
     CHECK(box.GetBounds().maxs == (collision::Vec3{16, 16, 16}));
 
-    trace_t trace;
+    traceResult_t trace;
     box.Trace(trace, {.start = {-100, 0, 0}, .end = {100, 0, 0}, .mask = contentsFlags_t::CONTENTS_BODY});
     CHECK_CLOSE_FRACTION(trace.fraction, (84.0f - 0.125f) / 200.0f, 1e-6f);
     CHECK(trace.contents == contentsFlags_t::CONTENTS_BODY);
@@ -221,11 +221,11 @@ void TestTheTemporaryBox()
     CHECK(box.PointContents({0, 0, 0}) == contentsFlags_t::CONTENTS_SOLID);
 }
 
-// what a trace tells besides trace_t: how deep the box starts (the least distance it would move to leave), through a
+// what a trace tells besides traceResult_t: how deep the box starts (the least distance it would move to leave), through a
 // sweep and through a point at rest's position test, and whether the face hit holds the box's centre there
 void TestTheTraceDetails(collision::ClipMap& map)
 {
-    trace_t trace;
+    traceResult_t trace;
     traceDetails_t details;
     // a point 10 units under the floor's top (z = 0), a sweep through the world's hierarchy
     map.Trace(trace, 0, {.start = {0, 0, -10}, .end = {0, 0, -20}, .mask = contentsFlags_t::CONTENTS_SOLID}, &details);
@@ -233,10 +233,10 @@ void TestTheTraceDetails(collision::ClipMap& map)
     CHECK_EQUAL(details.startDepth, 10.0);
     CHECK(details.startContents == contentsFlags_t::CONTENTS_SOLID);
     // the start's contents alone: the same trace and contents
-    trace_t alone;
+    traceResult_t alone;
     auto startContents = contentsFlags_t::CONTENTS_NONE;
     map.Trace(alone, 0, {.start = {0, 0, -10}, .end = {0, 0, -20}, .mask = contentsFlags_t::CONTENTS_SOLID}, startContents);
-    CHECK(std::memcmp(&alone, &trace, sizeof(trace_t)) == 0);
+    CHECK(std::memcmp(&alone, &trace, sizeof(traceResult_t)) == 0);
     CHECK(startContents == contentsFlags_t::CONTENTS_SOLID);
     // the door (model 1, from 100 to 132 in x, -16 to 16 in y, 0 to 64 in z): a point at rest in its middle, 16 units
     // from its sides along x and y, through the position test of a brush model
@@ -264,14 +264,14 @@ void TestTheTraceDetails(collision::ClipMap& map)
 
 void TestThePatchIsOneSided(collision::ClipMap& map)
 {
-    trace_t down;
+    traceResult_t down;
     map.Trace(down, 0, {.start = {32, 32, 300}, .end = {32, 32, 100}, .mask = contentsFlags_t::CONTENTS_SOLID});
-    trace_t up;
+    traceResult_t up;
     map.Trace(up, 0, {.start = {32, 32, 100}, .end = {32, 32, 300}, .mask = contentsFlags_t::CONTENTS_SOLID});
 
     // a point crosses a facet's surface plane once: stopped coming from its front only
     CHECK((down.fraction < 1.0f) != (up.fraction < 1.0f));
-    const trace_t& hit = down.fraction < 1.0f ? down : up;
+    const traceResult_t& hit = down.fraction < 1.0f ? down : up;
     CHECK_CLOSE_FRACTION(hit.fraction, (100.0f - 0.125f) / 200.0f, 1e-5f);
     CHECK(hit.contents == contentsFlags_t::CONTENTS_SOLID);
 }
@@ -280,7 +280,7 @@ void TestThePatchIsOneSided(collision::ClipMap& map)
 // patch, it is stopped by it; moving out of it, it passes beside it
 void TestAPointStartingOnABorder(collision::ClipMap& map)
 {
-    trace_t down;
+    traceResult_t down;
     map.Trace(down, 0, {.start = {32, 32, 300}, .end = {32, 32, 100}, .mask = contentsFlags_t::CONTENTS_SOLID});
     const float from = down.fraction < 1.0f ? 300.0f : 100.0f;
     const float to = 400.0f - from;
@@ -294,10 +294,10 @@ void TestAPointStartingOnABorder(collision::ClipMap& map)
     };
     for (const Border& b : {Border{.x = 0, .y = 32, .inX = 32, .inY = 0}, Border{.x = 64, .y = 32, .inX = -32, .inY = 0},
                             Border{.x = 32, .y = 0, .inX = 0, .inY = 32}, Border{.x = 32, .y = 64, .inX = 0, .inY = -32}}) {
-        trace_t in;
+        traceResult_t in;
         map.Trace(in, 0, {.start = {b.x, b.y, from}, .end = {b.x + b.inX, b.y + b.inY, to}, .mask = contentsFlags_t::CONTENTS_SOLID});
         CHECK_CLOSE_FRACTION(in.fraction, (100.0f - 0.125f) / 200.0f, 1e-5f);
-        trace_t out;
+        traceResult_t out;
         map.Trace(out, 0, {.start = {b.x, b.y, from}, .end = {b.x - (b.inX / 32), b.y - (b.inY / 32), to}, .mask = contentsFlags_t::CONTENTS_SOLID});
         CHECK_EQUAL(out.fraction, 1.0f);
     }
@@ -318,22 +318,22 @@ void TestTheTieRule()
 {
     const collision::ClipMap map = LoadRules(PatchSide::FRONT_UP);
     const auto fall = [&](float x) {
-        trace_t trace;
+        traceResult_t trace;
         map.Trace(trace, 0, {.start = {x, 0, 100}, .end = {x, 0, -100}, .mins = PLAYER_MINS, .maxs = PLAYER_MAXS, .mask = SOLID_OR_CLIP});
         CHECK_CLOSE_FRACTION(trace.fraction, (76.0f - 0.125f) / 200.0f, 1e-6f);
         return trace;
     };
-    const trace_t west = fall(-8);
+    const traceResult_t west = fall(-8);
     CHECK(west.surfaceFlags == surfaceFlags_t::SURF_METALSTEPS);
     CHECK(west.contents == contentsFlags_t::CONTENTS_SOLID);
-    const trace_t east = fall(8);
+    const traceResult_t east = fall(8);
     CHECK(east.surfaceFlags == surfaceFlags_t::SURF_NOMARKS);
     CHECK(east.contents == contentsFlags_t::CONTENTS_PLAYERCLIP);
-    const trace_t seam = fall(0);
+    const traceResult_t seam = fall(0);
     CHECK(seam.surfaceFlags == surfaceFlags_t::SURF_METALSTEPS);
 
     // a point hits one brush only
-    trace_t point;
+    traceResult_t point;
     map.Trace(point, 0, {.start = {8, 0, 100}, .end = {8, 0, -100}, .mask = SOLID_OR_CLIP});
     CHECK(point.surfaceFlags == surfaceFlags_t::SURF_NOMARKS);
 }
@@ -344,7 +344,7 @@ void TestTheTieRule()
 void TestStartInSolidIsComplete()
 {
     const collision::ClipMap map = LoadRules(PatchSide::FRONT_UP);
-    trace_t trace;
+    traceResult_t trace;
     map.Trace(trace, 0, {.start = {220, 0, 24.1f}, .end = {220, 0, -30}, .mins = {-4, -4, -24}, .maxs = {4, 4, 4}, .mask = SOLID_OR_CLIP});
     CHECK_EQUAL(trace.fraction, 0.0f);
     CHECK_EQUAL(trace.startsolid, 1);
@@ -363,7 +363,7 @@ void TestStartInSolidIsComplete()
 void TestABrushWithinTheEpsilon()
 {
     const collision::ClipMap map = LoadRules(PatchSide::FRONT_UP);
-    trace_t trace;
+    traceResult_t trace;
     map.Trace(trace, 0, {.start = {100, 0, 20}, .end = {199.9f, 0, 20}, .mask = SOLID_OR_CLIP});
     CHECK(trace.fraction < 1.0f);
     CHECK_CLOSE_FRACTION(trace.endpos[0], 199.875f, 1e-4f);
@@ -385,14 +385,14 @@ void TestABrushWithinTheEpsilon()
 void TestThePatchBeforeTheSlab()
 {
     // the side the patch stops a point from, told with the slab left out of the mask
-    trace_t down;
+    traceResult_t down;
     LoadRules(PatchSide::FRONT_UP).Trace(down, 0, {.start = {32, 32, 300}, .end = {32, 32, 100}, .mask = contentsFlags_t::CONTENTS_SOLID});
     const PatchSide side = down.fraction < 1.0f ? PatchSide::FRONT_UP : PatchSide::FRONT_DOWN;
     const collision::ClipMap map = LoadRules(side);
     const float from = side == PatchSide::FRONT_UP ? 300.0f : 100.0f;
     const float to = side == PatchSide::FRONT_UP ? 100.0f : 300.0f;
 
-    trace_t trace;
+    traceResult_t trace;
     map.Trace(trace, 0, {.start = {32, 32, from}, .end = {32, 32, to}, .mask = SOLID_OR_CLIP});
     CHECK_CLOSE_FRACTION(trace.fraction, (100.0f - 0.125f) / 200.0f, 1e-5f);
     CHECK(trace.contents == contentsFlags_t::CONTENTS_SOLID);
@@ -408,11 +408,11 @@ void TestTheOracle()
     const collision::ClipMap map = LoadRules(PatchSide::FRONT_UP);
     for (const float x : {-300.0f, -8.0f, 0.0f, 8.0f, 32.0f, 220.0f}) {
         const collision::Sweep sweep{.start = {x, 24, 300}, .end = {x, 8, -100}, .mins = PLAYER_MINS, .maxs = PLAYER_MAXS, .mask = SOLID_OR_CLIP};
-        trace_t hierarchy;
-        trace_t every;
+        traceResult_t hierarchy;
+        traceResult_t every;
         map.Trace(hierarchy, 0, sweep);
         collision::Oracle::TraceEveryPrimitive(map, every, sweep);
-        CHECK(std::memcmp(&hierarchy, &every, sizeof(trace_t)) == 0);
+        CHECK(std::memcmp(&hierarchy, &every, sizeof(traceResult_t)) == 0);
     }
     // the floor's two brushes under a box on the seam, each hit at the same fraction
     collision::TurnedModels copies;
@@ -432,11 +432,11 @@ void TestTheTwoWalks()
         for (const collision::Sweep& sweep :
              {collision::Sweep{.start = {x, 24, 300}, .end = {x, 8, -100}, .mins = PLAYER_MINS, .maxs = PLAYER_MAXS, .mask = SOLID_OR_CLIP},
               collision::Sweep{.start = {x, 32, 300}, .end = {x, 32, 100}, .mask = SOLID_OR_CLIP}}) {
-            trace_t a;
-            trace_t b;
+            traceResult_t a;
+            traceResult_t b;
             sse2.map->Trace(a, 0, sweep);
             best.map->Trace(b, 0, sweep);
-            CHECK(std::memcmp(&a, &b, sizeof(trace_t)) == 0);
+            CHECK(std::memcmp(&a, &b, sizeof(traceResult_t)) == 0);
         }
         CHECK(sse2.map->PointContents({x, 0, -10}, 0) == best.map->PointContents({x, 0, -10}, 0));
     }

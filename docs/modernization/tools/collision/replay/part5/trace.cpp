@@ -216,7 +216,7 @@ template <typename S> [[nodiscard]] TraceResult<double> TraceInModel(const Geome
     });
 }
 
-void Trace(const Geometry& g, trace_t& trace, const Model& model, const Sweep& sweep, Walk walk) noexcept
+void Trace(const Geometry& g, traceResult_t& trace, const Model& model, const Sweep& sweep, Walk walk) noexcept
 {
     WriteTrace(trace, TraceInModel(g, model, sweep, walk), sweep, nullptr);
 }
@@ -247,13 +247,13 @@ void Trace(const Geometry& g, trace_t& trace, const Model& model, const Sweep& s
 
 } // namespace detail
 
-void ClipMap::Trace(trace_t& trace, int model, const Sweep& sweep) const noexcept
+void ClipMap::Trace(traceResult_t& trace, int model, const Sweep& sweep) const noexcept
 {
     assert(model >= 0 && model < NumModels());
     detail::Trace(geometry_, trace, geometry_.models[static_cast<std::size_t>(model)], sweep, detail::Walk::HIERARCHY);
 }
 
-void ClipMap::TransformedTrace(trace_t& trace, int model, const Sweep& sweep, const Placement& placement) const noexcept
+void ClipMap::TransformedTrace(traceResult_t& trace, int model, const Sweep& sweep, const Placement& placement) const noexcept
 {
     assert(model >= 0 && model < NumModels());
     const detail::Model& m = geometry_.models[static_cast<std::size_t>(model)];
@@ -261,19 +261,19 @@ void ClipMap::TransformedTrace(trace_t& trace, int model, const Sweep& sweep, co
                                      [&](const detail::SweepT<double>& local) { return detail::TraceInModel(geometry_, m, local, detail::Walk::HIERARCHY); });
 }
 
-void BoxModel::Trace(trace_t& trace, const Sweep& sweep) const noexcept
+void BoxModel::Trace(traceResult_t& trace, const Sweep& sweep) const noexcept
 {
     detail::Trace(geometry_, trace, geometry_.models[0], sweep, detail::Walk::HIERARCHY);
 }
 
-void BoxModel::TransformedTrace(trace_t& trace, const Sweep& sweep, const Placement& placement) const noexcept
+void BoxModel::TransformedTrace(traceResult_t& trace, const Sweep& sweep, const Placement& placement) const noexcept
 {
     detail::TransformedTrace<double>(trace, false, sweep, placement, [&](const detail::SweepT<double>& local) {
         return detail::TraceInModel(geometry_, geometry_.models[0], local, detail::Walk::HIERARCHY);
     });
 }
 
-void Oracle::TraceEveryPrimitive(const ClipMap& map, trace_t& trace, const Sweep& sweep, const std::optional<Placement>& placement) noexcept
+void Oracle::TraceEveryPrimitive(const ClipMap& map, traceResult_t& trace, const Sweep& sweep, const std::optional<Placement>& placement) noexcept
 {
     const detail::Model& m = map.geometry_.models[0];
     if (!placement) {
@@ -309,7 +309,7 @@ std::vector<PrimitiveTrace> Oracle::EachPrimitive(const ClipMap& map, int model,
         return nearest.Result();
     };
     for (const Primitive primitive : detail::PrimitivesOf(g, g.models[static_cast<std::size_t>(model)])) {
-        trace_t trace{};
+        traceResult_t trace{};
         if (placement) {
             detail::TransformedTrace<double>(trace, true, sweep, *placement, [&](const detail::SweepT<double>& local) { return traceOne(primitive, local); });
         }

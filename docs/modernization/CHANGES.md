@@ -43,7 +43,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 26. **Screenshots to the millisecond**: several screenshots in a second each get a file of their own, where a second one in the same second was refused (section [56](#56-screenshots-named-to-the-millisecond)).
 27. **The pose as the client draws it, the blends without a fold**: the server turns each player's legs and torso as the client does (13° a tick, no longer 60° at once when a move starts or stops), fades the spine's correction over a blend instead of switching it (a strong attack's blade no longer jumps 34 to 39 units at its start), and blends the animations with the client's times; the models of every game blend each bone in the space of the bone whose animation changes, so that an arm turned far between two animations no longer folds and flips half way (the strong attacks' blade: 31 units in a tick before, 11 now), and an animation changed during its blend starts from the pose shown; the saber's damage scale 1.20 keeps the damage and the deaths per minute of games of bots; the server's tick 4 to 6 % longer (section [57](#57-the-pose-as-the-client-draws-it-the-blends-without-a-fold)).
 28. **The players' models fuzzed**: the code that poses a model and tests a saber or a shot against it was given millions of random skeletons, animations and meshes; seven defects that only a malformed model or call could reach are fixed (a model with a coordinate that is not a number could make a hit be lost, be counted 47 units away or carry a position that is not a number; an animation's frame that is not a number could read outside the animation), and every real game is the same (section [58](#58-the-players-models-fuzzed-seven-defects-fixed)).
-29. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+29. **The single player's collision the multiplayer's**: Jedi Academy's and Jedi Outcast's single player trace through the same library, its curved surfaces the triangles drawn and their cracks closed in the drawing, its view of the collision with `r_debugSurface 1`; every difference from its code before a decided one, on 33.9 million calls (section [61](#61-the-single-players-collision-written-once-its-curved-surfaces-as-drawn)).
+30. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2516,5 +2517,40 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | The library | `int` sums of the times | `std::int64_t` (`TimeAnimation`, `Composed`, the blend's time): the same values where an int's was exact |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 14.9, decisions 137 to 139.
+
+</details>
+
+### 61. The single player's collision written once, its curved surfaces as drawn
+
+**Before.** Jedi Academy's and Jedi Outcast's single player kept a collision of their own, Quake 3's in floats: a box in a brush took the brush's contents or lost them depending on the order the brushes were tested in, a turned model's normal was turned back by the opposite angles (wrong when it turns on two axes), a curved patch's collision was its own subdivision within 16 units of the curve, and its renderer drew a crack between two patches subdivided differently, where the background shows through. `r_debugSurface 1` drew nothing.
+
+**Now.** Both single-player engines use the collision library the multiplayer uses (sections [48](#48-the-collision-written-once-and-drawn-for-debugging) to [52](#52-the-collisions-defects-fixed-the-curved-patches-as-drawn-one-clipping-rule-for-the-client-and-the-server)): the world through the hierarchy, computed in double, the contact chosen by the geometry when two are at the same place, every map checked when it is read, the turned models exact, the curved patches the triangles the renderer draws. The single player's renderer subdivides and closes its patches' cracks as the multiplayer's does, and puts the view in the cluster the server puts it in. `r_debugSurface 1` shows the collision around the view (without the game's own traces). Jedi Outcast's swamp water stays water.
+
+**Why.** One collision for the three games, precision first: what a player sees of a curved surface is what stops them and their shots.
+
+**Gain.** Every difference from the single player's code before is one of the decided changes below, on 33.9 million calls: four recorded sessions of the two games and 7.9 million calls drawn at random over their 79 maps; every map of the two games loads. **Cost**: not timed for the single player, which has no tick to measure; the library's own measures of sections 48 to 50 hold.
+
+| fix | before | now |
+|---|---|---|
+| the contents of a trace that starts in a brush | those of the start's brush, unless a brush tested after it replaced them | those of every brush it starts in and of what it hits, whatever the order |
+| a turned model's normal | turned back by the opposite angles: elsewhere when the model turns on two axes | turned back exactly |
+| a curved patch | its collision within 16 units of the drawn surface; drawn with cracks between two patches of different subdivisions | its collision the drawn triangles; the cracks closed, as in the multiplayer |
+| the view's cluster | the renderer's test in floats, a point on a plane behind it | the collision's test, the server's cluster |
+| a saved game's traces | their surface, contents and entity written as one byte each (an entity's number modulo 256 once loaded) | written whole; a game saved before does not load |
+| `cm_noAreas`, `cm_noCurves`, `cm_playerCurveClip`, `com_showtrace` | settings | removed at their defaults |
+| `fixedtime` | a held key's share of a frame from the real time | from the fixed time: a scripted session plays again the same |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The engines' collision | `src/code/qcommon/cm_*.cpp` | `src/shared/collision` and its engine part, declared once (`src/shared/collision/engine/cm_public.h`); each tree's own part `qcommon/cm_engine.cpp` (a renderer reading the map, the modules' traces for the view, the bots' areas, Jedi Outcast's slick brushes not solid) |
+| `trace_t` | the single player's own | `traceResult_t` (`src/shared/qcommon/q_trace.h`); the single player's `trace_t` derives from it and adds its 16 Ghoul2 records |
+| The renderers' patches | a subdivision in each renderer, the stitching in the multiplayer's | `src/shared/rd-common/tr_curve.cpp`, `tr_patch_stitch.cpp`, both renderers |
+| The view of the collision | the multiplayer's renderer | `src/shared/rd-common/tr_debug_draw.cpp`, both renderers |
+| The proof | | `collision_replay_sp`, `collision_replay_jo` (`reference_sp/`, the single player's code before), `collision_replay` classing each difference; `sp_random.sh`, `sp_sessions.sh`, `sp_load_maps.sh` |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 15.2, decisions 16, 17, 39, 48, 49 and 149.
 
 </details>

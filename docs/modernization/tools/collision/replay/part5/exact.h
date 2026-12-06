@@ -676,9 +676,9 @@ template <typename Real> [[nodiscard]] Vec3T<Real> Rotated(const std::array<Vec3
 // the result written in floats: endpos from the original, unmodified start and end and the fraction in Real; the
 // normal turned back into the world by back when the sweep was turned into a model's frame
 template <typename Real>
-void WriteTrace(trace_t& trace, const TraceResult<Real>& r, const Sweep& sweep, const std::type_identity_t<std::array<Vec3T<Real>, 3>>* back) noexcept
+void WriteTrace(traceResult_t& trace, const TraceResult<Real>& r, const Sweep& sweep, const std::type_identity_t<std::array<Vec3T<Real>, 3>>* back) noexcept
 {
-    trace = trace_t{};
+    trace = traceResult_t{};
     trace.startsolid = r.startSolid ? 1 : 0;
     trace.allsolid = r.allSolid ? 1 : 0;
     trace.fraction = TraceFraction(r.fraction);
@@ -735,7 +735,7 @@ template <typename Real> [[nodiscard]] Turn<Real> TurnOf(Vec3View angles) noexce
 // a sweep through a model placed and turned: traceInModel(the sweep in the model's frame) gives the result; mayRotate is
 // false for the temporary box, which is never turned
 template <typename Real, typename TraceInModel>
-void TransformedTrace(trace_t& trace, bool mayRotate, const Sweep& sweep, const Placement& placement, TraceInModel traceInModel) noexcept
+void TransformedTrace(traceResult_t& trace, bool mayRotate, const Sweep& sweep, const Placement& placement, TraceInModel traceInModel) noexcept
 {
     // adjust so that mins and maxs are always symmetric, which avoids some complications with plane expanding of
     // rotated bmodels

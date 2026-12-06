@@ -1082,13 +1082,7 @@ const char* String_GetStringValue(const char* reference)
 
 extern bool gbAlreadyDoingLoad;
 extern void* gpvCachedMapDiskImage;
-extern char gsCachedMapDiskImage[MAX_QPATH];
 extern bool gbUsingCachedMapDataRightNow;
-
-char* get_gsCachedMapDiskImage(void)
-{
-    return gsCachedMapDiskImage;
-}
 
 void* get_gpvCachedMapDiskImage(void)
 {
@@ -1133,7 +1127,6 @@ bool CL_FileExists(const char* psFilename)
     return true;
 }
 
-extern bool CM_CullWorldBox(const cplane_t* frustum, const vec3pair_t bounds);
 extern cvar_t* Cvar_Set2(const char* var_name, const char* value, bool force);
 extern CMiniHeap* G2VertSpaceServer;
 static CMiniHeap* GetG2VertSpaceServer(void)
@@ -1199,9 +1192,9 @@ void CL_InitRef(void)
     RIT(Cmd_ExecuteString);
     RIT(Cmd_RemoveCommand);
     RIT(CM_ClusterPVS);
-    RIT(CM_CullWorldBox);
     RIT(CM_DeleteCachedMap);
     RIT(CM_DrawDebugSurface);
+    RIT(CM_FreeDebugSurface);
     RIT(CM_PointContents);
     RIT(Cvar_Get);
     RIT(Cvar_Set);
@@ -1252,7 +1245,6 @@ void CL_InitRef(void)
     rit.SV_Trace = SV_Trace;
 
     rit.gpvCachedMapDiskImage = get_gpvCachedMapDiskImage;
-    rit.gsCachedMapDiskImage = get_gsCachedMapDiskImage;
     rit.gbUsingCachedMapDataRightNow = get_gbUsingCachedMapDataRightNow;
     rit.gbAlreadyDoingLoad = get_gbAlreadyDoingLoad;
     rit.com_frameTime = get_com_frameTime;

@@ -29,7 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // it (the traces), the contents of a point, and the temporary box an entity is traced as. The engines reach it through
 // their CM_* functions (engine/cm_engine.cpp), which own the maps and their handles. For example, a player's move:
 //
-//     trace_t trace;
+//     traceResult_t trace;
 //     world.Trace(trace, 0, {.start = from, .end = to, .mins = {-15, -15, -24}, .maxs = {15, 15, 40}, .mask = MASK_PLAYERSOLID});
 //     // trace.fraction: how far the box went before a brush stopped it, trace.plane: what stopped it
 //
@@ -124,10 +124,10 @@ public:
     // a sweep that starts where it ends, as a point, tests whether the point is inside. Of the brushes and patches hit
     // at the same nearest fraction, the one whose face holds the box's centre there wins, then the lowest number; the
     // box starts in solid if it starts in any of them: the result never depends on the order they are tested in
-    void Trace(trace_t& trace, int model, const Sweep& sweep) const noexcept;
+    void Trace(traceResult_t& trace, int model, const Sweep& sweep) const noexcept;
     // the same through a model placed and turned: the segment is turned into the model's frame, the box is not
     // (turning it would make the brushes' bevels wrong), and the plane hit is turned back
-    void TransformedTrace(trace_t& trace, int model, const Sweep& sweep, const Placement& placement) const noexcept;
+    void TransformedTrace(traceResult_t& trace, int model, const Sweep& sweep, const Placement& placement) const noexcept;
 
     // the contents of every brush of a model that holds the point
     [[nodiscard]] contentsFlags_t PointContents(const Vec3& point, int model) const noexcept;
@@ -199,9 +199,9 @@ public:
     [[nodiscard]] Bounds GetBounds() const noexcept { return geometry_.models[0].bounds; }
     [[nodiscard]] static contentsFlags_t Contents() noexcept { return contentsFlags_t::CONTENTS_BODY; }
 
-    void Trace(trace_t& trace, const Sweep& sweep) const noexcept;
+    void Trace(traceResult_t& trace, const Sweep& sweep) const noexcept;
     // the box is never turned: only its origin counts
-    void TransformedTrace(trace_t& trace, const Sweep& sweep, const Placement& placement) const noexcept;
+    void TransformedTrace(traceResult_t& trace, const Sweep& sweep, const Placement& placement) const noexcept;
     [[nodiscard]] contentsFlags_t PointContents(const Vec3& point) const noexcept;
     [[nodiscard]] contentsFlags_t TransformedPointContents(const Vec3& point, const Placement& placement) const noexcept;
 

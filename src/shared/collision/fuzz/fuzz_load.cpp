@@ -45,7 +45,7 @@ void Exercise(collision::ClipMap& map, std::span<const std::byte> file)
     for (int model = 0; model < models; model++) {
         const collision::Bounds b = map.ModelBounds(model);
         static_cast<void>(map.ModelContents(model));
-        trace_t trace{};
+        traceResult_t trace{};
         const collision::Sweep across{.start = b.mins, .end = b.maxs, .mins = {}, .maxs = {}, .mask = contentsFlags_t::CONTENTS_ALL};
         map.Trace(trace, model, across);
         map.Trace(trace, model, {.start = b.maxs, .end = b.mins, .mins = {-15, -15, -24}, .maxs = {15, 15, 40}, .mask = contentsFlags_t::CONTENTS_ALL});

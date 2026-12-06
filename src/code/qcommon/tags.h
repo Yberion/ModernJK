@@ -66,6 +66,7 @@ TAGDEF(ALL),
     TAGDEF(INFLATE),    // Temp memory used by zlib32
     TAGDEF(DEFLATE),    // Temp memory used by zlib32
     TAGDEF(POINTCACHE), // weather effects
+    TAGDEF(GRIDMESH),   // a curved patch's grid while the map's patches are stitched
     TAGDEF(NEWDEL),
     TAGDEF(COUNT)
 

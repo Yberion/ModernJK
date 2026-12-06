@@ -770,6 +770,11 @@ The input read at a time of the engine's clock and of the client's: the frame's 
 */
 void CL_InputRead(int inputTime, int64_t inputNsec)
 {
+    // under fixedtime the client's time is not the real one, and a held key's share of a frame follows it, so that a
+    // scripted session plays again the same however fast its frames run
+    if (com_fixedtime->integer) {
+        inputNsec = static_cast<int64_t>(cls.realtime) * 1'000'000;
+    }
     frame_msec = inputTime - old_com_frameTime; // since the input was last read (a frame, or a tick between two)
 
     // if running over 1000fps, act as if each frame is 1ms

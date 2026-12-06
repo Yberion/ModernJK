@@ -26,8 +26,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "exe_headers.h"
 
-#include <qcommon/cm_local.h>
-
 #include "server.h"
 #include <client/vmachine.h>
 #include <client/client.h>
@@ -148,15 +146,7 @@ void SV_SetBrushModel(gentity_t* ent, const char* name)
         }
 
         h = CM_InlineModel(ent->s.modelindex);
-
-        if (sv.mLocalSubBSPIndex != -1) {
-            CM_ModelBounds(SubBSP[sv.mLocalSubBSPIndex], h, mins, maxs);
-        }
-        else {
-            CM_ModelBounds(cmg, h, mins, maxs);
-        }
-
-        // CM_ModelBounds( h, mins, maxs );
+        CM_ModelBounds(h, mins, maxs);
 
         VectorCopy(mins, ent->mins);
         VectorCopy(maxs, ent->maxs);
@@ -166,7 +156,7 @@ void SV_SetBrushModel(gentity_t* ent, const char* name)
     }
     else if (name[0] == '#') {
         ent->s.modelindex = CM_LoadSubBSP(Q_Format("maps/{}.bsp", name + 1).c_str(), false);
-        CM_ModelBounds(SubBSP[CM_FindSubBSP(ent->s.modelindex)], ent->s.modelindex, mins, maxs);
+        CM_ModelBounds(ent->s.modelindex, mins, maxs);
 
         VectorCopy(mins, ent->mins);
         VectorCopy(maxs, ent->maxs);
@@ -211,7 +201,7 @@ bool SV_inPVS(const vec3_t p1, const vec3_t p2)
     int leafnum;
     int cluster;
     int area1, area2;
-    byte* mask;
+    const byte* mask;
     int start = 0;
 
     if (com_speeds->integer) {
@@ -254,7 +244,7 @@ bool SV_inPVSIgnorePortals(const vec3_t p1, const vec3_t p2)
 {
     int leafnum;
     int cluster;
-    byte* mask;
+    const byte* mask;
     int start = 0;
 
     if (com_speeds->integer) {

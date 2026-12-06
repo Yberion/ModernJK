@@ -125,7 +125,7 @@ void Pilot_Update(void)
 
             gi.trace(&mPilotViewTrace, player->currentOrigin, nullptr, nullptr, projectedPosition, player->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
 
-            if ((mPilotViewTrace.allsolid == false) && (mPilotViewTrace.startsolid == false) && (mPilotViewTrace.fraction < 0.99f) &&
+            if ((!mPilotViewTrace.allsolid) && (!mPilotViewTrace.startsolid) && (mPilotViewTrace.fraction < 0.99f) &&
                 (mPilotViewTrace.plane.normal[2] < 0.5f) && (DotProduct(projectedDirection, mPilotViewTrace.plane.normal) < -0.5f)) {
                 //	CG_DrawEdge(player->currentOrigin, mPilotViewTrace.endpos, edgeType_t::EDGE_IMPACT_POSSIBLE);
                 TIMER_Set(player, "FlybySoundArchitectureDebounce", Q_irand(1000, 2000));
@@ -293,7 +293,7 @@ void Pilot_Update_Enemy()
             gi.trace(&mPilotViewTrace, NPC->currentOrigin, nullptr, nullptr, NPC->enemy->currentOrigin, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE,
                      0);
 
-            if ((mPilotViewTrace.allsolid == false) && (mPilotViewTrace.startsolid == false) &&
+            if ((!mPilotViewTrace.allsolid) && (!mPilotViewTrace.startsolid) &&
                 ((mPilotViewTrace.entityNum == NPC->enemy->s.number) || (mPilotViewTrace.entityNum == NPC->enemy->s.m_iVehicleNum))) {
                 TIMER_Set(NPC, "PilotRemoveTime", MIN_STAY_VIEWABLE_TIME);
             }

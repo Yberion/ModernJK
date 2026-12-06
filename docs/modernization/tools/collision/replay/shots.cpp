@@ -670,7 +670,7 @@ int CountPatchShots(std::span<const std::byte> file, const collision::ClipMap& m
     std::vector<std::pair<double, int>> facetCrossings;
 
     // whether the shot crossed a facet from its front before its stop, and how far it went past the drawn surface
-    const auto classify = [&](const trace_t& t, const V& start, const V& end, Counts& counts, Shot& shot) {
+    const auto classify = [&](const traceResult_t& t, const V& start, const V& end, Counts& counts, Shot& shot) {
         const auto fraction = static_cast<double>(t.fraction);
         shot.stop = fraction;
         bool missed = false;
@@ -757,7 +757,7 @@ int CountPatchShots(std::span<const std::byte> file, const collision::ClipMap& m
             total++;
 
             const collision::Sweep sweep{.start = fs, .end = fe, .mins = {}, .maxs = {}, .mask = MASK_SHOT};
-            trace_t lt{};
+            traceResult_t lt{};
             map.Trace(lt, 0, sweep);
             if (lt.startsolid != 0) {
                 startSolid++;
@@ -827,7 +827,7 @@ int CountPatchShots(std::span<const std::byte> file, const collision::ClipMap& m
                 libraryThrough.push_back(shot);
             }
 
-            trace_t et{};
+            traceResult_t et{};
             reference(et, sweep);
             if (et.startsolid != 0) {
                 engine.startSolid++;
@@ -1097,9 +1097,9 @@ int DescribePatchShot(std::span<const std::byte> file, const collision::ClipMap&
     const V s = ToV(start);
     const V e = ToV(end);
     const collision::Sweep sweep{.start = start, .end = end, .mins = {}, .maxs = {}, .mask = MASK_SHOT};
-    trace_t lt{};
+    traceResult_t lt{};
     map.Trace(lt, 0, sweep);
-    trace_t et{};
+    traceResult_t et{};
     reference(et, sweep);
     fmt::println("the library: fraction {} solid {}{} plane ({} {} {}) {} contents {:#x}", lt.fraction, lt.startsolid, lt.allsolid, lt.plane.normal[0],
                  lt.plane.normal[1], lt.plane.normal[2], lt.plane.dist, std::to_underlying(lt.contents));

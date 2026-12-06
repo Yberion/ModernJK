@@ -82,7 +82,7 @@ bool Rancor_CheckAhead(vec3_t end)
         gi.trace(&trace, NPC->currentOrigin, NPC->mins, NPC->maxs, end, NPC->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
     }
     // Do a simple check
-    if ((trace.allsolid == false) && (trace.startsolid == false) && (trace.fraction == 1.0f))
+    if ((!trace.allsolid) && (!trace.startsolid) && (trace.fraction == 1.0f))
         return true;
 
     if (trace.entityNum < ENTITYNUM_WORLD && G_EntIsBreakable(trace.entityNum, NPC)) { // breakable brush in our way, break it

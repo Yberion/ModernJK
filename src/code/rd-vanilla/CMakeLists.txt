@@ -30,7 +30,6 @@ target_sources(sp_renderer_common INTERFACE
 	tr_backend.cpp
 	tr_bsp.cpp
 	tr_cmds.cpp
-	tr_curve.cpp
 	tr_draw.cpp
 	tr_ghoul2.cpp
 	tr_image.cpp
@@ -55,7 +54,10 @@ target_sources(sp_renderer_common INTERFACE
 	tr_world.cpp
 	../qcommon/matcomp.cpp
 	../qcommon/q_shared.cpp
-	../rd-common/tr_font.cpp)
+	../rd-common/tr_font.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_curve.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_debug_draw.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_patch_stitch.cpp)
 target_include_directories(sp_renderer_common INTERFACE "${PROJECT_SOURCE_DIR}/src/code" "${PROJECT_SOURCE_DIR}/src")
 target_compile_definitions(sp_renderer_common INTERFACE RENDERER _JK2EXE)
 target_link_libraries(sp_renderer_common INTERFACE vendored::gsl_lite modernjk_shared_common modernjk_safe_string

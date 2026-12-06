@@ -81,7 +81,7 @@ public:
     // the brush or patch of a model a trace through it hit, and its face: among the primitives near the trace's end,
     // those with a face on the trace's plane (the same normal and distance, which a trace copies), the one whose face
     // is nearest the end; none when the trace hit nothing or no face lies on its plane (a bevel)
-    [[nodiscard]] std::optional<Hit> FindHit(const ClipMap& map, int model, const trace_t& trace, contentsFlags_t mask) const;
+    [[nodiscard]] std::optional<Hit> FindHit(const ClipMap& map, int model, const traceResult_t& trace, contentsFlags_t mask) const;
 
 private:
     void AddBrush(const detail::Geometry& g, const detail::Brush& brush, std::span<const int> sideShaders);

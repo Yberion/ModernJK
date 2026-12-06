@@ -88,7 +88,7 @@ int NAVNEW_ClearPathBetweenPoints(vec3_t start, vec3_t end, vec3_t mins, vec3_t 
 
     gi.trace(&trace, start, mins, maxs, end, ignore, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
 
-    // if( ( ( trace.startsolid == false ) && ( trace.allsolid == false ) ) && ( trace.fraction < 1.0f ) )
+    // if( ( ( !trace.startsolid ) && ( !trace.allsolid ) ) && ( trace.fraction < 1.0f ) )
     //{//FIXME: check for drops?
     // FIXME: if startsolid or allsolid, then the path isn't clear... but returning ENTITYNUM_NONE indicates to CheckFailedEdge that is is clear...?
     return trace.entityNum;

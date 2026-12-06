@@ -65,7 +65,7 @@ namespace {
     return g.sides[Index(brush.firstSide, i)].plane;
 }
 
-void TestBoxInBrush(const TraceWork& tw, trace_t& trace, const Geometry& g, const Brush& brush) noexcept
+void TestBoxInBrush(const TraceWork& tw, traceResult_t& trace, const Geometry& g, const Brush& brush) noexcept
 {
     if (brush.numSides == 0) {
         return;
@@ -99,7 +99,7 @@ void TestBoxInBrush(const TraceWork& tw, trace_t& trace, const Geometry& g, cons
 }
 
 // a brush model's position test: the first brush or patch of its list that holds the box
-void TestInLeaf(const TraceWork& tw, trace_t& trace, const Geometry& g, const Leaf& leaf) noexcept
+void TestInLeaf(const TraceWork& tw, traceResult_t& trace, const Geometry& g, const Leaf& leaf) noexcept
 {
     // test box position against all brushes in the leaf
     for (int k = 0; k < leaf.numBrushes; k++) {
@@ -450,7 +450,7 @@ public:
     }
 
     // the flags, the fraction and, when the nearest contact is at it, what was hit
-    void Write(trace_t& trace) const noexcept
+    void Write(traceResult_t& trace) const noexcept
     {
         trace.startsolid = startSolid_ ? 1 : 0;
         trace.allsolid = allSolid_ ? 1 : 0;
@@ -698,7 +698,7 @@ void TraceThroughHierarchy(TraceWork& tw, Nearest& nearest, const Geometry& g) n
 }
 
 // endpos from the original, unmodified start and end
-void FinishTrace(trace_t& trace, const Sweep& sweep) noexcept
+void FinishTrace(traceResult_t& trace, const Sweep& sweep) noexcept
 {
     if (trace.fraction == 1) {
         trace.endpos[0] = sweep.end[0];
@@ -722,10 +722,10 @@ enum class Walk {
     EVERY_PRIMITIVE, // all of them, in the reverse of the tree's order: the oracle the hierarchy is checked against
 };
 
-void Trace(const Geometry& g, trace_t& trace, const Model& model, const Sweep& sweep, Walk walk) noexcept
+void Trace(const Geometry& g, traceResult_t& trace, const Model& model, const Sweep& sweep, Walk walk) noexcept
 {
     TraceWork tw = MakeTraceWork(sweep);
-    trace = trace_t{};
+    trace = traceResult_t{};
     trace.fraction = 1; // assume it goes the entire distance until shown otherwise
 
     if (!model.usesTree && IsPositionTest(tw, sweep)) {
@@ -757,7 +757,7 @@ void Trace(const Geometry& g, trace_t& trace, const Model& model, const Sweep& s
 // a sweep through a model placed and turned: traceInModel(trace, the sweep in the model's frame) does the trace;
 // mayRotate is false for the temporary box, which is never turned
 template <typename TraceInModel>
-void TransformedTrace(trace_t& trace, bool mayRotate, const Sweep& sweep, const Placement& placement, TraceInModel traceInModel) noexcept
+void TransformedTrace(traceResult_t& trace, bool mayRotate, const Sweep& sweep, const Placement& placement, TraceInModel traceInModel) noexcept
 {
     const Vec3& mins = sweep.mins;
     const Vec3& maxs = sweep.maxs;
@@ -831,9 +831,9 @@ void TransformedTrace(trace_t& trace, bool mayRotate, const Sweep& sweep, const 
 }
 
 // one primitive's own trace, as if the model held it alone; tw is the sweep's
-void TraceOne(const Geometry& g, trace_t& trace, Primitive primitive, TraceWork& tw, const Sweep& sweep) noexcept
+void TraceOne(const Geometry& g, traceResult_t& trace, Primitive primitive, TraceWork& tw, const Sweep& sweep) noexcept
 {
-    trace = trace_t{};
+    trace = traceResult_t{};
     Nearest nearest;
     TestPrimitive(tw, nearest, g, primitive);
     nearest.Write(trace);
@@ -849,32 +849,33 @@ void TraceOne(const Geometry& g, trace_t& trace, Primitive primitive, TraceWork&
 
 } // namespace detail
 
-void ClipMap::Trace(trace_t& trace, int model, const Sweep& sweep) const noexcept
+void ClipMap::Trace(traceResult_t& trace, int model, const Sweep& sweep) const noexcept
 {
     assert(model >= 0 && model < NumModels());
     detail::Trace(geometry_, trace, geometry_.models[static_cast<std::size_t>(model)], sweep, detail::Walk::HIERARCHY);
 }
 
-void ClipMap::TransformedTrace(trace_t& trace, int model, const Sweep& sweep, const Placement& placement) const noexcept
+void ClipMap::TransformedTrace(traceResult_t& trace, int model, const Sweep& sweep, const Placement& placement) const noexcept
 {
     assert(model >= 0 && model < NumModels());
     const detail::Model& m = geometry_.models[static_cast<std::size_t>(model)];
     detail::TransformedTrace(trace, true, sweep, placement,
-                             [&](trace_t& out, const Sweep& local) { detail::Trace(geometry_, out, m, local, detail::Walk::HIERARCHY); });
+                             [&](traceResult_t& out, const Sweep& local) { detail::Trace(geometry_, out, m, local, detail::Walk::HIERARCHY); });
 }
 
-void BoxModel::Trace(trace_t& trace, const Sweep& sweep) const noexcept
+void BoxModel::Trace(traceResult_t& trace, const Sweep& sweep) const noexcept
 {
     detail::Trace(geometry_, trace, geometry_.models[0], sweep, detail::Walk::HIERARCHY);
 }
 
-void BoxModel::TransformedTrace(trace_t& trace, const Sweep& sweep, const Placement& placement) const noexcept
+void BoxModel::TransformedTrace(traceResult_t& trace, const Sweep& sweep, const Placement& placement) const noexcept
 {
-    detail::TransformedTrace(trace, false, sweep, placement,
-                             [&](trace_t& out, const Sweep& local) { detail::Trace(geometry_, out, geometry_.models[0], local, detail::Walk::HIERARCHY); });
+    detail::TransformedTrace(trace, false, sweep, placement, [&](traceResult_t& out, const Sweep& local) {
+        detail::Trace(geometry_, out, geometry_.models[0], local, detail::Walk::HIERARCHY);
+    });
 }
 
-void Oracle::TraceEveryPrimitive(const ClipMap& map, trace_t& trace, const Sweep& sweep) noexcept
+void Oracle::TraceEveryPrimitive(const ClipMap& map, traceResult_t& trace, const Sweep& sweep) noexcept
 {
     detail::Trace(map.geometry_, trace, map.geometry_.models[0], sweep, detail::Walk::EVERY_PRIMITIVE);
 }
@@ -887,7 +888,7 @@ std::vector<PrimitiveTrace> Oracle::EachPrimitive(const ClipMap& map, int model,
     // the sweep's work, made once for every primitive (the sweep in the model's frame is the same for each)
     std::optional<Sweep> worked;
     detail::TraceWork tw;
-    const auto traceOne = [&](trace_t& out, Primitive primitive, const Sweep& local) {
+    const auto traceOne = [&](traceResult_t& out, Primitive primitive, const Sweep& local) {
         if (!worked || !detail::SameSweep(*worked, local)) {
             worked = local;
             tw = detail::MakeTraceWork(local);
@@ -895,9 +896,9 @@ std::vector<PrimitiveTrace> Oracle::EachPrimitive(const ClipMap& map, int model,
         detail::TraceOne(g, out, primitive, tw, local);
     };
     for (const Primitive primitive : detail::PrimitivesOf(g, g.models[static_cast<std::size_t>(model)])) {
-        trace_t trace{};
+        traceResult_t trace{};
         if (placement) {
-            detail::TransformedTrace(trace, true, sweep, *placement, [&](trace_t& out, const Sweep& local) { traceOne(out, primitive, local); });
+            detail::TransformedTrace(trace, true, sweep, *placement, [&](traceResult_t& out, const Sweep& local) { traceOne(out, primitive, local); });
         }
         else {
             traceOne(trace, primitive, sweep);

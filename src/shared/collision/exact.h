@@ -772,9 +772,9 @@ template <typename Real, typename S, typename WalkWorld>
 
 // the result written in floats: endpos from the original, unmodified start and end and the fraction in Real; for a
 // model placed at origin, the plane hit written in the world's frame
-template <typename Real> void WriteTrace(trace_t& trace, const TraceResult<Real>& r, const Sweep& sweep, const Vec3* origin = nullptr) noexcept
+template <typename Real> void WriteTrace(traceResult_t& trace, const TraceResult<Real>& r, const Sweep& sweep, const Vec3* origin = nullptr) noexcept
 {
-    trace = trace_t{};
+    trace = traceResult_t{};
     trace.startsolid = r.startSolid ? 1 : 0;
     trace.allsolid = r.allSolid ? 1 : 0;
     trace.fraction = TraceFraction(r.fraction);
@@ -818,9 +818,9 @@ template <typename Real> void WriteTrace(trace_t& trace, const TraceResult<Real>
 }
 
 // a sweep through a model placed at origin, not turned: traceInModel(the sweep in the model's frame) gives the result;
-// details, when given, what the trace tells besides trace_t
+// details, when given, what the trace tells besides traceResult_t
 template <typename Real, typename TraceInModel>
-void PlacedTrace(trace_t& trace, const Sweep& sweep, const Vec3& origin, TraceInModel traceInModel, traceDetails_t* details = nullptr) noexcept
+void PlacedTrace(traceResult_t& trace, const Sweep& sweep, const Vec3& origin, TraceInModel traceInModel, traceDetails_t* details = nullptr) noexcept
 {
     // adjust so that mins and maxs are always symmetric, which avoids some complications with plane expanding
     SweepT<Real> local{.start = {}, .end = {}, .mins = {}, .maxs = {}, .mask = sweep.mask};

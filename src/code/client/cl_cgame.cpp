@@ -410,9 +410,32 @@ Just adds default parameters that cgame doesn't need to know about
 */
 void CL_CM_LoadMap(const char* mapname, bool subBSP)
 {
+    if (subBSP) {
+        // a map misc_bsp places, its name "*<map>"
+        CM_LoadSubBSP(Q_Format("maps/{}.bsp", mapname + 1).c_str(), false);
+        return;
+    }
     int checksum;
+    CM_LoadMap(mapname, true, &checksum);
+}
 
-    CM_LoadMap(mapname, true, &checksum, subBSP);
+/*
+====================
+CM_SnapPVS
+
+The areas the view's area does not see, a bit each (the cgame's portals' test)
+====================
+*/
+static void CM_SnapPVS(const vec3_t origin, byte* buffer)
+{
+    const int clientarea = CM_LeafArea(CM_PointLeafnum(origin));
+
+    // calculate the visible areas
+    memset(buffer, 0, MAX_MAP_AREA_BYTES);
+    CM_WriteAreaBits(buffer, clientarea);
+    for (int i = 0; i < MAX_MAP_AREA_BYTES; i++) {
+        buffer[i] = static_cast<byte>(~buffer[i]);
+    }
 }
 
 /*
@@ -773,7 +796,6 @@ CL_CgameSystemCalls
 The cgame module is making a system call
 ====================
 */
-void CM_SnapPVS(vec3_t origin, byte* buffer);
 extern void Menu_Paint(menuDef_t* menu, bool forcePaint);
 extern menuDef_t* Menus_FindByName(const char* p);
 intptr_t CL_CgameSystemCalls(intptr_t* args)

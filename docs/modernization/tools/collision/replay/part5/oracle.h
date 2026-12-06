@@ -25,7 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // no result that depends on the order); and each primitive's own result, which tells why a trace differs from the
 // engine's before the hierarchy (a tie, a start in solid, a nearer hit the BSP walk missed). For example:
 //
-//     trace_t everything;
+//     traceResult_t everything;
 //     collision_part5::Oracle::TraceEveryPrimitive(world, everything, sweep); // the same bytes as world.Trace(trace, 0, sweep)
 //     for (const collision_part5::PrimitiveTrace& one : collision_part5::Oracle::EachPrimitive(world, 0, sweep, std::nullopt)) {
 //         // one.trace.fraction: where one.primitive alone stops the sweep
@@ -41,13 +41,14 @@ namespace collision_part5 {
 // a brush's or a patch's own result for a trace
 struct PrimitiveTrace {
     Primitive primitive;
-    trace_t trace{};
+    traceResult_t trace{};
 };
 
 struct Oracle {
     // model 0's trace (the world, or a sub-BSP's architecture) with every brush and patch tested, in the reverse of the
     // hierarchy's order; through the model placed and turned when a placement is given, as ClipMap::TransformedTrace
-    static void TraceEveryPrimitive(const ClipMap& map, trace_t& trace, const Sweep& sweep, const std::optional<Placement>& placement = std::nullopt) noexcept;
+    static void TraceEveryPrimitive(const ClipMap& map, traceResult_t& trace, const Sweep& sweep,
+                                    const std::optional<Placement>& placement = std::nullopt) noexcept;
     // each brush and patch of a model that the sweep hits or starts in, tested alone; through the model placed and
     // turned when a placement is given, as ClipMap::TransformedTrace
     [[nodiscard]] static std::vector<PrimitiveTrace> EachPrimitive(const ClipMap& map, int model, const Sweep& sweep,

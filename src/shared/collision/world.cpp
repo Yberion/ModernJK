@@ -427,6 +427,31 @@ bool ClipMap::AdjustAreaPortalState(int area1, int area2, bool open) noexcept
     return true;
 }
 
+void ClipMap::SetAreaPortals(std::span<const int> counts) noexcept
+{
+    assert(counts.size() == areaPortals_.size());
+    std::copy_n(counts.begin(), std::min(counts.size(), areaPortals_.size()), areaPortals_.begin());
+    FloodAreaConnections();
+}
+
+void ClipMap::CloseAreaPortals() noexcept
+{
+    std::ranges::fill(areaPortals_, 0);
+    FloodAreaConnections();
+}
+
+contentsFlags_t ClipMap::AllContents() const noexcept
+{
+    contentsFlags_t contents = contentsFlags_t::CONTENTS_NONE;
+    for (const detail::Brush& brush : geometry_.brushes) {
+        contents |= brush.contents;
+    }
+    for (const detail::Patch& patch : geometry_.patches) {
+        contents |= patch.contents;
+    }
+    return contents;
+}
+
 bool ClipMap::AreasConnected(int area1, int area2) const noexcept
 {
     assert(area1 >= 0 && area2 >= 0 && area1 < NumAreas() && area2 < NumAreas());

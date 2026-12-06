@@ -26,7 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // precision (precision.h, __float128) where the compiler has it; the library's compared with part 5's, each difference
 // told by the fix that makes it; then the library, part 2 and the engine's code timed, pass after pass in turn. The
 // recordings are the prototype's (docs/modernization/tools/collision, TRC1: a header, then 132 bytes per call: the
-// kind of call, its arguments, the trace_t it returned).
+// kind of call, its arguments, the traceResult_t it returned).
 //
 //     collision_replay <map.bsp> <recording.trc> [passes]
 //
@@ -39,6 +39,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "part2/oracle.h"
 #include "part5/collision.h"
 #include "part5/oracle.h"
+#include "calls.h"
 #include "judge.h"
 #include "precision.h"
 #include "shots.h"
@@ -88,106 +89,14 @@ void CM_LoadMap(const char* name, bool clientload, int* checksum);
 int CM_TempBoxModel(Vec3Arg mins, Vec3Arg maxs, int capsule);
 contentsFlags_t CM_PointContents(Vec3Arg p, int model);
 contentsFlags_t CM_TransformedPointContents(Vec3Arg p, int model, Vec3Arg origin, Vec3Arg angles);
-void CM_BoxTrace(trace_t* results, Vec3Arg start, Vec3Arg end, Vec3Arg mins, Vec3Arg maxs, int model, contentsFlags_t brushmask, int capsule);
-void CM_TransformedBoxTrace(trace_t* results, Vec3Arg start, Vec3Arg end, Vec3Arg mins, Vec3Arg maxs, int model, contentsFlags_t brushmask, Vec3Arg origin,
-                            Vec3Arg angles, int capsule);
+void CM_BoxTrace(traceResult_t* results, Vec3Arg start, Vec3Arg end, Vec3Arg mins, Vec3Arg maxs, int model, contentsFlags_t brushmask, int capsule);
+void CM_TransformedBoxTrace(traceResult_t* results, Vec3Arg start, Vec3Arg end, Vec3Arg mins, Vec3Arg maxs, int model, contentsFlags_t brushmask,
+                            Vec3Arg origin, Vec3Arg angles, int capsule);
 int CM_LoadSubBSP(const char* name, bool clientload);
 
 namespace {
 
-// the temporary box's handle in the recordings and in the engine's code before the library
-constexpr int BOX_MODEL_HANDLE = collision::MAX_SUBMODELS - 1;
-
-// a map a misc_bsp entity places in the world: its file, where it is and its turn about the vertical, the only one
-// misc_bsp gives; its models' handles from its model 0's, after the world's models and the sub-BSPs before it
-struct PlacedMap {
-    std::string path;
-    collision::Vec3 origin{};
-    float yaw = 0;
-    int firstHandle = 0;
-};
-
-// the misc_bsp entities of a map's text, their maps' files in mapsFolder
-[[nodiscard]] std::vector<PlacedMap> MiscBsps(std::string_view entities, const std::string& mapsFolder)
-{
-    std::vector<PlacedMap> placed;
-    for (std::size_t open = entities.find('{'); open != std::string_view::npos; open = entities.find('{', open + 1)) {
-        const std::size_t close = entities.find('}', open);
-        if (close == std::string_view::npos) {
-            break;
-        }
-        // the entity's quoted strings, a key then its value
-        std::vector<std::string> quoted;
-        for (std::size_t q = entities.find('"', open); q < close; q = entities.find('"', q + 1)) {
-            const std::size_t end = entities.find('"', q + 1);
-            if (end == std::string_view::npos || end > close) {
-                break;
-            }
-            quoted.emplace_back(entities.substr(q + 1, end - q - 1));
-            q = end;
-        }
-        const auto value = [&](std::string_view key) -> std::string {
-            for (std::size_t k = 0; k + 1 < quoted.size(); k += 2) {
-                if (quoted[k] == key) {
-                    return quoted[k + 1];
-                }
-            }
-            return {};
-        };
-        if (value("classname") == "misc_bsp" && !value("bspmodel").empty()) {
-            PlacedMap map{.path = mapsFolder + value("bspmodel") + ".bsp", .origin = {}, .yaw = std::strtof(value("angle").c_str(), nullptr), .firstHandle = 0};
-            std::string origin = value("origin");
-            char* at = origin.data();
-            for (float& coordinate : map.origin) {
-                coordinate = std::strtof(at, &at);
-            }
-            placed.push_back(map);
-        }
-        open = close;
-    }
-    return placed;
-}
-
-// a point of a placed map's frame in the world: turned by its yaw, then moved to its origin
-[[nodiscard]] collision::Vec3 InWorld(const PlacedMap& placed, const collision::Vec3& p) noexcept
-{
-    const float c = Q_cospif(placed.yaw / 180.0f);
-    const float s = Q_sinpif(placed.yaw / 180.0f);
-    return {placed.origin[0] + ((p[0] * c) - (p[1] * s)), placed.origin[1] + ((p[0] * s) + (p[1] * c)), placed.origin[2] + p[2]};
-}
-
-enum class Kind : std::uint8_t {
-    BOX_TRACE,
-    TRANSFORMED_TRACE,
-    POINT_CONTENTS,
-    TRANSFORMED_CONTENTS,
-    TEMP_BOX,
-};
-
-struct Record {
-    Kind kind = Kind::BOX_TRACE;
-    std::uint8_t capsule = 0;
-    std::uint8_t flags = 0; // 1: mins given, 2: maxs given
-    std::uint8_t pad = 0;
-    std::int32_t model = 0;
-    std::uint32_t mask = 0;
-    collision::Vec3 start{};
-    collision::Vec3 end{};
-    collision::Vec3 mins{};
-    collision::Vec3 maxs{};
-    collision::Vec3 origin{};
-    collision::Vec3 angles{};
-    trace_t result{}; // the point contents: result.contents
-};
-static_assert(sizeof(Record) == 132);
-
-struct Header {
-    std::array<char, 4> magic{};
-    std::int32_t version = 0;
-    std::array<char, 64> map{};
-    std::array<std::int32_t, 4> counts{}; // brushes, planes, leaves, nodes
-};
-static_assert(sizeof(Header) == 88);
+using namespace replay; // calls.h
 
 // the classes the timings are split by, as the prototype's
 enum class Class : std::uint8_t {
@@ -259,7 +168,7 @@ constexpr std::array<const char*, static_cast<std::size_t>(Class::COUNT)> CLASS_
 
 // what a call returned: a trace, or the contents of a point
 struct Result {
-    trace_t trace{};
+    traceResult_t trace{};
     contentsFlags_t contents = contentsFlags_t::CONTENTS_NONE;
 };
 
@@ -272,21 +181,22 @@ enum class Why : std::uint8_t {
     NEARER_HIT,      // a primitive hit nearer than the walk found
     PATCH_PLANE,     // a patch hit, its plane's type and sign bits now its own
     SUB_BSP_SHADER,  // a placed map's brush hit, its surface flags its own shader's, not the world's shader of the same number
+    POINT_ON_FACE,   // a point's contents exactly on a brush's face: the walk tested the brushes of the leaf in front alone
     UNEXPLAINED,
     COUNT,
 };
 constexpr std::array<const char*, static_cast<std::size_t>(Why::COUNT)> WHY_NAMES{"tie",         "start in solid", "all solid plane", "nearer hit",
-                                                                                  "patch plane", "sub-BSP shader", "UNEXPLAINED"};
+                                                                                  "patch plane", "sub-BSP shader", "point on a face", "UNEXPLAINED"};
 
 // what a trace reports of what it hit
-[[nodiscard]] bool SameHit(const trace_t& a, const trace_t& b) noexcept
+[[nodiscard]] bool SameHit(const traceResult_t& a, const traceResult_t& b) noexcept
 {
     return std::memcmp(&a.plane, &b.plane, sizeof(cplane_t)) == 0 && a.surfaceFlags == b.surfaceFlags && a.contents == b.contents;
 }
 
 // the same against a recorded hit, whose plane's type and sign bits a patch left from an earlier hit; on a placed map, whatever its
 // surface flags, which the engine's code before the library took from the world's shaders
-[[nodiscard]] bool SameRecordedHit(const trace_t& a, const trace_t& recorded, bool subBsp) noexcept
+[[nodiscard]] bool SameRecordedHit(const traceResult_t& a, const traceResult_t& recorded, bool subBsp) noexcept
 {
     cplane_t plane = recorded.plane;
     plane.type = a.plane.type;
@@ -295,13 +205,13 @@ constexpr std::array<const char*, static_cast<std::size_t>(Why::COUNT)> WHY_NAME
 }
 
 template <typename PrimitiveTrace>
-[[nodiscard]] Why Explain(const trace_t& library, const trace_t& recorded, const std::vector<PrimitiveTrace>& each, bool subBsp) noexcept
+[[nodiscard]] Why Explain(const traceResult_t& library, const traceResult_t& recorded, const std::vector<PrimitiveTrace>& each, bool subBsp) noexcept
 {
     // the engine's code before the library took a placed map's brush's surface flags from the world's shaders
     if (subBsp && library.surfaceFlags != recorded.surfaceFlags) {
-        trace_t own = recorded;
+        traceResult_t own = recorded;
         own.surfaceFlags = library.surfaceFlags;
-        if (std::memcmp(&own, &library, sizeof(trace_t)) == 0) {
+        if (std::memcmp(&own, &library, sizeof(traceResult_t)) == 0) {
             return Why::SUB_BSP_SHADER;
         }
     }
@@ -358,7 +268,7 @@ template <typename PrimitiveTrace>
     case Kind::TRANSFORMED_TRACE:
         break;
     }
-    return std::memcmp(&out.trace, &r.result, sizeof(trace_t)) == 0;
+    return std::memcmp(&out.trace, &r.result, sizeof(traceResult_t)) == 0;
 }
 
 // the library's types: today's, in double, and part 2's, in floats
@@ -529,14 +439,14 @@ constexpr std::array<const char*, static_cast<std::size_t>(Fix::COUNT)> FIX_NAME
         return alone.Get(*map, model, r.angles).PointContents(r.start, r.origin) == out.contents ? std::optional(Bit(Fix::TURNED_MODEL)) : std::nullopt;
     }
     const collision::Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
-    trace_t traced{};
+    traceResult_t traced{};
     if (model == 0) {
         collision::Oracle::TraceEveryPrimitive(*map, traced, sweep, {.origin = r.origin, .angles = r.angles}, alone);
     }
     else {
         alone.Get(*map, model, r.angles).Trace(traced, sweep, r.origin);
     }
-    return std::memcmp(&traced, &out.trace, sizeof(trace_t)) == 0 ? std::optional(Bit(Fix::TURNED_MODEL)) : std::nullopt;
+    return std::memcmp(&traced, &out.trace, sizeof(traceResult_t)) == 0 ? std::optional(Bit(Fix::TURNED_MODEL)) : std::nullopt;
 }
 
 // the fixes that make each primitive's own result part 5's, a patch giving another: PATCH_FACETS, with BRUSH_EPSILON
@@ -545,11 +455,11 @@ constexpr std::array<const char*, static_cast<std::size_t>(Fix::COUNT)> FIX_NAME
 // the tie rule reads the facet's face (the one holding the point under the box's centre), which is other; none when a
 // brush differs otherwise, or no patch does
 template <typename LibraryEach, typename Part5Each>
-[[nodiscard]] std::optional<unsigned> PatchFacetsFixes(const Record& r, const LibraryEach& libraryEach, const Part5Each& part5Each, const trace_t& library,
-                                                       const trace_t& part5) noexcept
+[[nodiscard]] std::optional<unsigned> PatchFacetsFixes(const Record& r, const LibraryEach& libraryEach, const Part5Each& part5Each,
+                                                       const traceResult_t& library, const traceResult_t& part5) noexcept
 {
     // a placed model's brush's plane moved by its origin (WORLD_PLANE): normal . (x - origin) = its distance in its frame
-    const auto movedPlane = [&r](const trace_t& t, const trace_t& old) {
+    const auto movedPlane = [&r](const traceResult_t& t, const traceResult_t& old) {
         if (r.kind != Kind::TRANSFORMED_TRACE || std::memcmp(t.plane.normal, old.plane.normal, sizeof(t.plane.normal)) != 0) {
             return false;
         }
@@ -564,13 +474,13 @@ template <typename LibraryEach, typename Part5Each>
     bool patch = false;
     for (const auto& one : libraryEach) {
         const bool isPatch = one.primitive.kind == collision::Primitive::Kind::PATCH;
-        const trace_t* old = nullptr;
+        const traceResult_t* old = nullptr;
         for (const auto& candidate : part5Each) {
             if (std::to_underlying(candidate.primitive.kind) == std::to_underlying(one.primitive.kind) && candidate.primitive.index == one.primitive.index) {
                 old = &candidate.trace;
             }
         }
-        const trace_t& t = one.trace;
+        const traceResult_t& t = one.trace;
         if (old != nullptr && t.fraction == old->fraction && t.startsolid == old->startsolid && t.allsolid == old->allsolid && SameHit(t, *old)) {
             continue;
         }
@@ -621,7 +531,7 @@ template <typename LibraryEach, typename Part5Each>
 // the fixes that turn part 5's trace into the library's, none when they do not; libraryEach and part5Each, each
 // primitive's own results, null for the temporary box, whose one brush is the trace
 template <typename LibraryEach, typename Part5Each>
-[[nodiscard]] std::optional<unsigned> ExplainFixes(const Record& r, const trace_t& library, const trace_t& part5, const LibraryEach* libraryEach,
+[[nodiscard]] std::optional<unsigned> ExplainFixes(const Record& r, const traceResult_t& library, const traceResult_t& part5, const LibraryEach* libraryEach,
                                                    const Part5Each* part5Each) noexcept
 {
     // the patches' facets other, the brushes' results part 5's or told by their fixes: the whole result follows from them
@@ -652,7 +562,7 @@ template <typename LibraryEach, typename Part5Each>
     }
 
     unsigned fixes = 0;
-    trace_t p = part5;
+    traceResult_t p = part5;
     if (r.start == r.end && library.allsolid != 0 && part5.allsolid == 0) {
         bool patch = false;
         if (libraryEach != nullptr) {
@@ -700,7 +610,7 @@ template <typename LibraryEach, typename Part5Each>
             fixes |= Bit(Fix::START_CONTENTS);
         }
     }
-    if (std::memcmp(&p, &library, sizeof(trace_t)) != 0) {
+    if (std::memcmp(&p, &library, sizeof(traceResult_t)) != 0) {
         return std::nullopt;
     }
     return fixes;
@@ -719,7 +629,7 @@ constexpr std::array<const char*, static_cast<std::size_t>(Change::COUNT)> CHANG
                                                                                         "contents"};
 
 // how far a trace's end is from the oracle's, along the move, in the game's units
-[[nodiscard]] double MoveError(const Record& r, const trace_t& trace, const trace_t& oracle) noexcept
+[[nodiscard]] double MoveError(const Record& r, const traceResult_t& trace, const traceResult_t& oracle) noexcept
 {
     double length = 0;
     for (std::size_t i = 0; i < 3; i++) {
@@ -763,10 +673,10 @@ struct Errors {
     if (r.kind == Kind::TEMP_BOX) {
         return true;
     }
-    return IsContents(r) ? a.contents == b.contents : std::memcmp(&a.trace, &b.trace, sizeof(trace_t)) == 0;
+    return IsContents(r) ? a.contents == b.contents : std::memcmp(&a.trace, &b.trace, sizeof(traceResult_t)) == 0;
 }
 
-[[nodiscard]] Change ChangeOf(const Record& r, const trace_t& library, const trace_t& part2) noexcept
+[[nodiscard]] Change ChangeOf(const Record& r, const traceResult_t& library, const traceResult_t& part2) noexcept
 {
     if (IsContents(r)) {
         return Change::CONTENTS;
@@ -784,7 +694,7 @@ struct Errors {
 }
 
 // whether a patch gives the trace's nearest fraction, among each primitive's own results
-template <typename PrimitiveTrace> [[nodiscard]] bool PatchAtNearest(const trace_t& trace, const std::vector<PrimitiveTrace>& each) noexcept
+template <typename PrimitiveTrace> [[nodiscard]] bool PatchAtNearest(const traceResult_t& trace, const std::vector<PrimitiveTrace>& each) noexcept
 {
     for (const PrimitiveTrace& one : each) {
         if (one.primitive.kind == decltype(one.primitive)::Kind::PATCH && one.trace.fraction == trace.fraction && trace.fraction < 1.0f) {
@@ -857,6 +767,141 @@ void RunReference(const Record& r, Result& out)
     }
 }
 
+// how the single player's collision before the library differs from the multiplayer's on a call (plan step 24's page,
+// sections 2.4 and 5.3): its decided differences
+enum class SpDiff : std::uint8_t {
+    START_CONTENTS, // the contents of the brush a trace starts in ORed into the trace's (decision 43)
+    BOX_AT_REST,    // a box that does not move: the single player's position test (decisions 4, 13 and 44)
+    TURNED_NORMAL,  // a turned model's normal turned back by the opposite angles (decision 47)
+    SWAMP,          // Jedi Outcast's slick brushes not solid (decision 16: an option of the load)
+    ROUNDING,       // a fraction two floats apart at most: the brush's test divides before it compares (decision 46)
+    TIE,            // another brush or patch hit at the same fraction: the walk's order and the division chose (decisions 2, 46)
+    OTHER,
+    COUNT,
+};
+constexpr std::array<const char*, static_cast<std::size_t>(SpDiff::COUNT)> SP_DIFF_NAMES{
+    "start contents (43)", "box at rest (4, 13, 44)", "turned normal (47)", "swamp water (16)", "rounding (46)", "tie (2, 46)", "unexplained"};
+
+[[nodiscard]] bool SameTrace(traceResult_t a, traceResult_t b) noexcept
+{
+    std::memset(a.plane.pad, 0, sizeof(a.plane.pad));
+    std::memset(b.plane.pad, 0, sizeof(b.plane.pad));
+    return std::memcmp(&a, &b, sizeof(a)) == 0;
+}
+
+[[nodiscard]] SpDiff ClassOfSpDiff(const Record& r, const traceResult_t& sp, const traceResult_t& mp, bool swamp, bool jediOutcast) noexcept
+{
+    // the library with Jedi Outcast's option differs from it without, or one of the two hit a slick brush
+    if (swamp || (jediOutcast && (Any(sp.surfaceFlags & surfaceFlags_t::SURF_SLICK) || Any(mp.surfaceFlags & surfaceFlags_t::SURF_SLICK)))) {
+        return SpDiff::SWAMP;
+    }
+    // on a turned model the normal turned back too (decision 47: a normal of 0 comes back -0 from the opposite angles)
+    traceResult_t withContents = mp;
+    withContents.contents = sp.contents;
+    if (r.kind == Kind::TRANSFORMED_TRACE) {
+        withContents.plane.normal[0] = sp.plane.normal[0];
+        withContents.plane.normal[1] = sp.plane.normal[1];
+        withContents.plane.normal[2] = sp.plane.normal[2];
+    }
+    if (sp.startsolid != 0 && SameTrace(withContents, sp)) {
+        return SpDiff::START_CONTENTS;
+    }
+    const bool box = r.mins != r.maxs;
+    if (r.start == r.end && box) {
+        return SpDiff::BOX_AT_REST;
+    }
+    traceResult_t withPlane = mp;
+    withPlane.plane = sp.plane;
+    const int turned = (r.angles[0] != 0 ? 1 : 0) + (r.angles[1] != 0 ? 1 : 0) + (r.angles[2] != 0 ? 1 : 0);
+    if (r.kind == Kind::TRANSFORMED_TRACE && turned >= 2 && SameTrace(withPlane, sp)) {
+        return SpDiff::TURNED_NORMAL;
+    }
+    // a fraction two floats apart at most, or the same at a corner where the division's rounding chose another plane
+    const float twoFloats = std::nextafter(std::nextafter(mp.fraction, sp.fraction), sp.fraction);
+    if (sp.fraction != mp.fraction && (twoFloats == sp.fraction || std::nextafter(mp.fraction, sp.fraction) == sp.fraction)) {
+        return SpDiff::ROUNDING;
+    }
+    if (sp.fraction == mp.fraction && SameTrace(withPlane, sp)) {
+        return SpDiff::ROUNDING;
+    }
+    if (sp.fraction == mp.fraction && sp.startsolid == mp.startsolid && sp.allsolid == mp.allsolid) {
+        return SpDiff::TIE;
+    }
+    return SpDiff::OTHER;
+}
+
+// a recording of the single player (version 2, Jedi Outcast's 3): its results are the single player's collision before
+// the library (replay_sp.cpp); each set against the multiplayer's before the library on the same call and its difference
+// classed, then the multiplayer's result taken as the call's, so that the comparisons after it explain the library
+// against it as for the multiplayer's recordings. Jedi Outcast's swamp water told by the library loaded with its option
+void CompareSinglePlayer(std::vector<Record>& records, bool jediOutcast, const std::vector<char>& file, const Library& library)
+{
+    collision::Loaded slick;
+    Library slickLibrary;
+    if (jediOutcast) {
+        slick = collision::ClipMap::Load(std::as_bytes(std::span(file)), {.kind = collision::MapKind::WORLD, .hierarchy = {}, .slickBrushesNotSolid = true});
+        slickLibrary.world = &*slick.map;
+    }
+    Library plain;
+    plain.world = library.world;
+    constexpr auto N = static_cast<std::size_t>(SpDiff::COUNT);
+    std::array<std::size_t, N> counts{};
+    std::size_t differ = 0;
+    std::size_t shown = 0;
+    Result mp;
+    Result withOption;
+    Result without;
+    for (std::size_t i = 0; i < records.size(); i++) {
+        Record& r = records[i];
+        RunReference(r, mp);
+        const bool trace = r.kind == Kind::BOX_TRACE || r.kind == Kind::TRANSFORMED_TRACE;
+        const bool contents = r.kind == Kind::POINT_CONTENTS || r.kind == Kind::TRANSFORMED_CONTENTS;
+        const bool same = trace ? SameTrace(mp.trace, r.result) : !contents || mp.contents == r.result.contents;
+        if (!same) {
+            differ++;
+            bool swamp = false;
+            if (jediOutcast) {
+                slickLibrary.Run(r, withOption);
+                plain.Run(r, without);
+                swamp = trace ? !SameTrace(withOption.trace, without.trace) : withOption.contents != without.contents;
+            }
+            traceResult_t sp = r.result;
+            traceResult_t m = mp.trace;
+            if (contents) {
+                sp = traceResult_t{};
+                sp.contents = r.result.contents;
+                m = traceResult_t{};
+                m.contents = mp.contents;
+            }
+            const SpDiff d = ClassOfSpDiff(r, sp, m, swamp, jediOutcast);
+            counts[static_cast<std::size_t>(d)]++;
+            if (d == SpDiff::OTHER && shown++ < 10) {
+                fmt::println("the single player differs, unexplained, at call {} (kind {}, model {}): fraction {} for {}, solid {}{} for {}{}, contents {:#x} "
+                             "for {:#x}, surface {:#x} for {:#x}, entity {} for {}, plane ({} {} {}) {} type {} signs {} for ({} {} {}) {} type {} signs {}, "
+                             "from ({} {} {}) to ({} {} {}), box ({} {} {}) ({} {} {})",
+                             i, std::to_underlying(r.kind), r.model, sp.fraction, m.fraction, sp.startsolid, sp.allsolid, m.startsolid, m.allsolid,
+                             std::to_underlying(sp.contents), std::to_underlying(m.contents), std::to_underlying(sp.surfaceFlags),
+                             std::to_underlying(m.surfaceFlags), sp.entityNum, m.entityNum, sp.plane.normal[0], sp.plane.normal[1], sp.plane.normal[2],
+                             sp.plane.dist, std::to_underlying(sp.plane.type), sp.plane.signbits, m.plane.normal[0], m.plane.normal[1], m.plane.normal[2],
+                             m.plane.dist, std::to_underlying(m.plane.type), m.plane.signbits, r.start[0], r.start[1], r.start[2], r.end[0], r.end[1], r.end[2],
+                             r.mins[0], r.mins[1], r.mins[2], r.maxs[0], r.maxs[1], r.maxs[2]);
+            }
+        }
+        // the multiplayer's result taken as the call's
+        if (trace) {
+            r.result = mp.trace;
+        }
+        else if (contents) {
+            r.result.contents = mp.contents;
+        }
+    }
+    std::string line = fmt::format("the single player against the multiplayer before the library: {} of {} calls differ", differ, records.size());
+    for (std::size_t k = 0; k < N; k++) {
+        line += fmt::format(", {} {}", counts[k], SP_DIFF_NAMES[k]);
+    }
+    fmt::println("{}", line);
+}
+
 [[nodiscard]] std::uint64_t Ticks() noexcept
 {
 #if defined(_MSC_VER) || defined(__x86_64__)
@@ -890,166 +935,6 @@ template <typename Run> void TimePass(const std::vector<Record>& records, const 
 {
     std::ranges::sort(values);
     return values[values.size() / 2];
-}
-
-// the project's random numbers (q_rand.h), a stream of the tool's own: the same draws on every compiler
-class Random {
-public:
-    explicit Random(std::uint64_t seed) noexcept { Q_RandSeed(&rng_, seed); }
-
-    [[nodiscard]] float Unit() noexcept { return Q_RandFloat(&rng_, 0.0f, 1.0f); }
-    [[nodiscard]] float Range(float low, float high) noexcept { return Q_RandFloat(&rng_, low, high); }
-    [[nodiscard]] std::size_t Below(std::size_t n) noexcept { return static_cast<std::size_t>(Q_RandInt(&rng_, 0, static_cast<int>(n) - 1)); }
-    [[nodiscard]] collision::Vec3 In(const collision::Bounds& b) noexcept
-    {
-        return {Range(b.mins[0], b.maxs[0]), Range(b.mins[1], b.maxs[1]), Range(b.mins[2], b.maxs[2])};
-    }
-    // a direction times a length up to max
-    [[nodiscard]] collision::Vec3 Move(float max) noexcept
-    {
-        const float length = Range(0, max);
-        return {Range(-1, 1) * length, Range(-1, 1) * length, Range(-1, 1) * length};
-    }
-
-private:
-    qrand_t rng_{};
-};
-
-// the boxes and masks the game's traces use most: a point, a player standing and crouched, a saber's box, an item
-constexpr std::array<std::array<collision::Vec3, 2>, 6> BOXES{{{{{0, 0, 0}, {0, 0, 0}}},
-                                                               {{{-15, -15, -24}, {15, 15, 40}}},
-                                                               {{{-15, -15, -24}, {15, 15, 16}}},
-                                                               {{{-2, -2, -2}, {2, 2, 2}}},
-                                                               {{{-8, -8, -8}, {8, 8, 8}}},
-                                                               {{{-16, -16, 0}, {16, 16, 64}}}}};
-constexpr std::array<std::uint32_t, 6> MASKS{0x1, 0x11, 0x111, 0x301, 0x20007, 0xFFFFFFFF};
-
-[[nodiscard]] Record RandomRecord(Random& random, Kind kind, int model) noexcept
-{
-    Record r;
-    r.kind = kind;
-    r.flags = 3;
-    r.model = model;
-    r.mask = MASKS[random.Below(MASKS.size())];
-    const auto& box = BOXES[random.Below(BOXES.size())];
-    r.mins = box[0];
-    r.maxs = box[1];
-    return r;
-}
-
-// a call on a placed map's model where its misc_bsp entity places it: its architecture (model 0) more often than its
-// brush models, traced placed and turned (a box moving or at rest), its contents, or traced in its own frame
-[[nodiscard]] Record PlacedCall(Random& random, const PlacedMap& placed, const collision::ClipMap& map) noexcept
-{
-    const int model = map.NumModels() < 2 || random.Unit() < 0.6f ? 0 : 1 + static_cast<int>(random.Below(static_cast<std::size_t>(map.NumModels() - 1)));
-    collision::Bounds b = map.ModelBounds(model);
-    for (std::size_t i = 0; i < 3; i++) {
-        b.mins[i] -= 64;
-        b.maxs[i] += 64;
-    }
-    const float which = random.Unit();
-    const Kind kind = which < 0.8f ? Kind::TRANSFORMED_TRACE : which < 0.9f ? Kind::TRANSFORMED_CONTENTS : Kind::BOX_TRACE;
-    Record r = RandomRecord(random, kind, placed.firstHandle + model);
-    const collision::Vec3 local = random.In(b);
-    const collision::Vec3 move = random.Move(model == 0 && which < 0.4f ? 2048.0f : 256.0f);
-    const bool still = which >= 0.7f && which < 0.8f;
-    const collision::Vec3 end{local[0] + move[0], local[1] + move[1], local[2] + move[2]};
-    if (kind == Kind::BOX_TRACE) {
-        r.start = local;
-        r.end = end;
-        return r;
-    }
-    r.origin = placed.origin;
-    r.angles = {0, placed.yaw, 0};
-    r.start = InWorld(placed, local);
-    r.end = still ? r.start : InWorld(placed, end);
-    return r;
-}
-
-// calls over the whole map: the world's traces (points, boxes, positions), its contents, its brush models placed and
-// turned, the temporary box; and the maps misc_bsp places, where it places them, in 3 calls of 10
-[[nodiscard]] std::vector<Record> RandomCalls(const collision::ClipMap& map, std::size_t calls, std::uint64_t seed, const std::vector<PlacedMap>& placed,
-                                              const std::vector<collision::ClipMap*>& placedMaps)
-{
-    Random random(seed);
-    const collision::Bounds world = map.ModelBounds(0);
-    const int models = map.NumModels();
-    std::vector<Record> records;
-    records.reserve(calls + 3);
-    while (records.size() < calls) {
-        // a map with no misc_bsp draws no number more: its calls are those of before
-        if (!placed.empty() && random.Unit() < 0.3f) {
-            const std::size_t k = random.Below(placed.size());
-            records.push_back(PlacedCall(random, placed[k], *placedMaps[k]));
-            continue;
-        }
-        const float pick = random.Unit();
-        if (pick < 0.55f || (pick >= 0.77f && pick < 0.93f && models < 2)) {
-            // a world trace, a point or a box
-            Record r = RandomRecord(random, Kind::BOX_TRACE, 0);
-            r.start = random.In(world);
-            const collision::Vec3 move = random.Move(pick < 0.3f ? 4096.0f : 512.0f);
-            r.end = {r.start[0] + move[0], r.start[1] + move[1], r.start[2] + move[2]};
-            records.push_back(r);
-        }
-        else if (pick < 0.62f) {
-            // a box or a point that does not move
-            Record r = RandomRecord(random, Kind::BOX_TRACE, 0);
-            r.start = random.In(world);
-            r.end = r.start;
-            records.push_back(r);
-        }
-        else if (pick < 0.77f) {
-            Record r = RandomRecord(random, Kind::POINT_CONTENTS, 0);
-            r.start = random.In(world);
-            records.push_back(r);
-        }
-        else if (pick < 0.93f) {
-            // a brush model, placed where it is or moved, turned or not
-            const int model = 1 + static_cast<int>(random.Below(static_cast<std::size_t>(models - 1)));
-            collision::Bounds b = map.ModelBounds(model);
-            for (std::size_t i = 0; i < 3; i++) {
-                b.mins[i] -= 64;
-                b.maxs[i] += 64;
-            }
-            const float which = random.Unit();
-            Record r = RandomRecord(random, which < 0.7f ? Kind::TRANSFORMED_TRACE : which < 0.85f ? Kind::BOX_TRACE : Kind::TRANSFORMED_CONTENTS, model);
-            if (random.Unit() < 0.5f) {
-                r.origin = random.Move(128);
-            }
-            if (random.Unit() < 0.5f) {
-                r.angles = {random.Range(-30, 30), random.Range(0, 360), random.Range(-30, 30)};
-            }
-            r.start = random.In(b);
-            const collision::Vec3 move = random.Move(256);
-            r.end = {r.start[0] + move[0], r.start[1] + move[1], r.start[2] + move[2]};
-            r.start = {r.start[0] + r.origin[0], r.start[1] + r.origin[1], r.start[2] + r.origin[2]};
-            r.end = {r.end[0] + r.origin[0], r.end[1] + r.origin[1], r.end[2] + r.origin[2]};
-            records.push_back(r);
-        }
-        else {
-            // the temporary box set around a point, then traced against and tested
-            Record set = RandomRecord(random, Kind::TEMP_BOX, BOX_MODEL_HANDLE);
-            const collision::Vec3 at = random.In(world);
-            records.push_back(set);
-            for (const Kind kind : {Kind::BOX_TRACE, Kind::TRANSFORMED_TRACE, Kind::TRANSFORMED_CONTENTS}) {
-                Record r = RandomRecord(random, kind, BOX_MODEL_HANDLE);
-                r.origin = at;
-                r.angles = {0, random.Range(0, 360), 0};
-                const collision::Vec3 from = random.Move(96);
-                const collision::Vec3 move = random.Move(192);
-                r.start = {at[0] + from[0], at[1] + from[1], at[2] + from[2]};
-                r.end = {r.start[0] + move[0], r.start[1] + move[1], r.start[2] + move[2]};
-                if (kind == Kind::BOX_TRACE) {
-                    // the box's own frame: relative to its origin, as SV_ClipToEntity gives it
-                    r.start = from;
-                    r.end = {from[0] + move[0], from[1] + move[1], from[2] + move[2]};
-                }
-                records.push_back(r);
-            }
-        }
-    }
-    return records;
 }
 
 // the library's passes sampled (Windows): a thread on logical core 24 suspends the replay's thread, on core 20, every
@@ -1152,7 +1037,7 @@ int CompareBuilds(const std::vector<char>& file, const std::vector<Record>& reco
         for (std::size_t v = 1; v < VARIANTS.size(); v++) {
             libraries[v].Run(r, other);
             const bool contents = r.kind == Kind::POINT_CONTENTS || r.kind == Kind::TRANSFORMED_CONTENTS;
-            if (contents ? first.contents != other.contents : std::memcmp(&first.trace, &other.trace, sizeof(trace_t)) != 0) {
+            if (contents ? first.contents != other.contents : std::memcmp(&first.trace, &other.trace, sizeof(traceResult_t)) != 0) {
                 mismatches++;
             }
         }
@@ -1200,7 +1085,7 @@ int DescribeTurned(Library& library, const Record& r, std::size_t index)
 {
     Result out;
     library.Run(r, out);
-    const trace_t& t = out.trace;
+    const traceResult_t& t = out.trace;
     fmt::println("call {}: model {} at ({} {} {}) turned ({} {} {}), box ({} {} {}) ({} {} {}) from ({} {} {}) to ({} {} {}), mask {:#x}", index, r.model,
                  r.origin[0], r.origin[1], r.origin[2], r.angles[0], r.angles[1], r.angles[2], r.mins[0], r.mins[1], r.mins[2], r.maxs[0], r.maxs[1], r.maxs[2],
                  r.start[0], r.start[1], r.start[2], r.end[0], r.end[1], r.end[2], r.mask);
@@ -1213,7 +1098,7 @@ int DescribeTurned(Library& library, const Record& r, std::size_t index)
     const collision::TurnedModel& copy = library.turned.Get(*map, model, r.angles);
     const collision::detail::Geometry& g = collision::Oracle::GeometryOf(copy);
     for (const collision::PrimitiveTrace& one : library.EachPrimitive(r)) {
-        const trace_t& p = one.trace;
+        const traceResult_t& p = one.trace;
         fmt::println("  {} {}: fraction {} solid {}{} plane ({} {} {}) {}", one.primitive.kind == collision::Primitive::Kind::BRUSH ? "brush" : "patch",
                      one.primitive.index, p.fraction, p.startsolid, p.allsolid, p.plane.normal[0], p.plane.normal[1], p.plane.normal[2], p.plane.dist);
     }
@@ -1549,7 +1434,7 @@ int main(int argc, char** argv)
     }
 
     // the shots through the solid curved patches' drawn surfaces, by the library and by the reference (shots.h)
-    const auto shotReference = [](trace_t& trace, const collision::Sweep& sweep) {
+    const auto shotReference = [](traceResult_t& trace, const collision::Sweep& sweep) {
         CM_BoxTrace(&trace, sweep.start.data(), sweep.end.data(), sweep.mins.data(), sweep.maxs.data(), 0, sweep.mask, 0);
     };
     if (std::strcmp(argv[2], "--patch-shots") == 0) {
@@ -1600,6 +1485,9 @@ int main(int argc, char** argv)
         records.resize((recording.size() - sizeof(header)) / sizeof(Record));
         std::memcpy(records.data(), std::next(recording.data(), sizeof(header)), records.size() * sizeof(Record));
         fmt::println("{}: {} calls recorded on {}", argv[2], records.size(), header.map.data());
+        if (header.version == 2 || header.version == 3) {
+            CompareSinglePlayer(records, header.version == 3, file, library);
+        }
     }
     // one recorded call's primitives, in double and in __float128
     if (argc > 4 && std::strcmp(argv[3], "--call") == 0) {
@@ -1696,11 +1584,32 @@ int main(int argc, char** argv)
         if (!Same(r, part2Out)) {
             part2Differs[c]++;
             const bool subBsp = PlacedOf(r.model, loaded.map->NumModels(), placed) != nullptr;
-            const Why w = trace && r.model != BOX_MODEL_HANDLE ? Explain(part2Out.trace, r.result, part2.EachPrimitive(r), subBsp) : Why::UNEXPLAINED;
+            // a point's contents: on a face when the point moved by one float along an axis has the recorded contents
+            const auto onFace = [&]() {
+                for (std::size_t axis = 0; axis < 3; axis++) {
+                    for (const float toward : {-1e30f, 1e30f}) {
+                        Record moved = r;
+                        moved.start[axis] = std::nextafter(r.start[axis], toward);
+                        Result out;
+                        part2.Run(moved, out);
+                        if (out.contents == r.result.contents) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            };
+            const Why w = trace && r.model != BOX_MODEL_HANDLE             ? Explain(part2Out.trace, r.result, part2.EachPrimitive(r), subBsp)
+                          : !trace && r.kind != Kind::TEMP_BOX && onFace() ? Why::POINT_ON_FACE
+                                                                           : Why::UNEXPLAINED;
             why[c][static_cast<std::size_t>(w)]++;
-            if (w == Why::UNEXPLAINED && shown++ < 10) {
-                const trace_t& p = part2Out.trace;
-                const trace_t& e = r.result;
+            if (w == Why::UNEXPLAINED && !trace && shown++ < 10) {
+                fmt::println("part 2 differs, unexplained, at call {} ({}): contents {:#x} for {:#x} at ({} {} {}), model {}", i, CLASS_NAMES[c],
+                             std::to_underlying(part2Out.contents), std::to_underlying(r.result.contents), r.start[0], r.start[1], r.start[2], r.model);
+            }
+            else if (w == Why::UNEXPLAINED && shown++ < 10) {
+                const traceResult_t& p = part2Out.trace;
+                const traceResult_t& e = r.result;
                 fmt::println(
                     "part 2 differs, unexplained, at call {} ({}): fraction {} for {}, solid {}{} for {}{}, contents {:#x} for {:#x}, surface {:#x} for "
                     "{:#x}, plane ({} {} {}) {} for ({} {} {}) {}",
@@ -1731,9 +1640,9 @@ int main(int argc, char** argv)
                 }
             }
             if (differences) {
-                const trace_t& l = part5Out.trace;
-                const trace_t& f = part2Out.trace;
-                const trace_t& q = precisionOut.trace;
+                const traceResult_t& l = part5Out.trace;
+                const traceResult_t& f = part2Out.trace;
+                const traceResult_t& q = precisionOut.trace;
                 fmt::println("{}{} at call {} ({}), {}: fraction {} for {} ({}), solid {}{} for {}{}, plane ({} {} {}) {} for ({} {} {}) {}, "
                              "contents {:#x} for {:#x}, endpos ({} {} {}) for ({} {} {}), from ({} {} {}) to ({} {} {})",
                              CHANGE_NAMES[static_cast<std::size_t>(change)], patch ? ", a patch" : "", i, CLASS_NAMES[c],
@@ -1782,8 +1691,8 @@ int main(int argc, char** argv)
             if (!fixes) {
                 fixUnexplained[c]++;
                 if (fixShown++ < 10) {
-                    const trace_t& l = libraryOut.trace;
-                    const trace_t& p = part5Out.trace;
+                    const traceResult_t& l = libraryOut.trace;
+                    const traceResult_t& p = part5Out.trace;
                     fmt::println("the library differs from part 5, unexplained, at call {} ({}): fraction {} for {}, solid {}{} for {}{}, contents {:#x} for "
                                  "{:#x}, surface {:#x} for {:#x}, plane ({} {} {}) {} for ({} {} {}) {}",
                                  i, CLASS_NAMES[c], l.fraction, p.fraction, l.startsolid, l.allsolid, p.startsolid, p.allsolid,
@@ -1811,7 +1720,7 @@ int main(int argc, char** argv)
                 if (trace && r.model != BOX_MODEL_HANDLE && !OnTurnedModel(r)) {
                     const std::vector<collision::PrimitiveTrace> libraryEach = library.EachPrimitive(r);
                     const std::vector<collision_part5::PrimitiveTrace> part5Each = part5.EachPrimitive(r);
-                    const auto differs = [](const trace_t& a, const trace_t* b) {
+                    const auto differs = [](const traceResult_t& a, const traceResult_t* b) {
                         return b == nullptr || a.fraction != b->fraction || a.startsolid != b->startsolid || a.allsolid != b->allsolid || !SameHit(a, *b);
                     };
                     std::vector<int> listed;
@@ -1819,7 +1728,7 @@ int main(int argc, char** argv)
                         if (one.primitive.kind != collision::Primitive::Kind::PATCH) {
                             continue;
                         }
-                        const trace_t* old = nullptr;
+                        const traceResult_t* old = nullptr;
                         for (const auto& candidate : part5Each) {
                             if (candidate.primitive.kind == collision_part5::Primitive::Kind::PATCH && candidate.primitive.index == one.primitive.index) {
                                 old = &candidate.trace;
@@ -1842,8 +1751,8 @@ int main(int argc, char** argv)
                         patches += fmt::format(" {}", k);
                     }
                 }
-                const trace_t& l = libraryOut.trace;
-                const trace_t& p = part5Out.trace;
+                const traceResult_t& l = libraryOut.trace;
+                const traceResult_t& p = part5Out.trace;
                 fmt::println("part 6, {} at call {} ({}){}: fraction {} for {}, solid {}{} for {}{}, plane ({} {} {}) {} for ({} {} {}) {}, contents {:#x} for "
                              "{:#x}, endpos ({} {} {}) for ({} {} {}), from ({} {} {}) to ({} {} {}), box ({} {} {}) ({} {} {}), mask {:#x}",
                              fixes ? kinds : "UNEXPLAINED", i, CLASS_NAMES[c], patches.empty() ? "" : ", patches" + patches, l.fraction, p.fraction,
@@ -1937,8 +1846,8 @@ int main(int argc, char** argv)
             const Record& r = records[e->largestCall];
             library.Run(r, libraryOut);
             part5.Run(r, part5Out);
-            const trace_t& l = libraryOut.trace;
-            const trace_t& p = part5Out.trace;
+            const traceResult_t& l = libraryOut.trace;
+            const traceResult_t& p = part5Out.trace;
             fmt::println(
                 "    call {}: model {} at ({} {} {}) turned ({} {} {}), box ({} {} {}) ({} {} {}) from ({} {} {}) to ({} {} {}); the library's fraction {} "
                 "solid {}{} plane ({} {} {}) {}, part 5's {} solid {}{} plane ({} {} {}) {}",
@@ -1968,7 +1877,7 @@ int main(int argc, char** argv)
                 const std::optional<judge::Exact> exact =
                     judged.Sweep(*map, model, {.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)},
                                  {.origin = r.origin, .angles = r.angles});
-                const trace_t& t = libraryOut.trace;
+                const traceResult_t& t = libraryOut.trace;
                 fmt::println(
                     "    call {}: model {} at ({} {} {}) turned ({} {} {}), box ({} {} {}) ({} {} {}) from ({} {} {}) to ({} {} {}); fraction {} solid {}{} "
                     "plane ({} {} {}) {}; the exact geometry's fraction {} solid {}",
@@ -1995,11 +1904,11 @@ int main(int argc, char** argv)
             }
             world++;
             const collision::Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
-            trace_t hierarchy{};
-            trace_t every{};
+            traceResult_t hierarchy{};
+            traceResult_t every{};
             library.world->Trace(hierarchy, 0, sweep);
             collision::Oracle::TraceEveryPrimitive(*library.world, every, sweep);
-            if (std::memcmp(&hierarchy, &every, sizeof(trace_t)) != 0 && mismatches++ < 10) {
+            if (std::memcmp(&hierarchy, &every, sizeof(traceResult_t)) != 0 && mismatches++ < 10) {
                 fmt::println("oracle differs at call {}: fraction {} for {}", i, hierarchy.fraction, every.fraction);
             }
         }
@@ -2018,8 +1927,8 @@ int main(int argc, char** argv)
                 const collision::ClipMap& map = *library.placedMaps[Resolve(r.model, placed).map - 1];
                 const collision::Sweep sweep{.start = r.start, .end = r.end, .mins = r.mins, .maxs = r.maxs, .mask = static_cast<contentsFlags_t>(r.mask)};
                 const collision::Placement placement{.origin = r.origin, .angles = r.angles};
-                trace_t hierarchy{};
-                trace_t every{};
+                traceResult_t hierarchy{};
+                traceResult_t every{};
                 if (r.kind == Kind::TRANSFORMED_TRACE) {
                     map.TransformedTrace(hierarchy, 0, sweep, placement, library.turned);
                     collision::Oracle::TraceEveryPrimitive(map, every, sweep, placement, library.turned);
@@ -2028,7 +1937,7 @@ int main(int argc, char** argv)
                     map.Trace(hierarchy, 0, sweep);
                     collision::Oracle::TraceEveryPrimitive(map, every, sweep);
                 }
-                if (std::memcmp(&hierarchy, &every, sizeof(trace_t)) != 0 && placedMismatches++ < 10) {
+                if (std::memcmp(&hierarchy, &every, sizeof(traceResult_t)) != 0 && placedMismatches++ < 10) {
                     fmt::println("oracle differs at call {} (sub-BSP world): fraction {} for {}", i, hierarchy.fraction, every.fraction);
                 }
             }

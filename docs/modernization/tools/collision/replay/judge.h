@@ -71,6 +71,6 @@ private:
 
 // how far the trace's end is from the exact geometry's along the move, in the game's units; none when they disagree on
 // a start in solid
-[[nodiscard]] std::optional<double> ContactError(const trace_t& trace, const Exact& exact, const collision::Sweep& sweep);
+[[nodiscard]] std::optional<double> ContactError(const traceResult_t& trace, const Exact& exact, const collision::Sweep& sweep);
 
 } // namespace judge

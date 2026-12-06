@@ -305,7 +305,11 @@ struct Loader {
             detail::Brush out;
             out.firstSide = brush.firstSide;
             out.numSides = brush.numSides;
-            out.contents = shaders[static_cast<std::size_t>(brush.shaderNum)].contents;
+            const ShaderInfo& shader = shaders[static_cast<std::size_t>(brush.shaderNum)];
+            out.contents = shader.contents;
+            if (options.slickBrushesNotSolid && Any(shader.surfaceFlags & surfaceFlags_t::SURF_SLICK)) {
+                out.contents &= ~contentsFlags_t::CONTENTS_SOLID;
+            }
 
             // the sides -x, +x, -y, +y, -z, +z
             const auto side = [&](int k) { return g.sides[detail::Index(brush.firstSide, k)].plane.dist; };

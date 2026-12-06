@@ -25,7 +25,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #pragma once
 
 // q_trace.h -- the result of a trace, a box swept through the world: one definition for the trees and for the collision
-// module (src/shared/collision), which writes it.
+// module (src/shared/collision), which writes it. The multiplayer's trace_t is this structure; the single player's
+// derives from it and adds its Ghoul2 records, which the collision never writes.
 
 #include "q_plane.h"
 #include "q_surfaceflags.h"
@@ -33,7 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <cstdint>
 
 // a trace is returned when a box is swept through the world
-typedef struct trace_s {
+struct traceResult_t {
     std::uint8_t allsolid;   // if true, plane is not valid
     std::uint8_t startsolid; // if true, the initial point was in a solid area
     short entityNum;         // entity the contacted sirface is a part of
@@ -51,10 +52,10 @@ typedef struct trace_s {
     /*
     Ghoul2 Insert End
     */
-} trace_t;
-static_assert(sizeof(trace_t) == 48);
+};
+static_assert(sizeof(traceResult_t) == 48);
 
-// what a trace tells besides trace_t, for a caller that merges several traces (the entities' clipping): the contents of
+// what a trace tells besides traceResult_t, for a caller that merges several traces (the entities' clipping): the contents of
 // everything the box starts in; whether the face of the nearest contact holds the swept box's centre there, the rule
 // for contacts at the same place; and how deep the box starts in the brushes that hold it, the deepest, the distance it
 // would move to leave one (0 when it starts in none, or only in a patch, or as a point at rest)

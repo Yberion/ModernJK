@@ -1,6 +1,6 @@
 # The collision
 
-The collision of the three games, written once: one static library, `modernjk_collision`, which needs no engine, and its engine part (`engine/`), which each engine compiles against its own headers. Since 30 November 2026 the multiplayer's client and dedicated server are built from it; the single player's engines follow.
+The collision of the three games, written once: one static library, `modernjk_collision`, which needs no engine, and its engine part (`engine/`), which each engine compiles against its own headers. Since 30 November 2026 the multiplayer's client and dedicated server are built from it, since 6 December 2026 the single player's engines of Jedi Academy and Jedi Outcast.
 
 ## In the game
 
@@ -29,6 +29,7 @@ Everything that stops a player, a shot or a saber against the map comes from her
 | `sectors.h`, `sectors.cpp` | the server's entities by where their boxes are, for `SV_AreaEntities` (`EntitySectors`): Quake 3's world sectors, an evenly split tree over the world's box, each entity at the first node whose split its box crosses or else at its leaf; each node's boxes copied four to a block, each coordinate's four values together, tested four at once with SSE2 or NEON; a query's list in Quake 3's order (a node before its children, the half above its split first, a node's entities from the newest linked) |
 | `world.cpp` | the contents of a point in `double` (the world's through its hierarchy: a point on a brush's face is inside, wherever the BSP's planes pass), the leaf of a point and the leaves of a box in `double` (the renderer's view leaf takes the same test), the visible sets of the clusters, the areas and their doors |
 | `debug.h`, `debug.cpp` | the debug drawing's polygons: every brush side and patch facet as a polygon, built when the drawing is turned on and freed when it is turned off, the shaders' names read from the file again; the primitives of a box; the hierarchy's boxes around the view; what a trace hit, found back from its plane |
+| `engine/cm_public.h` | the engines' collision, declared once for the trees: each tree's `qcommon/cm_public.h` includes it; at its end the few functions each tree writes in its own `qcommon/cm_engine.cpp` (whether a renderer reads the map's file, the modules' traces recorded for the view, the bots' areas, `r_debugSurfaceContents`, Jedi Outcast's swamp water) |
 | `engine/cm_engine.cpp` | the engine's `CM_*` functions over the library: the world's clip map and the sub-BSPs `misc_bsp` places in it, their models' handles (the world's, then each sub-BSP's, 512 in all at most, the temporary box's past them), the map's file read and kept for the renderer, the errors; the debug drawing (the renderer's hook, the sub-BSPs drawn as the brush models, the modules' traces recorded while it is on) |
 
 ## Rules

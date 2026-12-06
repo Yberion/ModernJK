@@ -139,7 +139,7 @@ void TestHits(collision::ClipMap& map, const std::vector<std::byte>& file)
 {
     const collision::DebugMesh mesh = collision::DebugMesh::Build(map, file);
     const auto hit = [&](int model, collision::Vec3 start, collision::Vec3 end) {
-        trace_t trace{};
+        traceResult_t trace{};
         map.Trace(trace, model, {.start = start, .end = end, .mins = {}, .maxs = {}, .mask = contentsFlags_t::CONTENTS_ALL});
         return mesh.FindHit(map, model, trace, contentsFlags_t::CONTENTS_ALL);
     };

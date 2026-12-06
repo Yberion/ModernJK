@@ -1334,59 +1334,6 @@ void R_GenerateDrawSurfs(void)
     R_AddEntitySurfaces();
 }
 
-/*
-================
-R_DebugPolygon
-================
-*/
-void R_DebugPolygon(int color, int numPoints, float* points)
-{
-    int i;
-
-    GL_State(glStateBits_t::GLS_DEPTHMASK_TRUE | glStateBits_t::GLS_SRCBLEND_ONE | glStateBits_t::GLS_DSTBLEND_ONE);
-
-    // draw solid shade
-
-    qglColor3f(color & 1, (color >> 1) & 1, (color >> 2) & 1);
-    qglBegin(GL_POLYGON);
-    for (i = 0; i < numPoints; i++) {
-        qglVertex3fv(points + i * 3);
-    }
-    qglEnd();
-
-    // draw wireframe outline
-    GL_State(glStateBits_t::GLS_POLYMODE_LINE | glStateBits_t::GLS_DEPTHMASK_TRUE | glStateBits_t::GLS_SRCBLEND_ONE | glStateBits_t::GLS_DSTBLEND_ONE);
-    qglDepthRange(0, 0);
-    qglColor3f(1, 1, 1);
-    qglBegin(GL_POLYGON);
-    for (i = 0; i < numPoints; i++) {
-        qglVertex3fv(points + i * 3);
-    }
-    qglEnd();
-    qglDepthRange(0, 1);
-}
-
-/*
-====================
-R_DebugGraphics
-
-Visualization aid for movement clipping debugging
-====================
-*/
-void R_DebugGraphics(void)
-{
-    if (!r_debugSurface->integer) {
-        return;
-    }
-
-    // the render thread can't make callbacks to the main thread
-    R_IssuePendingRenderCommands(); //
-
-    GL_Bind(tr.whiteImage);
-    GL_Cull(cullType_t::CT_FRONT_SIDED);
-    ri.CM_DrawDebugSurface(R_DebugPolygon);
-}
-
 bool R_FogParmsMatch(int fog1, int fog2)
 {
     for (int i = 0; i < 2; i++) {

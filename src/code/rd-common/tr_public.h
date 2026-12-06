@@ -81,9 +81,9 @@ typedef struct {
     int (*FS_Write)(const void* buffer, int len, fileHandle_t f);
     void (*FS_WriteFile)(const char* qpath, const void* buffer, int size);
 
-    void (*CM_DrawDebugSurface)(void (*drawPoly)(int color, int numPoints, float* points));
-    bool (*CM_CullWorldBox)(const cplane_t* frustrum, const vec3pair_t bounds);
-    byte* (*CM_ClusterPVS)(int cluster);
+    void (*CM_DrawDebugSurface)(const debugDrawView_t* view);
+    void (*CM_FreeDebugSurface)(void);
+    const byte* (*CM_ClusterPVS)(int cluster);
     contentsFlags_t (*CM_PointContents)(const vec3_t p, clipHandle_t model);
 
     e_status (*CIN_RunCinematic)(int handle);
@@ -119,7 +119,6 @@ typedef struct {
     bool (*CL_IsRunningInGameCinematic)(void);
 
     void* (*gpvCachedMapDiskImage)(void);
-    char* (*gsCachedMapDiskImage)(void);
     bool* (*gbUsingCachedMapDataRightNow)(void);
     bool* (*gbAlreadyDoingLoad)(void);
     int (*com_frameTime)(void);

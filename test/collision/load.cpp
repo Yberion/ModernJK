@@ -21,7 +21,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // load.cpp -- the clip map read from a map's file: the test map's models, bounds and entities; a file of another
 // version, a file shorter than its header, a lump whose size is not a multiple of its records refused with why; every
 // index of the file out of its array, a BSP tree with a loop, a shared node or too deep, too many models, a visibility
-// too short, refused with which element names what; the map read as a sub-BSP, traced through its own hierarchy.
+// too short, refused with which element names what; the map read as a sub-BSP, traced through its own hierarchy; a
+// slick brush not solid with Jedi Outcast's option and solid without it; the contents of every brush and patch; the
+// doors' counts between the areas kept, set and closed.
 
 #include "collision.h"
 
@@ -193,23 +195,69 @@ void TestLoadsASubBsp()
                   .start = {x, 16, 300}, .end = {x, 24, -100}, .mins = {-15, -15, -24}, .maxs = {15, 15, 40}, .mask = contentsFlags_t::CONTENTS_SOLID},
               collision::Sweep{.start = {x, 32, 300}, .end = {x, 32, 100}, .mask = contentsFlags_t::CONTENTS_SOLID},
               collision::Sweep{.start = {x, 32, -10}, .end = {x, 32, -10}, .mask = contentsFlags_t::CONTENTS_SOLID}}) {
-            trace_t a;
-            trace_t b;
+            traceResult_t a;
+            traceResult_t b;
             world.map->Trace(a, 0, sweep);
             sub.map->Trace(b, 0, sweep);
-            CHECK(std::memcmp(&a, &b, sizeof(trace_t)) == 0);
+            CHECK(std::memcmp(&a, &b, sizeof(traceResult_t)) == 0);
 
             // placed and turned, by a quarter or an eighth of a turn (its copy's hierarchy over its turned floor and
             // patch): its hierarchy and every primitive tested give the same bytes
             for (const collision::Placement& placement : {turned, collision::Placement{.origin = turned.origin, .angles = {0, 45, 0}}}) {
-                trace_t placed;
-                trace_t every;
+                traceResult_t placed;
+                traceResult_t every;
                 sub.map->TransformedTrace(placed, 0, sweep, placement, copies);
                 collision::Oracle::TraceEveryPrimitive(*sub.map, every, sweep, placement, copies);
-                CHECK(std::memcmp(&placed, &every, sizeof(trace_t)) == 0);
+                CHECK(std::memcmp(&placed, &every, sizeof(traceResult_t)) == 0);
             }
         }
     }
+}
+
+void TestSlickBrushesNotSolid()
+{
+    // the floor's shader made slick, its contents kept
+    const std::vector<std::byte> file = TestMapWithValue(bspLump_t::LUMP_SHADERS, offsetof(collision::detail::bsp::Shader, surfaceFlags),
+                                                         static_cast<std::int32_t>(std::to_underlying(surfaceFlags_t::SURF_SLICK)));
+    const collision::Loaded solid = collision::ClipMap::Load(file, {});
+    const collision::Loaded water = collision::ClipMap::Load(file, {.kind = collision::MapKind::WORLD, .hierarchy = {}, .slickBrushesNotSolid = true});
+    CHECK(solid.map && water.map);
+    if (!solid.map || !water.map) {
+        return;
+    }
+    CHECK(solid.map->PointContents({10, 10, -10}, 0) == contentsFlags_t::CONTENTS_SOLID);
+    CHECK(water.map->PointContents({10, 10, -10}, 0) == contentsFlags_t::CONTENTS_NONE);
+    const collision::Sweep down{.start = {-10, -10, 10}, .end = {-10, -10, -10}, .mins = {}, .maxs = {}, .mask = contentsFlags_t::CONTENTS_SOLID};
+    traceResult_t stopped{};
+    traceResult_t through{};
+    solid.map->Trace(stopped, 0, down);
+    water.map->Trace(through, 0, down);
+    CHECK(stopped.fraction < 0.5f); // stopped at the floor, short of it by the epsilon
+    CHECK(through.fraction == 1.0f);
+}
+
+void TestAllContentsAndPortals()
+{
+    const std::vector<std::byte> file = TestMap();
+    collision::Loaded loaded = collision::ClipMap::Load(file, {});
+    CHECK(loaded.map.has_value());
+    if (!loaded.map) {
+        return;
+    }
+    collision::ClipMap& map = *loaded.map;
+    CHECK(map.AllContents() == contentsFlags_t::CONTENTS_SOLID);
+
+    // one area: one count, the doors open from the area to itself
+    CHECK_EQUAL(map.AreaPortals().size(), std::size_t{1});
+    CHECK_EQUAL(map.AreaPortals()[0], 0);
+    CHECK(map.AdjustAreaPortalState(0, 0, true));
+    CHECK_EQUAL(map.AreaPortals()[0], 2); // counted both ways
+    const std::array<int, 1> saved{5};
+    map.SetAreaPortals(saved);
+    CHECK_EQUAL(map.AreaPortals()[0], 5);
+    CHECK(map.AreasConnected(0, 0));
+    map.CloseAreaPortals();
+    CHECK_EQUAL(map.AreaPortals()[0], 0);
 }
 
 } // namespace
@@ -222,4 +270,6 @@ void RunLoadTests()
     TestRefusesAFunnyLump();
     TestRefusesMalformedMaps();
     TestLoadsASubBsp();
+    TestSlickBrushesNotSolid();
+    TestAllContentsAndPortals();
 }

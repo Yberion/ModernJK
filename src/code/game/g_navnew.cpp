@@ -99,7 +99,7 @@ bool NAV_CheckAhead(gentity_t* self, vec3_t end, trace_t& trace, contentsFlags_t
         gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
     }
     // Do a simple check
-    if ((trace.allsolid == false) && (trace.startsolid == false) && (trace.fraction == 1.0f))
+    if ((!trace.allsolid) && (!trace.startsolid) && (trace.fraction == 1.0f))
         return true;
 
     // See if we're too far above
@@ -193,7 +193,7 @@ bool NAV_DirSafe(gentity_t* self, vec3_t dir, float dist)
     gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, contentsFlags_t::CONTENTS_BOTCLIP, EG2_Collision::G2_NOCOLLIDE, 0);
 
     // Do a simple check
-    if ((trace.allsolid == false) && (trace.startsolid == false) && (trace.fraction == 1.0f)) {
+    if ((!trace.allsolid) && (!trace.startsolid) && (trace.fraction == 1.0f)) {
         return true;
     }
 

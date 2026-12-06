@@ -29,7 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // it (the traces), the contents of a point, and the temporary box an entity is traced as. The engines reach it through
 // their CM_* functions (engine/cm_engine.cpp), which own the maps and their handles. For example, a player's move:
 //
-//     trace_t trace;
+//     traceResult_t trace;
 //     world.Trace(trace, 0, {.start = from, .end = to, .mins = {-15, -15, -24}, .maxs = {15, 15, 40}, .mask = MASK_PLAYERSOLID});
 //     // trace.fraction: how far the box went before a brush stopped it, trace.plane: what stopped it
 //
@@ -83,6 +83,9 @@ enum class MapKind {
 struct LoadOptions {
     MapKind kind = MapKind::WORLD;
     HierarchyOptions hierarchy; // model 0's (geometry.h)
+    // Jedi Outcast's: a brush whose shader is slick is not solid, its other contents kept (the swamp's water of
+    // yavin_swamp, which cuts the visible sets and lets the player through)
+    bool slickBrushesNotSolid = false;
 };
 
 enum class MessageLevel {
@@ -149,13 +152,13 @@ public:
     // box starts in solid if it starts in any of them: the result never depends on the order they are tested in. The
     // trace's contents are those of what it hits and of everything the box starts in; details, when given, the latter
     // alone, the hit's face test and how deep the box starts, for a caller that merges several traces (traceDetails_t)
-    void Trace(trace_t& trace, int model, const Sweep& sweep, traceDetails_t* details = nullptr) const noexcept;
+    void Trace(traceResult_t& trace, int model, const Sweep& sweep, traceDetails_t* details = nullptr) const noexcept;
     // the same, with the contents of everything the box starts in alone, without the hit's face test: what a caller
     // that merges several traces reads of the world's
-    void Trace(trace_t& trace, int model, const Sweep& sweep, contentsFlags_t& startContents) const noexcept;
+    void Trace(traceResult_t& trace, int model, const Sweep& sweep, contentsFlags_t& startContents) const noexcept;
     // the same through a model placed at an origin and turned by angles: a turned model through its copy turned to the
     // world's axes, which turned keeps (TurnedModel), the box not turned; the plane hit written in the world's frame
-    void TransformedTrace(trace_t& trace, int model, const Sweep& sweep, const Placement& placement, TurnedModels& turned,
+    void TransformedTrace(traceResult_t& trace, int model, const Sweep& sweep, const Placement& placement, TurnedModels& turned,
                           traceDetails_t* details = nullptr) const;
 
     // the contents of every brush of a model that holds the point
@@ -179,6 +182,14 @@ public:
     // false when the areas were closed more often than opened
     [[nodiscard]] bool AdjustAreaPortalState(int area1, int area2, bool open) noexcept;
     [[nodiscard]] bool AreasConnected(int area1, int area2) const noexcept;
+    // how many doors are open between each two areas, NumAreas() by NumAreas(), for a saved game
+    [[nodiscard]] std::span<const int> AreaPortals() const noexcept { return areaPortals_; }
+    // the doors' counts a saved game kept, as many as AreaPortals() gives, and the areas joined again by them
+    void SetAreaPortals(std::span<const int> counts) noexcept;
+    // every door closed, as after the map's load (the same map loaded again)
+    void CloseAreaPortals() noexcept;
+    // the contents of every brush and patch of the file, the brush models' included
+    [[nodiscard]] contentsFlags_t AllContents() const noexcept;
     // a bit for each area connected to area (-1: every area) ORed into buffer; returns the bytes the bits take
     int WriteAreaBits(std::span<std::uint8_t> buffer, int area) const noexcept;
 
@@ -236,7 +247,7 @@ public:
     [[nodiscard]] const std::vector<Message>& Messages() const noexcept { return messages_; }
 
     // the sweep through the copy placed at origin, details as ClipMap's
-    void Trace(trace_t& trace, const Sweep& sweep, const Vec3& origin, traceDetails_t* details = nullptr) const noexcept;
+    void Trace(traceResult_t& trace, const Sweep& sweep, const Vec3& origin, traceDetails_t* details = nullptr) const noexcept;
     [[nodiscard]] contentsFlags_t PointContents(const Vec3& point, const Vec3& origin) const noexcept;
 
 private:
@@ -304,9 +315,9 @@ public:
     [[nodiscard]] contentsFlags_t Contents() const noexcept { return geometry_.brushes[0].contents; }
 
     // details as ClipMap's
-    void Trace(trace_t& trace, const Sweep& sweep, traceDetails_t* details = nullptr) const noexcept;
+    void Trace(traceResult_t& trace, const Sweep& sweep, traceDetails_t* details = nullptr) const noexcept;
     // the box is never turned: only its origin counts
-    void TransformedTrace(trace_t& trace, const Sweep& sweep, const Placement& placement, traceDetails_t* details = nullptr) const noexcept;
+    void TransformedTrace(traceResult_t& trace, const Sweep& sweep, const Placement& placement, traceDetails_t* details = nullptr) const noexcept;
     [[nodiscard]] contentsFlags_t PointContents(const Vec3& point) const noexcept;
     [[nodiscard]] contentsFlags_t TransformedPointContents(const Vec3& point, const Placement& placement) const noexcept;
 

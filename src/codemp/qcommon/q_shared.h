@@ -677,6 +677,7 @@ template <> inline constexpr bool enableEnumFlags<g2TraceFlags_t> = true;
 Ghoul2 Insert End
 */
 #include <shared/qcommon/q_trace.h>
+using trace_t = traceResult_t;
 
 // A trace asked with G2TRFLAG_GETSURFINDEX that hits a ghoul2 model holds the index of the model's surface in surfaceFlags
 [[nodiscard]] inline int Trace_G2SurfaceIndex(const trace_t& tr)

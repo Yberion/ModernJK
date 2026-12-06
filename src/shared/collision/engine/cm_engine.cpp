@@ -51,7 +51,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // CM_GetCachedMapDiskImage); a load that fails frees it
 void* gpvCachedMapDiskImage = nullptr;     // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): shared with the renderer's hooks
 bool gbUsingCachedMapDataRightNow = false; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): idem
-void BotDrawDebugPolygons(void (*drawPoly)(int color, int numPoints, float* points), int value);
 
 namespace {
 
@@ -254,11 +253,11 @@ void PrintMessages(const std::vector<collision::Message>& messages)
     }
 
     const std::span<const std::byte> file(static_cast<const std::byte*>(buffer.get()), static_cast<std::size_t>(length));
-    collision::Loaded loaded = collision::ClipMap::Load(file, {.kind = kind, .hierarchy = {}});
+    collision::Loaded loaded = collision::ClipMap::Load(file, {.kind = kind, .hierarchy = {}, .slickBrushesNotSolid = CM_SlickBrushesNotSolid()});
     PrintMessages(loaded.messages);
 
     // the world's file kept for the renderer, which frees it after it has read it; else freed here
-    if (isWorld && loaded.map && !Sys_LowPhysicalMemory() && com_dedicated->integer == 0) {
+    if (isWorld && loaded.map && !Sys_LowPhysicalMemory() && CM_RendererReadsMap()) {
         gpvCachedMapDiskImage = buffer.release();
     }
 
@@ -447,12 +446,9 @@ void TurnDebugOn(const collision::ClipMap& world, const std::string& worldFile, 
     debug.mesh = BuildMesh(world, worldFile);
 
     debug.traces.assign(DEBUG_MAX_TRACES, RecordedTrace{});
-    debug.contents = Cvar_Get("r_debugSurfaceContents", "0", cvarFlags_t::CVAR_CHEAT,
-                              "the contents r_debugSurface 1 draws: a mask of the map's contents bits (1 solid, 2 lava, 4 water, 16 player clip, 32 monster "
-                              "clip, 64 bot clip, 128 shot clip, 131072 slime), 0 for every content");
+    debug.contents = CM_RegisterDebugContents();
     debug.on = true;
-    CL_RecordCGameTraces(true);
-    SV_RecordGameTraces(true);
+    CM_RecordModuleTraces(true);
 
     Q_DPrintln("collision debug drawing: {} faces, {} KB, built in {} ms", debug.mesh.NumFaces(), debug.mesh.Bytes() / 1024, Sys_Milliseconds() - start);
 }
@@ -759,6 +755,14 @@ void CM_LoadMap(const char* name, bool clientload, int* checksum)
         }
         return;
     }
+    // the server loading the map it loaded last (a respawn), which it did not clear: kept, every door closed
+    if (maps.worldName == name && maps.world) {
+        maps.world->CloseAreaPortals();
+        if (checksum != nullptr) {
+            *checksum = maps.worldChecksum;
+        }
+        return;
+    }
 
     // free old stuff
     CM_ClearMap();
@@ -778,6 +782,12 @@ void CM_LoadMap(const char* name, bool clientload, int* checksum)
     if (!clientload) {
         maps.worldName = name;
     }
+}
+
+bool CM_SameMap(const char* server)
+{
+    const Maps& maps = State();
+    return server != nullptr && *server != '\0' && !maps.worldName.empty() && Q_stricmp(maps.worldName.c_str(), Q_Format("maps/{}.bsp", server).c_str()) == 0;
 }
 
 void CM_ClearMap()
@@ -863,6 +873,19 @@ int CM_NumInlineModels()
 {
     const Maps& maps = State();
     return maps.world ? maps.world->NumModels() : 0;
+}
+
+contentsFlags_t CM_TotalMapContents()
+{
+    const Maps& maps = State();
+    contentsFlags_t contents = contentsFlags_t::CONTENTS_BODY;
+    if (maps.world) {
+        contents |= maps.world->AllContents();
+    }
+    for (const SubBsp& sub : maps.subBsps) {
+        contents |= sub.map.AllContents();
+    }
+    return contents;
 }
 
 char* CM_EntityString()
@@ -1079,6 +1102,22 @@ bool CM_AreasConnected(int area1, int area2)
     return maps.world->AreasConnected(area1, area2);
 }
 
+std::span<const int> CM_AreaPortals()
+{
+    const Maps& maps = State();
+    return maps.world ? maps.world->AreaPortals() : std::span<const int>();
+}
+
+void CM_SetAreaPortals(std::span<const int> counts)
+{
+    Maps& maps = State();
+    if (!maps.world || counts.size() != maps.world->AreaPortals().size()) {
+        Q_Error(errorParm_t::ERR_DROP, "CM_SetAreaPortals: {} doors' counts for the map's {}", counts.size(),
+                maps.world ? maps.world->AreaPortals().size() : 0);
+    }
+    maps.world->SetAreaPortals(counts);
+}
+
 int CM_WriteAreaBits(byte* buffer, int area)
 {
     const Maps& maps = State();
@@ -1093,7 +1132,7 @@ void CM_DrawDebugSurface(const debugDrawView_t* view)
 {
     if (view->value != 1) {
         CM_FreeDebugSurface();
-        BotDrawDebugPolygons(view->polygon, view->value);
+        CM_DrawBotAreas(view->polygon, view->value);
         return;
     }
 
@@ -1113,8 +1152,7 @@ void CM_FreeDebugSurface()
     if (!debug.on) {
         return;
     }
-    CL_RecordCGameTraces(false);
-    SV_RecordGameTraces(false);
+    CM_RecordModuleTraces(false);
     debug = DebugDrawing{}; // its arrays' memory released
 }
 

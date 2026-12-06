@@ -374,50 +374,45 @@ Ghoul2 Insert Start
 Ghoul2 Insert End
 */
 
-// a trace is returned when a box is swept through the world
-typedef struct trace_s {
-    bool allsolid;                                      // if true, plane is not valid
-    bool startsolid;                                    // if true, the initial point was in a solid area
-    float fraction;                                     // time completed, 1.0 = didn't hit anything
-    vec3_t endpos;                                      // final position
-    cplane_t plane;                                     // surface normal at impact, transformed to world space
-    surfaceFlags_t surfaceFlags;                        // surface hit
-    contentsFlags_t contents;                           // contents on other side of surface hit
-    int entityNum;                                      // entity the contacted sirface is a part of
-                                                        /*
-                                                        Ghoul2 Insert Start
-                                                        */
+#include <shared/qcommon/q_trace.h>
+
+// a trace is returned when a box is swept through the world: the collision's result, the trees' one, then the parts of
+// the Ghoul2 models the trace tested that it hit, which the collision never writes
+struct trace_t : traceResult_t {
+    /*
+    Ghoul2 Insert Start
+    */
     CCollisionRecord G2CollisionMap[MAX_G2_COLLISIONS]; // map that describes all of the parts of ghoul2 models that got hit
-                                                        /*
-                                                        Ghoul2 Insert End
-                                                        */
+    /*
+    Ghoul2 Insert End
+    */
 
     void sg_export(ojk::SavedGameHelper& saved_game) const
     {
-        saved_game.write<int8_t>(allsolid);
-        saved_game.write<int8_t>(startsolid);
+        saved_game.write<uint8_t>(allsolid);
+        saved_game.write<uint8_t>(startsolid);
+        saved_game.write<int16_t>(entityNum);
         saved_game.write<float>(fraction);
         saved_game.write<float>(endpos);
         saved_game.write<>(plane);
-        saved_game.write<int8_t>(surfaceFlags);
-        saved_game.write<int8_t>(contents);
-        saved_game.write<int8_t>(entityNum);
+        saved_game.write<int32_t>(surfaceFlags);
+        saved_game.write<int32_t>(contents);
         saved_game.write<>(G2CollisionMap);
     }
 
     void sg_import(ojk::SavedGameHelper& saved_game)
     {
-        saved_game.read<int8_t>(allsolid);
-        saved_game.read<int8_t>(startsolid);
+        saved_game.read<uint8_t>(allsolid);
+        saved_game.read<uint8_t>(startsolid);
+        saved_game.read<int16_t>(entityNum);
         saved_game.read<float>(fraction);
         saved_game.read<float>(endpos);
         saved_game.read<>(plane);
-        saved_game.read<int8_t>(surfaceFlags);
-        saved_game.read<int8_t>(contents);
-        saved_game.read<int8_t>(entityNum);
+        saved_game.read<int32_t>(surfaceFlags);
+        saved_game.read<int32_t>(contents);
         saved_game.read<>(G2CollisionMap);
     }
-} trace_t;
+};
 
 // trace->entityNum can also be 0 to (MAX_GENTITIES-1)
 // or ENTITYNUM_NONE, ENTITYNUM_WORLD

@@ -56,7 +56,6 @@ cvar_t* com_debugSeed;
 cvar_t* com_sv_running;
 cvar_t* com_cl_running;
 cvar_t* com_logfile; // 1 = buffer log, 2 = flush after each print
-cvar_t* com_showtrace;
 cvar_t* com_version;
 cvar_t* com_buildScript; // for automated data building scripts
 cvar_t* com_bootlogo;
@@ -1117,7 +1116,6 @@ void Com_Init(char* commandLine)
         // a fixed seed for every random number stream, read at each level's start: with fixedtime set before the level
         // loads, a run replays the same game
         com_debugSeed = Cvar_Get("com_debugSeed", "0", cvarFlags_t::CVAR_CHEAT);
-        com_showtrace = Cvar_Get("com_showtrace", "0", cvarFlags_t::CVAR_CHEAT);
         com_speeds = Cvar_Get("com_speeds", "0", cvarFlags_t::CVAR_NONE);
 
 #ifdef G2_PERFORMANCE_ANALYSIS
@@ -1472,25 +1470,6 @@ void Com_Frame(void)
             }
 
             timeInTrace = timeInPVSCheck = 0;
-        }
-
-        //
-        // trace optimization tracking
-        //
-        if (com_showtrace->integer) {
-            extern int c_traces, c_brush_traces, c_patch_traces;
-            extern int c_pointcontents;
-
-            /*
-            Q_Println("{:4} non-sv_traces, {:4} sv_traces, {:4} ms, ave {:4.2f} ms", c_traces - numTraces, numTraces, timeInTrace,
-            (float)timeInTrace/(float)numTraces); timeInTrace = numTraces = 0; c_traces = 0;
-            */
-
-            Q_Println("{:4} traces  ({}b {}p) {:4} points", c_traces, c_brush_traces, c_patch_traces, c_pointcontents);
-            c_traces = 0;
-            c_brush_traces = 0;
-            c_patch_traces = 0;
-            c_pointcontents = 0;
         }
 
         if (com_affinity->modified) {

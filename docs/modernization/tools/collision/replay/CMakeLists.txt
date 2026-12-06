@@ -50,3 +50,18 @@ if(WIN32)
 	# windows.h (its sampler) defines min and max as macros, which break std::min and std::max
 	target_compile_definitions(collision_replay PRIVATE NOMINMAX)
 endif()
+
+# the single player's collision before the library (reference_sp/, its files as they were, with the single player's
+# qcommon.h of then, which declares the interface they define), with the few engine functions they call
+# (reference_sp/stubs.cpp), built against the single player's headers, for Jedi Academy and for Jedi Outcast (JK2_MODE:
+# its swamp water); tools of their own, its functions having the names of the multiplayer's (replay_sp.cpp)
+foreach(game sp jo)
+	add_executable(collision_replay_${game} replay_sp.cpp reference_sp/cm_load.cpp reference_sp/cm_patch.cpp reference_sp/cm_polylib.cpp
+		reference_sp/cm_test.cpp reference_sp/cm_trace.cpp reference_sp/stubs.cpp)
+	target_include_directories(collision_replay_${game} PRIVATE "${PROJECT_SOURCE_DIR}/src/code/qcommon" "${PROJECT_SOURCE_DIR}/src/code"
+		"${PROJECT_SOURCE_DIR}/src")
+	target_compile_definitions(collision_replay_${game} PRIVATE _JK2EXE)
+	target_link_libraries(collision_replay_${game} PRIVATE modernjk_collision modernjk_shared_common modernjk_options modernjk_warnings
+		modernjk_defines vendored::fmt)
+endforeach()
+target_compile_definitions(collision_replay_jo PRIVATE JK2_MODE)

@@ -993,7 +993,9 @@ bool SG_WriteSavegame(const char* psPathlessBaseName, bool qbAutosave)
 
         sgh.write_chunk<int32_t>(INT_ID('T', 'I', 'M', 'R'), ::sv.timeResidual);
 
-        CM_WritePortalState();
+        // the doors open between the areas
+        const std::span<const int> portals = CM_AreaPortals();
+        sgh.write_chunk<int32_t>(INT_ID('P', 'R', 'T', 'S'), portals.data(), static_cast<int>(portals.size()));
         SG_WriteServerConfigStrings();
     }
     ge->WriteLevel(qbAutosave); // always done now, but ent saver only does player if auto
@@ -1082,7 +1084,9 @@ bool SG_ReadSavegame(const char* psPathlessBaseName)
 
         sgh.read_chunk<int32_t>(INT_ID('T', 'I', 'M', 'R'), ::sv.timeResidual);
 
-        ::CM_ReadPortalState();
+        std::vector<int> portals(CM_AreaPortals().size());
+        sgh.read_chunk<int32_t>(INT_ID('P', 'R', 'T', 'S'), portals.data(), static_cast<int>(portals.size()));
+        ::CM_SetAreaPortals(portals);
         ::SG_ReadServerConfigStrings();
     }
 

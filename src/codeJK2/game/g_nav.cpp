@@ -280,7 +280,7 @@ bool NAV_ClearPathToPoint(gentity_t* self, vec3_t pmins, vec3_t pmaxs, vec3_t po
                      EG2_Collision::G2_NOCOLLIDE, 0);
         }
 
-        if (((trace.startsolid == false) && (trace.allsolid == false)) && (trace.fraction == 1.0f)) { // FIXME: check for drops
+        if (((!trace.startsolid) && (!trace.allsolid)) && (trace.fraction == 1.0f)) { // FIXME: check for drops
             return true;
         }
 
@@ -461,7 +461,7 @@ bool NAV_CheckAhead(gentity_t* self, vec3_t end, trace_t& trace, contentsFlags_t
         gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
     }
     // Do a simple check
-    if ((trace.allsolid == false) && (trace.startsolid == false) && (trace.fraction == 1.0f))
+    if ((!trace.allsolid) && (!trace.startsolid) && (trace.fraction == 1.0f))
         return true;
 
     // See if we're too far above
@@ -728,7 +728,7 @@ bool NAV_StackedCanyon(gentity_t* self, gentity_t* blocker, vec3_t pathDir)
         CG_Cube(mins, maxs, RED, 0.25);
     }
 
-    if (tr.startsolid == false && tr.allsolid == false)
+    if (!tr.startsolid && !tr.allsolid)
         return false;
 
     VectorMA(blocker->currentOrigin, -avoidRadius, cross, test);
@@ -739,7 +739,7 @@ bool NAV_StackedCanyon(gentity_t* self, gentity_t* blocker, vec3_t pathDir)
         gi.trace(&tr, test, self->mins, self->maxs, test, self->s.number, self->clipmask | extraClip, EG2_Collision::G2_NOCOLLIDE, 0);
     }
 
-    if (tr.startsolid == false && tr.allsolid == false)
+    if (!tr.startsolid && !tr.allsolid)
         return false;
 
     if (NAVDEBUG_showCollision) {
@@ -915,7 +915,7 @@ int NAV_TestBestNode(gentity_t* self, int startID, int endID, bool failEdge)
         gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
     }
     // Do a simple check
-    if ((trace.allsolid == false) && (trace.startsolid == false) && (trace.fraction == 1.0f)) { // it's clear
+    if ((!trace.allsolid) && (!trace.startsolid) && (trace.fraction == 1.0f)) { // it's clear
         return endID;
     }
 

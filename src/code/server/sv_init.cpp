@@ -31,7 +31,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/MiniHeap.h>
 #endif
 
-void CM_CleanLeafCache(void);
 extern void SV_FreeClient(client_t*);
 
 CMiniHeap* G2VertSpaceServer = nullptr;
@@ -180,7 +179,6 @@ void SV_Startup(void)
     Cvar_Set("sv_running", "1");
 }
 
-bool CM_SameMap(const char* server);
 void Cvar_Defrag(void);
 
 /*
@@ -280,7 +278,7 @@ void SV_SpawnServer(const char* server, ForceReload_e eForceReload, bool bAllowS
     sv.time = 1000;
     re.G2API_SetTime(sv.time, G2T_SV_TIME);
 
-    CM_LoadMap(Q_Format("maps/{}.bsp", server).c_str(), false, &checksum, false);
+    CM_LoadMap(Q_Format("maps/{}.bsp", server).c_str(), false, &checksum);
 
     // set serverinfo visible name
     Cvar_Set("mapname", server);
@@ -477,9 +475,6 @@ void SV_Shutdown(const char* finalmsg)
         Z_Free(svs.clients);
     }
     memset(&svs, 0, sizeof(svs));
-
-    // Ensure we free any memory used by the leaf cache.
-    CM_CleanLeafCache();
 
     Cvar_Set("sv_running", "0");
 

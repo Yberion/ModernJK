@@ -727,7 +727,7 @@ bool ViewTrace(const CVec3& a, const CVec3& b)
     mViewTraceCount++;
     gi.trace(&mViewTrace, a.v, nullptr, nullptr, b.v, ENTITYNUM_NONE, contents, EG2_Collision::G2_NOCOLLIDE, 0);
 
-    if ((mViewTrace.allsolid == false) && (mViewTrace.startsolid == false) && (mViewTrace.fraction == 1.0f)) {
+    if ((!mViewTrace.allsolid) && (!mViewTrace.startsolid) && (mViewTrace.fraction == 1.0f)) {
         return true;
     }
     return false;
@@ -744,7 +744,7 @@ bool ViewNavTrace(const CVec3& a, const CVec3& b)
     mViewTraceCount++;
     gi.trace(&mViewTrace, a.v, nullptr, nullptr, b.v, ENTITYNUM_NONE, contents, EG2_Collision::G2_NOCOLLIDE, 0);
 
-    if ((mViewTrace.allsolid == false) && (mViewTrace.startsolid == false) && (mViewTrace.fraction == 1.0f)) {
+    if ((!mViewTrace.allsolid) && (!mViewTrace.startsolid) && (mViewTrace.fraction == 1.0f)) {
         return true;
     }
     return false;
@@ -774,13 +774,13 @@ bool MoveTrace(const CVec3& Start, const CVec3& Stop, const CVec3& Mins, const C
 
     // Did It Make It?
     //-----------------
-    if ((mMoveTrace.allsolid == false) && (mMoveTrace.startsolid == false) && (mMoveTrace.fraction == 1.0f)) {
+    if ((!mMoveTrace.allsolid) && (!mMoveTrace.startsolid) && (mMoveTrace.fraction == 1.0f)) {
         return true;
     }
 
     // If We Started In Solid, Try Removing The "Do Not Enter" Contents Type, And Trace Again
     //----------------------------------------------------------------------------------------
-    if (CheckForDoNotEnter && RetryIfStartInDoNotEnter && ((mMoveTrace.allsolid == true) || (mMoveTrace.startsolid == true))) {
+    if (CheckForDoNotEnter && RetryIfStartInDoNotEnter && ((mMoveTrace.allsolid) || (mMoveTrace.startsolid))) {
         contents &= ~contentsFlags_t::CONTENTS_BOTCLIP;
 
         // Run The Trace
@@ -790,7 +790,7 @@ bool MoveTrace(const CVec3& Start, const CVec3& Stop, const CVec3& Mins, const C
 
         // Did It Make It?
         //-----------------
-        if ((mMoveTrace.allsolid == false) && (mMoveTrace.startsolid == false) && (mMoveTrace.fraction == 1.0f)) {
+        if ((!mMoveTrace.allsolid) && (!mMoveTrace.startsolid) && (mMoveTrace.fraction == 1.0f)) {
             return true;
         }
     }

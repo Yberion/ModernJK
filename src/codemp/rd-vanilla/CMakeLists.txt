@@ -29,7 +29,6 @@ add_library(rd-vanilla MODULE
 	tr_backend.cpp
 	tr_bsp.cpp
 	tr_cmds.cpp
-	tr_curve.cpp
 	tr_decals.cpp
 	tr_ghoul2.cpp
 	tr_image.cpp
@@ -57,7 +56,10 @@ add_library(rd-vanilla MODULE
 	../ghoul2/G2_triangle_trees.cpp
 	../qcommon/matcomp.cpp
 	../qcommon/q_shared.cpp
-	../rd-common/tr_font.cpp)
+	../rd-common/tr_font.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_curve.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_debug_draw.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_patch_stitch.cpp)
 set_target_properties(rd-vanilla PROPERTIES OUTPUT_NAME "rd-vanilla_${modernjk_ARCH}" PREFIX "")
 target_include_directories(rd-vanilla PRIVATE "${PROJECT_SOURCE_DIR}/src/codemp" "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(rd-vanilla PRIVATE modernjk_shared_common modernjk_rd_common modernjk_render_output_engine modernjk_ghoul2 OpenGL::GL modernjk_options
