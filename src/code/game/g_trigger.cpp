@@ -749,7 +749,7 @@ void trigger_push_checkclear(gentity_t* self)
     VectorScale(center, 0.5, center);
 
     gentity_t* target = G_Find(nullptr, FOFS(targetname), self->target);
-    gi.trace(&trace, center, vec3_origin, vec3_origin, target->currentOrigin, ENTITYNUM_NONE, contentsFlags_t::CONTENTS_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, center, vec3_origin, vec3_origin, target->currentOrigin, ENTITYNUM_NONE, contentsFlags_t::CONTENTS_SOLID, EG2_Collision::G2_NOCOLLIDE);
 
     if (trace.fraction >= 1.0f) {                            // can trace, turn on
         self->contents |= contentsFlags_t::CONTENTS_TRIGGER; // so the EntityContact trace doesn't have to be done against me

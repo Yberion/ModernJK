@@ -71,7 +71,7 @@ void NPC_SetMoveGoal(gentity_t* ent, vec3_t point, int radius, bool isNavGoal, i
         trace_t trace;
         vec3_t bottom = {ent->NPC->tempGoal->currentOrigin[0], ent->NPC->tempGoal->currentOrigin[1],
                          ent->NPC->tempGoal->currentOrigin[2] + ent->NPC->tempGoal->mins[2]};
-        gi.trace(&trace, ent->NPC->tempGoal->currentOrigin, vec3_origin, vec3_origin, bottom, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&trace, ent->NPC->tempGoal->currentOrigin, vec3_origin, vec3_origin, bottom, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE);
         if (trace.fraction < 1.0f) { // in the ground, raise it up
             ent->NPC->tempGoal->currentOrigin[2] -= ent->NPC->tempGoal->mins[2] * (1.0f - trace.fraction) - 0.125f;
         }
@@ -126,7 +126,7 @@ static float waypoint_testDirection(vec3_t origin, float yaw, float minDist)
     VectorMA(origin, minDist, trace_dir, test_pos);
 
     gi.trace(&tr, origin, mins, maxs, test_pos, ENTITYNUM_NONE,
-             (contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP), EG2_Collision::G2_NOCOLLIDE, 0);
+             (contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP), EG2_Collision::G2_NOCOLLIDE);
 
     return (minDist * tr.fraction); // return actual dist completed
 }

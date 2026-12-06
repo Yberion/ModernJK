@@ -793,8 +793,7 @@ void FinishSpawningItem(gentity_t* ent)
     else {
         // drop to floor
         VectorSet(dest, ent->s.origin[0], ent->s.origin[1], MIN_WORLD_COORD);
-        gi.trace(&tr, ent->s.origin, ent->mins, ent->maxs, dest, ent->s.number, MASK_SOLID | contentsFlags_t::CONTENTS_PLAYERCLIP, EG2_Collision::G2_NOCOLLIDE,
-                 0);
+        gi.trace(&tr, ent->s.origin, ent->mins, ent->maxs, dest, ent->s.number, MASK_SOLID | contentsFlags_t::CONTENTS_PLAYERCLIP, EG2_Collision::G2_NOCOLLIDE);
         if (tr.startsolid) {
             if (g_entities[tr.entityNum].inuse) {
                 Q_Println(S_COLOR_RED "FinishSpawningItem: removing {} startsolid at {} (in a {})", ent->classname, vtos(ent->s.origin),
@@ -1047,7 +1046,7 @@ void G_RunItem(gentity_t* ent)
     else if (ent->activator) {
         ignore = ent->activator->s.number;
     }
-    gi.trace(&tr, ent->currentOrigin, ent->mins, ent->maxs, origin, ignore, mask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, ent->currentOrigin, ent->mins, ent->maxs, origin, ignore, mask, EG2_Collision::G2_NOCOLLIDE);
 
     VectorCopy(tr.endpos, ent->currentOrigin);
 

@@ -840,7 +840,7 @@ int G_GroundTrace(gentity_t* ent, pml_t* pPml)
     point[1] = ent->currentOrigin[1];
     point[2] = ent->currentOrigin[2] - 0.25;
 
-    gi.trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, point, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, point, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE);
     pPml->groundTrace = trace;
 
     // do something corrective if the trace starts in a solid...
@@ -984,7 +984,7 @@ void G_RollMissile(gentity_t* ent)
         VectorMA(ent->currentOrigin, time_left, ent->s.pos.trDelta, end);
 
         // see if we can make it there
-        gi.trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, end, ent->s.number, ent->clipmask, EG2_Collision::G2_RETURNONHIT, 10);
+        gi.trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, end, ent->s.number, ent->clipmask, EG2_Collision::G2_RETURNONHIT);
 
         // TEMP HACK:
         // had to move this up above the trace.allsolid check now that for some reason ghoul2 impacts tell me I'm allsolid?!
@@ -1185,7 +1185,7 @@ void G_RunMissile(gentity_t* ent)
         G_RollMissile(ent);
         if (ent->s.eType != entityType_t::ET_GENERAL) { // didn't explode
             VectorCopy(ent->currentOrigin, ent->s.pos.trBase);
-            gi.trace(&tr, oldOrg, ent->mins, ent->maxs, ent->currentOrigin, ent->s.number, ent->clipmask, EG2_Collision::G2_RETURNONHIT, 10);
+            gi.trace(&tr, oldOrg, ent->mins, ent->maxs, ent->currentOrigin, ent->s.number, ent->clipmask, EG2_Collision::G2_RETURNONHIT);
             if (VectorCompare(ent->s.pos.trDelta, vec3_origin)) {
                 // VectorCopy( ent->currentAngles, ent->s.apos.trBase );
                 VectorClear(ent->s.apos.trDelta);
@@ -1219,7 +1219,7 @@ void G_RunMissile(gentity_t* ent)
         // trace a line from the previous position to the current position,
         // ignoring interactions with the missile owner
         gi.trace(&tr, ent->currentOrigin, ent->mins, ent->maxs, origin, ent->owner ? ent->owner->s.number : ent->s.number, ent->clipmask,
-                 EG2_Collision::G2_COLLIDE, 10);
+                 EG2_Collision::G2_COLLIDE);
 
         if (tr.entityNum != ENTITYNUM_NONE) {
             gentity_t* other = &g_entities[tr.entityNum];
@@ -1232,7 +1232,7 @@ void G_RunMissile(gentity_t* ent)
                               SABER_REFLECT_MISSILE_CONE))) // other->owner->s.number == 0 &&
                 {                                           // Jedi cannot block shots from behind!
                     // re-trace from here, ignoring the lightsaber
-                    gi.trace(&tr, tr.endpos, ent->mins, ent->maxs, origin, tr.entityNum, ent->clipmask, EG2_Collision::G2_RETURNONHIT, 10);
+                    gi.trace(&tr, tr.endpos, ent->mins, ent->maxs, origin, tr.entityNum, ent->clipmask, EG2_Collision::G2_RETURNONHIT);
                 }
             }
         }
@@ -1254,7 +1254,7 @@ void G_RunMissile(gentity_t* ent)
                 break;
             }
 
-            CCollisionRecord& coll = tr.G2CollisionMap[i];
+            CollisionRecord_t& coll = tr.G2CollisionMap[i];
             gentity_t* hitEnt = &g_entities[coll.mEntityNum];
 
             // process collision records here...

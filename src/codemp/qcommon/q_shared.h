@@ -645,21 +645,7 @@ COLLISION DETECTION
 /*
 Ghoul2 Insert Start
 */
-typedef struct CollisionRecord_s {
-    float mDistance;
-    int mEntityNum;
-    int mModelIndex;
-    int mPolyIndex;
-    int mSurfaceIndex;
-    vec3_t mCollisionPosition;
-    vec3_t mCollisionNormal;
-    int mFlags;
-    int mMaterial;
-    int mLocation;
-    float mBarycentricI; // two barycentic coodinates for the hit point
-    float mBarycentricJ; // K = 1-I-J
-    float mFraction;     // along the ray, the contact (the centre of the sphere of the trace's radius there)
-} CollisionRecord_t;
+#include <shared/qcommon/q_collision_record.h>
 
 typedef CollisionRecord_t G2Trace_t[MAX_G2_COLLISIONS]; // map that describes all of the parts of ghoul2 models that got hit
 

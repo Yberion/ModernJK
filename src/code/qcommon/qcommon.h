@@ -456,6 +456,12 @@ void Com_EndRedirect(void);
 void NORETURN Com_Quit_f(void);
 int Com_EventLoop(void);
 int Com_Milliseconds(void);
+// the time Ghoul2 poses the models at, the client's (the game's calls give it: cg.time, or level.time while the cgame
+// draws nothing): the time of the client's last frame drawn in the level (CL_CGameRendering), else the server's (a
+// level's load, a client more than 200 ms ahead of the server)
+void Com_SetGhoul2ClientTime(int time);
+void Com_SetGhoul2ServerTime(int time);
+int Com_Ghoul2Time(void);
 uint32_t Com_BlockChecksum(const void* buffer, int length);
 int Com_Filter(const char* filter, const char* name, int casesensitive);
 int Com_FilterPath(const char* filter, const char* name, int casesensitive);

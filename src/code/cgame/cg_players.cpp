@@ -5668,7 +5668,7 @@ static void CG_AddSaberBladeGo(centity_t* cent, centity_t* scent, refEntity_t* s
             VectorCopy(cent->lerpOrigin, rootOrigin);
         }
         gi.trace(&trace, rootOrigin, nullptr, nullptr, cent->gent->client->ps.saber[saberNum].blade[bladeNum].muzzlePoint, cent->currentState.number,
-                 contentsFlags_t::CONTENTS_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+                 contentsFlags_t::CONTENTS_SOLID, EG2_Collision::G2_NOCOLLIDE);
     }
 
     if (trace.fraction < 1.0f) {
@@ -5703,11 +5703,11 @@ static void CG_AddSaberBladeGo(centity_t* cent, centity_t* scent, refEntity_t* s
                                     // if we hit a corner, blade is still 8 longer than hit
         {
             if (i) { // tracing from end to base
-                gi.trace(&trace, end, nullptr, nullptr, org_, cent->currentState.clientNum, traceMask, EG2_Collision::G2_NOCOLLIDE, 0);
+                gi.trace(&trace, end, nullptr, nullptr, org_, cent->currentState.clientNum, traceMask, EG2_Collision::G2_NOCOLLIDE);
             }
             else { // tracing from base to end
                 gi.trace(&trace, org_, nullptr, nullptr, end, cent->currentState.clientNum,
-                         traceMask | contentsFlags_t::CONTENTS_WATER | contentsFlags_t::CONTENTS_SLIME, EG2_Collision::G2_NOCOLLIDE, 0);
+                         traceMask | contentsFlags_t::CONTENTS_WATER | contentsFlags_t::CONTENTS_SLIME, EG2_Collision::G2_NOCOLLIDE);
             }
 
             if (trace.fraction < 1.0f) {

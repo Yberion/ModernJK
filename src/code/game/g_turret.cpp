@@ -139,7 +139,7 @@ void TurboLaser_SetBoneAnim(gentity_t* eweb, int startFrame, int endFrame)
     // now set the animation on the server ghoul2 instance.
     assert(&eweb->ghoul2[0]);
     gi.G2API_SetBoneAnim(&eweb->ghoul2[0], "model_root", startFrame, endFrame, (boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND), 1.0f,
-                         level.time, -1, 100);
+                         (cg.time ? cg.time : level.time), -1, 100);
 }
 
 constexpr int START_DIS = 15;
@@ -229,7 +229,7 @@ void turret_head_think(gentity_t* self)
                                (self->spawnflags & SPF_TURRETG2_TURBO)
                                    ? ((self->alt_fire ? gi.G2API_AddBolt(&self->ghoul2[0], "*muzzle2") : gi.G2API_AddBolt(&self->ghoul2[0], "*muzzle1")))
                                    : gi.G2API_AddBolt(&self->ghoul2[0], "*flash03"),
-                               &boltMatrix, self->currentAngles, self->currentOrigin, level.time, nullptr, self->modelScale);
+                               &boltMatrix, self->currentAngles, self->currentOrigin, (cg.time ? cg.time : level.time), nullptr, self->modelScale);
         if ((self->spawnflags & SPF_TURRETG2_TURBO)) {
             self->alt_fire = !self->alt_fire;
         }
@@ -287,7 +287,7 @@ static void turret_aim(gentity_t* self)
                                (self->spawnflags & SPF_TURRETG2_TURBO)
                                    ? ((self->alt_fire ? gi.G2API_AddBolt(&self->ghoul2[0], "*muzzle2") : gi.G2API_AddBolt(&self->ghoul2[0], "*muzzle1")))
                                    : gi.G2API_AddBolt(&self->ghoul2[0], "*flash03"),
-                               &boltMatrix, self->currentAngles, self->s.origin, level.time, nullptr, self->modelScale);
+                               &boltMatrix, self->currentAngles, self->s.origin, (cg.time ? cg.time : level.time), nullptr, self->modelScale);
 
         gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org2);
 
@@ -346,7 +346,7 @@ static void turret_aim(gentity_t* self)
                 VectorSet(desiredAngles, -self->speed, 0.0f, 0.0f);
             }
             gi.G2API_SetBoneAngles(&self->ghoul2[0], "Bone_body", desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                                   Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 100, cg.time);
+                                   Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
         }
     }
 
@@ -443,7 +443,7 @@ static bool turret_find_enemies(gentity_t* self)
         }
 
         trace_t tr;
-        gi.trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
         if (!tr.allsolid && !tr.startsolid && (tr.fraction == 1.0 || tr.entityNum == target->s.number)) {
             // Only acquire if have a clear shot, Is it in range and closer than our best?
@@ -535,7 +535,7 @@ void turret_base_think(gentity_t* self)
                     else {
                         org2[2] -= 10;
                     }
-                    gi.trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+                    gi.trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
                     if (self->spawnflags & SPF_TURRETG2_TURBO || (!tr.allsolid && !tr.startsolid && tr.entityNum == self->enemy->s.number)) {
                         turnOff = false; // Can see our enemy
@@ -663,7 +663,7 @@ void turret_SetBoneAngles(gentity_t* ent, const char* bone, const vec3_t angles)
     // first 3 bits is forward, second 3 bits is right, third 3 bits is up
     // ent->s.boneOrient = ((forward)|(right<<3)|(up<<6));
 
-    gi.G2API_SetBoneAngles(&ent->ghoul2[0], bone, angles, flags, up, right, forward, nullptr, 100, level.time);
+    gi.G2API_SetBoneAngles(&ent->ghoul2[0], bone, angles, flags, up, right, forward, nullptr, 100, (cg.time ? cg.time : level.time));
 }
 
 void turret_set_models(gentity_t* self, bool dying)
@@ -771,7 +771,7 @@ void SP_misc_turret(gentity_t* base)
     turret_set_models(base, false);
 
     gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "Bone_body", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, 0);
+                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
     base->torsoBolt = gi.G2API_AddBolt(&base->ghoul2[base->playerModel], "*flash03");
 
     finish_spawning_turret(base);
@@ -999,7 +999,7 @@ void SP_misc_ns_turret(gentity_t* base)
     base->s.radius = 80.0f;
 
     gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "Bone_body", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, 0);
+                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
     base->torsoBolt = gi.G2API_AddBolt(&base->ghoul2[base->playerModel], "*flash02");
 
     finish_spawning_turret(base);
@@ -1029,8 +1029,8 @@ void laser_arm_fire(gentity_t* ent)
     // VectorMA( start, -3, up, start );
     VectorMA(start, 4096, fwd, end);
 
-    gi.trace(&trace, start, nullptr, nullptr, end, ENTITYNUM_NONE, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0); // ignore
-    ent->fly_sound_debounce_time = level.time;                                                                 // used as lastShotTime
+    gi.trace(&trace, start, nullptr, nullptr, end, ENTITYNUM_NONE, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE); // ignore
+    ent->fly_sound_debounce_time = level.time;                                                              // used as lastShotTime
 
     // Only deal damage when in alt-fire mode
     if (trace.fraction < 1.0 && ent->alt_fire) {
@@ -1368,7 +1368,7 @@ static bool pas_find_enemies(gentity_t* self)
         }
 
         trace_t tr;
-        gi.trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, org2, nullptr, nullptr, org, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
         if (!tr.allsolid && !tr.startsolid && (tr.fraction == 1.0 || tr.entityNum == target->s.number)) {
             // Only acquire if have a clear shot, Is it in range and closer than our best?
@@ -1434,7 +1434,7 @@ void pas_adjust_enemy(gentity_t* ent)
         }
 
         trace_t tr;
-        gi.trace(&tr, org2, nullptr, nullptr, org, ent->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, org2, nullptr, nullptr, org, ent->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
         if (tr.allsolid || tr.startsolid || tr.entityNum != ent->enemy->s.number) {
             // trace failed
@@ -1463,7 +1463,8 @@ void pas_think(gentity_t* ent)
     if (!ent->damage) {
         // let us do our animation, then we are good to go in terms of pounding the crap out of enemies.
         ent->damage = 1;
-        gi.G2API_SetBoneAnimIndex(&ent->ghoul2[ent->playerModel], ent->rootBone, 0, 11, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 0.8f, cg.time, -1, -1);
+        gi.G2API_SetBoneAnimIndex(&ent->ghoul2[ent->playerModel], ent->rootBone, 0, 11, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 0.8f,
+                                  (cg.time ? cg.time : level.time), -1, -1);
         ent->nextthink = level.time + 1200;
         return;
     }
@@ -1546,11 +1547,11 @@ void pas_think(gentity_t* ent)
     VectorSet(backAngles, 0.0f, 0.0f, ent->speed - ent->s.angles[YAW]);
 
     gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "bone_barrel", frontAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::NEGATIVE_X, nullptr, 100, cg.time);
+                           Eorientations::POSITIVE_Z, Eorientations::NEGATIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
     gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "bone_gback", frontAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::NEGATIVE_X, nullptr, 100, cg.time);
+                           Eorientations::POSITIVE_Z, Eorientations::NEGATIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
     gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "bone_hinge", backAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 100, cg.time);
+                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
 
     if (moved) {
         // ent->s.loopSound = G_SoundIndex( "sound/chars/turret/move.wav" );
@@ -1613,11 +1614,11 @@ void SP_PAS(gentity_t* base)
 
     base->rootBone = gi.G2API_GetBoneIndex(&base->ghoul2[base->playerModel], "model_root", true);
     gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "bone_hinge", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, 0);
+                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
     gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "bone_gback", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, 0);
+                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
     gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "bone_barrel", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, 0);
+                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     base->torsoBolt = gi.G2API_AddBolt(&base->ghoul2[base->playerModel], "*flash02");
 
@@ -1697,14 +1698,14 @@ bool place_portable_assault_sentry(gentity_t* self, vec3_t origin, vec3_t angs)
 
     // and move a consistent distance away from us so we don't have the dumb thing spawning inside of us.
     VectorMA(origin, 30, fwd, pos);
-    gi.trace(&tr, origin, nullptr, nullptr, pos, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, origin, nullptr, nullptr, pos, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
     // find the ground
     tr.endpos[2] += 20;
     VectorCopy(tr.endpos, pos);
     pos[2] -= 64;
 
-    gi.trace(&tr, tr.endpos, mins, maxs, pos, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, tr.endpos, mins, maxs, pos, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
     // check for a decent surface, meaning mostly flat...should probably also check surface parms so we don't set us down on lava or something.
     if (!tr.startsolid && !tr.allsolid && tr.fraction < 1.0f && tr.plane.normal[2] > 0.9f && tr.entityNum >= ENTITYNUM_WORLD) {
@@ -1774,7 +1775,8 @@ void ion_cannon_think(gentity_t* self)
         G_UseTargets2(self, self, self->target2);
     }
 
-    gi.G2API_SetBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, 0, 8, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 0.6f, cg.time, -1, -1);
+    gi.G2API_SetBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, 0, 8, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 0.6f,
+                              (cg.time ? cg.time : level.time), -1, -1);
     self->nextthink = level.time + self->wait + Q_flrand(-1.0f, 1.0f) * self->random;
 }
 
@@ -1969,7 +1971,7 @@ void spotlight_think(gentity_t* ent)
     ent->s.apos.trType = trType_t::TR_INTERPOLATE;
 
     VectorMA(ent->currentOrigin, 2048, dir, end); // just pick some max trace distance
-    gi.trace(&tr, ent->currentOrigin, vec3_origin, vec3_origin, end, ent->s.number, contentsFlags_t::CONTENTS_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, ent->currentOrigin, vec3_origin, vec3_origin, end, ent->s.number, contentsFlags_t::CONTENTS_SOLID, EG2_Collision::G2_NOCOLLIDE);
 
     ent->radius = tr.fraction * 2048.0f;
 

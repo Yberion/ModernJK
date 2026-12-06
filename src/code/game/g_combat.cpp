@@ -1437,7 +1437,7 @@ void LimbThink(gentity_t* ent)
     // trace a line from the previous position to the current position,
     // ignoring interactions with the missile owner
     gi.trace(&tr, ent->currentOrigin, ent->mins, ent->maxs, origin, ent->owner ? ent->owner->s.number : ENTITYNUM_NONE, ent->clipmask,
-             EG2_Collision::G2_NOCOLLIDE, 0);
+             EG2_Collision::G2_NOCOLLIDE);
 
     VectorCopy(tr.endpos, ent->currentOrigin);
     if (tr.startsolid) {
@@ -1780,7 +1780,8 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
         auto& animations = level.knownAnimFileSets[ent->client->clientInfo.animFileIndex].animations;
         // play the proper dismember anim on the limb
         gi.G2API_SetBoneAnim(&limb->ghoul2[limb->playerModel], nullptr, animations[limbAnim].firstFrame,
-                             animations[limbAnim].numFrames + animations[limbAnim].firstFrame, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 1, cg.time, -1, -1);
+                             animations[limbAnim].numFrames + animations[limbAnim].firstFrame, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 1,
+                             (cg.time ? cg.time : level.time), -1, -1);
     }
     if (rotateBone) {
         gi.G2API_SetNewOrigin(&limb->ghoul2[0], gi.G2API_AddBolt(&limb->ghoul2[0], rotateBone));
@@ -1867,13 +1868,13 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
     VectorSet(limb->maxs, 3.0f, 3.0f, 6.0f);
 
     // make sure it doesn't start in solid
-    gi.trace(&trace, limb->s.pos.trBase, limb->mins, limb->maxs, limb->s.pos.trBase, limb->s.number, limb->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, limb->s.pos.trBase, limb->mins, limb->maxs, limb->s.pos.trBase, limb->s.number, limb->clipmask, EG2_Collision::G2_NOCOLLIDE);
     if (trace.startsolid) {
         limb->s.pos.trBase[2] -= limb->mins[2];
-        gi.trace(&trace, limb->s.pos.trBase, limb->mins, limb->maxs, limb->s.pos.trBase, limb->s.number, limb->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&trace, limb->s.pos.trBase, limb->mins, limb->maxs, limb->s.pos.trBase, limb->s.number, limb->clipmask, EG2_Collision::G2_NOCOLLIDE);
         if (trace.startsolid) {
             limb->s.pos.trBase[2] += limb->mins[2];
-            gi.trace(&trace, limb->s.pos.trBase, limb->mins, limb->maxs, limb->s.pos.trBase, limb->s.number, limb->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&trace, limb->s.pos.trBase, limb->mins, limb->maxs, limb->s.pos.trBase, limb->s.number, limb->clipmask, EG2_Collision::G2_NOCOLLIDE);
             if (trace.startsolid) { // stuck?  don't remove
                 G_FreeEntity(limb);
                 return false;
@@ -3851,9 +3852,9 @@ void player_die(gentity_t* self, gentity_t* inflictor, gentity_t* attacker, int 
 
             if (self->playerModel >= 0) {
                 // don't let 'em animate
-                gi.G2API_PauseBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, cg.time);
-                gi.G2API_PauseBoneAnimIndex(&self->ghoul2[self->playerModel], self->motionBone, cg.time);
-                gi.G2API_PauseBoneAnimIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, cg.time);
+                gi.G2API_PauseBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, (cg.time ? cg.time : level.time));
+                gi.G2API_PauseBoneAnimIndex(&self->ghoul2[self->playerModel], self->motionBone, (cg.time ? cg.time : level.time));
+                gi.G2API_PauseBoneAnimIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, (cg.time ? cg.time : level.time));
                 anim = std::nullopt;
             }
 
@@ -4437,7 +4438,7 @@ static int G_CheckForLedge(gentity_t* self, vec3_t fallCheckDir, float checkDist
 
     VectorMA(self->currentOrigin, checkDist, fallCheckDir, end);
     // Should have clip burshes masked out by now and have bbox resized to death size
-    gi.trace(&tr, self->currentOrigin, self->mins, self->maxs, end, self->s.number, self->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, self->currentOrigin, self->mins, self->maxs, end, self->s.number, self->clipmask, EG2_Collision::G2_NOCOLLIDE);
     if (tr.allsolid || tr.startsolid) {
         return 0;
     }
@@ -4445,7 +4446,7 @@ static int G_CheckForLedge(gentity_t* self, vec3_t fallCheckDir, float checkDist
     VectorCopy(start, end);
     end[2] -= 256;
 
-    gi.trace(&tr, start, self->mins, self->maxs, end, self->s.number, self->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, start, self->mins, self->maxs, end, self->s.number, self->clipmask, EG2_Collision::G2_NOCOLLIDE);
     if (tr.allsolid || tr.startsolid) {
         return 0;
     }
@@ -5236,7 +5237,7 @@ void G_Damage(gentity_t* targ, gentity_t* inflictor, gentity_t* attacker, const 
                     testEndPos[1] += (Q_flrand(0.0f, 1.0f) * 8.0f) - 4.0f;
                     testEndPos[2] += (Q_flrand(0.0f, 1.0f) * 8.0f);
 
-                    gi.trace(&testTrace, testStartPos, nullptr, nullptr, testEndPos, ENTITYNUM_NONE, MASK_SHOT, EG2_Collision::G2_COLLIDE, 0);
+                    gi.trace(&testTrace, testStartPos, nullptr, nullptr, testEndPos, ENTITYNUM_NONE, MASK_SHOT, EG2_Collision::G2_COLLIDE);
 
                     if (!testTrace.startsolid && !testTrace.allsolid && testTrace.entityNum == targ->s.number && testTrace.G2CollisionMap[0].mEntityNum != -1) {
                         G_PlayEffect("world/acid_fizz", testTrace.G2CollisionMap[0].mCollisionPosition);
@@ -5371,21 +5372,21 @@ void G_Damage(gentity_t* targ, gentity_t* inflictor, gentity_t* attacker, const 
                     // play the proper dismember anim on the limb
                     gi.G2API_SetBoneAnim(&limb->ghoul2[limb->playerModel], nullptr, animations[animNumber_t::BOTH_A1_BL_TR].firstFrame,
                                          animations[animNumber_t::BOTH_A1_BL_TR].numFrames + animations[animNumber_t::BOTH_A1_BL_TR].firstFrame,
-                                         boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 1, level.time, -1, -1);
+                                         boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 1, (cg.time ? cg.time : level.time), -1, -1);
 
                     // Check For Start In Solid
                     //--------------------------
                     gi.linkentity(limb);
                     gi.trace(&trace, limb->s.pos.trBase, limb->mins, limb->maxs, limb->s.pos.trBase, limb->s.number, limb->clipmask,
-                             EG2_Collision::G2_NOCOLLIDE, 0);
+                             EG2_Collision::G2_NOCOLLIDE);
                     if (trace.startsolid) {
                         limb->s.pos.trBase[2] -= limb->mins[2];
                         gi.trace(&trace, limb->s.pos.trBase, limb->mins, limb->maxs, limb->s.pos.trBase, limb->s.number, limb->clipmask,
-                                 EG2_Collision::G2_NOCOLLIDE, 0);
+                                 EG2_Collision::G2_NOCOLLIDE);
                         if (trace.startsolid) {
                             limb->s.pos.trBase[2] += limb->mins[2];
                             gi.trace(&trace, limb->s.pos.trBase, limb->mins, limb->maxs, limb->s.pos.trBase, limb->s.number, limb->clipmask,
-                                     EG2_Collision::G2_NOCOLLIDE, 0);
+                                     EG2_Collision::G2_NOCOLLIDE);
                         }
                     }
 
@@ -5766,7 +5767,7 @@ bool CanDamage(gentity_t* targ, const vec3_t origin)
     VectorCopy( origin, blah);
     G_DebugLine(blah, dest, 5000, 0x0000ff, true );
     */
-    gi.trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
     if ((tr.fraction == 1.0 && cantHitEnt) || tr.entityNum == targ->s.number) // if we also test the entitynum's we can bust up bbrushes better!
         return true;
 
@@ -5775,28 +5776,28 @@ bool CanDamage(gentity_t* targ, const vec3_t origin)
     VectorCopy(midpoint, dest);
     dest[0] += 15.0;
     dest[1] += 15.0;
-    gi.trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
     if ((tr.fraction == 1.0 && cantHitEnt) || tr.entityNum == targ->s.number)
         return true;
 
     VectorCopy(midpoint, dest);
     dest[0] += 15.0;
     dest[1] -= 15.0;
-    gi.trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
     if ((tr.fraction == 1.0 && cantHitEnt) || tr.entityNum == targ->s.number)
         return true;
 
     VectorCopy(midpoint, dest);
     dest[0] -= 15.0;
     dest[1] += 15.0;
-    gi.trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
     if ((tr.fraction == 1.0 && cantHitEnt) || tr.entityNum == targ->s.number)
         return true;
 
     VectorCopy(midpoint, dest);
     dest[0] -= 15.0;
     dest[1] -= 15.0;
-    gi.trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
     if ((tr.fraction == 1.0 && cantHitEnt) || tr.entityNum == targ->s.number)
         return true;
 

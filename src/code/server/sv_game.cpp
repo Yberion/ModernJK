@@ -450,13 +450,6 @@ static void SV_G2API_CleanGhoul2Models(CGhoul2Info_v& ghoul2)
     return re.G2API_CleanGhoul2Models(ghoul2);
 }
 
-static void SV_G2API_CollisionDetect(CCollisionRecord* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int AframeNumber,
-                                     int entNum, vec3_t rayStart, vec3_t rayEnd, vec3_t scale, CMiniHeap* miniHeap, EG2_Collision eG2TraceType, int useLod,
-                                     float fRadius)
-{
-    re.G2API_CollisionDetect(collRecMap, ghoul2, angles, position, AframeNumber, entNum, rayStart, rayEnd, scale, miniHeap, eG2TraceType, useLod, fRadius);
-}
-
 static void SV_G2API_CopyGhoul2Instance(CGhoul2Info_v& ghoul2From, CGhoul2Info_v& ghoul2To, int modelIndex)
 {
     re.G2API_CopyGhoul2Instance(ghoul2From, ghoul2To, modelIndex);
@@ -731,9 +724,9 @@ static bool SV_G2API_SetNewOrigin(CGhoul2Info* ghlInfo, const int boltIndex)
     return re.G2API_SetNewOrigin(ghlInfo, boltIndex);
 }
 
-static void SV_G2API_SetRagDoll(CGhoul2Info_v& ghoul2, CRagDollParams* parms)
+static void SV_G2API_SetRagDoll(CGhoul2Info_v& ghoul2, CRagDollParams* parms, int currentTime)
 {
-    return re.G2API_SetRagDoll(ghoul2, parms);
+    return re.G2API_SetRagDoll(ghoul2, parms, currentTime);
 }
 
 static bool SV_G2API_SetRootSurface(CGhoul2Info_v& ghlInfo, const int modelIndex, const char* surfaceName)
@@ -934,7 +927,6 @@ void SV_InitGameProgs(void)
     import.G2API_AddBolt = SV_G2API_AddBolt;
     import.G2API_AttachEnt = SV_G2API_AttachEnt;
     import.G2API_AttachG2Model = SV_G2API_AttachG2Model;
-    import.G2API_CollisionDetect = SV_G2API_CollisionDetect;
     import.G2API_DetachEnt = SV_G2API_DetachEnt;
     import.G2API_DetachG2Model = SV_G2API_DetachG2Model;
     import.G2API_GetAnimFileName = SV_G2API_GetAnimFileName;
@@ -1041,15 +1033,20 @@ void SV_InitGameProgs(void)
         Q_Error(errorParm_t::ERR_DROP, "Failed to load {} library", gamename);
     }
 
+    // a module refused is forgotten before the error, so that the server's shutdown calls nothing of it
     if (ge->apiversion != GAME_API_VERSION) {
         int apiVersion = ge->apiversion;
         Sys_UnloadDll(gameLibrary);
+        gameLibrary = nullptr;
+        ge = nullptr;
         Q_Error(errorParm_t::ERR_DROP, "game is version {}, not {}", apiVersion, GAME_API_VERSION);
     }
 
     // hook up the client while we're here
     if (!CL_InitCGameVM(gameLibrary)) {
         Sys_UnloadDll(gameLibrary);
+        gameLibrary = nullptr;
+        ge = nullptr;
         Q_Error(errorParm_t::ERR_DROP, "Failed to load client game functions");
     }
 

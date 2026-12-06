@@ -166,7 +166,7 @@ void Seeker_Strafe(void)
         side = (Q_irand(0, 1)) ? -1 : 1;
         VectorMA(NPC->currentOrigin, SEEKER_STRAFE_DIS * side, right, end);
 
-        gi.trace(&tr, NPC->currentOrigin, nullptr, nullptr, end, NPC->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, NPC->currentOrigin, nullptr, nullptr, end, NPC->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
 
         // Close enough
         if (tr.fraction > 0.9f) {
@@ -201,7 +201,7 @@ void Seeker_Strafe(void)
         // then add a very small bit of random in front of/behind the player action
         VectorMA(end, Q_flrand(-1.0f, 1.0f) * 25, dir, end);
 
-        gi.trace(&tr, NPC->currentOrigin, nullptr, nullptr, end, NPC->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, NPC->currentOrigin, nullptr, nullptr, end, NPC->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
 
         // Close enough
         if (tr.fraction > 0.9f) {

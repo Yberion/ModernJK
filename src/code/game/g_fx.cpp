@@ -710,7 +710,7 @@ void fx_explosion_trail_think(gentity_t* ent)
     EvaluateTrajectory(&ent->s.pos, level.time, origin);
 
     gi.trace(&tr, ent->currentOrigin, vec3_origin, vec3_origin, origin, ent->owner ? ent->owner->s.number : ENTITYNUM_NONE, ent->clipmask,
-             EG2_Collision::G2_RETURNONHIT, 10);
+             EG2_Collision::G2_RETURNONHIT);
 
     if (tr.fraction < 1.0f) {
         // never explode or bounce on sky
@@ -932,7 +932,7 @@ void fx_target_beam_fire(gentity_t* ent)
     VectorSubtract(org, ent->s.origin, dir);
     VectorNormalize(dir);
 
-    gi.trace(&trace, ent->s.origin, nullptr, nullptr, org, ENTITYNUM_NONE, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0); // ignore
+    gi.trace(&trace, ent->s.origin, nullptr, nullptr, org, ENTITYNUM_NONE, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE); // ignore
     if (ent->spawnflags & 2) {
         open = true;
         VectorCopy(org, end);

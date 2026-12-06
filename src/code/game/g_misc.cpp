@@ -653,7 +653,7 @@ void G_PortalifyEntities(gentity_t* ent)
             trace_t tr;
 
             gi.trace(&tr, ent->s.origin, vec3_origin, vec3_origin, scan->currentOrigin, ent->s.number, contentsFlags_t::CONTENTS_SOLID,
-                     EG2_Collision::G2_NOCOLLIDE, 0);
+                     EG2_Collision::G2_NOCOLLIDE);
 
             if (tr.fraction == 1.0 || (tr.entityNum == scan->s.number && tr.entityNum != ENTITYNUM_NONE && tr.entityNum != ENTITYNUM_WORLD)) {
                 scan->s.isPortalEnt = true; // he's flagged now
@@ -1698,7 +1698,7 @@ void SP_misc_trip_mine(gentity_t* self)
     AngleVectors(self->s.angles, forward, nullptr, nullptr);
     VectorMA(self->s.origin, 128, forward, end);
 
-    gi.trace(&trace, self->s.origin, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, self->s.origin, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
     if (trace.allsolid || trace.startsolid) {
         Q_Error(errorParm_t::ERR_DROP, "misc_trip_mine at {} in solid", vtos(self->s.origin));
@@ -1797,7 +1797,7 @@ void maglock_link(gentity_t* self)
     VectorMA(self->s.origin, 128, forward, end);
     VectorMA(self->s.origin, -4, forward, start);
 
-    gi.trace(&trace, start, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, start, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
     if (trace.allsolid || trace.startsolid) {
         Q_Error(errorParm_t::ERR_DROP, "misc_maglock at {} in solid", vtos(self->s.origin));
@@ -2507,7 +2507,8 @@ void SP_misc_model_jabba_cam(gentity_t* ent)
 
     // start extended..
     if (ent->spawnflags & 1) {
-        gi.G2API_SetBoneAnimIndex(&ent->ghoul2[ent->playerModel], ent->rootBone, 0, 15, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 0.6f, cg.time, -1, -1);
+        gi.G2API_SetBoneAnimIndex(&ent->ghoul2[ent->playerModel], ent->rootBone, 0, 15, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 0.6f,
+                                  (cg.time ? cg.time : level.time), -1, -1);
     }
 
     gi.linkentity(ent);

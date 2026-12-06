@@ -24,7 +24,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // its corners (against the sphere around each), as Jolt Physics casts a sphere against triangles
 // (Jolt/Physics/Collision/CastSphereVsTriangles.cpp) after Ericson's Real-Time Collision Detection (5.1.5, the
 // closest point of a triangle; 5.3.7, a segment against a cylinder). The nearest contact over all the triangles is
-// kept, whatever their number.
+// kept, whatever their number, and on demand the farthest, where the sweep leaves the mesh.
 #pragma once
 
 #include "tree.h"
@@ -65,9 +65,21 @@ bool SweepTriangles(const Sweep& sweep, std::span<const float> vertices, std::sp
 bool SweepTree(const Sweep& sweep, const TriangleTree& tree, std::span<const TreeBoxes> boxes, std::span<const float> vertices, std::span<const int> triangles,
                Contact& nearest) noexcept;
 
+// the last contact of the sweep with a surface's triangles, where it leaves the mesh: the triangle first touched the
+// latest along the sweep. When one is touched after farthest.fraction, or farthest holds no contact yet (triangle -1),
+// farthest becomes that contact; true then. Of two triangles touched at the same fraction the one first in the
+// surface's order is kept
+bool SweepTrianglesFarthest(const Sweep& sweep, std::span<const float> vertices, std::span<const int> triangles, Contact& farthest) noexcept;
+
+// the same through the surface's tree: SweepTrianglesFarthest's result to the bit, the triangles tested only where the
+// segment meets their boxes widened as SweepTree widens them, over the whole sweep
+bool SweepTreeFarthest(const Sweep& sweep, const TriangleTree& tree, std::span<const TreeBoxes> boxes, std::span<const float> vertices,
+                       std::span<const int> triangles, Contact& farthest) noexcept;
+
 // whether the sweep may touch something within a surface's box before nearest's fraction (or at it): the box widened as
 // SweepTree widens its nodes; false only when no triangle within the box can change nearest, so that the surface's
-// tree need not be refitted nor swept. True for a sweep with a coordinate beyond 2^30 or not finite
+// tree need not be refitted nor swept (for the farthest contact, a nearest of fraction 1: anything along the sweep).
+// True for a sweep with a coordinate beyond 2^30 or not finite
 [[nodiscard]] bool SweepMayReach(const Sweep& sweep, const SurfaceBounds& bounds, const Contact& nearest) noexcept;
 
 } // namespace ghoul2

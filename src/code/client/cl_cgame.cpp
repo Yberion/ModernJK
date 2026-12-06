@@ -1388,7 +1388,7 @@ void CL_CGameRendering(stereoFrame_t stereo)
     if (timei > 60) {
         timei -= 0;
     }
-    re.G2API_SetTime(cl.serverTime, G2T_CG_TIME);
+    Com_SetGhoul2ClientTime(cl.serverTime);
     VM_Call(cgameExport_t::CG_DRAW_ACTIVE_FRAME, timei, stereo, false);
     //	VM_Debug( 0 );
 }

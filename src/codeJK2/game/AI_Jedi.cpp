@@ -321,7 +321,7 @@ static bool Jedi_ClearPathToSpot(vec3_t dest, int impactEntNum)
     // Offset the step height
     VectorSet(mins, NPC->mins[0], NPC->mins[1], NPC->mins[2] + STEPSIZE);
 
-    gi.trace(&trace, NPC->currentOrigin, mins, NPC->maxs, dest, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, NPC->currentOrigin, mins, NPC->maxs, dest, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE);
 
     // Do a simple check
     if (trace.allsolid || trace.startsolid) { // inside solid
@@ -352,8 +352,8 @@ static bool Jedi_ClearPathToSpot(vec3_t dest, int impactEntNum)
         VectorMA(NPC->currentOrigin, i, dir, start);
         VectorCopy(start, end);
         end[2] -= drop;
-        gi.trace(&trace, start, mins, NPC->maxs, end, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE, 0); // NPC->mins?
-        if (trace.fraction < 1.0f || trace.allsolid || trace.startsolid) {                                           // good to go
+        gi.trace(&trace, start, mins, NPC->maxs, end, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE); // NPC->mins?
+        if (trace.fraction < 1.0f || trace.allsolid || trace.startsolid) {                                        // good to go
             continue;
         }
         // no floor here! (or a long drop?)
@@ -410,7 +410,7 @@ bool NPC_MoveDirClear(int forwardmove, int rightmove, bool reset)
     VectorMA(NPC->currentOrigin, fwdDist, forward, testPos);
     VectorMA(testPos, rtDist, right, testPos);
     gi.trace(&trace, NPC->currentOrigin, mins, NPC->maxs, testPos, NPC->s.number, NPC->clipmask | contentsFlags_t::CONTENTS_BOTCLIP,
-             EG2_Collision::G2_NOCOLLIDE, 0);
+             EG2_Collision::G2_NOCOLLIDE);
     if (trace.allsolid || trace.startsolid) { // hmm, trace started inside this brush... how do we decide if we should continue?
         // FIXME: what do we do if we start INSIDE a CONTENTS_BOTCLIP? Try the trace again without that in the clipmask?
         if (reset) {
@@ -442,7 +442,7 @@ bool NPC_MoveDirClear(int forwardmove, int rightmove, bool reset)
     VectorCopy(trace.endpos, testPos);
     testPos[2] += bottom_max;
 
-    gi.trace(&trace, trace.endpos, mins, NPC->maxs, testPos, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, trace.endpos, mins, NPC->maxs, testPos, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE);
 
     // FIXME:Should we try to see if we can still get to our goal using the waypoint network from this trace.endpos?
     // OR: just put NPC clip brushes on these edges (still fall through when die)
@@ -1057,7 +1057,7 @@ bool Jedi_DodgeEvasion(gentity_t* self, gentity_t* shooter, trace_t* tr, hitLoca
                     continue; // break;//
                 }
 
-                CCollisionRecord& coll = tr->G2CollisionMap[z];
+                CollisionRecord_t& coll = tr->G2CollisionMap[z];
                 G_GetHitLocFromSurfName(&g_entities[coll.mEntityNum],
                                         gi.G2API_GetSurfaceName(&g_entities[coll.mEntityNum].ghoul2[coll.mModelIndex], coll.mSurfaceIndex), &hitLoc,
                                         coll.mCollisionPosition, nullptr, nullptr, meansOfDeath_t::MOD_UNKNOWN);
@@ -1257,7 +1257,7 @@ evasionType_t Jedi_CheckFlipEvasions(gentity_t* self, float rightdot, float zdif
         // trace in the dir that we want to go
         VectorMA(self->currentOrigin, checkDist, right, traceto);
         gi.trace(&trace, self->currentOrigin, mins, maxs, traceto, self->s.number,
-                 contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP, EG2_Collision::G2_NOCOLLIDE, 0);
+                 contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP, EG2_Collision::G2_NOCOLLIDE);
         if (trace.fraction >= 1.0f) { // it's clear, let's do it
             // FIXME: check for drops?
             NPC_SetAnim(self, parts, anim, setAnimFlags_t::SETANIM_FLAG_OVERRIDE | setAnimFlags_t::SETANIM_FLAG_HOLD);
@@ -1296,7 +1296,7 @@ evasionType_t Jedi_CheckFlipEvasions(gentity_t* self, float rightdot, float zdif
                         // trace in the dir that we want to go
                         gi.trace(&trace, self->currentOrigin, mins, maxs, traceto, self->s.number,
                                  contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP,
-                                 EG2_Collision::G2_NOCOLLIDE, 0);
+                                 EG2_Collision::G2_NOCOLLIDE);
                         if (trace.fraction >= 1.0f) { // it's clear, let's do it
                             // FIXME: check for drops?
                             // turn the cartwheel into a wallflip in the other dir
@@ -1337,7 +1337,7 @@ evasionType_t Jedi_CheckFlipEvasions(gentity_t* self, float rightdot, float zdif
                         // trace in the dir that we want to go
                         gi.trace(&trace, self->currentOrigin, mins, maxs, traceto, self->s.number,
                                  contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP,
-                                 EG2_Collision::G2_NOCOLLIDE, 0);
+                                 EG2_Collision::G2_NOCOLLIDE);
                         if ((trace.fraction * checkDist) <= 32) { // wall on this side is close enough
                             bestCheckDist = checkDist;
                         }
@@ -2031,7 +2031,7 @@ static bool Jedi_SaberBlock(void)
 
     //get the actual point of impact
     trace_t	tr;
-    gi.trace( &tr, saberPoint, vec3_origin, vec3_origin, axisPoint, NPC->enemy->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT, 10 );
+    gi.trace( &tr, saberPoint, vec3_origin, vec3_origin, axisPoint, NPC->enemy->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT);
     if ( tr.allsolid || tr.startsolid )
     {//estimate
         VectorSubtract( saberPoint, axisPoint, dir );
@@ -2093,8 +2093,8 @@ static bool Jedi_SaberBlock(void)
 
     // get the actual point of impact
     trace_t tr;
-    gi.trace(&tr, saberPoint, saberMins, saberMaxs, hitloc, NPC->enemy->s.number, contentsFlags_t::CONTENTS_BODY, EG2_Collision::G2_NOCOLLIDE,
-             0);                                               //, EG2_Collision::G2_RETURNONHIT, 10 );
+    gi.trace(&tr, saberPoint, saberMins, saberMaxs, hitloc, NPC->enemy->s.number, contentsFlags_t::CONTENTS_BODY,
+             EG2_Collision::G2_NOCOLLIDE);                     //, EG2_Collision::G2_RETURNONHIT, 10 );
     if (tr.allsolid || tr.startsolid || tr.fraction >= 1.0f) { // estimate
         vec3_t dir2Me;
         VectorSubtract(axisPoint, saberPoint, dir2Me);
@@ -2475,7 +2475,7 @@ gentity_t* Jedi_FindEnemyInCone(gentity_t* self, gentity_t* fallback, float minD
         }
 
         // really should have a clear LOS to this thing...
-        gi.trace(&tr, self->currentOrigin, vec3_origin, vec3_origin, check->currentOrigin, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, self->currentOrigin, vec3_origin, vec3_origin, check->currentOrigin, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
         if (tr.fraction < 1.0f && tr.entityNum != check->s.number) { // must have clear shot
             continue;
         }
@@ -3102,11 +3102,11 @@ static bool Jedi_Jump(vec3_t dest, int goalEntNum)
                     }
                     EvaluateTrajectory(&tr, level.time + elapsedTime, testPos);
                     if (testPos[2] < lastPos[2]) { // going down, ignore botclip
-                        gi.trace(&trace, lastPos, NPC->mins, NPC->maxs, testPos, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+                        gi.trace(&trace, lastPos, NPC->mins, NPC->maxs, testPos, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE);
                     }
                     else { // going up, check for botclip
                         gi.trace(&trace, lastPos, NPC->mins, NPC->maxs, testPos, NPC->s.number, NPC->clipmask | contentsFlags_t::CONTENTS_BOTCLIP,
-                                 EG2_Collision::G2_NOCOLLIDE, 0);
+                                 EG2_Collision::G2_NOCOLLIDE);
                     }
 
                     if (trace.allsolid || trace.startsolid) {
@@ -3143,7 +3143,7 @@ static bool Jedi_Jump(vec3_t dest, int goalEntNum)
                             // FIXME: do we care how far below ourselves or our dest we'll land?
                             VectorCopy(trace.endpos, bottom);
                             bottom[2] -= 128;
-                            gi.trace(&trace, trace.endpos, NPC->mins, NPC->maxs, bottom, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+                            gi.trace(&trace, trace.endpos, NPC->mins, NPC->maxs, bottom, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE);
                             if (trace.fraction >= 1.0f) { // would fall too far
                                 blocked = true;
                             }
@@ -3318,7 +3318,7 @@ static bool Jedi_TryJump(gentity_t* goal)
                                     vec3_t bottom;
                                     VectorCopy(dest, bottom);
                                     bottom[2] -= 128;
-                                    gi.trace(&trace, dest, NPC->mins, NPC->maxs, bottom, goal->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+                                    gi.trace(&trace, dest, NPC->mins, NPC->maxs, bottom, goal->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE);
                                     if (trace.fraction < 1.0f) { // hit floor, okay to land here
                                         break;
                                     }
@@ -3576,12 +3576,12 @@ static void Jedi_CheckJumps(void)
         EvaluateTrajectory(&tr, level.time + elapsedTime, testPos);
         // FIXME: account for PM_AirMove if ucmd.forwardmove and/or ucmd.rightmove is non-zero...
         if (testPos[2] < lastPos[2]) { // going down, don't check for BOTCLIP
-            gi.trace(&trace, lastPos, NPC->mins, NPC->maxs, testPos, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE,
-                     0); // FIXME: include CONTENTS_BOTCLIP?
+            gi.trace(&trace, lastPos, NPC->mins, NPC->maxs, testPos, NPC->s.number, NPC->clipmask,
+                     EG2_Collision::G2_NOCOLLIDE); // FIXME: include CONTENTS_BOTCLIP?
         }
         else { // going up, check for BOTCLIP
             gi.trace(&trace, lastPos, NPC->mins, NPC->maxs, testPos, NPC->s.number, NPC->clipmask | contentsFlags_t::CONTENTS_BOTCLIP,
-                     EG2_Collision::G2_NOCOLLIDE, 0);
+                     EG2_Collision::G2_NOCOLLIDE);
         }
         if (trace.allsolid || trace.startsolid) { // WTF?
             // FIXME: what do we do when we start INSIDE the CONTENTS_BOTCLIP?  Do the trace again without that clipmask?
@@ -3609,7 +3609,7 @@ static void Jedi_CheckJumps(void)
         return;
     }
     bottom[2] -= 128;
-    gi.trace(&trace, trace.endpos, NPC->mins, NPC->maxs, bottom, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, trace.endpos, NPC->mins, NPC->maxs, bottom, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE);
     if (trace.allsolid || trace.startsolid || trace.fraction < 1.0f) { // hit ground!
         if (trace.entityNum < ENTITYNUM_WORLD) {                       // landed on an ent
             gentity_t* groundEnt = &g_entities[trace.entityNum];

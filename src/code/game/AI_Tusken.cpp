@@ -373,7 +373,7 @@ void Tusken_StaffTrace(void)
                 G_DebugLine(base, tip, 1000, 0x000000ff, true);
             }
 #endif
-            gi.trace(&trace, base, mins, maxs, tip, NPC->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT, 10);
+            gi.trace(&trace, base, mins, maxs, tip, NPC->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT);
             if (trace.fraction < 1.0f && trace.entityNum != lastHit) { // hit something
                 gentity_t* traceEnt = &g_entities[trace.entityNum];
                 if (traceEnt->takedamage && (!traceEnt->client || traceEnt == NPC->enemy || traceEnt->client->NPC_class != NPC->client->NPC_class)) { // smack
@@ -402,8 +402,8 @@ bool G_TuskenAttackAnimDamage(gentity_t* self)
         float current = 0.0f;
         int end = 0;
         int start = 0;
-        if (!!gi.G2API_GetBoneAnimIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, level.time, &current, &start, &end, nullptr, nullptr,
-                                        nullptr)) {
+        if (!!gi.G2API_GetBoneAnimIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, (cg.time ? cg.time : level.time), &current, &start, &end,
+                                        nullptr, nullptr, nullptr)) {
             float percentComplete = (current - start) / (end - start);
             // Q_Println("{:f}", percentComplete);
             switch (self->client->ps.torsoAnim) {

@@ -24,7 +24,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #if !defined(MINIHEAP_H_INC)
 #define MINIHEAP_H_INC
 
-class CMiniHeap {
+#include <shared/qcommon/q_heap_allocator.h>
+
+class CMiniHeap : public IHeapAllocator {
     char* mHeap;
     char* mCurrentHeap;
     int mSize;
@@ -33,7 +35,7 @@ class CMiniHeap {
 #endif
 public:
     // reset the heap back to the start
-    void ResetHeap()
+    void ResetHeap() override
     {
 #if _DEBUG
         if ((intptr_t)mCurrentHeap - (intptr_t)mHeap > mMaxAlloc) {
@@ -65,7 +67,7 @@ public:
     }
 
     // give me some space from the heap please
-    char* MiniHeapAlloc(int size)
+    char* MiniHeapAlloc(int size) override
     {
         if (size < (mSize - ((intptr_t)mCurrentHeap - (intptr_t)mHeap))) {
             char* tempAddress = mCurrentHeap;

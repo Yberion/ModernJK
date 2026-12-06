@@ -5724,7 +5724,7 @@ void InflateOwner(gentity_t* self)
     trace_t trace;
 
     gi.trace(&trace, self->currentOrigin, self->mins, self->maxs, self->currentOrigin, self->owner->s.number,
-             self->owner->clipmask & ~(contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP), EG2_Collision::G2_NOCOLLIDE, 0);
+             self->owner->clipmask & ~(contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP), EG2_Collision::G2_NOCOLLIDE);
     if (trace.allsolid || trace.startsolid) {
         self->e_ThinkFunc = thinkFunc_t::thinkF_InflateOwner;
         return;

@@ -47,7 +47,7 @@ void WP_FireStunBaton(gentity_t* ent, bool alt_fire)
     VectorScale(maxs, -1, mins);
 
     gi.trace(&tr, start, mins, maxs, end, ent->s.number, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY | contentsFlags_t::CONTENTS_SHOTCLIP,
-             EG2_Collision::G2_NOCOLLIDE, 0);
+             EG2_Collision::G2_NOCOLLIDE);
 
     if (tr.entityNum >= ENTITYNUM_WORLD || tr.entityNum < 0) {
         return;

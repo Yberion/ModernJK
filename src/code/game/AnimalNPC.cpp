@@ -765,8 +765,8 @@ static void AnimateRiders(Vehicle_t* pVeh)
         if (pilotPS->torsoAnim >= animNumber_t::BOTH_VT_ATL_S && pilotPS->torsoAnim <= animNumber_t::BOTH_VT_ATF_G) {
             float bodyCurrent = 0.0f;
             int bodyEnd = 0;
-            if (!!gi.G2API_GetBoneAnimIndex(&pVeh->m_pPilot->ghoul2[pVeh->m_pPilot->playerModel], pVeh->m_pPilot->rootBone, level.time, &bodyCurrent, nullptr,
-                                            &bodyEnd, nullptr, nullptr, nullptr)) {
+            if (!!gi.G2API_GetBoneAnimIndex(&pVeh->m_pPilot->ghoul2[pVeh->m_pPilot->playerModel], pVeh->m_pPilot->rootBone, (cg.time ? cg.time : level.time),
+                                            &bodyCurrent, nullptr, &bodyEnd, nullptr, nullptr, nullptr)) {
                 if (bodyCurrent <= ((float)(bodyEnd)-1.5f)) {
                     return;
                 }

@@ -1542,11 +1542,6 @@ bool G2_NeedsRecalc(CGhoul2Info* ghlInfo, int frameNum)
 G2_ConstructGhoulSkeleton - builds a complete skeleton for all ghoul models in a CGhoul2Info_v class	- using LOD 0
 ==============
 */
-bool G2_BoneCacheSmoothing(const CGhoul2Info& ghoul2)
-{
-    return ghoul2.mBoneCache != nullptr && ghoul2.mBoneCache->mSmoothingActive;
-}
-
 void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool checkForNewOrigin, const vec3_t scale)
 {
 #ifdef G2_PERFORMANCE_ANALYSIS

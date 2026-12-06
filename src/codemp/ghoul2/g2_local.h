@@ -33,8 +33,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_libm.h>
 
-#include <shared/ghoul2/tree.h>
-#include <shared/ghoul2/vertex.h>
+#include <shared/ghoul2/engine/G2_trace.h>
 
 // rww - RAGDOLL_BEGIN
 class CRagDollUpdateParams;
@@ -84,6 +83,8 @@ class CGhoul2Info_v {
 
 public:
     int mItem; // dont' be bad and muck with this
+    // the handle of the models' list, 0 for none
+    [[nodiscard]] int Handle() const { return mItem; }
     CGhoul2Info_v() { mItem = 0; }
     CGhoul2Info_v(const int item)
     { // be VERY carefull with what you pass in here
@@ -240,11 +241,6 @@ void TransformPoint(const vec3_t in, vec3_t out, mdxaBone_t* mat);
 void Inverse_Matrix(mdxaBone_t* src, mdxaBone_t* dest);
 void* G2_FindSurface(void* mod, int index, int lod);
 int G2_DecideTraceLod(CGhoul2Info& ghoul2, int useLod);
-// the level of detail Ghoul2's tests of the traces skin and test: the mesh drawn at a fight's distance
-inline constexpr int G2_TRACE_LOD = 0;
-// the models skinned for a Ghoul2 test, kept per entity for the pose they were skinned in (G2_skin_cache.cpp)
-void G2_TransformModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace);
-void G2_ForgetSkinnedModels(int handle);
 // the models an instance holds at most, its first and those copied onto it (G2API_CopySpecificG2Model)
 inline constexpr int G2_MAX_INSTANCE_MODELS = 5;
 // the model and the bolt the model modelIndex of an instance of modelCount models is bolted to by its link (its
@@ -286,19 +282,6 @@ inline int G2_IntOr(double value, int fallback)
 // a model's file read from the disk (G2_file.cpp): a Ghoul2 mesh or animation checked whole, a file named .gla an
 // animation; a refused one printed with why
 [[nodiscard]] bool G2_CheckFile(const char* name, const void* buffer, long length);
-// the triangles' trees of a model's surfaces at G2_TRACE_LOD, by the file's data (G2_triangle_trees.cpp): built when
-// the file is read, found for a test, forgotten when the models' cache frees the file
-void G2_BuildTriangleTrees(const mdxmHeader_t* mdxm);
-const std::vector<ghoul2::TriangleTree>* G2_TriangleTrees(const mdxmHeader_t* mdxm);
-void G2_ForgetTriangleTrees(const void* data);
-// a surface skinned for the traces: its vertices (FLOATS_PER_VERTEX floats each), then, for a surface with a tree, from
-// this many bytes on, its box in that pose (ghoul2::SurfaceBounds, G2_SURFACE_BOUNDS_BYTES) and the tree's boxes
-// (ghoul2::TreeBoxes, one per node), refitted at the first test that reaches the surface's box
-inline std::size_t G2_SkinnedVerticesBytes(int numVerts)
-{
-    return ((static_cast<std::size_t>(numVerts) * ghoul2::FLOATS_PER_VERTEX * sizeof(float)) + 15) & ~std::size_t{15};
-}
-inline constexpr std::size_t G2_SURFACE_BOUNDS_BYTES = (sizeof(ghoul2::SurfaceBounds) + 15) & ~std::size_t{15};
 bool G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2, char** buffer, int* size);
 void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer);
 
@@ -429,8 +412,6 @@ extern bool gG2_GBMUseSPMethod;
 // From tr_ghoul2.cpp
 void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool checkForNewOrigin, const vec3_t scale);
 // whether the model's skeleton is smoothed over the frames (its bones then depend on the frames before)
-bool G2_BoneCacheSmoothing(const CGhoul2Info& ghoul2);
-
 bool G2API_SkinlessModel(CGhoul2Info_v& ghoul2, int modelIndex);
 
 #ifdef _G2_GORE

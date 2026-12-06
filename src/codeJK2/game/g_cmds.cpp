@@ -778,7 +778,7 @@ bool PickSeekerSpawnPoint(vec3_t org, vec3_t fwd, vec3_t right, int skip, vec3_t
     VectorMA(org, 48, forward, end);
     VectorMA(end, -8, right, end);
 
-    gi.trace(&tr, org, mins, maxs, end, skip, MASK_PLAYERSOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, org, mins, maxs, end, skip, MASK_PLAYERSOLID, EG2_Collision::G2_NOCOLLIDE);
 
     if (!tr.startsolid && !tr.allsolid && tr.fraction >= 1.0f) {
         VectorCopy(tr.endpos, spot);
@@ -788,7 +788,7 @@ bool PickSeekerSpawnPoint(vec3_t org, vec3_t fwd, vec3_t right, int skip, vec3_t
     // side
     VectorMA(org, 48, right, end);
 
-    gi.trace(&tr, org, mins, maxs, end, skip, MASK_PLAYERSOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, org, mins, maxs, end, skip, MASK_PLAYERSOLID, EG2_Collision::G2_NOCOLLIDE);
 
     if (!tr.startsolid && !tr.allsolid && tr.fraction >= 1.0f) {
         VectorCopy(tr.endpos, spot);
@@ -798,7 +798,7 @@ bool PickSeekerSpawnPoint(vec3_t org, vec3_t fwd, vec3_t right, int skip, vec3_t
     // other side
     VectorMA(org, -48, right, end);
 
-    gi.trace(&tr, org, mins, maxs, end, skip, MASK_PLAYERSOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, org, mins, maxs, end, skip, MASK_PLAYERSOLID, EG2_Collision::G2_NOCOLLIDE);
 
     if (!tr.startsolid && !tr.allsolid && tr.fraction >= 1.0f) {
         VectorCopy(tr.endpos, spot);
@@ -808,7 +808,7 @@ bool PickSeekerSpawnPoint(vec3_t org, vec3_t fwd, vec3_t right, int skip, vec3_t
     // behind
     VectorMA(org, -48, fwd, end);
 
-    gi.trace(&tr, org, mins, maxs, end, skip, MASK_PLAYERSOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, org, mins, maxs, end, skip, MASK_PLAYERSOLID, EG2_Collision::G2_NOCOLLIDE);
 
     if (!tr.startsolid && !tr.allsolid && tr.fraction >= 1.0f) {
         VectorCopy(tr.endpos, spot);

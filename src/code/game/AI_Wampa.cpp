@@ -522,7 +522,7 @@ bool Wampa_CheckDropVictim(gentity_t* self, bool excludeMe)
     if (excludeMe) {
         gi.unlinkentity(self);
     }
-    gi.trace(&trace, start, mins, maxs, end, self->activator->s.number, self->activator->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, start, mins, maxs, end, self->activator->s.number, self->activator->clipmask, EG2_Collision::G2_NOCOLLIDE);
     if (excludeMe) {
         gi.linkentity(self);
     }

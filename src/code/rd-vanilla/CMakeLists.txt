@@ -56,6 +56,9 @@ target_sources(sp_renderer_common INTERFACE
 	../qcommon/q_shared.cpp
 	../rd-common/tr_font.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_curve.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_debug_draw.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_patch_stitch.cpp)

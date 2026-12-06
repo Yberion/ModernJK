@@ -64,7 +64,7 @@ void WP_TraceSetStart(const gentity_t* ent, vec3_t start, const vec3_t mins, con
     VectorCopy(ent->currentOrigin, newstart);
     newstart[2] = start[2]; // force newstart to be on the same plane as the wpMuzzle ( start )
 
-    gi.trace(&tr, newstart, entMins, entMaxs, start, ent->s.number, MASK_SOLID | contentsFlags_t::CONTENTS_SHOTCLIP, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, newstart, entMins, entMaxs, start, ent->s.number, MASK_SOLID | contentsFlags_t::CONTENTS_SHOTCLIP, EG2_Collision::G2_NOCOLLIDE);
 
     if (tr.startsolid || tr.allsolid) {
         // there is a problem here..
@@ -903,7 +903,7 @@ void emplaced_gun_die(gentity_t* self, gentity_t* inflictor, gentity_t* attacker
     ugly[PITCH] = self->lastAngles[PITCH] * 0.8f + Q_flrand(-1.0f, 1.0f) * 6;
     ugly[ROLL] = Q_flrand(-1.0f, 1.0f) * 7;
     gi.G2API_SetBoneAnglesIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, ugly, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                                Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, 0);
+                                Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     VectorCopy(self->currentOrigin, org);
     org[2] += 20;
@@ -994,7 +994,7 @@ void SP_emplaced_gun(gentity_t* ent)
     ent->rootBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "base_bone", true);
     ent->lowerLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[0], "swivel_bone", true);
     gi.G2API_SetBoneAngles(&ent->ghoul2[0], "swivel_bone", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y, Eorientations::POSITIVE_Z,
-                           Eorientations::POSITIVE_X, nullptr, 0, 0);
+                           Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     RegisterItem(FindItemForWeapon(weapon_t::WP_EMPLACED_GUN));
     ent->s.weapon = weapon_t::WP_EMPLACED_GUN;

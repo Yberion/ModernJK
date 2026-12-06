@@ -725,7 +725,7 @@ bool ViewTrace(const CVec3& a, const CVec3& b)
     contentsFlags_t contents = (contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_TERRAIN | contentsFlags_t::CONTENTS_MONSTERCLIP);
 
     mViewTraceCount++;
-    gi.trace(&mViewTrace, a.v, nullptr, nullptr, b.v, ENTITYNUM_NONE, contents, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&mViewTrace, a.v, nullptr, nullptr, b.v, ENTITYNUM_NONE, contents, EG2_Collision::G2_NOCOLLIDE);
 
     if ((!mViewTrace.allsolid) && (!mViewTrace.startsolid) && (mViewTrace.fraction == 1.0f)) {
         return true;
@@ -742,7 +742,7 @@ bool ViewNavTrace(const CVec3& a, const CVec3& b)
         (contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_TERRAIN | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP);
 
     mViewTraceCount++;
-    gi.trace(&mViewTrace, a.v, nullptr, nullptr, b.v, ENTITYNUM_NONE, contents, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&mViewTrace, a.v, nullptr, nullptr, b.v, ENTITYNUM_NONE, contents, EG2_Collision::G2_NOCOLLIDE);
 
     if ((!mViewTrace.allsolid) && (!mViewTrace.startsolid) && (mViewTrace.fraction == 1.0f)) {
         return true;
@@ -770,7 +770,7 @@ bool MoveTrace(const CVec3& Start, const CVec3& Stop, const CVec3& Mins, const C
     // Run The Trace
     //---------------
     mMoveTraceCount++;
-    gi.trace(&mMoveTrace, Start.v, Mins.v, Maxs.v, Stop.v, IgnoreEnt, contents, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&mMoveTrace, Start.v, Mins.v, Maxs.v, Stop.v, IgnoreEnt, contents, EG2_Collision::G2_NOCOLLIDE);
 
     // Did It Make It?
     //-----------------
@@ -786,7 +786,7 @@ bool MoveTrace(const CVec3& Start, const CVec3& Stop, const CVec3& Mins, const C
         // Run The Trace
         //---------------
         mMoveTraceCount++;
-        gi.trace(&mMoveTrace, Start.v, Mins.v, Maxs.v, Stop.v, IgnoreEnt, contents, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&mMoveTrace, Start.v, Mins.v, Maxs.v, Stop.v, IgnoreEnt, contents, EG2_Collision::G2_NOCOLLIDE);
 
         // Did It Make It?
         //-----------------

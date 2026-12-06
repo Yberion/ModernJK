@@ -1118,7 +1118,7 @@ bool WP_SaberApplyDamage(gentity_t* ent, float baseDamage, damageFlags_t baseDFl
                     }
                     testFrom[2] = victim->currentOrigin[2];
                     trace_t testTrace;
-                    gi.trace(&testTrace, testFrom, vec3_origin, vec3_origin, victim->currentOrigin, ent->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+                    gi.trace(&testTrace, testFrom, vec3_origin, vec3_origin, victim->currentOrigin, ent->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
                     if (testTrace.entityNum != victim->s.number) { // can only damage maglocks if have a clear trace to the thing's origin
                         continue;
                     }
@@ -1758,7 +1758,7 @@ bool WP_SaberDamageEffects(trace_t* tr, const vec3_t start, float length, float 
             continue; // break;//
         }
 
-        CCollisionRecord& coll = tr->G2CollisionMap[z];
+        CollisionRecord_t& coll = tr->G2CollisionMap[z];
         // distFromStart			= Distance( start, coll.mCollisionPosition );
         distFromStart = coll.mDistance;
 
@@ -2081,21 +2081,21 @@ bool WP_SaberDamageForTrace(int ignore, vec3_t start, vec3_t end, float dmg, vec
         {                           // player,. player allies, shadowtroopers, tavion and desann use larger traces
             vec3_t traceMins = {-useRadiusForDamage, -useRadiusForDamage, -useRadiusForDamage},
                    traceMaxs = {useRadiusForDamage, useRadiusForDamage, useRadiusForDamage};
-            gi.trace(&tr, start, traceMins, traceMaxs, end2, ignore, mask, EG2_Collision::G2_COLLIDE, 10); // G2_SUPERSIZEDBBOX
+            gi.trace(&tr, start, traceMins, traceMaxs, end2, ignore, mask, EG2_Collision::G2_COLLIDE); // G2_SUPERSIZEDBBOX
         }
         /*
         else if ( !attacker->s.number )
         {
             vec3_t	traceMins = {-1,-1,-1}, traceMaxs = {1,1,1};
-            gi.trace( &tr, start, traceMins, traceMaxs, end2, ignore, mask, EG2_Collision::G2_COLLIDE, 10 );//G2_SUPERSIZEDBBOX
+            gi.trace( &tr, start, traceMins, traceMaxs, end2, ignore, mask, EG2_Collision::G2_COLLIDE);//G2_SUPERSIZEDBBOX
         }
         */
-        else {                                                                                         // reborn use smaller traces
-            gi.trace(&tr, start, nullptr, nullptr, end2, ignore, mask, EG2_Collision::G2_COLLIDE, 10); // G2_SUPERSIZEDBBOX
+        else {                                                                                     // reborn use smaller traces
+            gi.trace(&tr, start, nullptr, nullptr, end2, ignore, mask, EG2_Collision::G2_COLLIDE); // G2_SUPERSIZEDBBOX
         }
     }
     else {
-        gi.trace(&tr, start, nullptr, nullptr, end2, ignore, mask, EG2_Collision::G2_NOCOLLIDE, 10);
+        gi.trace(&tr, start, nullptr, nullptr, end2, ignore, mask, EG2_Collision::G2_NOCOLLIDE);
     }
 
 #ifndef FINAL_BUILD
@@ -2182,7 +2182,7 @@ bool WP_SaberDamageForTrace(int ignore, vec3_t start, vec3_t end, float dmg, vec
                 && !sabersIntersect)         // was true, but missed too much?
             {                                // swing came from behind and/or was not stopped by a lightsaber
                 // re-try the trace without checking for lightsabers
-                gi.trace(&tr, start, nullptr, nullptr, end2, ignore, mask & ~contentsFlags_t::CONTENTS_LIGHTSABER, EG2_Collision::G2_NOCOLLIDE, 10);
+                gi.trace(&tr, start, nullptr, nullptr, end2, ignore, mask & ~contentsFlags_t::CONTENTS_LIGHTSABER, EG2_Collision::G2_NOCOLLIDE);
                 if (tr.entityNum == ENTITYNUM_WORLD) {
                     return true;
                 }
@@ -2982,7 +2982,7 @@ bool WP_SabersCheckLock2(gentity_t* attacker, gentity_t* defender, sabersLockMod
     // try to move attacker half the diff towards the defender
     VectorMA(attacker->currentOrigin, diff * 0.5f, defDir, newOrg);
     trace_t trace;
-    gi.trace(&trace, attacker->currentOrigin, attacker->mins, attacker->maxs, newOrg, attacker->s.number, attacker->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, attacker->currentOrigin, attacker->mins, attacker->maxs, newOrg, attacker->s.number, attacker->clipmask, EG2_Collision::G2_NOCOLLIDE);
     if (!trace.startsolid && !trace.allsolid) {
         G_SetOrigin(attacker, trace.endpos);
         gi.linkentity(attacker);
@@ -2993,7 +2993,7 @@ bool WP_SabersCheckLock2(gentity_t* attacker, gentity_t* defender, sabersLockMod
     diff = VectorNormalize(attDir) - idealDist; // diff will be the total error in dist
     // try to move defender all of the remaining diff towards the attacker
     VectorMA(defender->currentOrigin, diff, attDir, newOrg);
-    gi.trace(&trace, defender->currentOrigin, defender->mins, defender->maxs, newOrg, defender->s.number, defender->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, defender->currentOrigin, defender->mins, defender->maxs, newOrg, defender->s.number, defender->clipmask, EG2_Collision::G2_NOCOLLIDE);
     if (!trace.startsolid && !trace.allsolid) {
         G_SetOrigin(defender, trace.endpos);
         gi.linkentity(defender);
@@ -4034,7 +4034,7 @@ void WP_SaberDamageTrace(gentity_t* ent, int saberNum, int bladeNum)
             !G_InCinematicSaberAnim(ent)) { // only do once - for first blade
             trace_t trace;
             gi.trace(&trace, ent->currentOrigin, vec3_origin, vec3_origin, mp1, ent->s.number,
-                     (MASK_SHOT & ~(contentsFlags_t::CONTENTS_CORPSE | contentsFlags_t::CONTENTS_ITEM)), EG2_Collision::G2_NOCOLLIDE, 0);
+                     (MASK_SHOT & ~(contentsFlags_t::CONTENTS_CORPSE | contentsFlags_t::CONTENTS_ITEM)), EG2_Collision::G2_NOCOLLIDE);
             if (trace.entityNum < ENTITYNUM_WORLD &&
                 (trace.entityNum > 0 || ent->client->NPC_class == class_t::CLASS_DESANN)) // NPCs don't push player away, unless it's Desann
             {                                                                             // a valid ent
@@ -5035,7 +5035,7 @@ void WP_SaberImpact(gentity_t* owner, gentity_t* saber, trace_t* trace)
             float owner_dist = Distance(owner->client->renderInfo.handRPoint, saber->currentOrigin);
 
             VectorMA(saber->currentOrigin, 10, trace->plane.normal, end);
-            gi.trace(&bounceTr, saber->currentOrigin, saber->mins, saber->maxs, end, owner->s.number, saber->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&bounceTr, saber->currentOrigin, saber->mins, saber->maxs, end, owner->s.number, saber->clipmask, EG2_Collision::G2_NOCOLLIDE);
             VectorCopy(bounceTr.endpos, saber->currentOrigin);
             if (owner_dist > 0) {
                 if (owner_dist > 50) {
@@ -5411,7 +5411,7 @@ void WP_RunSaber(gentity_t* self, gentity_t* saber)
         clipmask &= ~contentsFlags_t::CONTENTS_LIGHTSABER;
     }
     gi.trace(&tr, saber->currentOrigin, saber->mins, saber->maxs, origin, saber->owner ? saber->owner->s.number : ENTITYNUM_NONE, clipmask,
-             EG2_Collision::G2_NOCOLLIDE, 0);
+             EG2_Collision::G2_NOCOLLIDE);
 
     VectorCopy(tr.endpos, saber->currentOrigin);
 
@@ -5563,13 +5563,13 @@ bool WP_SaberLaunch(gentity_t* self, gentity_t* saber, bool thrown, bool noFail 
         }
         // make sure it won't start in solid
         gi.trace(&trace, self->client->renderInfo.handRPoint, saberMins, saberMaxs, self->client->renderInfo.handRPoint, saber->s.number, MASK_SOLID,
-                 EG2_Collision::G2_NOCOLLIDE, 0);
+                 EG2_Collision::G2_NOCOLLIDE);
         if (trace.startsolid || trace.allsolid) {
             return false;
         }
         // make sure I'm not throwing it on the other side of a door or wall or whatever
         gi.trace(&trace, self->currentOrigin, vec3_origin, vec3_origin, self->client->renderInfo.handRPoint, self->s.number, MASK_SOLID,
-                 EG2_Collision::G2_NOCOLLIDE, 0);
+                 EG2_Collision::G2_NOCOLLIDE);
         if (trace.startsolid || trace.allsolid || trace.fraction < 1.0f) {
             return false;
         }
@@ -5961,7 +5961,7 @@ void WP_SaberThrow(gentity_t* self, usercmd_t* ucmd)
                 VectorCopy(self->currentOrigin, axisPoint);
                 axisPoint[2] = self->client->renderInfo.handRPoint[2];
                 gi.trace(&trace, axisPoint, vec3_origin, vec3_origin, self->client->renderInfo.handRPoint, self->s.number, MASK_SOLID,
-                         EG2_Collision::G2_NOCOLLIDE, 0);
+                         EG2_Collision::G2_NOCOLLIDE);
                 if (!trace.startsolid && trace.fraction >= 1.0f) { // our hand isn't through a wall
                     WP_SaberCatch(self, saberent, true);
                     // NPC_SetAnim( self, setAnimParts_t::SETANIM_TORSO, TORSO_HANDRETRACT1, setAnimFlags_t::SETANIM_FLAG_OVERRIDE );
@@ -6027,7 +6027,7 @@ void WP_SaberThrow(gentity_t* self, usercmd_t* ucmd)
                                                                    // BUTTON_ALT_ATTACK ) ||
             {                                                      // we actively want to pick it up or we just switched to it, so pull it back
                 gi.trace(&tr, saberent->currentOrigin, saberent->mins, saberent->maxs, self->client->renderInfo.handRPoint, self->s.number, MASK_SOLID,
-                         EG2_Collision::G2_NOCOLLIDE, 0);
+                         EG2_Collision::G2_NOCOLLIDE);
 
                 if (tr.allsolid || tr.startsolid || tr.fraction < 1.0f) { // can't pick it up yet, no LOS
                     return;
@@ -6530,13 +6530,13 @@ void WP_SaberStartMissileBlockCheck(gentity_t* self, usercmd_t* ucmd)
         if (dist < closestDist) {
             VectorCopy(self->currentOrigin, traceTo);
             traceTo[2] = self->absmax[2] - 4;
-            gi.trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, traceTo, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, traceTo, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE);
             if (trace.allsolid || trace.startsolid ||
                 (trace.fraction < 1.0f && trace.entityNum != self->s.number &&
                  trace.entityNum != self->client->ps.saberEntityNum)) { // okay, try one more check
                 VectorNormalize2(ent->s.pos.trDelta, entDir);
                 VectorMA(ent->currentOrigin, radius, entDir, traceTo);
-                gi.trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, traceTo, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+                gi.trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, traceTo, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE);
                 if (trace.allsolid || trace.startsolid ||
                     (trace.fraction < 1.0f && trace.entityNum != self->s.number &&
                      trace.entityNum != self->client->ps.saberEntityNum)) { // can't hit me, ignore it
@@ -6598,7 +6598,7 @@ void WP_SaberStartMissileBlockCheck(gentity_t* self, usercmd_t* ucmd)
                 VectorMA(incoming->currentOrigin, dist, entDir, start);
                 VectorCopy(self->currentOrigin, end);
                 end[2] += self->maxs[2] * 0.75f;
-                gi.trace(&trace, start, incoming->mins, incoming->maxs, end, incoming->s.number, MASK_SHOT, EG2_Collision::G2_COLLIDE, 10);
+                gi.trace(&trace, start, incoming->mins, incoming->maxs, end, incoming->s.number, MASK_SHOT, EG2_Collision::G2_COLLIDE);
 
                 Jedi_DodgeEvasion(self, incoming->owner, &trace, hitLocation_t::HL_NONE);
             }
@@ -7422,8 +7422,8 @@ bool WP_ForceThrowable(gentity_t* ent, gentity_t* forwardEnt, gentity_t* self, b
                             gi.trace(&tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, end, self->s.number,
                                      MASK_OPAQUE | contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY | contentsFlags_t::CONTENTS_ITEM |
                                          contentsFlags_t::CONTENTS_CORPSE,
-                                     EG2_Collision::G2_NOCOLLIDE, 0); // was MASK_SHOT, changed to match crosshair trace
-                            if (tr.entityNum != ent->s.number) {      // last chance
+                                     EG2_Collision::G2_NOCOLLIDE); // was MASK_SHOT, changed to match crosshair trace
+                            if (tr.entityNum != ent->s.number) {   // last chance
                                 return false;
                             }
                         }
@@ -7673,8 +7673,8 @@ void ForceThrow(gentity_t* self, bool pull, bool fake)
         gi.trace(&tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, end, self->s.number,
                  MASK_OPAQUE | contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY | contentsFlags_t::CONTENTS_ITEM |
                      contentsFlags_t::CONTENTS_CORPSE,
-                 EG2_Collision::G2_NOCOLLIDE, 0); // was MASK_SHOT, changed to match crosshair trace
-        if (tr.entityNum < ENTITYNUM_WORLD) {     // found something right in front of self,
+                 EG2_Collision::G2_NOCOLLIDE); // was MASK_SHOT, changed to match crosshair trace
+        if (tr.entityNum < ENTITYNUM_WORLD) {  // found something right in front of self,
             forwardEnt = &g_entities[tr.entityNum];
             if (!forwardEnt->client && !Q_stricmp("func_static", forwardEnt->classname)) {
                 if ((forwardEnt->spawnflags & 1 /*F_PUSH*/) || (forwardEnt->spawnflags & 2 /*F_PULL*/)) { // push/pullable
@@ -7789,7 +7789,7 @@ void ForceThrow(gentity_t* self, bool pull, bool fake)
             if (ent != forwardEnt) { // don't need to trace against forwardEnt again
                 // really should have a clear LOS to this thing...
                 gi.trace(&tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_FORCE_PUSH,
-                         EG2_Collision::G2_NOCOLLIDE, 0);                  // was MASK_SHOT, but changed to match above trace and crosshair trace
+                         EG2_Collision::G2_NOCOLLIDE);                     // was MASK_SHOT, but changed to match above trace and crosshair trace
                 if (tr.fraction < 1.0f && tr.entityNum != ent->s.number) { // must have clear LOS
                     continue;
                 }
@@ -8132,7 +8132,7 @@ void ForceThrow(gentity_t* self, bool pull, bool fake)
                     AngleVectors(self->client->ps.viewangles, forward, nullptr, nullptr);
                     VectorNormalize(forward);
                     VectorMA(self->client->renderInfo.eyePoint, radius, forward, end);
-                    gi.trace(&tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+                    gi.trace(&tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
                     if (tr.entityNum != push_list[x]->s.number || tr.fraction == 1.0 || tr.allsolid || tr.startsolid) { // must be pointing right at it
                         continue;
                     }
@@ -8185,7 +8185,7 @@ void ForceThrow(gentity_t* self, bool pull, bool fake)
                     AngleVectors(self->client->ps.viewangles, forward, nullptr, nullptr);
                     VectorNormalize(forward);
                     VectorMA(self->client->renderInfo.eyePoint, radius, forward, end);
-                    gi.trace(&tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+                    gi.trace(&tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
                     if (tr.entityNum != push_list[x]->s.number || tr.fraction == 1.0 || tr.allsolid || tr.startsolid) { // must be pointing right at it
                         continue;
                     }
@@ -8735,7 +8735,7 @@ void ForceTelepathy(gentity_t* self)
 
     // Cause a distraction if enemy is not fighting
     gi.trace(&tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, end, self->s.number, MASK_OPAQUE | contentsFlags_t::CONTENTS_BODY,
-             EG2_Collision::G2_NOCOLLIDE, 0);
+             EG2_Collision::G2_NOCOLLIDE);
     if (tr.entityNum == ENTITYNUM_NONE || tr.fraction == 1.0 || tr.allsolid || tr.startsolid) {
         return;
     }
@@ -8955,7 +8955,7 @@ void ForceGrip(gentity_t* self)
                 {                    // need to be facing the enemy
                     if (gi.inPVS(self->enemy->currentOrigin, self->client->renderInfo.eyePoint)) { // must be in PVS
                         gi.trace(&tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, self->enemy->currentOrigin, self->s.number, MASK_SHOT,
-                                 EG2_Collision::G2_NOCOLLIDE, 0);
+                                 EG2_Collision::G2_NOCOLLIDE);
                         if (tr.fraction == 1.0f || tr.entityNum == self->enemy->s.number) { // must have clear LOS
                             traceEnt = self->enemy;
                         }
@@ -8965,7 +8965,7 @@ void ForceGrip(gentity_t* self)
         }
     }
     if (!traceEnt) { // okay, trace straight ahead and see what's there
-        gi.trace(&tr, self->client->renderInfo.handLPoint, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, self->client->renderInfo.handLPoint, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
         if (tr.entityNum >= ENTITYNUM_WORLD || tr.fraction == 1.0 || tr.allsolid || tr.startsolid) {
             return;
         }
@@ -9516,7 +9516,7 @@ void ForceShootLightning(gentity_t* self)
             }
 
             // Now check and see if we can actually hit it
-            gi.trace(&tr, self->client->renderInfo.handLPoint, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&tr, self->client->renderInfo.handLPoint, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
             if (tr.fraction < 1.0f && tr.entityNum != traceEnt->s.number) { // must have clear LOS
                 continue;
             }
@@ -9536,7 +9536,7 @@ void ForceShootLightning(gentity_t* self)
         VectorMA(self->client->renderInfo.handLPoint, 2048, forward, end);
 
         while (traces < 10) { // need to loop this in case we hit a Jedi who dodges the shot
-            gi.trace(&tr, start, vec3_origin, vec3_origin, end, ignore, MASK_SHOT, EG2_Collision::G2_RETURNONHIT, 10);
+            gi.trace(&tr, start, vec3_origin, vec3_origin, end, ignore, MASK_SHOT, EG2_Collision::G2_RETURNONHIT);
             if (tr.entityNum == ENTITYNUM_NONE || tr.fraction == 1.0 || tr.allsolid || tr.startsolid) {
                 return;
             }
@@ -9659,7 +9659,7 @@ bool ForceDrain2(gentity_t* self)
     VectorMA(self->client->renderInfo.eyePoint, FORCE_DRAIN_DIST, forward, end);
 
     // okay, trace straight ahead and see what's there
-    gi.trace(&tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
     if (tr.entityNum >= ENTITYNUM_WORLD || tr.fraction == 1.0 || tr.allsolid || tr.startsolid) {
         return false;
     }
@@ -10093,7 +10093,7 @@ void ForceShootDrain(gentity_t* self)
                 }
 
                 // Now check and see if we can actually hit it
-                gi.trace(&tr, self->client->ps.origin, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT, 10);
+                gi.trace(&tr, self->client->ps.origin, vec3_origin, vec3_origin, ent_org, self->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT);
                 if (tr.fraction < 1.0f && tr.entityNum != traceEnt->s.number) { // must have clear LOS
                     continue;
                 }
@@ -10123,7 +10123,7 @@ void ForceShootDrain(gentity_t* self)
             VectorMA(start, MAX_DRAIN_DISTANCE, forward, end);
 
             while (traces < 10) { // need to loop this in case we hit a Jedi who dodges the shot
-                gi.trace(&tr, start, vec3_origin, vec3_origin, end, ignore, MASK_SHOT, EG2_Collision::G2_RETURNONHIT, 10);
+                gi.trace(&tr, start, vec3_origin, vec3_origin, end, ignore, MASK_SHOT, EG2_Collision::G2_RETURNONHIT);
                 if (tr.entityNum == ENTITYNUM_NONE || tr.fraction == 1.0 || tr.allsolid || tr.startsolid) {
                     // always take 1 force point per frame that we're shooting this
                     WP_ForcePowerDrain(self, forcePowers_t::FP_DRAIN, 1);
@@ -11567,7 +11567,7 @@ static void WP_ForcePowerRun(gentity_t* self, forcePowers_t forcePower, usercmd_
                             forcePowerLevels_t::FORCE_LEVEL_1) { // if holding him, make sure there's a clear LOS between my hand and him
                             trace_t gripTrace;
                             gi.trace(&gripTrace, self->client->renderInfo.handLPoint, nullptr, nullptr, gripEntOrg, ENTITYNUM_NONE, MASK_FORCE_PUSH,
-                                     EG2_Collision::G2_NOCOLLIDE, 0);
+                                     EG2_Collision::G2_NOCOLLIDE);
                             if (gripTrace.startsolid || gripTrace.allsolid || gripTrace.fraction < 1.0f) { // no clear trace, drop them
                                 WP_ForcePowerStop(self, forcePowers_t::FP_GRIP);
                                 return;

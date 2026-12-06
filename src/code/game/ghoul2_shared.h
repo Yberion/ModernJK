@@ -30,13 +30,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/rd-common/mdx_format.h>
 
-inline constexpr int G2T_SV_TIME = 0;
-inline constexpr int G2T_CG_TIME = 1;
-inline constexpr int NUM_G2T_TIME = 2;
-
-void G2API_SetTime(int currentTime, int clock);
-int G2API_GetTime(int argTime); // this may or may not return arg depending on ghoul2_time cvar
-
 //===================================================================
 //
 //   G H O U L  I I  D E F I N E S
@@ -591,6 +584,8 @@ class CGhoul2Info_v {
 
 public:
     CGhoul2Info_v() { mItem = 0; }
+    // the handle of the models' list, 0 for none
+    [[nodiscard]] int Handle() const { return mItem; }
     ~CGhoul2Info_v()
     {
         Free(); // this had better be taken care of via the clean ghoul2 models call
@@ -664,59 +659,8 @@ public:
     void sg_import(ojk::SavedGameHelper& saved_game) { saved_game.read<int32_t>(mItem); }
 };
 
-// collision detection stuff
-inline constexpr int G2_FRONTFACE = 1;
-inline constexpr int G2_BACKFACE = 0;
-
-class CCollisionRecord {
-public:
-    float mDistance;
-    int mEntityNum;
-    int mModelIndex;
-    int mPolyIndex;
-    int mSurfaceIndex;
-    vec3_t mCollisionPosition;
-    vec3_t mCollisionNormal;
-    int mFlags;
-    int mMaterial;
-    int mLocation;
-    float mBarycentricI; // two barycentic coodinates for the hit point
-    float mBarycentricJ; // K = 1-I-J
-
-    CCollisionRecord() : mDistance(100000), mEntityNum(-1) {}
-
-    void sg_export(ojk::SavedGameHelper& saved_game) const
-    {
-        saved_game.write<float>(mDistance);
-        saved_game.write<int32_t>(mEntityNum);
-        saved_game.write<int32_t>(mModelIndex);
-        saved_game.write<int32_t>(mPolyIndex);
-        saved_game.write<int32_t>(mSurfaceIndex);
-        saved_game.write<float>(mCollisionPosition);
-        saved_game.write<float>(mCollisionNormal);
-        saved_game.write<int32_t>(mFlags);
-        saved_game.write<int32_t>(mMaterial);
-        saved_game.write<int32_t>(mLocation);
-        saved_game.write<float>(mBarycentricI);
-        saved_game.write<float>(mBarycentricJ);
-    }
-
-    void sg_import(ojk::SavedGameHelper& saved_game)
-    {
-        saved_game.read<float>(mDistance);
-        saved_game.read<int32_t>(mEntityNum);
-        saved_game.read<int32_t>(mModelIndex);
-        saved_game.read<int32_t>(mPolyIndex);
-        saved_game.read<int32_t>(mSurfaceIndex);
-        saved_game.read<float>(mCollisionPosition);
-        saved_game.read<float>(mCollisionNormal);
-        saved_game.read<int32_t>(mFlags);
-        saved_game.read<int32_t>(mMaterial);
-        saved_game.read<int32_t>(mLocation);
-        saved_game.read<float>(mBarycentricI);
-        saved_game.read<float>(mBarycentricJ);
-    }
-};
+// collision detection stuff (its saved games: ojk_saved_game_class_archivers.h)
+#include <shared/qcommon/q_collision_record.h>
 
 // calling defines for the trace function
 enum class EG2_Collision { G2_NOCOLLIDE, G2_COLLIDE, G2_RETURNONHIT };

@@ -41,8 +41,9 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		ghoul2/fuzz/fuzz_calls.cpp
 		ghoul2/G2_file.cpp
 		ghoul2/G2_gore.cpp
-		ghoul2/G2_skin_cache.cpp
-		ghoul2/G2_triangle_trees.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 		qcommon/matcomp.cpp
 		qcommon/q_shared.cpp
@@ -173,8 +174,9 @@ if(modernjk_BUILD_MP_SERVER)
 	target_sources(modernjkded PRIVATE
 		ghoul2/G2_file.cpp
 		ghoul2/G2_gore.cpp
-		ghoul2/G2_skin_cache.cpp
-		ghoul2/G2_triangle_trees.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 		null/null_client.cpp
 		null/null_renderer.cpp

@@ -40,7 +40,7 @@ void EWebPositionUser(gentity_t* owner, gentity_t* eweb)
     bool traceOver = true;
 
     if (owner->s.number < MAX_CLIENTS) { // extra checks
-        gi.trace(&tr, owner->currentOrigin, owner->mins, owner->maxs, owner->currentOrigin, owner->s.number, owner->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, owner->currentOrigin, owner->mins, owner->maxs, owner->currentOrigin, owner->s.number, owner->clipmask, EG2_Collision::G2_NOCOLLIDE);
         if (tr.startsolid || tr.allsolid) { // crap, they're already in solid somehow, don't bother tracing over
             traceOver = false;
         }
@@ -48,7 +48,7 @@ void EWebPositionUser(gentity_t* owner, gentity_t* eweb)
     if (traceOver) { // trace up
         VectorCopy(owner->currentOrigin, p2);
         p2[2] += STEPSIZE;
-        gi.trace(&tr, owner->currentOrigin, owner->mins, owner->maxs, p2, owner->s.number, owner->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, owner->currentOrigin, owner->mins, owner->maxs, p2, owner->s.number, owner->clipmask, EG2_Collision::G2_NOCOLLIDE);
         if (!tr.startsolid && !tr.allsolid) {
             VectorCopy(tr.endpos, p2);
         }
@@ -72,13 +72,13 @@ void EWebPositionUser(gentity_t* owner, gentity_t* eweb)
         p[2] = p2[2];
         if (owner->s.number < MAX_CLIENTS) { // extra checks
             // just see if end point is not in solid
-            gi.trace(&tr, p, owner->mins, owner->maxs, p, owner->s.number, owner->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&tr, p, owner->mins, owner->maxs, p, owner->s.number, owner->clipmask, EG2_Collision::G2_NOCOLLIDE);
             if (tr.startsolid || tr.allsolid) { // would be in solid there, so just trace over, I guess?
-                gi.trace(&tr, p2, owner->mins, owner->maxs, p, owner->s.number, owner->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+                gi.trace(&tr, p2, owner->mins, owner->maxs, p, owner->s.number, owner->clipmask, EG2_Collision::G2_NOCOLLIDE);
             }
         }
         else { // trace over
-            gi.trace(&tr, p2, owner->mins, owner->maxs, p, owner->s.number, owner->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&tr, p2, owner->mins, owner->maxs, p, owner->s.number, owner->clipmask, EG2_Collision::G2_NOCOLLIDE);
         }
     }
     if (!tr.startsolid && !tr.allsolid) {
@@ -86,7 +86,7 @@ void EWebPositionUser(gentity_t* owner, gentity_t* eweb)
         VectorCopy(tr.endpos, p);
         VectorCopy(p, p2);
         p2[2] -= STEPSIZE;
-        gi.trace(&tr, p, owner->mins, owner->maxs, p2, owner->s.number, owner->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, p, owner->mins, owner->maxs, p2, owner->s.number, owner->clipmask, EG2_Collision::G2_NOCOLLIDE);
 
         if (!tr.startsolid && !tr.allsolid) //&& tr.fraction == 1.0f)
         {                                   // all clear, we can move there
@@ -435,9 +435,9 @@ void SP_emplaced_eweb(gentity_t* ent)
     ent->lowerLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cannon_Yrot", true);
     ent->upperLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cannon_Xrot", true);
     gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->lowerLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Z,
-                                Eorientations::NEGATIVE_X, Eorientations::NEGATIVE_Y, nullptr, 0, 0);
+                                Eorientations::NEGATIVE_X, Eorientations::NEGATIVE_Y, nullptr, 0, (cg.time ? cg.time : level.time));
     gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->upperLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Z,
-                                Eorientations::NEGATIVE_X, Eorientations::NEGATIVE_Y, nullptr, 0, 0);
+                                Eorientations::NEGATIVE_X, Eorientations::NEGATIVE_Y, nullptr, 0, (cg.time ? cg.time : level.time));
     // gi.G2API_SetBoneAngles( &ent->ghoul2[0], "cannon_Yrot", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
     // Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr); set the constraints for this guy as an emplaced weapon, and his constraint angles
     // ent->s.origin2[0] = 60.0f; //60 degrees in either direction
@@ -691,7 +691,7 @@ void emplaced_gun_die(gentity_t* self, gentity_t* inflictor, gentity_t* attacker
     ugly[PITCH] = self->lastAngles[PITCH] * 0.8f + Q_flrand(-1.0f, 1.0f) * 6;
     ugly[ROLL] = Q_flrand(-1.0f, 1.0f) * 7;
     gi.G2API_SetBoneAnglesIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, ugly, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                                Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, 0);
+                                Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     VectorCopy(self->currentOrigin, org);
     org[2] += 20;
@@ -782,7 +782,7 @@ void SP_emplaced_gun(gentity_t* ent)
     ent->rootBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "base_bone", true);
     ent->lowerLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "swivel_bone", true);
     gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->lowerLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                                Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, 0);
+                                Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     RegisterItem(FindItemForWeapon(weapon_t::WP_EMPLACED_GUN));
     ent->s.weapon = weapon_t::WP_EMPLACED_GUN;
@@ -881,7 +881,7 @@ void ExitEmplacedWeapon(gentity_t* ent)
                     VectorCopy(start, end);
                     start[2] += 18;
                     end[2] -= 18;
-                    gi.trace(&trace, start, ent->mins, ent->maxs, end, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+                    gi.trace(&trace, start, ent->mins, ent->maxs, end, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE);
                     if (!trace.allsolid && !trace.startsolid) {
                         G_SetOrigin(ent, trace.endpos);
                         gi.linkentity(ent);

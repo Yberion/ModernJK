@@ -839,7 +839,7 @@ static bool NPC_ST_InvestigateEvent(int eventID, bool extraSuspicious)
             VectorCopy(NPCInfo->investigateGoal, end);
             end[2] -= 512; // FIXME: not always right?  What if it's even higher, somehow?
             gi.trace(&trace, NPCInfo->investigateGoal, NPC->mins, NPC->maxs, end, ENTITYNUM_NONE,
-                     ((NPC->clipmask & ~contentsFlags_t::CONTENTS_BODY) | contentsFlags_t::CONTENTS_BOTCLIP), EG2_Collision::G2_NOCOLLIDE, 0);
+                     ((NPC->clipmask & ~contentsFlags_t::CONTENTS_BODY) | contentsFlags_t::CONTENTS_BOTCLIP), EG2_Collision::G2_NOCOLLIDE);
             if (trace.fraction >= 1.0f) { // too high to even bother
                                           // FIXME: look at them???
             }
@@ -1067,7 +1067,7 @@ void NPC_BSST_Patrol(void)
         VectorMA(NPC->client->renderInfo.eyePoint, NPCInfo->stats.visrange, eyeFwd, end);
         // get server-side trace impact point
         gi.trace(&trace, NPC->client->renderInfo.eyePoint, mins, maxs, end, NPC->s.number,
-                 MASK_OPAQUE | contentsFlags_t::CONTENTS_BODY | contentsFlags_t::CONTENTS_CORPSE, EG2_Collision::G2_NOCOLLIDE, 0);
+                 MASK_OPAQUE | contentsFlags_t::CONTENTS_BODY | contentsFlags_t::CONTENTS_CORPSE, EG2_Collision::G2_NOCOLLIDE);
         NPC->speed = (trace.fraction * NPCInfo->stats.visrange);
         if (Any(NPCInfo->scriptFlags & scriptFlags_t::SCF_LOOK_FOR_ENEMIES)) {
             // FIXME: do a FOV cone check, then a trace
@@ -1366,7 +1366,7 @@ static void ST_CheckFireState(void)
                     vec3_t forward, end;
                     AngleVectors(NPC->client->ps.viewangles, forward, nullptr, nullptr);
                     VectorMA(muzzle, 8192, forward, end);
-                    gi.trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+                    gi.trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
                     VectorCopy(tr.endpos, impactPos);
                 }
 
@@ -1960,7 +1960,7 @@ void Noghri_StickTrace(void)
                 G_DebugLine(base, tip, FRAMETIME, 0x000000ff, true);
             }
 #endif
-            gi.trace(&trace, base, mins, maxs, tip, NPC->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT, 10);
+            gi.trace(&trace, base, mins, maxs, tip, NPC->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT);
             if (trace.fraction < 1.0f && trace.entityNum != lastHit) { // hit something
                 gentity_t* traceEnt = &g_entities[trace.entityNum];
                 if (traceEnt->takedamage && (!traceEnt->client || traceEnt == NPC->enemy || traceEnt->client->NPC_class != NPC->client->NPC_class)) { // smack

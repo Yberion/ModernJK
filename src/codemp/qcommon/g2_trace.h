@@ -25,6 +25,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "q_shared.h"
 
+#include <shared/qcommon/q_g2_trace.h>
+
 // whether a trace asked with flags tests the model of an entity: with G2TRFLAG_DOGHOULTRACE, a body (EF_DEAD) only
 // with G2TRFLAG_HITCORPSES as well
 [[nodiscard]] inline bool G2_TraceTestsModel(g2TraceFlags_t flags, bool dead)
@@ -46,16 +48,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
     return radius;
 }
 
-// the trace takes the model's contact: its point, its normal (towards where the trace came from), its fraction, the
-// plane through the point, and with G2TRFLAG_GETSURFINDEX the surface's index for the entity the trace names
+// the trace takes the model's contact (G2_TraceTakeContactPlace), and with G2TRFLAG_GETSURFINDEX the surface's index for
+// the entity the trace names
 inline void G2_TraceTakeContact(trace_t& trace, const CollisionRecord_t& hit, g2TraceFlags_t flags)
 {
-    VectorCopy(hit.mCollisionPosition, trace.endpos);
-    VectorCopy(hit.mCollisionNormal, trace.plane.normal);
-    trace.fraction = hit.mFraction;
-    trace.plane.dist = DotProduct(trace.plane.normal, trace.endpos);
-    trace.plane.type = PlaneTypeForNormal(trace.plane.normal);
-    SetPlaneSignbits(&trace.plane);
+    G2_TraceTakeContactPlace(trace, hit);
     if (Any(flags & g2TraceFlags_t::G2TRFLAG_GETSURFINDEX) && trace.entityNum == hit.mEntityNum) {
         Trace_SetG2SurfaceIndex(trace, hit.mSurfaceIndex);
     }

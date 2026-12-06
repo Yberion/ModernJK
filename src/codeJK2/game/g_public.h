@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_sound.h>
 
-inline constexpr int GAME_API_VERSION = 13;
+inline constexpr int GAME_API_VERSION = 14;
 
 // entity->svFlags
 // the server does not know how to interpret most of the values
@@ -222,7 +222,7 @@ typedef struct game_import_s {
 
     // collision detection against all linked entities
     void (*trace)(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int passEntityNum,
-                  const contentsFlags_t contentmask, const EG2_Collision eG2TraceType, const int useLod);
+                  const contentsFlags_t contentmask, const EG2_Collision eG2TraceType);
 
     // point contents against all linked entities
     contentsFlags_t (*pointcontents)(const vec3_t point, int passEntityNum);
@@ -313,8 +313,6 @@ typedef struct game_import_s {
     ghoul2Flags_t (*G2API_GetGhoul2ModelFlags)(CGhoul2Info* ghlInfo);
 
     bool (*G2API_GetAnimFileName)(CGhoul2Info* ghlInfo, char** filename);
-    void (*G2API_CollisionDetect)(CCollisionRecord* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                                  vec3_t rayStart, vec3_t rayEnd, vec3_t scale, CMiniHeap* G2VertSpace, EG2_Collision eG2TraceType, int useLod, float fRadius);
     void (*G2API_GiveMeVectorFromMatrix)(mdxaBone_t& boltMatrix, Eorientations flags, vec3_t& vec);
     void (*G2API_CleanGhoul2Models)(CGhoul2Info_v& ghoul2);
     IGhoul2InfoArray& (*TheGhoul2InfoArray)();
@@ -338,7 +336,7 @@ typedef struct game_import_s {
     std::optional<g2SurfaceFlags_t> (*G2API_GetSurfaceRenderStatus)(CGhoul2Info* ghlInfo, const char* surfaceName);
 
     // rww - RAGDOLL_BEGIN
-    void (*G2API_SetRagDoll)(CGhoul2Info_v& ghoul2, void* parms);
+    void (*G2API_SetRagDoll)(CGhoul2Info_v& ghoul2, void* parms, int currentTime);
     void (*G2API_AnimateG2Models)(CGhoul2Info_v& ghoul2, int AcurrentTime, void* params);
 
     bool (*G2API_RagPCJConstraint)(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t min, vec3_t max);

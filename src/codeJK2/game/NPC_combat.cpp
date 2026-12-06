@@ -938,7 +938,7 @@ bool ShotThroughGlass(trace_t* tr, gentity_t* target, vec3_t spot, contentsFlags
         vec3_t muzzle;
 
         VectorCopy(tr->endpos, muzzle);
-        gi.trace(tr, muzzle, nullptr, nullptr, spot, skip, mask, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(tr, muzzle, nullptr, nullptr, spot, skip, mask, EG2_Collision::G2_NOCOLLIDE);
         return true;
     }
 
@@ -963,7 +963,7 @@ bool CanShoot(gentity_t* ent, gentity_t* shooter)
     CalcEntitySpot(shooter, spot_t::SPOT_WEAPON, muzzle);
     CalcEntitySpot(ent, spot_t::SPOT_ORIGIN, spot); // FIXME preferred target locations for some weapons (feet for R/L)
 
-    gi.trace(&tr, muzzle, nullptr, nullptr, spot, shooter->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, muzzle, nullptr, nullptr, spot, shooter->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
     traceEnt = &g_entities[tr.entityNum];
 
     // point blank, baby!
@@ -982,7 +982,7 @@ bool CanShoot(gentity_t* ent, gentity_t* shooter)
     // MCG - Begin
     else { // ok, can't hit them in center, try their head
         CalcEntitySpot(ent, spot_t::SPOT_HEAD, spot);
-        gi.trace(&tr, muzzle, nullptr, nullptr, spot, shooter->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, muzzle, nullptr, nullptr, spot, shooter->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
         traceEnt = &g_entities[tr.entityNum];
         if (traceEnt == ent) {
             return true;
@@ -1747,10 +1747,10 @@ bool NPC_ClearShot(gentity_t* ent)
         vec3_t mins = {-2, -2, -2};
         vec3_t maxs = {2, 2, 2};
 
-        gi.trace(&tr, muzzle, mins, maxs, ent->currentOrigin, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, muzzle, mins, maxs, ent->currentOrigin, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
     }
     else {
-        gi.trace(&tr, muzzle, nullptr, nullptr, ent->currentOrigin, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, muzzle, nullptr, nullptr, ent->currentOrigin, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
     }
 
     if (tr.startsolid || tr.allsolid) {
@@ -1787,7 +1787,7 @@ int NPC_ShotEntity(gentity_t* ent, vec3_t impactPos)
         AngleVectors(angles, forward, nullptr, nullptr);
         VectorMA(muzzle, 8, forward, end);
         end[2] += 24;
-        gi.trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
         VectorCopy(tr.endpos, muzzle);
     }
     else {
@@ -1803,10 +1803,10 @@ int NPC_ShotEntity(gentity_t* ent, vec3_t impactPos)
         vec3_t mins = {-2, -2, -2};
         vec3_t maxs = {2, 2, 2};
 
-        gi.trace(&tr, muzzle, mins, maxs, targ, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, muzzle, mins, maxs, targ, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
     }
     else {
-        gi.trace(&tr, muzzle, nullptr, nullptr, targ, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, muzzle, nullptr, nullptr, targ, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
     }
     // FIXME: if using a bouncing weapon like the bowcaster, should we check the reflection of the wall, too?
     if (impactPos) { // they want to know *where* the hit would be, too
@@ -1949,7 +1949,7 @@ bool NPC_CheckCanAttack(float attack_scale, bool stationary)
             // NEW: use actual forward facing
             AngleVectors(client->ps.viewangles, forward, nullptr, nullptr);
             VectorMA(muzzle, distanceToEnemy, forward, hitspot);
-            gi.trace(&tr, muzzle, nullptr, nullptr, hitspot, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&tr, muzzle, nullptr, nullptr, hitspot, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
             ShotThroughGlass(&tr, NPC->enemy, hitspot, MASK_SHOT);
             /*
             //OLD: trace regardless of facing
@@ -2352,7 +2352,7 @@ int NPC_FindCombatPoint(const vec3_t position, const vec3_t avoidPosition, vec3_
 
         // Okay, now make sure it's not blocked
         gi.trace(&tr, level.combatPoints[i].origin, NPC->mins, NPC->maxs, level.combatPoints[i].origin, NPC->s.number, NPC->clipmask,
-                 EG2_Collision::G2_NOCOLLIDE, 0);
+                 EG2_Collision::G2_NOCOLLIDE);
         if (tr.allsolid || tr.startsolid) {
             continue;
         }

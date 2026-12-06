@@ -92,11 +92,11 @@ bool NAV_CheckAhead(gentity_t* self, vec3_t end, trace_t& trace, contentsFlags_t
     // Offset the step height
     VectorSet(mins, self->mins[0], self->mins[1], self->mins[2] + STEPSIZE);
 
-    gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE);
 
     if (trace.startsolid && Any(trace.contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
         clipmask &= ~contentsFlags_t::CONTENTS_BOTCLIP;
-        gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE);
     }
     // Do a simple check
     if ((!trace.allsolid) && (!trace.startsolid) && (trace.fraction == 1.0f))
@@ -190,7 +190,7 @@ bool NAV_DirSafe(gentity_t* self, vec3_t dir, float dist)
     // Offset the step height
     VectorSet(mins, self->mins[0], self->mins[1], self->mins[2] + STEPSIZE);
 
-    gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, contentsFlags_t::CONTENTS_BOTCLIP, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, contentsFlags_t::CONTENTS_BOTCLIP, EG2_Collision::G2_NOCOLLIDE);
 
     // Do a simple check
     if ((!trace.allsolid) && (!trace.startsolid) && (trace.fraction == 1.0f)) {

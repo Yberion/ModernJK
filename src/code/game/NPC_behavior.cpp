@@ -107,12 +107,12 @@ void NPC_BSAdvanceFight(void)
                     trace_t tr;
                     gentity_t* traceEnt;
                     // are we gonna hit him if we shoot at his center?
-                    gi.trace(&tr, muzzle, nullptr, nullptr, enemy_org, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+                    gi.trace(&tr, muzzle, nullptr, nullptr, enemy_org, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
                     traceEnt = &g_entities[tr.entityNum];
                     if (traceEnt != NPC->enemy && (!traceEnt || !traceEnt->client || NPC->client->enemyTeam == team_t::TEAM_FREE ||
                                                    NPC->client->enemyTeam != traceEnt->client->playerTeam)) { // no, so shoot for the head
                         attack_scale *= 0.75;
-                        gi.trace(&tr, muzzle, nullptr, nullptr, enemy_head, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+                        gi.trace(&tr, muzzle, nullptr, nullptr, enemy_head, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
                         traceEnt = &g_entities[tr.entityNum];
                     }
 

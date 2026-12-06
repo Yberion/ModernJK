@@ -52,8 +52,9 @@ add_library(rd-vanilla MODULE
 	tr_world.cpp
 	../ghoul2/G2_file.cpp
 	../ghoul2/G2_gore.cpp
-	../ghoul2/G2_skin_cache.cpp
-	../ghoul2/G2_triangle_trees.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 	../qcommon/matcomp.cpp
 	../qcommon/q_shared.cpp

@@ -65,7 +65,7 @@ void touchLaserTrap(gentity_t* ent, gentity_t* other, trace_t* trace)
         vec3_t mins = {-4, -4, -4}, maxs = {4, 4, 4}; // FIXME: global these
         trace_t tr;
         VectorMA(ent->currentOrigin, 32, ent->movedir, ent->s.origin2);
-        gi.trace(&tr, ent->s.origin2, mins, maxs, ent->currentOrigin, ent->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT, 0);
+        gi.trace(&tr, ent->s.origin2, mins, maxs, ent->currentOrigin, ent->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT);
         VectorCopy(tr.endpos, ent->s.origin2);
 
         ent->e_ThinkFunc = thinkFunc_t::thinkF_laserTrapThink;
@@ -141,7 +141,7 @@ void laserTrapThink(gentity_t* ent)
 
     // Find the main impact point
     VectorMA(ent->s.pos.trBase, 2048, ent->movedir, end);
-    gi.trace(&tr, ent->s.origin2, mins, maxs, end, ent->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT, 0);
+    gi.trace(&tr, ent->s.origin2, mins, maxs, end, ent->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT);
 
     traceEnt = &g_entities[tr.entityNum];
 

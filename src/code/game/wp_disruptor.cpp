@@ -72,7 +72,7 @@ static void WP_DisruptorMainFire(gentity_t* ent)
     int ignore = ent->s.number;
     int traces = 0;
     while (traces < 10) { // need to loop this in case we hit a Jedi who dodges the shot
-        gi.trace(&tr, start, nullptr, nullptr, end, ignore, MASK_SHOT, EG2_Collision::G2_RETURNONHIT, 0);
+        gi.trace(&tr, start, nullptr, nullptr, end, ignore, MASK_SHOT, EG2_Collision::G2_RETURNONHIT);
 
         traceEnt = &g_entities[tr.entityNum];
         if (traceEnt &&
@@ -205,7 +205,7 @@ void WP_DisruptorAltFire(gentity_t* ent)
 
         // NOTE: if you want to be able to hit guys in emplaced guns, use "G2_COLLIDE, 10" instead of "G2_RETURNONHIT, 0"
         // alternately, if you end up hitting an emplaced_gun that has a sitter, just redo this one trace with the "G2_COLLIDE, 10" to see if we it the sitter
-        gi.trace(&tr, start, nullptr, nullptr, end, skip, MASK_SHOT, EG2_Collision::G2_COLLIDE, 10); // EG2_Collision::G2_RETURNONHIT, 0 );
+        gi.trace(&tr, start, nullptr, nullptr, end, skip, MASK_SHOT, EG2_Collision::G2_COLLIDE); // EG2_Collision::G2_RETURNONHIT, 0 );
 
         if (Any(tr.surfaceFlags & surfaceFlags_t::SURF_NOIMPACT)) {
             render_impact = false;

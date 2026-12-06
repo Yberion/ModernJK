@@ -169,13 +169,6 @@ CGoreSet::~CGoreSet()
 
 const mdxaBone_t& EvalBoneCache(int index, CBoneCache* boneCache);
 
-// the nearest contact a Ghoul2 test finds over an entity's models (the exact sweep of the library)
-struct G2NearestHit {
-    ghoul2::Contact contact;
-    int surface = -1;
-    int model = -1;
-};
-
 class CTraceSurface {
 public:
     int surfaceNum;
@@ -191,9 +184,8 @@ public:
     shader_t* cust_shader;
     size_t* TransformedVertsArray;
     EG2_Collision traceFlags;
-    bool hitOne;
     float m_fRadius;
-    G2NearestHit* nearest = nullptr;                          // kept across the entity's models
+    G2TraceContacts* contacts = nullptr;                      // kept across the entity's models
     const std::vector<ghoul2::TriangleTree>* trees = nullptr; // the surfaces' trees, at the traces' level of detail
 
 #ifdef _G2_GORE
@@ -230,7 +222,6 @@ public:
     {
         VectorCopy(initrayStart, rayStart);
         VectorCopy(initrayEnd, rayEnd);
-        hitOne = false;
     }
 };
 
@@ -504,6 +495,12 @@ void G2_TransformModel(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, 
     }
 }
 
+// the models skinned at the traces' level of detail into a heap (G2_skin_cache.cpp)
+void G2_SkinModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace)
+{
+    G2_TransformModel(ghoul2, frameNum, scale, G2VertSpace, G2_TRACE_LOD, false);
+}
+
 #ifdef _G2_GORE
 struct SVertexTemp {
     int flags;
@@ -772,11 +769,6 @@ static void G2_TraceSurfaces(CTraceSurface& TS)
     // see if we have an override surface in the surface list
     const surfaceInfo_t* surfOverride = G2_FindOverrideSurface(TS.surfaceNum, TS.rootSList);
 
-    // don't allow recursion if we've already hit a polygon
-    if (TS.hitOne) {
-        return;
-    }
-
     // really, we should use the default flags for this surface unless it's been overriden
     g2SurfaceFlags_t offFlags = G2_SurfaceFlags(surfInfo);
 
@@ -790,40 +782,10 @@ static void G2_TraceSurfaces(CTraceSurface& TS)
 #ifdef _G2_GORE
         if (TS.collRecMap) {
 #endif
-            // the exact sweep of a sphere of the trace's radius (0 for a point), the nearest contact kept
-            const auto* tris = (const int*)((const byte*)surface + surface->ofsTriangles);
-            auto* verts = (float*)TS.TransformedVertsArray[surface->thisSurfaceIndex];
+            // the exact sweep of a sphere of the trace's radius (0 for a point), the contacts kept
             const ghoul2::Sweep sweep{
                 .start = {TS.rayStart[0], TS.rayStart[1], TS.rayStart[2]}, .end = {TS.rayEnd[0], TS.rayEnd[1], TS.rayEnd[2]}, .radius = TS.m_fRadius};
-            const std::span<const float> vertices{verts, static_cast<std::size_t>(surface->numVerts) * ghoul2::FLOATS_PER_VERTEX};
-            const std::span<const int> triangles{tris, static_cast<std::size_t>(surface->numTriangles) * 3};
-            // through the surface's tree where it has one, its boxes after the vertices refitted to the pose at the first test
-            // that may reach the surface's box
-            bool hit = false;
-            if (TS.trees) {
-                const ghoul2::TriangleTree& tree = (*TS.trees)[static_cast<std::size_t>(surface->thisSurfaceIndex)];
-                char* after = (char*)verts + G2_SkinnedVerticesBytes(surface->numVerts);
-                auto* bounds = (ghoul2::SurfaceBounds*)after;
-                const std::span<ghoul2::TreeBoxes> boxes{(ghoul2::TreeBoxes*)(after + G2_SURFACE_BOUNDS_BYTES), tree.nodes.size()};
-                if (!tree.nodes.empty() && ghoul2::SweepMayReach(sweep, *bounds, TS.nearest->contact)) {
-                    if (!bounds->refitted) {
-                        ghoul2::RefitTriangleTree(tree, vertices, triangles, boxes);
-                        bounds->refitted = true;
-                    }
-                    hit = ghoul2::SweepTree(sweep, tree, boxes, vertices, triangles, TS.nearest->contact);
-                }
-            }
-            else {
-                hit = ghoul2::SweepTriangles(sweep, vertices, triangles, TS.nearest->contact);
-            }
-            if (hit) {
-                TS.nearest->surface = surface->thisSurfaceIndex;
-                TS.nearest->model = TS.modelIndex;
-                if (TS.traceFlags == EG2_Collision::G2_RETURNONHIT) {
-                    TS.hitOne = true;
-                    return;
-                }
-            }
+            G2_SweepSurface(sweep, surface, (float*)TS.TransformedVertsArray[surface->thisSurfaceIndex], TS.trees, TS.modelIndex, *TS.contacts);
 #ifdef _G2_GORE
         }
         else {
@@ -838,7 +800,7 @@ static void G2_TraceSurfaces(CTraceSurface& TS)
     }
 
     // now recursively call for the children
-    for (i = 0; i < surfInfo->numChildren && !TS.hitOne; i++) {
+    for (i = 0; i < surfInfo->numChildren; i++) {
         TS.surfaceNum = surfInfo->childIndexes[i];
         G2_TraceSurfaces(TS);
     }
@@ -867,7 +829,8 @@ void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, Colli
     }
 #endif
 
-    G2NearestHit nearest;
+    // the nearest contact over the models (G2_RETURNONHIT, G2_COLLIDE: the multiplayer's game reads no other)
+    G2TraceContacts contacts;
     // walk each possible model for this entity and try tracing against it
     for (i = 0; i < ghoul2.size(); i++) {
 #ifdef _G2_GORE
@@ -922,16 +885,12 @@ void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, Colli
         CTraceSurface TS(ghoul2[i].mSurfaceRoot, ghoul2[i].mSlist, (model_t*)ghoul2[i].currentModel, lod, rayStart, rayEnd, collRecMap, entNum, i, skin,
                          cust_shader, ghoul2[i].mTransformedVertsArray, eG2TraceType, fRadius);
 #endif
-        TS.nearest = &nearest;
+        TS.contacts = &contacts;
         // the surfaces' trees, refitted when the model was skinned at the traces' level of detail
         TS.trees = lod == G2_TRACE_LOD ? G2_TriangleTrees(ghoul2[i].currentModel->mdxm) : nullptr;
         // start the surface recursion loop
         G2_TraceSurfaces(TS);
 
-        // if we've hit one surface on one model, don't bother doing the rest
-        if (TS.hitOne) {
-            break;
-        }
 #ifdef _G2_GORE
         if (!collRecMap && firstModelOnly) {
             // we don't really need to do multiple models for gore.
@@ -940,32 +899,9 @@ void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, Colli
 #endif
     }
 
-    // the nearest contact, the one record: its place, its normal (from the model towards where the trace came from,
-    // as every trace's), its fraction along the ray
-    if (collRecMap && nearest.surface >= 0) {
-        CollisionRecord_t& newCol = collRecMap[0];
-        const ghoul2::Contact& c = nearest.contact;
-        newCol.mPolyIndex = c.triangle;
-        newCol.mEntityNum = entNum;
-        newCol.mSurfaceIndex = nearest.surface;
-        newCol.mModelIndex = nearest.model;
-        newCol.mFlags = c.frontFace ? G2_FRONTFACE : G2_BACKFACE;
-        const vec3_t hitPoint = {c.point[0], c.point[1], c.point[2]};
-        vec3_t distVect;
-        VectorSubtract(hitPoint, rayStart, distVect);
-        newCol.mDistance = VectorLength(distVect);
-        TransformAndTranslatePoint(hitPoint, newCol.mCollisionPosition, &worldMatrix);
-        const vec3_t normal = {c.normal[0], c.normal[1], c.normal[2]};
-        TransformPoint(normal, newCol.mCollisionNormal, &worldMatrix);
-        VectorNormalize(newCol.mCollisionNormal);
-        newCol.mMaterial = newCol.mLocation = 0;
-        newCol.mBarycentricI = c.barycentricI;
-        newCol.mBarycentricJ = c.barycentricJ;
-        // a contact before the end is never written as the end
-        newCol.mFraction = static_cast<float>(c.fraction);
-        if (newCol.mFraction == 1.0f && c.fraction < 1.0) {
-            newCol.mFraction = std::nextafter(1.0f, 0.0f);
-        }
+    // the nearest contact, the one record
+    if (collRecMap) {
+        G2_WriteTraceRecords(collRecMap, contacts, entNum, rayStart);
     }
 }
 

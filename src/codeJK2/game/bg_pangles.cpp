@@ -47,7 +47,7 @@ void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const v
                         const Eorientations left, const Eorientations forward, qhandle_t* modelList)
 {
     if (boneIndex != -1) {
-        gi.G2API_SetBoneAnglesIndex(&cent->gent->ghoul2[0], boneIndex, angles, flags, up, left, forward, modelList, 0, 0);
+        gi.G2API_SetBoneAnglesIndex(&cent->gent->ghoul2[0], boneIndex, angles, flags, up, left, forward, modelList, 0, (cg.time ? cg.time : level.time));
     }
 }
 
@@ -121,7 +121,7 @@ bool PM_AdjustAngleForWallRun(gentity_t* ent, usercmd_t* ucmd, bool doMove)
             yawAdjust = 90;
         }
         VectorMA(ent->currentOrigin, dist, rt, traceTo);
-        gi.trace(&trace, ent->currentOrigin, mins, maxs, traceTo, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&trace, ent->currentOrigin, mins, maxs, traceTo, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE);
         if (trace.fraction < 1.0f && trace.plane.normal[2] == 0.0f) { // still a vertical wall there
             // FIXME: don't pull around 90 turns
             // FIXME: simulate stepping up steps here, somehow?
@@ -485,7 +485,7 @@ void PM_UpdateViewAngles(playerState_t* ps, usercmd_t* cmd, gentity_t* gent)
             VectorSet(tmaxs, 8, 8, 4);
             // if we don't trace EVERY frame, can TURN while leaning and
             // end up leaning into solid architecture (sigh)
-            gi.trace(&trace, start, tmins, tmaxs, end, gent->s.number, MASK_PLAYERSOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&trace, start, tmins, tmaxs, end, gent->s.number, MASK_PLAYERSOLID, EG2_Collision::G2_NOCOLLIDE);
 
             ps->leanofs = Q_floorf((float)leanofs * trace.fraction);
 

@@ -709,7 +709,7 @@ void CG_GetTagWorldPosition(refEntity_t* model, const char* tag, vec3_t pos, vec
 //
 contentsFlags_t CG_PointContents(const vec3_t point, int passEntityNum);
 void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int skipNumber, const contentsFlags_t mask,
-              const EG2_Collision eG2TraceType = EG2_Collision::G2_NOCOLLIDE, const int useLod = 0);
+              const EG2_Collision eG2TraceType = EG2_Collision::G2_NOCOLLIDE);
 void CG_PredictPlayerState(void);
 
 //

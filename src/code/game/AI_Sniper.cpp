@@ -532,7 +532,7 @@ void Sniper_FaceEnemy(void)
                                 VectorMA(target, NPC->enemy->mins[2] * Q_flrand(1.5, 4), up, target);
                             }
                         }
-                        gi.trace(&trace, muzzle, vec3_origin, vec3_origin, target, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+                        gi.trace(&trace, muzzle, vec3_origin, vec3_origin, target, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
                         hit = Sniper_EvaluateShot(trace.entityNum);
                     }
                     NPC->count++;
@@ -639,7 +639,7 @@ void NPC_BSSniper_Attack(void)
             if (Any(NPCInfo->scriptFlags & scriptFlags_t::SCF_ALT_FIRE)) {                                             // use primary fire
                 trace_t trace;
                 gi.trace(&trace, NPC->enemy->currentOrigin, NPC->enemy->mins, NPC->enemy->maxs, NPC->currentOrigin, NPC->enemy->s.number, NPC->enemy->clipmask,
-                         EG2_Collision::G2_NOCOLLIDE, 0);
+                         EG2_Collision::G2_NOCOLLIDE);
                 if (!trace.allsolid && !trace.startsolid && (trace.fraction == 1.0 || trace.entityNum == NPC->s.number)) { // he can get right to me
                     NPCInfo->scriptFlags &= ~scriptFlags_t::SCF_ALT_FIRE;
                     // reset fire-timing variables
@@ -678,7 +678,7 @@ void NPC_BSSniper_Attack(void)
             AngleVectors(NPC->client->ps.viewangles, fwd, right, up);
             CalcMuzzlePoint(NPC, fwd, right, up, muzzle, 0);
             VectorMA(muzzle, 8192, fwd, end);
-            gi.trace(&tr, muzzle, nullptr, nullptr, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT, 0);
+            gi.trace(&tr, muzzle, nullptr, nullptr, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_RETURNONHIT);
 
             int hit = tr.entityNum;
             // can we shoot our target?

@@ -178,7 +178,7 @@ The world, then the entities, as the server traces them (SV_Trace)
 ================
 */
 void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int skipNumber, const contentsFlags_t mask,
-              const EG2_Collision eG2TraceType /*=EG2_Collision::G2_NOCOLLIDE*/, const int useLod /*=0*/)
+              const EG2_Collision eG2TraceType /*=EG2_Collision::G2_NOCOLLIDE*/)
 {
     trace_t t;
     contentsFlags_t startContents = contentsFlags_t::CONTENTS_NONE;

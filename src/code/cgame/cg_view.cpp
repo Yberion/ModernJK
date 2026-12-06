@@ -172,7 +172,7 @@ void CG_TestModelSetAnglespre_f(void)
     angles[1] = Q_atof(CG_Argv(3));
     angles[2] = Q_atof(CG_Argv(4));
     gi.G2API_SetBoneAngles(&ghoul2[cg.testModel], CG_Argv(1), angles, boneFlags_t::BONE_ANGLES_PREMULT, Eorientations::POSITIVE_X, Eorientations::POSITIVE_Z,
-                           Eorientations::POSITIVE_Y, nullptr, 0, 0);
+                           Eorientations::POSITIVE_Y, nullptr, 0, cg.time);
 }
 
 void CG_TestModelSetAnglespost_f(void)
@@ -188,7 +188,7 @@ void CG_TestModelSetAnglespost_f(void)
     angles[1] = Q_atof(CG_Argv(3));
     angles[2] = Q_atof(CG_Argv(4));
     gi.G2API_SetBoneAngles(&ghoul2[cg.testModel], CG_Argv(1), angles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X, Eorientations::POSITIVE_Z,
-                           Eorientations::POSITIVE_Y, nullptr, 0, 0);
+                           Eorientations::POSITIVE_Y, nullptr, 0, cg.time);
 }
 
 void CG_TestModelAnimate_f(void)

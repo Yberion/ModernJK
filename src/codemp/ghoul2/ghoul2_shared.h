@@ -270,8 +270,7 @@ public:
 class CGhoul2Info_v;
 
 // collision detection stuff
-inline constexpr int G2_FRONTFACE = 1;
-inline constexpr int G2_BACKFACE = 0;
+#include <shared/qcommon/q_collision_record.h>
 
 // calling defines for the trace function
 enum class EG2_Collision { G2_NOCOLLIDE, G2_COLLIDE, G2_RETURNONHIT };

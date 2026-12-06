@@ -457,7 +457,7 @@ static void GM_CheckFireState(void)
                     vec3_t forward, end;
                     AngleVectors(NPC->client->ps.viewangles, forward, nullptr, nullptr);
                     VectorMA(muzzle, 8192, forward, end);
-                    gi.trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+                    gi.trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
                     VectorCopy(tr.endpos, impactPos);
                 }
 
@@ -692,7 +692,7 @@ void NPC_BSGM_Attack(void)
                 trace_t trace;
                 vec3_t end, mins = {-3, -3, -3}, maxs = {3, 3, 3};
                 VectorMA(NPC->client->renderInfo.muzzlePoint, 1024, NPC->client->renderInfo.muzzleDir, end);
-                gi.trace(&trace, NPC->client->renderInfo.muzzlePoint, mins, maxs, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+                gi.trace(&trace, NPC->client->renderInfo.muzzlePoint, mins, maxs, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
                 if (trace.allsolid || trace.startsolid) { // oops, in a wall
                     if (NPCInfo->coverTarg) {
                         G_SetOrigin(NPCInfo->coverTarg, NPC->client->renderInfo.muzzlePoint);
@@ -1083,7 +1083,7 @@ void NPC_BSGM_Default(void)
         else if (NPCInfo->investigateDebounceTime < level.time) { // armor regenerated, turn shield back on
             // do a trace and make sure we can turn this back on?
             trace_t tr;
-            gi.trace(&tr, NPC->currentOrigin, shieldMins, shieldMaxs, NPC->currentOrigin, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&tr, NPC->currentOrigin, shieldMins, shieldMaxs, NPC->currentOrigin, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE);
             if (!tr.startsolid) {
                 VectorCopy(shieldMins, NPC->mins);
                 VectorCopy(shieldMaxs, NPC->maxs);

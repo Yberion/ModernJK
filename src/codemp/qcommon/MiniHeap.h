@@ -25,13 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "q_shared.h"
 
-class IHeapAllocator {
-public:
-    virtual ~IHeapAllocator() {}
-
-    virtual void ResetHeap() = 0;
-    virtual char* MiniHeapAlloc(int size) = 0;
-};
+#include <shared/qcommon/q_heap_allocator.h>
 
 class CMiniHeap : public IHeapAllocator {
 private:

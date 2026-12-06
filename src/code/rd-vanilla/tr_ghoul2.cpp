@@ -1043,7 +1043,7 @@ void RenderSurfaces(CRenderSurface& RS)
 
 #ifdef _G2_GORE
             if (RS.gore_set && drawGore) {
-                int curTime = G2API_GetTime(tr.refdef.time);
+                int curTime = tr.refdef.time;
                 std::pair<std::multimap<int, SGoreSurface>::iterator, std::multimap<int, SGoreSurface>::iterator> range =
                     RS.gore_set->mGoreRecords.equal_range(RS.surfaceNum);
                 std::multimap<int, SGoreSurface>::iterator k, kcur;
@@ -1255,7 +1255,7 @@ void R_AddGhoulSurfaces(trRefEntity_t* ent)
         return;
     }
 
-    int currentTime = G2API_GetTime(tr.refdef.time);
+    int currentTime = tr.refdef.time;
 
     // cull the entire model if merged bounding box of both frames
     // is outside the view frustum.
@@ -2489,6 +2489,8 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
         lod = (mdxmLOD_t*)((byte*)lod + lod->ofsEnd);
     }
 
+    // the triangles' trees of the surfaces the traces test, on the rest pose
+    G2_BuildTriangleTrees(mdxm);
     return true;
 }
 

@@ -113,7 +113,7 @@ void MineMonster_TryDamage(gentity_t* enemy, int damage)
     VectorMA(NPC->currentOrigin, MIN_DISTANCE, dir, end);
 
     // Should probably trace from the mouth, but, ah well.
-    gi.trace(&tr, NPC->currentOrigin, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, NPC->currentOrigin, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
     if (tr.entityNum >= 0 && tr.entityNum < ENTITYNUM_NONE) {
         G_Damage(&g_entities[tr.entityNum], NPC, NPC, dir, tr.endpos, damage, damageFlags_t::DAMAGE_NO_KNOCKBACK, meansOfDeath_t::MOD_MELEE);

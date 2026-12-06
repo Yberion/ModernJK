@@ -3976,7 +3976,7 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
     }
     else {
         gi.trace(&trace, cent->lerpOrigin, nullptr, nullptr, cent->gent->client->renderInfo.muzzlePoint, cent->currentState.number,
-                 contentsFlags_t::CONTENTS_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+                 contentsFlags_t::CONTENTS_SOLID, EG2_Collision::G2_NOCOLLIDE);
     }
 
     if (trace.fraction < 1.0f) {
@@ -3990,12 +3990,12 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
         {
             if (i) { // tracing from end to base
                 // cgi_CM_BoxTrace( &trace, end, org_, nullptr, nullptr, 0, MASK_SHOT );
-                gi.trace(&trace, end, nullptr, nullptr, org_, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+                gi.trace(&trace, end, nullptr, nullptr, org_, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
             }
             else { // tracing from base to end
                 // cgi_CM_BoxTrace( &trace, end, org_, nullptr, nullptr, 0, MASK_SHOT );
                 gi.trace(&trace, org_, nullptr, nullptr, end, ENTITYNUM_NONE, MASK_SOLID | contentsFlags_t::CONTENTS_WATER | contentsFlags_t::CONTENTS_SLIME,
-                         EG2_Collision::G2_NOCOLLIDE, 0);
+                         EG2_Collision::G2_NOCOLLIDE);
             }
 
             if (trace.fraction < 1.0f) {

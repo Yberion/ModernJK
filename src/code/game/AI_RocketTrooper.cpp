@@ -186,7 +186,7 @@ void RT_FireDecide(void)
                             vec3_t forward, end;
                             AngleVectors(NPC->client->ps.viewangles, forward, nullptr, nullptr);
                             VectorMA(muzzle, 8192, forward, end);
-                            gi.trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+                            gi.trace(&tr, muzzle, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
                             VectorCopy(tr.endpos, impactPos);
                         }
 
@@ -549,7 +549,7 @@ void RT_Flying_Strafe(void)
         side = (Q_irand(0, 1)) ? -1 : 1;
         VectorMA(NPC->currentOrigin, RT_FLYING_STRAFE_DIS * side, right, end);
 
-        gi.trace(&tr, NPC->currentOrigin, nullptr, nullptr, end, NPC->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, NPC->currentOrigin, nullptr, nullptr, end, NPC->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
 
         // Close enough
         if (tr.fraction > 0.9f) {
@@ -583,7 +583,7 @@ void RT_Flying_Strafe(void)
         // then add a very small bit of random in front of/behind the player action
         VectorMA(end, Q_flrand(-1.0f, 1.0f) * 25, dir, end);
 
-        gi.trace(&tr, NPC->currentOrigin, nullptr, nullptr, end, NPC->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, NPC->currentOrigin, nullptr, nullptr, end, NPC->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
 
         // Close enough
         if (tr.fraction > 0.9f) {

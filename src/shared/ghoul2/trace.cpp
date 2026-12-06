@@ -440,6 +440,55 @@ struct ChildHits {
     return ray;
 }
 
+// the tree's leaves whose boxes the segment enters at or before limit(), nearest first, none entered beyond it:
+// visit(k) for each of their triangles k in the leaves' order (limit() read again after each)
+template <typename Limit, typename Visit>
+void WalkTree(const TriangleTree& tree, std::span<const TreeBoxes> boxes, const BoxRay& ray, const Limit& limit, const Visit& visit) noexcept
+{
+    // the pending children, the nearest on top: a node's index (count 0) or a leaf's triangles, where the segment
+    // enters it; at most all but one of each level's children and the root
+    struct Pending {
+        std::uint32_t first = 0;
+        std::uint8_t count = 0;
+        float entry = 0.0f;
+    };
+    std::array<Pending, ((TREE_WIDTH - 1) * (TREE_MAX_DEPTH + 1)) + 1> stack{};
+    std::size_t top = 0;
+    stack[top++] = {.first = 0, .count = 0, .entry = -INVERSE_LIMIT};
+    while (top > 0) {
+        const Pending p = stack[--top];
+        if (p.entry > limit()) {
+            continue;
+        }
+        if (p.count != 0) {
+            for (std::size_t j = p.first; j < p.first + p.count; j++) {
+                visit(static_cast<std::size_t>(tree.order[j]));
+            }
+            continue;
+        }
+        const TreeNode& node = tree.nodes[p.first];
+        const ChildHits hits = HitChildren(boxes[p.first], ray, limit());
+        unsigned mask = hits.mask & ((1U << node.children) - 1U);
+        // the children entered, the farthest pushed first
+        std::array<std::size_t, TREE_WIDTH> entered{};
+        std::size_t n = 0;
+        while (mask != 0) {
+            const auto c = static_cast<std::size_t>(std::countr_zero(mask));
+            mask &= mask - 1U;
+            std::size_t at = n++;
+            while (at > 0 && hits.entry[entered[at - 1]] < hits.entry[c]) {
+                entered[at] = entered[at - 1];
+                at--;
+            }
+            entered[at] = c;
+        }
+        for (std::size_t e = 0; e < n; e++) {
+            const std::size_t c = entered[e];
+            stack[top++] = {.first = node.first[c], .count = node.count[c], .entry = hits.entry[c]};
+        }
+    }
+}
+
 } // namespace
 
 bool SweepMayReach(const Sweep& sweep, const SurfaceBounds& bounds, const Contact& nearest) noexcept
@@ -491,61 +540,74 @@ bool SweepTree(const Sweep& sweep, const TriangleTree& tree, std::span<const Tre
     const SweepInput in(sweep, vertices, triangles);
     bool found = false;
     float limit = FloatAtOrAbove(nearest.fraction);
-    // the pending children, the nearest on top: a node's index (count 0) or a leaf's triangles, where the segment
-    // enters it; at most all but one of each level's children and the root
-    struct Pending {
-        std::uint32_t first = 0;
-        std::uint8_t count = 0;
-        float entry = 0.0f;
-    };
-    std::array<Pending, ((TREE_WIDTH - 1) * (TREE_MAX_DEPTH + 1)) + 1> stack{};
-    std::size_t top = 0;
-    stack[top++] = {.first = 0, .count = 0, .entry = -INVERSE_LIMIT};
-    while (top > 0) {
-        const Pending p = stack[--top];
-        if (p.entry > limit) {
+    WalkTree(
+        tree, boxes, ray, [&limit] noexcept { return limit; },
+        [&](std::size_t k) noexcept {
+            const Vec a = in.Corner(k, 0);
+            const Vec b = in.Corner(k, 1);
+            const Vec c = in.Corner(k, 2);
+            const std::optional<double> t = FirstContact(in.s, in.d, in.r, a, b, c);
+            // SweepTriangles' rule whatever the order: nearer, or as near and the first in the surface's order
+            // (before the one found here, or the first at all when there was no contact yet)
+            const bool beforeTheOneFoundHere = found && std::cmp_less(k, nearest.triangle);
+            if (!t || *t > nearest.fraction || (*t == nearest.fraction && nearest.triangle >= 0 && !beforeTheOneFoundHere)) {
+                return;
+            }
+            nearest = MakeContact(in, k, a, b, c, *t);
+            found = true;
+            limit = FloatAtOrAbove(nearest.fraction);
+        });
+    return found;
+}
+
+bool SweepTrianglesFarthest(const Sweep& sweep, std::span<const float> vertices, std::span<const int> triangles, Contact& farthest) noexcept
+{
+    const SweepInput in(sweep, vertices, triangles);
+    bool found = false;
+    for (std::size_t k = 0; k < triangles.size() / 3; k++) {
+        const Vec a = in.Corner(k, 0);
+        const Vec b = in.Corner(k, 1);
+        const Vec c = in.Corner(k, 2);
+        const std::optional<double> t = FirstContact(in.s, in.d, in.r, a, b, c);
+        if (!t || (farthest.triangle >= 0 && *t <= farthest.fraction)) {
             continue;
         }
-        if (p.count != 0) {
-            for (std::size_t j = p.first; j < p.first + p.count; j++) {
-                const std::size_t k = tree.order[j];
-                const Vec a = in.Corner(k, 0);
-                const Vec b = in.Corner(k, 1);
-                const Vec c = in.Corner(k, 2);
-                const std::optional<double> t = FirstContact(in.s, in.d, in.r, a, b, c);
-                // SweepTriangles' rule whatever the order: nearer, or as near and the first in the surface's order
-                // (before the one found here, or the first at all when there was no contact yet)
-                const bool beforeTheOneFoundHere = found && std::cmp_less(k, nearest.triangle);
-                if (!t || *t > nearest.fraction || (*t == nearest.fraction && nearest.triangle >= 0 && !beforeTheOneFoundHere)) {
-                    continue;
-                }
-                nearest = MakeContact(in, k, a, b, c, *t);
-                found = true;
-                limit = FloatAtOrAbove(nearest.fraction);
-            }
-            continue;
-        }
-        const TreeNode& node = tree.nodes[p.first];
-        const ChildHits hits = HitChildren(boxes[p.first], ray, limit);
-        unsigned mask = hits.mask & ((1U << node.children) - 1U);
-        // the children entered, the farthest pushed first
-        std::array<std::size_t, TREE_WIDTH> entered{};
-        std::size_t n = 0;
-        while (mask != 0) {
-            const auto c = static_cast<std::size_t>(std::countr_zero(mask));
-            mask &= mask - 1U;
-            std::size_t at = n++;
-            while (at > 0 && hits.entry[entered[at - 1]] < hits.entry[c]) {
-                entered[at] = entered[at - 1];
-                at--;
-            }
-            entered[at] = c;
-        }
-        for (std::size_t e = 0; e < n; e++) {
-            const std::size_t c = entered[e];
-            stack[top++] = {.first = node.first[c], .count = node.count[c], .entry = hits.entry[c]};
-        }
+        farthest = MakeContact(in, k, a, b, c, *t);
+        found = true;
     }
+    return found;
+}
+
+bool SweepTreeFarthest(const Sweep& sweep, const TriangleTree& tree, std::span<const TreeBoxes> boxes, std::span<const float> vertices,
+                       std::span<const int> triangles, Contact& farthest) noexcept
+{
+    if (tree.nodes.empty()) {
+        return false;
+    }
+    const std::optional<BoxRay> made = MakeBoxRay(sweep, boxes[0]);
+    if (!made) {
+        return SweepTrianglesFarthest(sweep, vertices, triangles, farthest);
+    }
+
+    const SweepInput in(sweep, vertices, triangles);
+    bool found = false;
+    // every box the segment enters along the whole sweep
+    WalkTree(
+        tree, boxes, *made, [] noexcept { return 1.0f; },
+        [&](std::size_t k) noexcept {
+            const Vec a = in.Corner(k, 0);
+            const Vec b = in.Corner(k, 1);
+            const Vec c = in.Corner(k, 2);
+            const std::optional<double> t = FirstContact(in.s, in.d, in.r, a, b, c);
+            // SweepTrianglesFarthest's rule whatever the order: farther, or as far and the first in the surface's
+            // order (before the one found here)
+            const bool beforeTheOneFoundHere = found && std::cmp_less(k, farthest.triangle);
+            if (!t || (farthest.triangle >= 0 && (*t < farthest.fraction || (*t == farthest.fraction && !beforeTheOneFoundHere)))) {
+                return;
+            }
+            farthest = MakeContact(in, k, a, b, c, *t);
+            found = true;
+        });
     return found;
 }
 

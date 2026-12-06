@@ -20,12 +20,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // The models of an entity skinned for a Ghoul2 test, kept for the pose they were skinned in (ghoul2::SkinCache): a
 // test of an entity already tested in that pose (the saber's traces test the same target up to 5 times an instant)
-// reads them instead of skinning its models again. Both renderers, the server's and the client's, compile it.
+// reads them instead of skinning its models again. The three games' renderers compile it.
 
-#include "g2_local.h"
-#include "ghoul2_shared.h"
+#include <ghoul2/G2_trace.h>
 
-#include <qcommon/MiniHeap.h>
 #include <shared/ghoul2/skin_cache.h>
 
 #include <cstddef>
@@ -58,12 +56,15 @@ private:
     std::size_t used_ = 0;
 };
 
+// a model's table of its surfaces' vertices, as the tree's CGhoul2Info holds it
+using VertsTable = decltype(CGhoul2Info::mTransformedVertsArray);
+
 struct EntityPose {
     ghoul2::SkinCache cache;
-    std::vector<size_t*> tables; // each model's table of its surfaces' vertices, in the cache's storage
+    std::vector<VertsTable> tables; // each model's table of its surfaces' vertices, in the cache's storage
 };
 
-// by the handle of the entity's models (CGhoul2Info_v::mItem)
+// by the handle of the entity's models (CGhoul2Info_v::Handle)
 std::unordered_map<int, EntityPose> s_poses;
 
 template <typename T> void AppendBytes(std::vector<std::byte>& key, const T& value)
@@ -79,13 +80,15 @@ template <typename T> void AppendList(std::vector<std::byte>& key, const std::ve
     key.insert(key.end(), bytes, bytes + (list.size() * sizeof(T)));
 }
 
-// everything the skinning of the models depends on: the instant, the scale asked, each model and its overrides of
-// bones, surfaces and bolts (a model bolted to another follows its bolt). A copy of the lists' bytes, so that a change
-// of any field gives another pose
+// everything the skinning of the models depends on: the instant, the scale asked, the models' files (their
+// generation: a file freed and another read in its place), each model and its overrides of bones, surfaces and bolts
+// (a model bolted to another follows its bolt). A copy of the lists' bytes, so that a change of any field gives another
+// pose
 void PoseKey(std::vector<std::byte>& key, CGhoul2Info_v& ghoul2, int frameNum, const vec3_t scale)
 {
     key.clear();
     AppendBytes(key, frameNum);
+    AppendBytes(key, R_ModelGeneration());
     AppendBytes(key, scale[0]);
     AppendBytes(key, scale[1]);
     AppendBytes(key, scale[2]);
@@ -119,14 +122,14 @@ std::size_t StorageSize(CGhoul2Info_v& ghoul2)
         }
         const int lod = G2_DecideTraceLod(g, G2_TRACE_LOD);
         // the mesh's header, which each surface points back to
-        const auto* first = static_cast<const mdxmSurface_t*>(G2_FindSurface((void*)g.currentModel, 0, lod));
+        const auto* first = static_cast<const mdxmSurface_t*>(G2_FindSurface(const_cast<model_s*>(g.currentModel), 0, lod));
         const auto* header = reinterpret_cast<const mdxmHeader_t*>(reinterpret_cast<const byte*>(first) + first->ofsHeader);
         const int numSurfaces = header->numSurfaces;
-        size += (static_cast<std::size_t>(numSurfaces) * sizeof(size_t)) + ALIGN;
+        size += (static_cast<std::size_t>(numSurfaces) * sizeof(*g.mTransformedVertsArray)) + ALIGN;
         // each surface's vertices, and its box and its tree's boxes at the traces' level of detail
         const std::vector<ghoul2::TriangleTree>* trees = lod == G2_TRACE_LOD ? G2_TriangleTrees(header) : nullptr;
         for (int s = 0; s < numSurfaces; s++) {
-            const auto* surface = static_cast<const mdxmSurface_t*>(G2_FindSurface((void*)g.currentModel, s, lod));
+            const auto* surface = static_cast<const mdxmSurface_t*>(G2_FindSurface(const_cast<model_s*>(g.currentModel), s, lod));
             size += G2_SkinnedVerticesBytes(surface->numVerts) + ALIGN;
             if (trees) {
                 size += G2_SURFACE_BOUNDS_BYTES + ((*trees)[static_cast<std::size_t>(surface->thisSurfaceIndex)].nodes.size() * sizeof(ghoul2::TreeBoxes));
@@ -138,23 +141,26 @@ std::size_t StorageSize(CGhoul2Info_v& ghoul2)
 
 } // namespace
 
-void G2_TransformModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace)
+void G2_TransformModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale)
 {
-    // a skeleton smoothed over the frames (the client's) is skinned as before, at every test
-    bool cacheable = ghoul2.mItem != 0;
+    // a skeleton smoothed over the frames (the client's, the single player's) is skinned at every test, into storage of
+    // its size: at the traces' level of detail a model with its trees' boxes may need more than the engine's mini heap
+    bool cacheable = ghoul2.Handle() != 0;
     for (int i = 0; i < ghoul2.size() && cacheable; i++) {
         const CGhoul2Info& g = ghoul2[i];
         cacheable = !g.mValid || !G2_BoneCacheSmoothing(g);
     }
     if (!cacheable) {
-        G2VertSpace->ResetHeap();
-        G2_TransformModel(ghoul2, frameNum, scale, G2VertSpace, G2_TRACE_LOD, false);
+        static std::vector<std::byte> scratch;
+        scratch.resize(StorageSize(ghoul2));
+        StorageHeap heap(scratch);
+        G2_SkinModelForTrace(ghoul2, frameNum, scale, &heap);
         return;
     }
 
     static std::vector<std::byte> key;
     PoseKey(key, ghoul2, frameNum, scale);
-    EntityPose& pose = s_poses[ghoul2.mItem];
+    EntityPose& pose = s_poses[ghoul2.Handle()];
     if (pose.cache.Holds(key)) {
         for (int i = 0; i < ghoul2.size(); i++) {
             CGhoul2Info& g = ghoul2[i];
@@ -167,7 +173,7 @@ void G2_TransformModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t
     }
 
     StorageHeap heap(pose.cache.Keep(key, StorageSize(ghoul2)));
-    G2_TransformModel(ghoul2, frameNum, scale, &heap, G2_TRACE_LOD, false);
+    G2_SkinModelForTrace(ghoul2, frameNum, scale, &heap);
     pose.tables.assign(static_cast<std::size_t>(ghoul2.size()), nullptr);
     for (int i = 0; i < ghoul2.size(); i++) {
         pose.tables[static_cast<std::size_t>(i)] = ghoul2[i].mTransformedVertsArray;

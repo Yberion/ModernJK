@@ -1902,7 +1902,7 @@ static int QDECL QsortDistance(const void* a, const void* b)
 }
 
 void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                           vec3_t rayStart, vec3_t rayEnd, vec3_t scale, IHeapAllocator* G2VertSpace, int traceFlags, float fRadius)
+                           vec3_t rayStart, vec3_t rayEnd, vec3_t scale, IHeapAllocator* /*G2VertSpace*/, int traceFlags, float fRadius)
 {
     if (G2_SetupModelPointers(ghoul2)) {
         vec3_t transRayStart, transRayEnd;
@@ -1914,7 +1914,7 @@ void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2,
         G2_GenerateWorldMatrix(angles, position);
 
         // now having done that, time to build the model: kept for its pose, which the next test of this entity may share
-        G2_TransformModelForTrace(ghoul2, frameNumber, scale, G2VertSpace);
+        G2_TransformModelForTrace(ghoul2, frameNumber, scale);
 
         // model is built. Lets check to see if any triangles are actually hit.
         // first up, translate the ray to model space

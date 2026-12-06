@@ -1056,7 +1056,7 @@ void NPC_Spawn_Go(gentity_t* ent)
         VectorCopy(ent->currentOrigin, saveOrg);
         VectorCopy(ent->currentOrigin, bottom);
         bottom[2] = MIN_WORLD_COORD;
-        gi.trace(&tr, ent->currentOrigin, ent->mins, ent->maxs, bottom, ent->s.number, MASK_NPCSOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, ent->currentOrigin, ent->mins, ent->maxs, bottom, ent->s.number, MASK_NPCSOLID, EG2_Collision::G2_NOCOLLIDE);
         if (!tr.allsolid && !tr.startsolid && tr.fraction < 1.0) {
             G_SetOrigin(ent, tr.endpos);
         }
@@ -2591,10 +2591,10 @@ static void NPC_Spawn_f(void)
     AngleVectors(g_entities[0].client->ps.viewangles, forward, nullptr, nullptr);
     VectorNormalize(forward);
     VectorMA(g_entities[0].currentOrigin, 64, forward, end);
-    gi.trace(&trace, g_entities[0].currentOrigin, nullptr, nullptr, end, 0, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, g_entities[0].currentOrigin, nullptr, nullptr, end, 0, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
     VectorCopy(trace.endpos, end);
     end[2] -= 24;
-    gi.trace(&trace, trace.endpos, nullptr, nullptr, end, 0, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, trace.endpos, nullptr, nullptr, end, 0, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
     VectorCopy(trace.endpos, end);
     end[2] += 24;
     G_SetOrigin(NPCspawner, end);

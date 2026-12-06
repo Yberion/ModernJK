@@ -49,6 +49,7 @@ Ghoul2 Insert End
 
 #include <shared/collision/collision.h>
 #include <shared/collision/sectors.h>
+#include <shared/qcommon/q_g2_trace.h>
 #include <shared/qcommon/q_trace_merge.h>
 
 #include <algorithm>
@@ -360,7 +361,6 @@ typedef struct {
     Ghoul2 Insert End
     */
     vec3_t end;
-    vec3_t g2End; // where the world stops the move: a Ghoul2 model is tested up to there
     int passEntityNum;
     contentsFlags_t contentmask;
     contentsFlags_t startContents; // of everything the box starts in, the world and the entities tested
@@ -368,12 +368,34 @@ typedef struct {
     Ghoul2 Insert Start
     */
     EG2_Collision eG2TraceType;
-    int useLod;
     trace_t trace; // make sure nothing goes under here for Ghoul2 collision purposes
     /*
     Ghoul2 Insert End
     */
 } moveclip_t;
+
+/*
+====================
+SV_TakeGhoul2Hit
+
+The model of entity entityNum tested, its records written after the trace's: the trace takes its nearest contact (the
+record of the least fraction) when it is nearer than what the trace had before the entity (before); true then
+====================
+*/
+static bool SV_TakeGhoul2Hit(trace_t& trace, const trace_t& before, int entityNum)
+{
+    const CollisionRecord_t* nearest = nullptr;
+    for (const CollisionRecord_t& record : trace.G2CollisionMap) {
+        if (record.mEntityNum == entityNum && (!nearest || record.mFraction < nearest->mFraction)) {
+            nearest = &record;
+        }
+    }
+    if (!nearest || nearest->mFraction >= before.fraction) {
+        return false;
+    }
+    G2_TraceTakeContactPlace(trace, *nearest);
+    return true;
+}
 
 /*
 ====================
@@ -484,76 +506,24 @@ static void SV_ClipMoveToEntities(moveclip_t* clip)
         if ((trace.entityNum == touch->s.number) && (clip->eG2TraceType != EG2_Collision::G2_NOCOLLIDE)) {
             // do we actually have a ghoul2 model here?
             if (touch->ghoul2.size() && !Any(touch->contents & contentsFlags_t::CONTENTS_LIGHTSABER)) {
-                int oldTraceRecSize = 0;
-                int newTraceRecSize = 0;
-                int z;
-
-                // we have to do this because sometimes you may hit a model's bounding box, but not actually penetrate the Ghoul2 Models polygons
-                // this is, needless to say, not good. So we must check to see if we did actually hit the model, and if not, reset the trace stuff
-                // to what it was to begin with
-
-                // set our trace record size
-                for (z = 0; z < MAX_G2_COLLISIONS; z++) {
-                    if (clip->trace.G2CollisionMap[z].mEntityNum != -1) {
-                        oldTraceRecSize++;
-                    }
-                }
-
-                // if we are looking at an entity then use the player state to get it's angles and origin from
-                float radius;
-#if 0 // G2_SUPERSIZEDBBOX is not being used
-				if (clip->eG2TraceType == G2_SUPERSIZEDBBOX)
-				{
-					radius=(clip->maxs[0]-clip->mins[0]-2.0f*superSizedAdd)/2.0f;
-				}
-				else
-#endif
-                {
-                    radius = (clip->maxs[0] - clip->mins[0]) / 2.0f;
-                }
+                // a model's bounding box may be hit where its polygons are not: the model tested along the whole move, a
+                // sphere of half the box's width, its records written after those the trace holds
+                const float radius = (clip->maxs[0] - clip->mins[0]) / 2.0f;
                 if (touch->client) {
-                    vec3_t world_angles;
-
-                    world_angles[PITCH] = 0;
                     // legs do not *always* point toward the viewangles!
-                    // world_angles[YAW] =  touch->client->viewangles[YAW];
-                    world_angles[YAW] = touch->client->legsYaw;
-                    world_angles[ROLL] = 0;
-
-                    re.G2API_CollisionDetect(clip->trace.G2CollisionMap, touch->ghoul2, world_angles, touch->client->origin, sv.time, touch->s.number,
-                                             clip->start, clip->g2End, touch->s.modelScale, G2VertSpaceServer, clip->eG2TraceType, clip->useLod, radius);
+                    const vec3_t world_angles = {0, touch->client->legsYaw, 0};
+                    re.G2API_CollisionDetect(clip->trace.G2CollisionMap, touch->ghoul2, world_angles, touch->client->origin, Com_Ghoul2Time(), touch->s.number,
+                                             clip->start, clip->end, touch->s.modelScale, G2VertSpaceServer, clip->eG2TraceType, radius);
                 }
                 // no, so use the normal entity state
                 else {
-                    // use the correct origin and angles!  is this right now?
-                    re.G2API_CollisionDetect(clip->trace.G2CollisionMap, touch->ghoul2, touch->currentAngles, touch->currentOrigin, sv.time, touch->s.number,
-                                             clip->start, clip->g2End, touch->s.modelScale, G2VertSpaceServer, clip->eG2TraceType, clip->useLod, radius);
+                    re.G2API_CollisionDetect(clip->trace.G2CollisionMap, touch->ghoul2, touch->currentAngles, touch->currentOrigin, Com_Ghoul2Time(),
+                                             touch->s.number, clip->start, clip->end, touch->s.modelScale, G2VertSpaceServer, clip->eG2TraceType, radius);
                 }
 
-                // set our new trace record size
-
-                for (z = 0; z < MAX_G2_COLLISIONS; z++) {
-                    if (clip->trace.G2CollisionMap[z].mEntityNum != -1) {
-                        newTraceRecSize++;
-                    }
-                }
-
-                // did we actually touch this model? If not, lets reset this ent as being hit..
-                if (newTraceRecSize == oldTraceRecSize) {
+                // the model's contact, nearer than what the trace had before the entity; else that stays, with its records
+                if (!SV_TakeGhoul2Hit(clip->trace, merge.Before(), touch->s.number)) {
                     merge.Restore();
-                }
-                else // this trace was valid, so copy the best collision into quake trace place info
-                {
-                    for (z = 0; z < MAX_G2_COLLISIONS; z++) {
-                        if (clip->trace.G2CollisionMap[z].mEntityNum == touch->s.number) {
-                            clip->trace.plane.normal[0] = clip->trace.G2CollisionMap[z].mCollisionNormal[0];
-                            clip->trace.plane.normal[1] = clip->trace.G2CollisionMap[z].mCollisionNormal[1];
-                            clip->trace.plane.normal[2] = clip->trace.G2CollisionMap[z].mCollisionNormal[2];
-                            break;
-                        }
-                    }
-                    assert(z < MAX_G2_COLLISIONS); // hmm well ah, weird
-                    assert(VectorLength(clip->trace.plane.normal) > 0.1f);
                 }
             }
         }
@@ -578,7 +548,7 @@ passEntityNum and entities owned by passEntityNum are explicitly not checked.
 Ghoul2 Insert Start
 */
 void SV_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int passEntityNum,
-              const contentsFlags_t contentmask, const EG2_Collision eG2TraceType, const int useLod)
+              const contentsFlags_t contentmask, const EG2_Collision eG2TraceType)
 {
 /*
 Ghoul2 Insert End
@@ -620,13 +590,11 @@ Ghoul2 Insert End
     */
     VectorCopy(start, clip.start);
     clip.eG2TraceType = eG2TraceType;
-    clip.useLod = useLod;
     /*
     Ghoul2 Insert End
     */
     // the entities traced over the whole move, the nearest kept by its fraction against the world's
     VectorCopy(end, clip.end);
-    VectorCopy(clip.trace.endpos, clip.g2End);
     clip.passEntityNum = passEntityNum;
 
 #if 0 // G2_SUPERSIZEDBBOX is not being used

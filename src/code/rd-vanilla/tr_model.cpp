@@ -32,6 +32,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/matcomp.h>
 #include <qcommon/sstring.h>
 
+#include <shared/ghoul2/engine/G2_trace.h>
+
 #define LL(x) x = LittleLong(x)
 #define LS(x) x = LittleShort(x)
 #define LF(x) x = LittleFloat(x)
@@ -266,6 +268,7 @@ bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel /* = 
 #endif
 
                 if (CachedModel.pModelDiskImage) {
+                    G2_ForgetTriangleTrees(CachedModel.pModelDiskImage);
                     R_Free(CachedModel.pModelDiskImage);
                     // CachedModel.pModelDiskImage = nullptr;	// REM for reference, erase() call below negates the need for it.
                     bAtLeastoneModelFreed = true;
@@ -321,6 +324,7 @@ static void RE_RegisterModels_DeleteAll(void)
         CachedEndianedModelBinary_t& CachedModel = (*itModel).second;
 
         if (CachedModel.pModelDiskImage) {
+            G2_ForgetTriangleTrees(CachedModel.pModelDiskImage);
             R_Free(CachedModel.pModelDiskImage);
         }
 

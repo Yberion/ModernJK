@@ -992,7 +992,7 @@ static void G_Animate(gentity_t* self)
         self->s.frame = self->endFrame;
 
         gi.G2API_SetBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, self->startFrame, self->endFrame, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
-                                  1.0f, cg.time, -1, -1);
+                                  1.0f, (cg.time ? cg.time : level.time), -1, -1);
         return;
     }
 
@@ -1372,7 +1372,7 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
                 }
 
                 // Now that we have all that sorted out, trace between the two points we desire.
-                gi.trace(&tr, trStart, nullptr, nullptr, trEnd, ent->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+                gi.trace(&tr, trStart, nullptr, nullptr, trEnd, ent->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
 
                 if (tr.fraction != 1.0 || tr.startsolid || tr.allsolid) { // Hit something or start in solid, so flag it and break.
                                                                           // This is a slight hack, but if we aren't done with the death anim, we don't really
@@ -1469,7 +1469,7 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
         tParms.RagPhase = CRagDollParams::ERagPhase::RP_DEATH_COLLISION;
         tParms.fShotStrength = 4;
 
-        gi.G2API_SetRagDoll(ent->ghoul2, &tParms);
+        gi.G2API_SetRagDoll(ent->ghoul2, &tParms, (cg.time ? cg.time : level.time));
 
         tuParms.hasEffectorData = false;
         VectorClear(tuParms.effectorTotal);

@@ -229,6 +229,39 @@ void TestTheNearestTriangleWins()
     CHECK(first.triangle == 0);
 }
 
+void TestTheFarthestTriangle()
+{
+    // a slab: its bottom (z = 0) facing down, its top (z = 4, the second triangle) facing up, the sweep down enters it
+    // by the top's front and leaves it by the bottom's back
+    std::vector<float> vertices{0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 4, 0, 0, 10, 0, 4, 0, 0, 0, 10, 4, 0, 0};
+    std::vector<int> triangles{0, 1, 2, 3, 5, 4};
+    const ghoul2::Sweep down{.start = {2, 2, 10}, .end = {2, 2, -10}, .radius = 0};
+    ghoul2::Contact entry;
+    ghoul2::Contact exit;
+    CHECK(ghoul2::SweepTriangles(down, vertices, triangles, entry) && ghoul2::SweepTrianglesFarthest(down, vertices, triangles, exit));
+    CHECK(entry.triangle == 1 && entry.fraction == 0.3 && entry.frontFace);
+    CHECK(exit.triangle == 0 && exit.fraction == 0.5 && !exit.frontFace && exit.point == (std::array<float, 3>{2, 2, 0}));
+    // a sphere of 1: the bottom first touched when its centre is 1 above it
+    ghoul2::Contact thick;
+    CHECK(ghoul2::SweepTrianglesFarthest({.start = {2, 2, 10}, .end = {2, 2, -10}, .radius = 1}, vertices, triangles, thick));
+    CHECK(thick.triangle == 0 && thick.fraction == 0.45);
+    // a sweep that stops inside: the top is the farthest too
+    ghoul2::Contact inside;
+    CHECK(ghoul2::SweepTrianglesFarthest({.start = {2, 2, 10}, .end = {2, 2, 2}, .radius = 0}, vertices, triangles, inside) && inside.triangle == 1);
+    // a contact kept from before that is farther stays; one as far stays too
+    ghoul2::Contact farther{.fraction = 0.7, .triangle = 7};
+    CHECK(!ghoul2::SweepTrianglesFarthest(down, vertices, triangles, farther) && farther.triangle == 7);
+    ghoul2::Contact asFar{.fraction = 0.5, .triangle = 7};
+    CHECK(!ghoul2::SweepTrianglesFarthest(down, vertices, triangles, asFar) && asFar.triangle == 7);
+    // two triangles in the same place: the first kept
+    std::vector<int> twice{3, 5, 4, 0, 1, 2, 0, 1, 2};
+    ghoul2::Contact first;
+    CHECK(ghoul2::SweepTrianglesFarthest(down, vertices, twice, first) && first.triangle == 1);
+    // nothing touched
+    ghoul2::Contact none;
+    CHECK(!ghoul2::SweepTrianglesFarthest({.start = {20, 20, 10}, .end = {20, 20, -10}}, vertices, triangles, none) && none.triangle == -1);
+}
+
 // whether two contacts are the same to the bit
 bool SameContact(const ghoul2::Contact& a, const ghoul2::Contact& b)
 {
@@ -292,6 +325,28 @@ void CheckTreeSweep(const Surface& s, const ghoul2::TriangleTree& tree, std::spa
     // a surface whose box the sweep cannot reach changes nothing
     if (hitAll && !ghoul2::SweepMayReach(sweep, ghoul2::BoundVertices(s.posed), before)) {
         mismatches++;
+    }
+    // the farthest contact, from none, then from a contact kept from an earlier surface (as far ties stay its)
+    for (int kept = 0; kept < 2; kept++) {
+        ghoul2::Contact farAll;
+        ghoul2::Contact farTree;
+        if (kept != 0) {
+            (void)ghoul2::SweepTrianglesFarthest(sweep, s.posed, s.triangles, farAll);
+            if (farAll.triangle < 0) {
+                break;
+            }
+            farAll = {.fraction = farAll.fraction, .triangle = 5};
+            farTree = farAll;
+        }
+        const bool farHitAll = ghoul2::SweepTrianglesFarthest(sweep, s.posed, s.triangles, farAll);
+        const bool farHitTree = ghoul2::SweepTreeFarthest(sweep, tree, boxes, s.posed, s.triangles, farTree);
+        tested++;
+        if (farHitAll != farHitTree || !SameContact(farAll, farTree)) {
+            mismatches++;
+        }
+        if (farHitAll && !ghoul2::SweepMayReach(sweep, ghoul2::BoundVertices(s.posed), {})) {
+            mismatches++;
+        }
     }
 }
 
@@ -1725,6 +1780,7 @@ int main(int argc, char** argv)
     TestTheCacheKeepsOnePose();
     TestTheSweepAgainstOneTriangle();
     TestTheNearestTriangleWins();
+    TestTheFarthestTriangle();
     TestTheTreesShape();
     TestTheTreeGivesTheSweepsResult();
     fmt::println("{} failed check(s)", ::test::failures);

@@ -22,7 +22,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // with any weights and bone references, their texture coordinates, triangles over them), its bones' matrices and the
 // model's scale, then sweeps. The surface skinned (SkinSurface), its tree built on the rest pose (BuildTriangleTree, its
 // shape checked) and refitted to the skinned pose, and each sweep through the tree compared to the bit with the sweep
-// over all the triangles (SweepTree's contract), with and without a contact found before; a surface whose box no sweep
+// over all the triangles (SweepTree's contract), the farthest contact too (SweepTreeFarthest's), with and without a
+// contact found before; a surface whose box no sweep
 // may reach (SweepMayReach) checked against the sweep over all its triangles. Every coordinate within the model's size
 // or any float the input gives. A difference stops the fuzzer. Example:
 //   ghoul2_fuzz_mesh <work folder>
@@ -202,6 +203,20 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         // a box no sweep may reach hides no contact
         if (!ghoul2::SweepMayReach(sweep, bounds, before) && hitAll) {
             Fail("a contact within a box no sweep may reach");
+        }
+        // the farthest contact, from the same contact found before (none when the bit is clear)
+        ghoul2::Contact farAll = before;
+        ghoul2::Contact farThrough = before;
+        if ((kind & 8U) == 0) {
+            farAll.triangle = farThrough.triangle = -1;
+        }
+        const bool farHitAll = ghoul2::SweepTrianglesFarthest(sweep, skinned, triangles, farAll);
+        const bool farHitThrough = ghoul2::SweepTreeFarthest(sweep, tree, boxes, skinned, triangles, farThrough);
+        if (farHitAll != farHitThrough || !SameContact(farAll, farThrough)) {
+            Fail("the farthest contact through the tree differs from the one over all the triangles");
+        }
+        if (!ghoul2::SweepMayReach(sweep, bounds, {}) && farHitAll) {
+            Fail("a farthest contact within a box no sweep may reach");
         }
     }
     return 0;

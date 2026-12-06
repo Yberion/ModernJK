@@ -47,7 +47,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 30. **The single player's entities clipped as the multiplayer's**: a shot, a trace or the camera meets the entities of Jedi Academy's and Jedi Outcast's single player by the rules of the multiplayer, written once for the three games; the third-person camera, the debris and the saber's flare stop on the crates, racks and wall units at their real shape, where they went through them; water or a door moved by a script is found where it is (section [62](#62-the-single-players-entities-clipped-as-the-multiplayers)).
 31. **The areas behind a closed door hidden in the three games**: a wall, a window or a clip that the player cannot see no longer opens the way to the room behind a closed door, so that the game no longer draws that room, sends its characters or lets them see the player through the door (section [63](#63-the-areas-behind-a-closed-door-hidden-in-the-three-games)).
 32. **The limbs keep their length between two frames, in the three games**: an arm or a leg that turns fast between two frames of its animation shrank in the multiplayer (the strong attack's hand to 59 % of its length half way) and was stretched back in the single player along a path off its turn; now it turns along its arc at its length, so that the blade on the hand and the body a blow meets are where the animation puts them; the single player's legs no longer jump into a new animation (its game cut their blend after 10 to 20 ms) and its torso no longer jerks when the legs join its animation (the spine's largest turn in one frame 61.9° before, 11.5° now); in the three games, an animation played backwards (the sabers' bounces, the transitions such as the one between the back-left attack and the left attack) no longer starts with a frame of another animation (section [64](#64-the-limbs-at-their-length-between-two-frames-the-single-players-skeleton-shared)).
-33. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+33. **The single player's blows land on the bodies as drawn**: a saber blow, a shot or a missile meets the character's body as the game draws it, exactly, as in the multiplayer; the blade of the player, of its allies and of the bosses no longer counts lengths thousands of units beyond it (a special attack dealt up to 30,883 points of health in one blow), the part hit is the one the blade touches first, and a shot stops on the body rather than on its box (section [65](#65-the-single-players-blows-on-the-bodies-as-drawn)).
+34. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2656,5 +2657,42 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | an animation played backwards | the frames from `first + numFrames` down to `first` (the server's `G_UpdateClientAnims`, the cgame's `CG_SetLerpFrameAnimation`, the single players' `PM_SetAnimFinal`); Jedi Academy's single player without a blend | from `first + numFrames - 1` down to `first - 1`, the faces' rule; the blend the game asks |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 15.5, decisions 145, 154 to 158, 160 and 161; the scenarios' changed lines: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) section 3.15.
+
+</details>
+
+### 65. The single player's blows on the bodies as drawn
+
+**Before.** In Jedi Academy's and Jedi Outcast's single player, a saber blow, a shot or a missile that met a character tested a coarse copy of its body: the saber's traces, the moves' and the bots' asked for the model's last level of detail (about 476 triangles a player, where the game draws 2,800 at a fight's distance). The blade of the player, of its allies and of the bosses was a square tube that marked every triangle it met, up to 16 of them in no order of distance, each "hit" placed where the blade's line crosses the triangle's plane, sometimes thousands of units beyond the blade (24,493 units for a blade of 20): the damage counted those lengths, so that a special attack, which the game does not cap (a super-break won, a stab at a fallen enemy), dealt up to 30,883 points of health in one blow, and the body part hit came from the first of those records, often far from where the blade met the body. A shot or a missile stopped at the character's box, up to 16 units before its body, its effects turned into the body. The models were posed at the renderer's own clock, which kept the menu's time on the level's first frames after a menu had been shown.
+
+**Now.** The body as drawn, its triangles tested exactly as in the multiplayer (section 54), the blade a capsule of its radius; each blow gives the place where the blade enters the body and the place where it leaves it, the damage the blade's length between them (the special attacks 109 to 321 points a blow in the duels measured); the part hit the one the blade or the shot touches first; a shot or a missile stops on the body, its effects facing out. Each call poses the models at the time it gives, the client's.
+
+**Why.** The single player tests what it draws and what the multiplayer tests, with one code for the three games (decisions 141 to 144 and 162 to 164 of [progress/step-24-collision.md](progress/step-24-collision.md)).
+
+**Gain.** A blow hurts where it lands. In scripted duels (10 seeds a game, against the commit before), the blows the game caps: Jedi Academy's damage +14 % (its error about 16 %, within the noise), Jedi Outcast's -36 % (about 24 %), the median blow the same (21 points before, 20 now; the mean lost the false lengths), the saber's damage unscaled. **Cost**: a test of a character 12 µs before, 29 µs now in the sessions (15 and 28 in the duels), the single player's smoothed skeleton skinned at each test: about 0.03 % of the game's time; the multiplayer's tick the same (-0.8 to -0.4 %, its code moved); the single player's saved games of the commits before do not load (a record holds its fraction).
+
+| fix | before | now |
+|---|---|---|
+| a blow of the player's, an ally's or a boss's saber | up to 16 triangles of the coarse copy touched by a square tube, each placed where the blade's line crosses its plane (up to 24,493 units away) | where the blade's capsule enters and leaves the body as drawn |
+| a special attack (a super-break won, a stab at a fallen enemy) | up to 30,883 points of health in one blow (those lengths, uncapped) | the blade's length inside the body (109 to 321 points measured) |
+| a reborn's blow, a shot | the coarse copy crossed, up to 16 crossings in the order of its surfaces | where the segment enters and leaves the body as drawn |
+| where a shot or a missile stops on a character | its box, up to 16 units before the body, its effects into the body | the body, its effects facing out |
+| the part a blow hits | the first of up to 16 records by distance, often a false one | the part touched first |
+| the time the models are posed at | the renderer's clock: the menu's time on the level's first frames after a menu | the time each call gives |
+| a game module of another version (a build mixed with an older one) | the message, then the game crashing | the message, the game back to the menu |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the single player's test | Raven's `G2_TracePolys` (a point) and `G2_RadiusTracePolys` (a square tube), up to 16 records in the surfaces' order; the level of detail the trace asks (`useLod`: 10 for 26 of Jedi Academy's traces and 17 of Jedi Outcast's) | the library's exact sweep at LOD 0 (`G2_TRACE_LOD`), through the surfaces' trees; for `G2_COLLIDE` the nearest contact and the farthest (`ghoul2::SweepTreeFarthest`), each with its side; `G2_RETURNONHIT` the nearest |
+| the engines' side of the test | the multiplayer's `src/codemp/ghoul2/G2_skin_cache.cpp` and `G2_triangle_trees.cpp`, each renderer's sweep of a surface and record | `src/shared/ghoul2/engine/G2_trace.h`, `.cpp`, `G2_skin_cache.cpp`, `G2_triangle_trees.cpp`, compiled by the three games' renderers; a smoothed skeleton skinned into storage of its size, the pose's key holding the models' generation |
+| a record | `CollisionRecord_t` (the multiplayer), `CCollisionRecord` (the single player, no fraction) | `CollisionRecord_t`, `src/shared/qcommon/q_collision_record.h`, the three games' one definition with its `mFraction` |
+| the single player's server's hook | the model tested up to the world's hit, the trace keeping its box's fraction and end, the first record's normal | the whole move, the nearest contact taken when nearer than what the trace had (`SV_TakeGhoul2Hit`, `src/shared/qcommon/q_g2_trace.h`) |
+| `useLod` | in the game's trace (476 calls), the moves', `CG_Trace`, `SV_Trace`, `Rag_Trace`, `G2API_CollisionDetect` | removed; `G2API_CollisionDetect` out of the games' imports, which never called it |
+| the interfaces' versions | `GAME_API_VERSION` 13, `REF_API_VERSION` 21 since part 4 began | 14 and 22: a module of the commits before refused |
+| the Ghoul2 time | the renderer's clocks (`G2API_SetTime`, `G2API_GetTime`) replacing every call's time; the UI setting them to its own | each call's time (the games' calls that passed 0, `level.time` or `cg.time` alone given `cg.time ? cg.time : level.time`); the engine's hook `Com_Ghoul2Time`; `G2API_SetRagDoll` given one |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 15.6, decisions 85, 141 to 144 and 162 to 164.
 
 </details>

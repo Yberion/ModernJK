@@ -276,7 +276,7 @@ void SV_SpawnServer(const char* server, ForceReload_e eForceReload, bool bAllowS
     }
 
     sv.time = 1000;
-    re.G2API_SetTime(sv.time, G2T_SV_TIME);
+    Com_SetGhoul2ServerTime(sv.time);
 
     CM_LoadMap(Q_Format("maps/{}.bsp", server).c_str(), false, &checksum);
 
@@ -304,7 +304,7 @@ void SV_SpawnServer(const char* server, ForceReload_e eForceReload, bool bAllowS
     for (i = 0; i < 4; i++) {
         ge->RunFrame(sv.time);
         sv.time += 100;
-        re.G2API_SetTime(sv.time, G2T_SV_TIME);
+        Com_SetGhoul2ServerTime(sv.time);
     }
 #ifndef JK2_MODE
     ge->ConnectNavs(sv_mapname->string, sv_mapChecksum->integer);
@@ -340,7 +340,7 @@ void SV_SpawnServer(const char* server, ForceReload_e eForceReload, bool bAllowS
     // run another frame to allow things to look at all connected clients
     ge->RunFrame(sv.time);
     sv.time += 100;
-    re.G2API_SetTime(sv.time, G2T_SV_TIME);
+    Com_SetGhoul2ServerTime(sv.time);
 
     // save systeminfo and serverinfo strings
     SV_SetConfigstring(CS_SYSTEMINFO, Cvar_InfoString(cvarFlags_t::CVAR_SYSTEMINFO));

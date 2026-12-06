@@ -682,7 +682,7 @@ int CNavigator::GetEdgeCost(CNode* first, CNode* second)
     first->GetPosition(start);
     second->GetPosition(end);
 
-    gi.trace(&trace, start, mins, maxs, end, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, start, mins, maxs, end, ENTITYNUM_NONE, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
 
     if (trace.fraction < 1.0f || trace.allsolid || trace.startsolid)
         return Q3_INFINITE; // return -1;
@@ -984,7 +984,7 @@ void CNavigator::CheckBlockedEdges(void)
 
                 // FIXME: can't we just store the trace.entityNum from the HardConnect trace?  So we don't have to do another trace here...
                 gi.trace(&trace, p1, wpMins, wpMaxs, p2, ENTITYNUM_NONE, MASK_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP,
-                         EG2_Collision::G2_NOCOLLIDE, 0);
+                         EG2_Collision::G2_NOCOLLIDE);
 
                 if (trace.entityNum < ENTITYNUM_WORLD &&
                     (trace.fraction < 1.0f || trace.startsolid || trace.allsolid)) { // could be assumed, since failed before
@@ -1042,7 +1042,7 @@ void CNavigator::HardConnect(int first, int second)
     navEdgeFlags_t flags = navEdgeFlags_t::EFLAG_NONE;
 
     gi.trace(&trace, p1, wpMins, wpMaxs, p2, ENTITYNUM_NONE, MASK_SOLID | contentsFlags_t::CONTENTS_BOTCLIP | contentsFlags_t::CONTENTS_MONSTERCLIP,
-             EG2_Collision::G2_NOCOLLIDE, 0);
+             EG2_Collision::G2_NOCOLLIDE);
 
     int cost = Distance(p1, p2);
 
@@ -1930,7 +1930,7 @@ bool CNavigator::CheckFailedEdge(failedEdge_t* failedEdge)
             }
 
             gi.trace(&trace, start, mins, maxs, end, ignore, clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP,
-                     EG2_Collision::G2_NOCOLLIDE, 0); // NOTE: should we really always include monsterclip (physically blocks NPCs) and botclip (do not enter)?
+                     EG2_Collision::G2_NOCOLLIDE); // NOTE: should we really always include monsterclip (physically blocks NPCs) and botclip (do not enter)?
 
             if (trace.startsolid || trace.allsolid) {
                 return false;

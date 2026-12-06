@@ -120,7 +120,7 @@ void G_RunObject(gentity_t* ent)
     // trace a line from the previous position to the current position,
     // ignoring interactions with the missile owner
     gi.trace(&tr, ent->currentOrigin, ent->mins, ent->maxs, origin, ent->owner ? ent->owner->s.number : ent->s.number, ent->clipmask,
-             EG2_Collision::G2_NOCOLLIDE, 0);
+             EG2_Collision::G2_NOCOLLIDE);
 
     if (!tr.startsolid && !tr.allsolid && tr.fraction) {
         VectorCopy(tr.endpos, ent->currentOrigin);

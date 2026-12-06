@@ -32,6 +32,8 @@ class CMiniHeap;
 // defines to setup the
 #include <shared/qcommon/q_renderer.h>
 
+#include <shared/ghoul2/engine/G2_trace.h>
+
 // rww - RAGDOLL_BEGIN
 class CRagDollUpdateParams;
 // rww - RAGDOLL_END
@@ -89,23 +91,24 @@ void G2_List_Model_Surfaces(const char* fileName);
 void G2_List_Model_Bones(const char* fileName, int frame);
 bool G2_GetAnimFileName(const char* fileName, char** filename);
 #ifdef _G2_GORE
-void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, CCollisionRecord* collRecMap, int entNum, EG2_Collision eG2TraceType, int useLod,
+void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, CollisionRecord_t* collRecMap, int entNum, EG2_Collision eG2TraceType, int useLod,
                     float fRadius, float ssize, float tsize, float theta, int shader, SSkinGoreData* gore, bool skipIfLODNotMatch);
 #else
-void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, CCollisionRecord* collRecMap, int entNum, EG2_Collision eG2TraceType, int useLod,
+void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, CollisionRecord_t* collRecMap, int entNum, EG2_Collision eG2TraceType, int useLod,
                     float fRadius);
 #endif
 void TransformAndTranslatePoint(const vec3_t in, vec3_t out, mdxaBone_t* mat);
 #ifdef _G2_GORE
-void G2_TransformModel(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, CMiniHeap* G2VertSpace, int useLod, bool ApplyGore,
+void G2_TransformModel(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace, int useLod, bool ApplyGore,
                        SSkinGoreData* gore = nullptr);
 #else
-void G2_TransformModel(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, CMiniHeap* G2VertSpace, int useLod);
+void G2_TransformModel(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace, int useLod);
 #endif
 void G2_GenerateWorldMatrix(const vec3_t angles, const vec3_t origin);
 void TransformPoint(const vec3_t in, vec3_t out, mdxaBone_t* mat);
 void Inverse_Matrix(mdxaBone_t* src, mdxaBone_t* dest);
 void* G2_FindSurface(const model_s*, int index, int lod);
+int G2_DecideTraceLod(CGhoul2Info& ghoul2, int useLod);
 void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2);
 void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer);
 
@@ -168,8 +171,8 @@ bool G2API_SetGhoul2ModelFlags(CGhoul2Info* ghlInfo, const ghoul2Flags_t flags);
 ghoul2Flags_t G2API_GetGhoul2ModelFlags(CGhoul2Info* ghlInfo);
 
 bool G2API_GetAnimFileName(CGhoul2Info* ghlInfo, char** filename);
-void G2API_CollisionDetect(CCollisionRecord* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                           vec3_t rayStart, vec3_t rayEnd, vec3_t scale, CMiniHeap* G2VertSpace, EG2_Collision eG2TraceType, int useLod, float fRadius);
+void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
+                           vec3_t rayStart, vec3_t rayEnd, vec3_t scale, CMiniHeap* G2VertSpace, EG2_Collision eG2TraceType, float fRadius);
 void G2API_GiveMeVectorFromMatrix(mdxaBone_t& boltMatrix, Eorientations flags, vec3_t& vec);
 void G2API_CopyGhoul2Instance(CGhoul2Info_v& Ghoul2From, CGhoul2Info_v& Ghoul2To, int modelIndex = -1);
 void G2API_CleanGhoul2Models(CGhoul2Info_v& ghoul2);

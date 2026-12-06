@@ -153,7 +153,7 @@ void Remote_Strafe(void)
     dir = (Q_irand(0, 1)) ? -1 : 1;
     VectorMA(NPC->currentOrigin, REMOTE_STRAFE_DIS * dir, right, end);
 
-    gi.trace(&tr, NPC->currentOrigin, nullptr, nullptr, end, NPC->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, NPC->currentOrigin, nullptr, nullptr, end, NPC->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
 
     // Close enough
     if (tr.fraction > 0.9f) {

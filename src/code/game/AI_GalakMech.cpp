@@ -123,7 +123,7 @@ void Pilot_Update(void)
             VectorMA(player->currentOrigin, 1.2f, pVeh->m_pParentEntity->client->ps.velocity, projectedPosition);
             VectorMA(projectedPosition, Q_flrand(-200.0f, 200.0f), projectedRight, projectedPosition);
 
-            gi.trace(&mPilotViewTrace, player->currentOrigin, nullptr, nullptr, projectedPosition, player->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&mPilotViewTrace, player->currentOrigin, nullptr, nullptr, projectedPosition, player->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
             if ((!mPilotViewTrace.allsolid) && (!mPilotViewTrace.startsolid) && (mPilotViewTrace.fraction < 0.99f) &&
                 (mPilotViewTrace.plane.normal[2] < 0.5f) && (DotProduct(projectedDirection, mPilotViewTrace.plane.normal) < -0.5f)) {
@@ -290,8 +290,7 @@ void Pilot_Update_Enemy()
         TIMER_Set(NPC, "NextPilotCheckEnemyTime", Q_irand(1000, 2000));
         if (NPC->enemy && Distance(NPC->currentOrigin, NPC->enemy->currentOrigin) > 1000.0f) {
             mPilotViewTraceCount++;
-            gi.trace(&mPilotViewTrace, NPC->currentOrigin, nullptr, nullptr, NPC->enemy->currentOrigin, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE,
-                     0);
+            gi.trace(&mPilotViewTrace, NPC->currentOrigin, nullptr, nullptr, NPC->enemy->currentOrigin, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
             if ((!mPilotViewTrace.allsolid) && (!mPilotViewTrace.startsolid) &&
                 ((mPilotViewTrace.entityNum == NPC->enemy->s.number) || (mPilotViewTrace.entityNum == NPC->enemy->s.m_iVehicleNum))) {

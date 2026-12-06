@@ -2370,8 +2370,8 @@ static void CG_ScanForCrosshairEntity(bool scanAll)
         gi.trace(&trace, start, vec3_origin, vec3_origin, end, ignoreEnt,
                  MASK_OPAQUE | contentsFlags_t::CONTENTS_SHOTCLIP | contentsFlags_t::CONTENTS_BODY | contentsFlags_t::CONTENTS_ITEM |
                      contentsFlags_t::CONTENTS_TERRAIN,
-                 EG2_Collision::G2_NOCOLLIDE, 10); // ); took out CONTENTS_SOLID| so you can target people through glass.... took out CONTENTS_CORPSE so
-                                                   // disintegrated guys aren't shown, could just remove their body earlier too...
+                 EG2_Collision::G2_NOCOLLIDE); // ); took out CONTENTS_SOLID| so you can target people through glass.... took out CONTENTS_CORPSE so
+                                               // disintegrated guys aren't shown, could just remove their body earlier too...
 
         if (trace.entityNum < ENTITYNUM_WORLD) { // hit something
             traceEnt = &g_entities[trace.entityNum];
@@ -2480,8 +2480,8 @@ static void CG_ScanForCrosshairEntity(bool scanAll)
         gi.trace(&trace, start, vec3_origin, vec3_origin, end, ignoreEnt,
                  MASK_OPAQUE | contentsFlags_t::CONTENTS_TERRAIN | contentsFlags_t::CONTENTS_SHOTCLIP | contentsFlags_t::CONTENTS_BODY |
                      contentsFlags_t::CONTENTS_ITEM,
-                 EG2_Collision::G2_NOCOLLIDE, 10); // ); took out CONTENTS_SOLID| so you can target people through glass.... took out CONTENTS_CORPSE so
-                                                   // disintegrated guys aren't shown, could just remove their body earlier too...
+                 EG2_Collision::G2_NOCOLLIDE); // ); took out CONTENTS_SOLID| so you can target people through glass.... took out CONTENTS_CORPSE so
+                                               // disintegrated guys aren't shown, could just remove their body earlier too...
 
         /*
         CG_Trace( &trace, start, vec3_origin, vec3_origin, end,

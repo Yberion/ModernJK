@@ -209,7 +209,7 @@ static void Howler_TryDamage(int damage, bool tongue, bool knockdown)
     }
 #endif
     // Should probably trace from the mouth, but, ah well.
-    gi.trace(&tr, start, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, start, vec3_origin, vec3_origin, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
     if (tr.entityNum < ENTITYNUM_WORLD) { // hit *something*
         gentity_t* victim = &g_entities[tr.entityNum];

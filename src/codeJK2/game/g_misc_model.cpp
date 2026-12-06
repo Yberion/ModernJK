@@ -248,7 +248,7 @@ void SP_misc_model_ghoul(gentity_t* ent)
     animNumber_t anim = animNumber_t::BOTH_STAND3;
     float animSpeed = 50.0f / animations[anim].frameLerp;
     gi.G2API_SetBoneAnim(&ent->ghoul2[0], "model_root", animations[anim].firstFrame, (animations[anim].numFrames - 1) + animations[anim].firstFrame,
-                         boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, animSpeed, cg.time);
+                         boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, animSpeed, (cg.time ? cg.time : level.time));
 
     //	std::optional<g2SurfaceFlags_t> test = gi.G2API_GetSurfaceRenderStatus(&ent->ghoul2[0], "l_hand");
     //	gi.G2API_SetSurfaceOnOff(&ent->ghoul2[0], "l_arm",g2SurfaceFlags_t::G2SURFACEFLAG_NODESCENDANTS);

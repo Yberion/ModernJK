@@ -19,10 +19,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 // The triangles' trees of the models read (ghoul2::TriangleTree), one per surface of the level of detail the traces
-// test, built on the rest pose when a model's file is read and kept as long as the models' cache keeps the file. Both
-// renderers, the server's and the client's, compile it.
+// test, built on the rest pose when a model's file is read and kept as long as the models' cache keeps the file. The
+// three games' renderers compile it.
 
-#include "g2_local.h"
+#include <ghoul2/G2_trace.h>
 
 #include <shared/ghoul2/tree.h>
 #include <shared/rd-common/mdx_format.h>

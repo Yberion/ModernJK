@@ -106,7 +106,7 @@ bool PM_SlideMove(float gravMod)
         VectorMA(pm->ps->origin, time_left, pm->ps->velocity, end);
 
         // see if we can make it there
-        pm->trace(&trace, pm->ps->origin, pm->mins, pm->maxs, end, pm->ps->clientNum, pm->tracemask, EG2_Collision::G2_NOCOLLIDE, 0);
+        pm->trace(&trace, pm->ps->origin, pm->mins, pm->maxs, end, pm->ps->clientNum, pm->tracemask, EG2_Collision::G2_NOCOLLIDE);
 
         if (trace.allsolid) {        // entity is completely trapped in another solid
             pm->ps->velocity[2] = 0; // don't build up falling damage, but allow sideways acceleration
@@ -292,7 +292,7 @@ void PM_StepSlideMove(float gravMod)
     // Q3Final addition...
     VectorCopy(start_o, down);
     down[2] -= stepSize;
-    pm->trace(&trace, start_o, pm->mins, pm->maxs, down, pm->ps->clientNum, pm->tracemask, EG2_Collision::G2_NOCOLLIDE, 0);
+    pm->trace(&trace, start_o, pm->mins, pm->maxs, down, pm->ps->clientNum, pm->tracemask, EG2_Collision::G2_NOCOLLIDE);
     VectorSet(up, 0, 0, 1);
     // never step up when you still have up velocity
     if (pm->ps->velocity[2] > 0 && (trace.fraction == 1.0 || DotProduct(trace.plane.normal, up) < 0.7)) {
@@ -311,7 +311,7 @@ void PM_StepSlideMove(float gravMod)
 
     // test the player position if they were a stepheight higher
 
-    pm->trace(&trace, start_o, pm->mins, pm->maxs, up, pm->ps->clientNum, pm->tracemask, EG2_Collision::G2_NOCOLLIDE, 0);
+    pm->trace(&trace, start_o, pm->mins, pm->maxs, up, pm->ps->clientNum, pm->tracemask, EG2_Collision::G2_NOCOLLIDE);
     if (trace.allsolid || trace.startsolid || trace.fraction == 0) {
         if (pm->debugLevel) {
             Q_Println("{}:bend can't step", c_pmove);
@@ -338,7 +338,7 @@ void PM_StepSlideMove(float gravMod)
         // push down the final amount
         VectorCopy(pm->ps->origin, down);
         down[2] -= stepSize;
-        pm->trace(&trace, pm->ps->origin, pm->mins, pm->maxs, down, pm->ps->clientNum, pm->tracemask, EG2_Collision::G2_NOCOLLIDE, 0);
+        pm->trace(&trace, pm->ps->origin, pm->mins, pm->maxs, down, pm->ps->clientNum, pm->tracemask, EG2_Collision::G2_NOCOLLIDE);
         if (!trace.allsolid) {
             if (pm->ps->clientNum && isATST && g_entities[trace.entityNum].client &&
                 g_entities[trace.entityNum].client->playerTeam == pm->gent->client->playerTeam) { // AT-ST's don't step up on allies

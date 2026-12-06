@@ -376,6 +376,13 @@ void G2_Generate_Matrix_If_Changed(const model_s* mod, const mdxaHeader_t* skele
 // each renderer's own: the client's smoothing of a skeleton drawn, set at its construction (tr_ghoul2.cpp)
 void G2_BoneSmoothing(CBoneCache& cache, const CGhoul2Info& ghoul2, const boneInfo_v& rootBoneList, int time, bool smooth);
 
+// whether the model's skeleton was smoothed over the frames at its last construction: its bones then depend on the
+// constructions before, not only on its inputs
+inline bool G2_BoneCacheSmoothing(const CGhoul2Info& ghoul2)
+{
+    return ghoul2.mBoneCache != nullptr && ghoul2.mBoneCache->mSmoothingActive;
+}
+
 // each tree's own (G2_bones.cpp)
 void G2_Generate_Matrix(const model_s* mod, boneInfo_v& blist, int index, const float* angles, boneFlags_t flags, const Eorientations up,
                         const Eorientations left, const Eorientations forward);

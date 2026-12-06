@@ -103,7 +103,7 @@ void Interrogator_PartsMove(void)
         }
 
         gi.G2API_SetBoneAnglesIndex(&NPC->ghoul2[NPC->playerModel], NPC->genericBone1, NPC->pos1, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                                    Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, nullptr, 0, 0);
+                                    Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, nullptr, 0, (cg.time ? cg.time : level.time));
         TIMER_Set(NPC, "syringeDelay", Q_irand(100, 1000));
     }
 
@@ -130,14 +130,14 @@ void Interrogator_PartsMove(void)
 
         NPC->pos2[0] = AngleNormalize360(NPC->pos2[0]);
         gi.G2API_SetBoneAnglesIndex(&NPC->ghoul2[NPC->playerModel], NPC->genericBone2, NPC->pos2, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                                    Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, nullptr, 0, 0);
+                                    Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, nullptr, 0, (cg.time ? cg.time : level.time));
     }
 
     // Claw
     NPC->pos3[1] += Q_irand(10, 30);
     NPC->pos3[1] = AngleNormalize360(NPC->pos3[1]);
     gi.G2API_SetBoneAnglesIndex(&NPC->ghoul2[NPC->playerModel], NPC->genericBone3, NPC->pos3, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                                Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, nullptr, 0, 0);
+                                Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, nullptr, 0, (cg.time ? cg.time : level.time));
 }
 
 constexpr float VELOCITY_DECAY = 0.85f;
@@ -247,7 +247,7 @@ void Interrogator_Strafe(void)
     dir = (Q_irand(0, 1)) ? -1 : 1;
     VectorMA(NPC->currentOrigin, HUNTER_STRAFE_DIS * dir, right, end);
 
-    gi.trace(&tr, NPC->currentOrigin, nullptr, nullptr, end, NPC->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, NPC->currentOrigin, nullptr, nullptr, end, NPC->s.number, MASK_SOLID, EG2_Collision::G2_NOCOLLIDE);
 
     // Close enough
     if (tr.fraction > 0.9f) {

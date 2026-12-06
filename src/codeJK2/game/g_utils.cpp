@@ -850,7 +850,7 @@ bool G_CheckInSolid(gentity_t* self, bool fix)
     VectorCopy(self->mins, mins);
     mins[2] = 0;
 
-    gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, self->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, self->clipmask, EG2_Collision::G2_NOCOLLIDE);
     if (trace.allsolid || trace.startsolid) {
         return true;
     }
@@ -1036,7 +1036,7 @@ void TryUse(gentity_t* ent)
     // Trace ahead to find a valid target
     gi.trace(&trace, src, vec3_origin, vec3_origin, dest, ent->s.number,
              MASK_OPAQUE | contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY | contentsFlags_t::CONTENTS_ITEM | contentsFlags_t::CONTENTS_CORPSE,
-             EG2_Collision::G2_NOCOLLIDE, 0);
+             EG2_Collision::G2_NOCOLLIDE);
 
     if (trace.fraction == 1.0f || trace.entityNum < 1) {
         // TODO: Play a failure sound
@@ -1157,7 +1157,7 @@ bool G_ClearTrace(const vec3_t start, const vec3_t mins, const vec3_t maxs, cons
 {
     static trace_t tr;
 
-    gi.trace(&tr, start, mins, maxs, end, ignore, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, start, mins, maxs, end, ignore, clipmask, EG2_Collision::G2_NOCOLLIDE);
 
     if (tr.allsolid || tr.startsolid || tr.fraction < 1.0) {
         return false;
@@ -1191,14 +1191,14 @@ bool G_ExpandPointToBBox(vec3_t point, const vec3_t mins, const vec3_t maxs, int
     for (int i = 0; i < 3; i++) {
         VectorCopy(start, end);
         end[i] += mins[i];
-        gi.trace(&tr, start, vec3_origin, vec3_origin, end, ignore, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, start, vec3_origin, vec3_origin, end, ignore, clipmask, EG2_Collision::G2_NOCOLLIDE);
         if (tr.allsolid || tr.startsolid) {
             return false;
         }
         if (tr.fraction < 1.0) {
             VectorCopy(start, end);
             end[i] += maxs[i] - (mins[i] * tr.fraction);
-            gi.trace(&tr, start, vec3_origin, vec3_origin, end, ignore, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&tr, start, vec3_origin, vec3_origin, end, ignore, clipmask, EG2_Collision::G2_NOCOLLIDE);
             if (tr.allsolid || tr.startsolid) {
                 return false;
             }
@@ -1209,7 +1209,7 @@ bool G_ExpandPointToBBox(vec3_t point, const vec3_t mins, const vec3_t maxs, int
         }
     }
     // expanded it, now see if it's all clear
-    gi.trace(&tr, start, mins, maxs, start, ignore, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, start, mins, maxs, start, ignore, clipmask, EG2_Collision::G2_NOCOLLIDE);
     if (tr.allsolid || tr.startsolid) {
         return false;
     }

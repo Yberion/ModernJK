@@ -1745,7 +1745,7 @@ gentity_t* G_KickTrace(gentity_t* ent, vec3_t kickDir, float kickDist, vec3_t ki
         VectorMA(traceOrg, kickDist, kickDir, traceEnd);
     }
 
-    gi.trace(&trace, traceOrg, kickMins, kickMaxs, traceEnd, ent->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0); // clipmask ok?
+    gi.trace(&trace, traceOrg, kickMins, kickMaxs, traceEnd, ent->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE); // clipmask ok?
     if (trace.fraction < 1.0f && !trace.startsolid && !trace.allsolid && trace.entityNum < ENTITYNUM_NONE) {
         hitEnt = &g_entities[trace.entityNum];
         if (ent->client->ps.lastKickedEntNum != trace.entityNum) {
@@ -1923,7 +1923,7 @@ bool G_CheckRollSafety(gentity_t* self, animNumber_t anim, float testDist)
         break;
     }
 
-    gi.trace(&trace, self->currentOrigin, self->mins, self->maxs, testPos, self->s.number, contents, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, self->currentOrigin, self->mins, self->maxs, testPos, self->s.number, contents, EG2_Collision::G2_NOCOLLIDE);
     if (trace.fraction < 1.0f || trace.allsolid || trace.startsolid) { // inside something or will hit something
         return false;
     }
@@ -2097,7 +2097,7 @@ void G_FixMins(gentity_t* ent)
     float downdist = (DEFAULT_MINS_2 - ent->mins[2]);
     vec3_t end = {ent->currentOrigin[0], ent->currentOrigin[1], ent->currentOrigin[2] + downdist};
     trace_t trace;
-    gi.trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, end, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, end, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE);
     if (!trace.allsolid && !trace.startsolid) {
         if (trace.fraction >= 1.0f) { // all clear
             // drop the bottom of my bbox back down
@@ -2110,7 +2110,7 @@ void G_FixMins(gentity_t* ent)
             // need to trace up, too
             float updist = ((1.0f - trace.fraction) * -downdist);
             end[2] = ent->currentOrigin[2] + updist;
-            gi.trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, end, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&trace, ent->currentOrigin, ent->mins, ent->maxs, end, ent->s.number, ent->clipmask, EG2_Collision::G2_NOCOLLIDE);
             if (!trace.allsolid && !trace.startsolid) {
                 if (trace.fraction >= 1.0f) { // all clear
                     // move me up

@@ -33,7 +33,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2.h>
 #include <ghoul2/ghoul2_gore.h>
 
-inline constexpr int REF_API_VERSION = 21;
+inline constexpr int REF_API_VERSION = 22;
 
 typedef struct {
     // the renderer's messages and errors, formatted by the engine (q_fmt.h)
@@ -108,7 +108,7 @@ typedef struct {
 
     // ============= NOT IN MP BEYOND THIS POINT
     void (*SV_Trace)(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int passEntityNum,
-                     const contentsFlags_t contentmask, const EG2_Collision eG2TraceType, const int useLod);
+                     const contentsFlags_t contentmask, const EG2_Collision eG2TraceType);
 
     ojk::ISavedGame* saved_game;
 
@@ -277,8 +277,8 @@ typedef struct {
     void (*G2API_AnimateG2Models)(CGhoul2Info_v& ghoul2, int AcurrentTime, CRagDollUpdateParams* params);
     bool (*G2API_AttachEnt)(int* boltInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int entNum, int toModelNum);
     bool (*G2API_AttachG2Model)(CGhoul2Info* ghlInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int toModel);
-    void (*G2API_CollisionDetect)(CCollisionRecord* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int AframeNumber, int entNum,
-                                  vec3_t rayStart, vec3_t rayEnd, vec3_t scale, CMiniHeap*, EG2_Collision eG2TraceType, int useLod, float fRadius);
+    void (*G2API_CollisionDetect)(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int AframeNumber,
+                                  int entNum, vec3_t rayStart, vec3_t rayEnd, vec3_t scale, CMiniHeap*, EG2_Collision eG2TraceType, float fRadius);
     void (*G2API_CleanGhoul2Models)(CGhoul2Info_v& ghoul2);
     void (*G2API_CopyGhoul2Instance)(CGhoul2Info_v& ghoul2From, CGhoul2Info_v& ghoul2To, int modelIndex);
     void (*G2API_DetachEnt)(int* boltInfo);
@@ -303,7 +303,6 @@ typedef struct {
     int (*G2API_GetSurfaceIndex)(CGhoul2Info* ghlInfo, const char* surfaceName);
     char* (*G2API_GetSurfaceName)(CGhoul2Info* ghlInfo, int surfNumber);
     std::optional<g2SurfaceFlags_t> (*G2API_GetSurfaceRenderStatus)(CGhoul2Info* ghlInfo, const char* surfaceName);
-    int (*G2API_GetTime)(int argTime);
     void (*G2API_GiveMeVectorFromMatrix)(mdxaBone_t& boltMatrix, Eorientations flags, vec3_t& vec);
     bool (*G2API_HaveWeGhoul2Models)(CGhoul2Info_v& ghoul2);
     bool (*G2API_IKMove)(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params);
@@ -345,12 +344,11 @@ typedef struct {
     void (*G2API_SetGhoul2ModelIndexes)(CGhoul2Info_v& ghoul2, qhandle_t* modelList, qhandle_t* skinList);
     bool (*G2API_SetLodBias)(CGhoul2Info* ghlInfo, int lodBias);
     bool (*G2API_SetNewOrigin)(CGhoul2Info* ghlInfo, const int boltIndex);
-    void (*G2API_SetRagDoll)(CGhoul2Info_v& ghoul2, CRagDollParams* parms);
+    void (*G2API_SetRagDoll)(CGhoul2Info_v& ghoul2, CRagDollParams* parms, int currentTime);
     bool (*G2API_SetRootSurface)(CGhoul2Info_v& ghlInfo, const int modelIndex, const char* surfaceName);
     bool (*G2API_SetShader)(CGhoul2Info* ghlInfo, qhandle_t customShader);
     bool (*G2API_SetSkin)(CGhoul2Info* ghlInfo, qhandle_t customSkin, qhandle_t renderSkin);
     bool (*G2API_SetSurfaceOnOff)(CGhoul2Info* ghlInfo, const char* surfaceName, const g2SurfaceFlags_t flags);
-    void (*G2API_SetTime)(int currentTime, int clock);
     bool (*G2API_StopBoneAnim)(CGhoul2Info* ghlInfo, const char* boneName);
     bool (*G2API_StopBoneAnimIndex)(CGhoul2Info* ghlInfo, const int index);
     bool (*G2API_StopBoneAngles)(CGhoul2Info* ghlInfo, const char* boneName);

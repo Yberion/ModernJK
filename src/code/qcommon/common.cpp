@@ -897,6 +897,40 @@ int Com_EventLoop(void)
 
 /*
 ================
+Com_SetGhoul2ClientTime, Com_SetGhoul2ServerTime, Com_Ghoul2Time
+
+The client's time forgotten when it runs more than 200 ms ahead of the server's (a level's load restarts the server's)
+================
+*/
+static int ghoul2ClientTime;
+static int ghoul2ServerTime;
+
+static void Com_ForgetAheadGhoul2ClientTime(void)
+{
+    if (ghoul2ClientTime > ghoul2ServerTime + 200) {
+        ghoul2ClientTime = 0;
+    }
+}
+
+void Com_SetGhoul2ClientTime(int time)
+{
+    ghoul2ClientTime = time;
+    Com_ForgetAheadGhoul2ClientTime();
+}
+
+void Com_SetGhoul2ServerTime(int time)
+{
+    ghoul2ServerTime = time;
+    Com_ForgetAheadGhoul2ClientTime();
+}
+
+int Com_Ghoul2Time(void)
+{
+    return ghoul2ClientTime ? ghoul2ClientTime : ghoul2ServerTime;
+}
+
+/*
+================
 Com_Milliseconds
 
 The time of the system's last event, the events read on the way kept for the event loop

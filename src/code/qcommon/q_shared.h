@@ -382,10 +382,18 @@ struct trace_t : traceResult_t {
     /*
     Ghoul2 Insert Start
     */
-    CCollisionRecord G2CollisionMap[MAX_G2_COLLISIONS]; // map that describes all of the parts of ghoul2 models that got hit
+    CollisionRecord_t G2CollisionMap[MAX_G2_COLLISIONS]; // map that describes all of the parts of ghoul2 models that got hit
     /*
     Ghoul2 Insert End
     */
+
+    // the collision's part left to its writer, the records empty
+    trace_t() noexcept
+    {
+        for (CollisionRecord_t& record : G2CollisionMap) {
+            record = G2_EMPTY_RECORD;
+        }
+    }
 
     void sg_export(ojk::SavedGameHelper& saved_game) const
     {

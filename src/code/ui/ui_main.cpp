@@ -457,13 +457,6 @@ void _UI_Refresh(int realtime)
     extern void SE_CheckForLanguageUpdates(void);
     SE_CheckForLanguageUpdates();
 
-    if (Menus_AnyFullScreenVisible()) { // if not in full screen, don't mess with ghoul2
-        // rww - ghoul2 needs to know what time it is even if the client/server are not running
-        // FIXME: this screws up the game when you go back to the game...
-        re.G2API_SetTime(realtime, 0);
-        re.G2API_SetTime(realtime, 1);
-    }
-
     uiInfo.uiDC.frameTime = realtime - uiInfo.uiDC.realTime;
     uiInfo.uiDC.realTime = realtime;
 

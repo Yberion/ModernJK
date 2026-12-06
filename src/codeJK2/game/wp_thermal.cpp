@@ -126,7 +126,7 @@ bool WP_LobFire(gentity_t* self, vec3_t start, vec3_t target, vec3_t mins, vec3_
                     elapsedTime = Q_floorf(travelTime);
                 }
                 EvaluateTrajectory(&tr, level.time + elapsedTime, testPos);
-                gi.trace(&trace, lastPos, mins, maxs, testPos, ignoreEntNum, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+                gi.trace(&trace, lastPos, mins, maxs, testPos, ignoreEntNum, clipmask, EG2_Collision::G2_NOCOLLIDE);
 
                 if (trace.allsolid || trace.startsolid) {
                     blocked = true;

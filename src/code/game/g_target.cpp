@@ -286,7 +286,7 @@ void target_laser_think(gentity_t* self)
     VectorMA(self->s.origin, 2048, self->movedir, end);
 
     gi.trace(&tr, self->s.origin, nullptr, nullptr, end, self->s.number,
-             contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY | contentsFlags_t::CONTENTS_CORPSE, EG2_Collision::G2_NOCOLLIDE, 0);
+             contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY | contentsFlags_t::CONTENTS_CORPSE, EG2_Collision::G2_NOCOLLIDE);
 
     if (tr.entityNum) {
         // hurt it if we can

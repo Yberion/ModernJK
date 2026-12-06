@@ -1852,7 +1852,7 @@ extern bool G2API_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* 
 extern bool G2API_RagEffectorGoal(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t pos);
 extern bool G2API_RagPCJGradientSpeed(CGhoul2Info_v& ghoul2, const char* boneName, const float speed);
 extern bool G2API_RagPCJConstraint(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t min, vec3_t max);
-extern void G2API_SetRagDoll(CGhoul2Info_v& ghoul2, CRagDollParams* parms);
+extern void G2API_SetRagDoll(CGhoul2Info_v& ghoul2, CRagDollParams* parms, int currentTime);
 #ifdef G2_PERFORMANCE_ANALYSIS
 extern void G2Time_ResetTimers(void);
 extern void G2Time_ReportTimers(void);
@@ -2012,7 +2012,6 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
     G2EX(GetSurfaceIndex);
     G2EX(GetSurfaceName);
     G2EX(GetSurfaceRenderStatus);
-    G2EX(GetTime);
     G2EX(GiveMeVectorFromMatrix);
     G2EX(HaveWeGhoul2Models);
     G2EX(IKMove);
@@ -2052,7 +2051,6 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
     G2EX(SetShader);
     G2EX(SetSkin);
     G2EX(SetSurfaceOnOff);
-    G2EX(SetTime);
     G2EX(StopBoneAnim);
     G2EX(StopBoneAnimIndex);
     G2EX(StopBoneAngles);

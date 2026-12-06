@@ -2088,7 +2088,7 @@ bool PM_CheckEnemyInBack(float backCheckDist)
     VectorMA(pm->ps->origin, -backCheckDist, fwd, end);
 
     pm->trace(&trace, pm->ps->origin, vec3_origin, vec3_origin, end, pm->ps->clientNum, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY,
-              EG2_Collision::G2_NOCOLLIDE, 0);
+              EG2_Collision::G2_NOCOLLIDE);
     if (trace.fraction < 1.0f && trace.entityNum < ENTITYNUM_WORLD) {
         gentity_t* traceEnt = &g_entities[trace.entityNum];
         if (traceEnt && traceEnt->health > 0 && traceEnt->client && traceEnt->client->playerTeam == pm->gent->client->enemyTeam &&

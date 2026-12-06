@@ -103,7 +103,7 @@ static bool NPC_Jump(vec3_t dest, int goalEntNum)
                 EvaluateTrajectory(&tr, level.time + elapsedTime, testPos);
                 // FUCK IT, always check for do not enter...
                 gi.trace(&trace, lastPos, NPC->mins, NPC->maxs, testPos, NPC->s.number, NPC->clipmask | contentsFlags_t::CONTENTS_BOTCLIP,
-                         EG2_Collision::G2_NOCOLLIDE, 0);
+                         EG2_Collision::G2_NOCOLLIDE);
                 /*
                 if ( testPos[2] < lastPos[2]
                     && elapsedTime < Q_floorf( travelTime ) )
@@ -170,7 +170,7 @@ static bool NPC_Jump(vec3_t dest, int goalEntNum)
                         // FIXME: do we care how far below ourselves or our dest we'll land?
                         VectorCopy(trace.endpos, bottom);
                         bottom[2] -= 128;
-                        gi.trace(&trace, trace.endpos, NPC->mins, NPC->maxs, bottom, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+                        gi.trace(&trace, trace.endpos, NPC->mins, NPC->maxs, bottom, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE);
                         if (trace.fraction >= 1.0f) { // would fall too far
                             blocked = true;
                         }
@@ -258,7 +258,7 @@ bool NPC_TryJump(const vec3_t& pos, float max_xy_dist, float max_z_diff)
             vec3_t groundTest;
             VectorCopy(pos, groundTest);
             groundTest[2] += (NPC->mins[2] * 3);
-            gi.trace(&mJumpTrace, NPCInfo->jumpDest, vec3_origin, vec3_origin, groundTest, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&mJumpTrace, NPCInfo->jumpDest, vec3_origin, vec3_origin, groundTest, NPC->s.number, NPC->clipmask, EG2_Collision::G2_NOCOLLIDE);
             if (mJumpTrace.fraction >= 1.0f) {
                 return false; // no ground = no jump
             }
@@ -353,7 +353,7 @@ bool NPC_TryJump()
         vec3_t actorProjectedTowardTarget;
         VectorMA(NPC->currentOrigin, NPC_JUMP_PREP_BACKUP_DIST, targetDirection, actorProjectedTowardTarget);
         gi.trace(&mJumpTrace, NPC->currentOrigin, vec3_origin, vec3_origin, actorProjectedTowardTarget, NPC->s.number, NPC->clipmask,
-                 EG2_Collision::G2_NOCOLLIDE, 0);
+                 EG2_Collision::G2_NOCOLLIDE);
         if ((mJumpTrace.fraction < 1.0f) || (mJumpTrace.allsolid) || (mJumpTrace.startsolid)) {
             if (NAVDEBUG_showCollision) {
                 CG_DrawEdge(NPC->currentOrigin, actorProjectedTowardTarget, edgeType_t::EDGE_RED_TWOSECOND); // TryJump
@@ -452,7 +452,7 @@ bool NPC_TryJump()
 
                 gi.trace(&mJumpTrace, NPCInfo->jumpDest, NPC->mins, NPC->maxs, floorPos,
                          (NPCInfo->jumpTarget) ? (NPCInfo->jumpTarget->s.number) : (NPC->s.number), (NPC->clipmask | contentsFlags_t::CONTENTS_BOTCLIP),
-                         EG2_Collision::G2_NOCOLLIDE, 0);
+                         EG2_Collision::G2_NOCOLLIDE);
                 if ((mJumpTrace.fraction < 1.0f) && (!mJumpTrace.allsolid) && (!mJumpTrace.startsolid)) {
                     break;
                 }

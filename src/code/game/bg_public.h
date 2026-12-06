@@ -154,7 +154,7 @@ typedef struct {
     // callbacks to test the world
     // these will be different functions during game and cgame
     void (*trace)(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int passEntityNum,
-                  const contentsFlags_t contentMask, const EG2_Collision eG2TraceType, const int useLod);
+                  const contentsFlags_t contentMask, const EG2_Collision eG2TraceType);
     contentsFlags_t (*pointcontents)(const vec3_t point, int passEntityNum);
 } pmove_t;
 

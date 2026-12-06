@@ -1081,8 +1081,9 @@ static int G2_Set_Bone_Rag(const mdxaHeader_t* mod_a, boneInfo_v& blist, const c
     return index;
 }
 
-static int G2_Set_Bone_Angles_Rag(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a, boneInfo_v& blist, const char* boneName, const ragBoneFlags_t flags,
-                                  const float radius, const vec3_t angleMin = nullptr, const vec3_t angleMax = nullptr, const int blendTime = 500)
+static int G2_Set_Bone_Angles_Rag(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a, boneInfo_v& blist, const char* boneName, const int currentTime,
+                                  const ragBoneFlags_t flags, const float radius, const vec3_t angleMin = nullptr, const vec3_t angleMax = nullptr,
+                                  const int blendTime = 500)
 {
     int index = G2_Find_Bone_Rag(&ghoul2, blist, boneName);
 
@@ -1105,7 +1106,7 @@ static int G2_Set_Bone_Angles_Rag(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a
                 assert(!"Invalid RAG PCJ\n");
             }
         }
-        bone.ragStartTime = G2API_GetTime(0);
+        bone.ragStartTime = currentTime;
         bone.boneBlendStart = bone.ragStartTime;
         bone.boneBlendTime = blendTime;
         bone.radius = radius;
@@ -1329,7 +1330,7 @@ public:
 #endif
 };
 
-void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms)
+void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms, int currentTime)
 {
     if (parms) {
         parms->CallRagDollBegin = false;
@@ -1351,7 +1352,7 @@ void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms)
     if (!mod_a) {
         return;
     }
-    int curTime = G2API_GetTime(0);
+    int curTime = currentTime;
     boneInfo_v& blist = ghoul2.mBlist;
     int index = G2_Find_Bone_Rag(&ghoul2, blist, "model_root");
     switch (parms->RagPhase) {
@@ -1552,11 +1553,12 @@ if (index>=0)
     vec3_t pcjMin, pcjMax;
     VectorSet(pcjMin, -90.0f, -45.0f, -45.0f);
     VectorSet(pcjMax, 90.0f, 45.0f, 45.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "model_root", ragBoneFlags_t::RAG_PCJ_MODEL_ROOT | ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_UNSNAPPABLE,
-                           10.0f * fRadScale, pcjMin, pcjMax, 100);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "model_root", curTime,
+                           ragBoneFlags_t::RAG_PCJ_MODEL_ROOT | ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale, pcjMin, pcjMax,
+                           100);
     VectorSet(pcjMin, -45.0f, -45.0f, -45.0f);
     VectorSet(pcjMax, 45.0f, 45.0f, 45.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "pelvis",
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "pelvis", curTime,
                            ragBoneFlags_t::RAG_PCJ_PELVIS | ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_PCJ_POST_MULT | ragBoneFlags_t::RAG_UNSNAPPABLE,
                            10.0f * fRadScale, pcjMin, pcjMax, 100);
 
@@ -1565,17 +1567,17 @@ if (index>=0)
 
     VectorSet(pcjMin, -15.0f, -15.0f, -15.0f);
     VectorSet(pcjMax, 15.0f, 15.0f, 15.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lower_lumbar", pcjflags | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale, pcjMin, pcjMax, 500);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "upper_lumbar", pcjflags | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale, pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lower_lumbar", curTime, pcjflags | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale, pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "upper_lumbar", curTime, pcjflags | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale, pcjMin, pcjMax, 500);
     VectorSet(pcjMin, -25.0f, -25.0f, -25.0f);
     VectorSet(pcjMax, 25.0f, 25.0f, 25.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "thoracic", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_UNSNAPPABLE, 12.0f * fRadScale,
-                           pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "thoracic", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_UNSNAPPABLE,
+                           12.0f * fRadScale, pcjMin, pcjMax, 500);
 
     VectorSet(pcjMin, -10.0f, -10.0f, -90.0f);
     VectorSet(pcjMax, 10.0f, 10.0f, 90.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "cranium", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE, 6.0f * fRadScale,
-                           pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "cranium", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE,
+                           6.0f * fRadScale, pcjMin, pcjMax, 500);
 
     static const float sFactLeg = 1.0f;
     static const float sFactArm = 1.0f;
@@ -1586,72 +1588,80 @@ if (index>=0)
     VectorSet(pcjMax, -15.0f, 80.0f, 15.0f);
     VectorScale(pcjMin, sFactArm, pcjMin);
     VectorScale(pcjMax, sFactArm, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhumerus", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhumerus", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE,
                            (4.0f * sRadArm) * fRadScale, pcjMin, pcjMax, 500);
     VectorSet(pcjMin, -50.0f, -80.0f, -15.0f);
     VectorSet(pcjMax, 15.0f, 40.0f, 15.0f);
     VectorScale(pcjMin, sFactArm, pcjMin);
     VectorScale(pcjMax, sFactArm, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhumerus", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhumerus", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE,
                            (4.0f * sRadArm) * fRadScale, pcjMin, pcjMax, 500);
 
     VectorSet(pcjMin, -25.0f, -20.0f, -20.0f);
     VectorSet(pcjMax, 90.0f, 20.0f, -20.0f);
     VectorScale(pcjMin, sFactArm, pcjMin);
     VectorScale(pcjMax, sFactArm, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rradius", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (3.0f * sRadArm) * fRadScale, pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rradius", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (3.0f * sRadArm) * fRadScale, pcjMin,
+                           pcjMax, 500);
     VectorSet(pcjMin, -90.0f, -20.0f, -20.0f);
     VectorSet(pcjMax, 30.0f, 20.0f, -20.0f);
     VectorScale(pcjMin, sFactArm, pcjMin);
     VectorScale(pcjMax, sFactArm, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lradius", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (3.0f * sRadArm) * fRadScale, pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lradius", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (3.0f * sRadArm) * fRadScale, pcjMin,
+                           pcjMax, 500);
 
     VectorSet(pcjMin, -80.0f, -50.0f, -20.0f);
     VectorSet(pcjMax, 30.0f, 5.0f, 20.0f);
     VectorScale(pcjMin, sFactLeg, pcjMin);
     VectorScale(pcjMax, sFactLeg, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rfemurYZ", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadLeg) * fRadScale, pcjMin, pcjMax,
-                           500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rfemurYZ", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadLeg) * fRadScale, pcjMin,
+                           pcjMax, 500);
     VectorSet(pcjMin, -60.0f, -5.0f, -20.0f);
     VectorSet(pcjMax, 50.0f, 50.0f, 20.0f);
     VectorScale(pcjMin, sFactLeg, pcjMin);
     VectorScale(pcjMax, sFactLeg, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lfemurYZ", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadLeg) * fRadScale, pcjMin, pcjMax,
-                           500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lfemurYZ", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadLeg) * fRadScale, pcjMin,
+                           pcjMax, 500);
 
     VectorSet(pcjMin, -20.0f, -15.0f, -15.0f);
     VectorSet(pcjMax, 100.0f, 15.0f, 15.0f);
     VectorScale(pcjMin, sFactLeg, pcjMin);
     VectorScale(pcjMax, sFactLeg, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtibia", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtibia", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
                            (4.0f * sRadLeg) * fRadScale, pcjMin, pcjMax, 500);
     VectorSet(pcjMin, 20.0f, -15.0f, -15.0f);
     VectorSet(pcjMax, 100.0f, 15.0f, 15.0f);
     VectorScale(pcjMin, sFactLeg, pcjMin);
     VectorScale(pcjMax, sFactLeg, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltibia", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltibia", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
                            (4.0f * sRadLeg) * fRadScale, pcjMin, pcjMax, 500);
 
     float sRadEArm = 1.2f;
     float sRadELeg = 1.2f;
 
     //	int rhand=
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhand", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadEArm) * fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhand", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadEArm) * fRadScale);
-    // G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"rtarsal",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(4.0f*sRadELeg)*fRadScale);
-    // G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"ltarsal",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(4.0f*sRadELeg)*fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtalus", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (4.0f * sRadELeg) * fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltalus", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (4.0f * sRadELeg) * fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rradiusX", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhand", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
                            (6.0f * sRadEArm) * fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lradiusX", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhand", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
                            (6.0f * sRadEArm) * fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rfemurX", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+    // G2_Set_Bone_Angles_Rag(ghoul2,
+    // mod_a,blist,"rtarsal",curTime,ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(4.0f*sRadELeg)*fRadScale);
+    // G2_Set_Bone_Angles_Rag(ghoul2,
+    // mod_a,blist,"ltarsal",curTime,ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(4.0f*sRadELeg)*fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtalus", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (4.0f * sRadELeg) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltalus", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (4.0f * sRadELeg) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rradiusX", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (6.0f * sRadEArm) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lradiusX", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (6.0f * sRadEArm) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rfemurX", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
                            (10.0f * sRadELeg) * fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lfemurX", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lfemurX", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
                            (10.0f * sRadELeg) * fRadScale);
-    // G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"ceyebrow",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,10.0f*fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ceyebrow", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 5.0f);
+    // G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"ceyebrow",curTime,ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,10.0f*fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ceyebrow", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 5.0f);
 #else
     static const float fRadScale = 0.3f;                                                          // 0.5f;
     static ragBoneFlags_t pcjflags = ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_PCJ_POST_MULT; //|ragBoneFlags_t::RAG_EFFECTOR;
@@ -1663,11 +1673,12 @@ if (index>=0)
     vec3_t pcjMin, pcjMax;
     VectorSet(pcjMin, -90.0f, -45.0f, -45.0f);
     VectorSet(pcjMax, 90.0f, 45.0f, 45.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "model_root", ragBoneFlags_t::RAG_PCJ_MODEL_ROOT | ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_UNSNAPPABLE,
-                           10.0f * fRadScale, pcjMin, pcjMax, 100);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "model_root", curTime,
+                           ragBoneFlags_t::RAG_PCJ_MODEL_ROOT | ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale, pcjMin, pcjMax,
+                           100);
     VectorSet(pcjMin, -45.0f, -45.0f, -45.0f);
     VectorSet(pcjMax, 45.0f, 45.0f, 45.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "pelvis",
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "pelvis", curTime,
                            ragBoneFlags_t::RAG_PCJ_PELVIS | ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_PCJ_POST_MULT | ragBoneFlags_t::RAG_UNSNAPPABLE,
                            10.0f * fRadScale, pcjMin, pcjMax, 100);
 
@@ -1676,42 +1687,42 @@ if (index>=0)
     VectorSet(pcjMax, 30.0f, 5.0f, 20.0f);
     VectorScale(pcjMin, sFactLeg, pcjMin);
     VectorScale(pcjMax, sFactLeg, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rfemurYZ", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadLeg) * fRadScale, pcjMin, pcjMax,
-                           500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rfemurYZ", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadLeg) * fRadScale, pcjMin,
+                           pcjMax, 500);
     VectorSet(pcjMin, -60.0f, -5.0f, -20.0f);
     VectorSet(pcjMax, 50.0f, 50.0f, 20.0f);
     VectorScale(pcjMin, sFactLeg, pcjMin);
     VectorScale(pcjMax, sFactLeg, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lfemurYZ", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadLeg) * fRadScale, pcjMin, pcjMax,
-                           500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lfemurYZ", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadLeg) * fRadScale, pcjMin,
+                           pcjMax, 500);
 
     VectorSet(pcjMin, -20.0f, -15.0f, -15.0f);
     VectorSet(pcjMax, 100.0f, 15.0f, 15.0f);
     VectorScale(pcjMin, sFactLeg, pcjMin);
     VectorScale(pcjMax, sFactLeg, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtibia", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtibia", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
                            (4.0f * sRadLeg) * fRadScale, pcjMin, pcjMax, 500);
     VectorSet(pcjMin, 20.0f, -15.0f, -15.0f);
     VectorSet(pcjMax, 100.0f, 15.0f, 15.0f);
     VectorScale(pcjMin, sFactLeg, pcjMin);
     VectorScale(pcjMax, sFactLeg, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltibia", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltibia", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
                            (4.0f * sRadLeg) * fRadScale, pcjMin, pcjMax, 500);
 
     VectorSet(pcjMin, -15.0f, -15.0f, -15.0f);
     VectorSet(pcjMax, 15.0f, 15.0f, 15.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lower_lumbar", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale,
-                           pcjMin, pcjMax, 500);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "upper_lumbar", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale,
-                           pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lower_lumbar", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_UNSNAPPABLE,
+                           10.0f * fRadScale, pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "upper_lumbar", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_UNSNAPPABLE,
+                           10.0f * fRadScale, pcjMin, pcjMax, 500);
     VectorSet(pcjMin, -25.0f, -25.0f, -25.0f);
     VectorSet(pcjMax, 25.0f, 25.0f, 25.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "thoracic", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_UNSNAPPABLE, 12.0f * fRadScale,
-                           pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "thoracic", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_UNSNAPPABLE,
+                           12.0f * fRadScale, pcjMin, pcjMax, 500);
 
     VectorSet(pcjMin, -10.0f, -10.0f, -90.0f);
     VectorSet(pcjMax, 10.0f, 10.0f, 90.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "cranium",
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "cranium", curTime,
                            ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_PCJ_POST_MULT | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE,
                            6.0f * fRadScale, pcjMin, pcjMax, 500);
 
@@ -1719,44 +1730,54 @@ if (index>=0)
     VectorSet(pcjMax, -15.0f, 80.0f, 15.0f);
     VectorScale(pcjMin, sFactArm, pcjMin);
     VectorScale(pcjMax, sFactArm, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhumerus", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (4.0f * sRadArm) * fRadScale, pcjMin, pcjMax,
-                           500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhumerus", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (4.0f * sRadArm) * fRadScale, pcjMin,
+                           pcjMax, 500);
     VectorSet(pcjMin, -50.0f, -80.0f, -15.0f);
     VectorSet(pcjMax, 15.0f, 40.0f, 15.0f);
     VectorScale(pcjMin, sFactArm, pcjMin);
     VectorScale(pcjMax, sFactArm, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhumerus", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (4.0f * sRadArm) * fRadScale, pcjMin, pcjMax,
-                           500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhumerus", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (4.0f * sRadArm) * fRadScale, pcjMin,
+                           pcjMax, 500);
 
     VectorSet(pcjMin, -25.0f, -20.0f, -20.0f);
     VectorSet(pcjMax, 90.0f, 20.0f, -20.0f);
     VectorScale(pcjMin, sFactArm, pcjMin);
     VectorScale(pcjMax, sFactArm, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rradius", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rradius", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
                            (3.0f * sRadArm) * fRadScale, pcjMin, pcjMax, 500);
     VectorSet(pcjMin, -90.0f, -20.0f, -20.0f);
     VectorSet(pcjMax, 30.0f, 20.0f, -20.0f);
     VectorScale(pcjMin, sFactArm, pcjMin);
     VectorScale(pcjMax, sFactArm, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lradius", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lradius", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
                            (3.0f * sRadArm) * fRadScale, pcjMin, pcjMax, 500);
 
     // EFFECTORS
     static const float sRadEArm = 1.2f;
     static const float sRadELeg = 1.2f;
 
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "cervical", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 10.0f * fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ceyebrow", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 10.0f * fRadScale);
-    //	G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"rfemurX",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(10.0f*sRadELeg)*fRadScale);
-    //	G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"lfemurX",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(10.0f*sRadELeg)*fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtalus", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (4.0f * sRadELeg) * fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltalus", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (4.0f * sRadELeg) * fRadScale);
-    //	G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"rhumerusX",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(6.0f*sRadEArm)*fRadScale);
-    //	G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"lhumerusX",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(6.0f*sRadEArm)*fRadScale);
-    //	G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"rradiusX",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(6.0f*sRadEArm)*fRadScale);
-    //	G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"lradiusX",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(6.0f*sRadEArm)*fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhand", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadEArm) * fRadScale);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhand", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadEArm) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "cervical", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 10.0f * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ceyebrow", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 10.0f * fRadScale);
+    //	G2_Set_Bone_Angles_Rag(ghoul2,
+    // mod_a,blist,"rfemurX",curTime,ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(10.0f*sRadELeg)*fRadScale);
+    //	G2_Set_Bone_Angles_Rag(ghoul2,
+    // mod_a,blist,"lfemurX",curTime,ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(10.0f*sRadELeg)*fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtalus", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (4.0f * sRadELeg) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltalus", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (4.0f * sRadELeg) * fRadScale);
+    //	G2_Set_Bone_Angles_Rag(ghoul2,
+    // mod_a,blist,"rhumerusX",curTime,ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(6.0f*sRadEArm)*fRadScale);
+    //	G2_Set_Bone_Angles_Rag(ghoul2,
+    // mod_a,blist,"lhumerusX",curTime,ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(6.0f*sRadEArm)*fRadScale);
+    //	G2_Set_Bone_Angles_Rag(ghoul2,
+    // mod_a,blist,"rradiusX",curTime,ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(6.0f*sRadEArm)*fRadScale);
+    //	G2_Set_Bone_Angles_Rag(ghoul2,
+    // mod_a,blist,"lradiusX",curTime,ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(6.0f*sRadEArm)*fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhand", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (6.0f * sRadEArm) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhand", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (6.0f * sRadEArm) * fRadScale);
 #endif
     // match the currrent animation
     if (!G2_RagDollSetup(ghoul2, curTime, true, parms->position, false)) {
@@ -1794,7 +1815,7 @@ if (index>=0)
     }
 }
 
-void G2_SetRagDollBullet(CGhoul2Info& ghoul2, const vec3_t rayStart, const vec3_t hit)
+void G2_SetRagDollBullet(CGhoul2Info& ghoul2, const vec3_t rayStart, const vec3_t hit, int currentTime)
 {
     if (!broadsword || !broadsword->integer) {
         return;
@@ -1822,7 +1843,7 @@ void G2_SetRagDollBullet(CGhoul2Info& ghoul2, const vec3_t rayStart, const vec3_
                     if (!firstOne) {
                         firstOne = true;
 #if 0
-						int curTime=G2API_GetTime(0);
+						int curTime=currentTime;
 						const mdxaHeader_t *mod_a=G2_GetModA(ghoul2);
 						int startFrame = 0, endFrame = 0;
 #if 1
@@ -1888,7 +1909,7 @@ void G2_SetRagDollBullet(CGhoul2Info& ghoul2, const vec3_t rayStart, const vec3_
                     //				bone.lastAngles[2]+=flrand(-10.0f*lenr,10.0f*lenr);
 
                     // go dynamic
-                    bone.firstCollisionTime = G2API_GetTime(0);
+                    bone.firstCollisionTime = currentTime;
                     //					bone.firstCollisionTime=0;
                     bone.restTime = 0;
                 }
@@ -2075,7 +2096,7 @@ static bool G2_RagDollSetup(CGhoul2Info& ghoul2, int frameNum, bool resetOrigin,
 				VectorSet(bone.maxAngles,14500.0f,14500.0f,14500.0f);
 				bone.RagFlags|=ragBoneFlags_t::RAG_PCJ_PELVIS|ragBoneFlags_t::RAG_PCJ; // this guy is our new "pelvis"
 				bone.flags |= boneFlags_t::BONE_ANGLES_POSTMULT;
-				bone.ragStartTime=G2API_GetTime(0);
+				bone.ragStartTime=frameNum;
 			}
 		}
 	}
@@ -2122,7 +2143,7 @@ static void G2_RagDoll(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams
 #endif
 
     //	params->DebugLine(handPos,handPos2,false);
-    int frameNum = G2API_GetTime(0);
+    int frameNum = curTime;
     CGhoul2Info& ghoul2 = ghoul2V[g2Index];
     assert(ghoul2.mFileName[0]);
     boneInfo_v& blist = ghoul2.mBlist;
@@ -2364,12 +2385,12 @@ int ragTraceCount = 0;
 #endif
 
 void Rag_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int passEntityNum,
-               const contentsFlags_t contentmask, const EG2_Collision eG2TraceType, const int useLod)
+               const contentsFlags_t contentmask, const EG2_Collision eG2TraceType)
 {
 #ifdef _DEBUG
     int ragPreTrace = ri.Milliseconds();
 #endif
-    ri.SV_Trace(results, start, mins, maxs, end, passEntityNum, contentmask, eG2TraceType, useLod);
+    ri.SV_Trace(results, start, mins, maxs, end, passEntityNum, contentmask, eG2TraceType);
 #ifdef _DEBUG
     int ragPostTrace = ri.Milliseconds();
 
@@ -2393,7 +2414,7 @@ static inline bool G2_BoneOnGround(const vec3_t org, const vec3_t mins, const ve
     VectorCopy(org, gSpot);
     gSpot[2] -= 1.0f; // seems reasonable to me
 
-    Rag_Trace(&tr, org, mins, maxs, gSpot, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+    Rag_Trace(&tr, org, mins, maxs, gSpot, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
 
     if (tr.fraction != 1.0f && !tr.startsolid && !tr.allsolid) { // not in solid, and hit something. Guess it's ground.
         return true;
@@ -2431,7 +2452,7 @@ static inline bool G2_ApplyRealBonePhysics(boneInfo_t& bone, SRagEffector& e, CR
         VectorCopy(usedOrigin, ground);
         ground[2] -= 1.0f;
 
-        Rag_Trace(&tr, usedOrigin, testMins, testMaxs, ground, params->me, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+        Rag_Trace(&tr, usedOrigin, testMins, testMaxs, ground, params->me, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
 
         if (tr.entityNum == ENTITYNUM_NONE) {
             boneOnGround = false;
@@ -2480,7 +2501,7 @@ static inline bool G2_ApplyRealBonePhysics(boneInfo_t& bone, SRagEffector& e, CR
         return true;
     }
 
-    Rag_Trace(&tr, usedOrigin, testMins, testMaxs, projectedOrigin, params->me, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+    Rag_Trace(&tr, usedOrigin, testMins, testMaxs, projectedOrigin, params->me, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
 
     if (tr.startsolid || tr.allsolid) { // can't go anywhere from here
         return false;
@@ -2572,7 +2593,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
             assert(!Q_isnan(testEnd[1]));
             assert(!Q_isnan(testMins[1]));
             assert(!Q_isnan(testMaxs[1]));
-            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0 /*SV_TRACE_NO_PLAYER*/);
+            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
             if (tr.entityNum == 0) {
                 VectorAdvance(testStart, .5f, testEnd, tr.endpos);
             }
@@ -2630,7 +2651,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         float vertEffectorTraceFraction = 0.0f;
         {
             trace_t tr;
-            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
             if (tr.entityNum == 0) {
                 VectorAdvance(testStart, .5f, testEnd, tr.endpos);
             }
@@ -2642,7 +2663,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
                 else {
                     // lets try higher
                     testStart[2] = groundSpot[2] + 8.0f;
-                    Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+                    Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
                     if (tr.entityNum == 0) {
                         VectorAdvance(testStart, .5f, testEnd, tr.endpos);
                     }
@@ -2715,7 +2736,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         vec3_t HorizontalHitSpot = {0, 0, 0};
         {
             trace_t tr;
-            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
             if (tr.entityNum == 0) {
                 VectorAdvance(testStart, .5f, testEnd, tr.endpos);
             }
@@ -2752,7 +2773,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
                         VectorCopy(groundSpot, testEnd);
 
                         // this can be a line trace, we just want the plane normal
-                        Rag_Trace(&tr, testEnd, 0, 0, testStart, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+                        Rag_Trace(&tr, testEnd, 0, 0, testStart, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
                         if (tr.entityNum == 0) {
                             VectorAdvance(testStart, .5f, testEnd, tr.endpos);
                         }
@@ -2773,7 +2794,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         testEnd[2] = e.currentOrigin[2] - 30.0f;
         {
             trace_t tr;
-            Rag_Trace(&tr, testStart, nullptr, nullptr, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&tr, testStart, nullptr, nullptr, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
             if (tr.entityNum == 0) {
                 VectorAdvance(testStart, .5f, testEnd, tr.endpos);
             }
@@ -2835,7 +2856,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
 
 			if (vSpot[0] || vSpot[1] || vSpot[2])
 			{
-				Rag_Trace(&vtr, goalSpot, testMins, testMaxs, vSpot, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE,0);
+				Rag_Trace(&vtr, goalSpot, testMins, testMaxs, vSpot, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
 				if (vtr.fraction == 1)
 				{
 					VectorCopy(vSpot, goalSpot);
@@ -3168,11 +3189,11 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
 
         // Are we in solid?
         if (hasDaddy) {
-            Rag_Trace(&tr, e.currentOrigin, testMins, testMaxs, parentOrigin, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&tr, e.currentOrigin, testMins, testMaxs, parentOrigin, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
             // Rag_Trace(&tr, parentOrigin, testMins, testMaxs, e.currentOrigin, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
         }
         else {
-            Rag_Trace(&tr, e.currentOrigin, testMins, testMaxs, params->position, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&tr, e.currentOrigin, testMins, testMaxs, params->position, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
         }
 
         if (tr.startsolid || tr.allsolid || tr.fraction != 1.0f) { // currently in solid, see what we can do about it
@@ -3214,7 +3235,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
 
             // Trace from the entity origin in the direction between the origin and current bone position to
             // find a good eventual goal position
-            Rag_Trace(&tr, params->position, testMins, testMaxs, goalSpot, params->me, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&tr, params->position, testMins, testMaxs, goalSpot, params->me, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
             VectorCopy(tr.endpos, goalSpot);
         }
         else {
@@ -3295,7 +3316,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
             }
             */
 
-            Rag_Trace(&solidTr, params->position, testMins, testMaxs, e.currentOrigin, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE, 0);
+            Rag_Trace(&solidTr, params->position, testMins, testMaxs, e.currentOrigin, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
 
             if (solidTr.fraction != 1.0f && (solidTr.plane.normal[0] || solidTr.plane.normal[1]) &&
                 (solidTr.plane.normal[2] < 0.1f && solidTr.plane.normal[2] > -0.1f)) // && //don't do anything against flat around
@@ -3858,7 +3879,7 @@ static void G2_IKSolve(CGhoul2Info_v& ghoul2V, int g2Index, float decay, int fra
     }
 }
 
-static void G2_DoIK(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams* params)
+static void G2_DoIK(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams* params, int curTime)
 {
     int i;
 
@@ -3867,7 +3888,7 @@ static void G2_DoIK(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams* p
         return;
     }
 
-    int frameNum = G2API_GetTime(0);
+    int frameNum = curTime;
     CGhoul2Info& ghoul2 = ghoul2V[g2Index];
     assert(ghoul2.mFileName[0]);
 
@@ -3918,7 +3939,7 @@ void G2_Animate_Bone_List(CGhoul2Info_v& ghoul2, const int currentTime, const in
     }
     if (!index && params) {
         if (anyIK) { // we use ragdoll params so we know what our current position, etc. is.
-            G2_DoIK(ghoul2, 0, params);
+            G2_DoIK(ghoul2, 0, params, currentTime);
         }
         else {
             G2_RagDoll(ghoul2, 0, params, currentTime);
@@ -3927,8 +3948,9 @@ void G2_Animate_Bone_List(CGhoul2Info_v& ghoul2, const int currentTime, const in
 }
 // rww - RAGDOLL_END
 
-static int G2_Set_Bone_Angles_IK(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a, boneInfo_v& blist, const char* boneName, const ragBoneFlags_t flags,
-                                 const float radius, const vec3_t angleMin = nullptr, const vec3_t angleMax = nullptr, const int blendTime = 500)
+static int G2_Set_Bone_Angles_IK(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a, boneInfo_v& blist, const char* boneName, const int currentTime,
+                                 const ragBoneFlags_t flags, const float radius, const vec3_t angleMin = nullptr, const vec3_t angleMax = nullptr,
+                                 const int blendTime = 500)
 {
     int index = G2_Find_Bone_Rag(&ghoul2, blist, boneName);
 
@@ -3940,7 +3962,7 @@ static int G2_Set_Bone_Angles_IK(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a,
         bone.flags |= boneFlags_t::BONE_ANGLES_IK;
         bone.flags &= ~boneFlags_t::BONE_ANGLES_RAGDOLL;
 
-        bone.ragStartTime = G2API_GetTime(0);
+        bone.ragStartTime = currentTime;
         bone.radius = radius;
         bone.weight = 1.0f;
 
@@ -4000,40 +4022,40 @@ void G2_InitIK(CGhoul2Info_v& ghoul2V, sharedRagDollUpdateParams_t* parms, int t
 
 	pcjFlags=ragBoneFlags_t::RAG_PCJ|ragBoneFlags_t::RAG_PCJ_POST_MULT;//|ragBoneFlags_t::RAG_EFFECTOR;
 
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"model_root",ragBoneFlags_t::RAG_PCJ_MODEL_ROOT|ragBoneFlags_t::RAG_PCJ,10.0f,pcjMin,pcjMax,100);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"pelvis",ragBoneFlags_t::RAG_PCJ_PELVIS|ragBoneFlags_t::RAG_PCJ|ragBoneFlags_t::RAG_PCJ_POST_MULT,10.0f,pcjMin,pcjMax,100);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"model_root",time,ragBoneFlags_t::RAG_PCJ_MODEL_ROOT|ragBoneFlags_t::RAG_PCJ,10.0f,pcjMin,pcjMax,100);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"pelvis",time,ragBoneFlags_t::RAG_PCJ_PELVIS|ragBoneFlags_t::RAG_PCJ|ragBoneFlags_t::RAG_PCJ_POST_MULT,10.0f,pcjMin,pcjMax,100);
 
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"lower_lumbar",pcjFlags,10.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"upper_lumbar",pcjFlags,10.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"thoracic",pcjFlags|ragBoneFlags_t::RAG_EFFECTOR,12.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"cranium",pcjFlags,6.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rhumerus",pcjFlags,4.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"lhumerus",pcjFlags,4.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rradius",pcjFlags,3.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"lradius",pcjFlags,3.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rfemurYZ",pcjFlags,6.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"lfemurYZ",pcjFlags,6.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rtibia",pcjFlags,4.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"ltibia",pcjFlags,4.0f,pcjMin,pcjMax,500);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"lower_lumbar",time,pcjFlags,10.0f,pcjMin,pcjMax,500);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"upper_lumbar",time,pcjFlags,10.0f,pcjMin,pcjMax,500);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"thoracic",time,pcjFlags|ragBoneFlags_t::RAG_EFFECTOR,12.0f,pcjMin,pcjMax,500);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"cranium",time,pcjFlags,6.0f,pcjMin,pcjMax,500);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rhumerus",time,pcjFlags,4.0f,pcjMin,pcjMax,500);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"lhumerus",time,pcjFlags,4.0f,pcjMin,pcjMax,500);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rradius",time,pcjFlags,3.0f,pcjMin,pcjMax,500);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"lradius",time,pcjFlags,3.0f,pcjMin,pcjMax,500);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rfemurYZ",time,pcjFlags,6.0f,pcjMin,pcjMax,500);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"lfemurYZ",time,pcjFlags,6.0f,pcjMin,pcjMax,500);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rtibia",time,pcjFlags,4.0f,pcjMin,pcjMax,500);
+	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"ltibia",time,pcjFlags,4.0f,pcjMin,pcjMax,500);
 
 	G2_ConstructGhoulSkeleton(ghoul2V, curTime, false, parms->scale);
 #endif
     // Only need the standard effectors for this.
     pcjFlags = ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_PCJ_POST_MULT | ragBoneFlags_t::RAG_EFFECTOR;
 
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rhand", pcjFlags, 6.0f);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "lhand", pcjFlags, 6.0f);
-    //	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rtarsal",pcjFlags,4.0f);
-    //	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"ltarsal",pcjFlags,4.0f);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rtibia", pcjFlags, 4.0f);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "ltibia", pcjFlags, 4.0f);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rtalus", pcjFlags, 4.0f);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "ltalus", pcjFlags, 4.0f);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rradiusX", pcjFlags, 6.0f);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "lradiusX", pcjFlags, 6.0f);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rfemurX", pcjFlags, 10.0f);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "lfemurX", pcjFlags, 10.0f);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "ceyebrow", pcjFlags, 10.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rhand", time, pcjFlags, 6.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "lhand", time, pcjFlags, 6.0f);
+    //	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rtarsal",time,pcjFlags,4.0f);
+    //	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"ltarsal",time,pcjFlags,4.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rtibia", time, pcjFlags, 4.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "ltibia", time, pcjFlags, 4.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rtalus", time, pcjFlags, 4.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "ltalus", time, pcjFlags, 4.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rradiusX", time, pcjFlags, 6.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "lradiusX", time, pcjFlags, 6.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rfemurX", time, pcjFlags, 10.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "lfemurX", time, pcjFlags, 10.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "ceyebrow", time, pcjFlags, 10.0f);
 }
 
 bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params)
@@ -4166,7 +4188,7 @@ bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sh
     G2_ConstructGhoulSkeleton(ghoul2, curTime, false, params->scale);
 
     bone.lastTimeUpdated = 0;
-    G2_Set_Bone_Angles_Rag(g2, rmod_a, blist, boneName, pcjFlags, params->radius, params->pcjMins, params->pcjMaxs, params->blendTime);
+    G2_Set_Bone_Angles_Rag(g2, rmod_a, blist, boneName, curTime, pcjFlags, params->radius, params->pcjMins, params->pcjMaxs, params->blendTime);
 
     if (!G2_RagDollSetup(g2, curTime, true, params->origin, false)) {
         assert(!"failed to add any rag bones");

@@ -234,11 +234,11 @@ bool NAV_ClearPathToPoint(gentity_t* self, vec3_t pmins, vec3_t pmaxs, vec3_t po
         // Trace from point to navgoal
         gi.trace(&trace, point, mins, maxs, self->currentOrigin, self->owner->s.number,
                  (clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP) & ~contentsFlags_t::CONTENTS_BODY,
-                 EG2_Collision::G2_NOCOLLIDE, 0);
+                 EG2_Collision::G2_NOCOLLIDE);
         if (trace.startsolid && Any(trace.contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
             clipmask &= ~contentsFlags_t::CONTENTS_BOTCLIP;
             gi.trace(&trace, point, mins, maxs, self->currentOrigin, self->owner->s.number,
-                     (clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP) & ~contentsFlags_t::CONTENTS_BODY, EG2_Collision::G2_NOCOLLIDE, 0);
+                     (clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP) & ~contentsFlags_t::CONTENTS_BODY, EG2_Collision::G2_NOCOLLIDE);
         }
 
         if (trace.startsolid || trace.allsolid) {
@@ -273,11 +273,11 @@ bool NAV_ClearPathToPoint(gentity_t* self, vec3_t pmins, vec3_t pmaxs, vec3_t po
     }
     else {
         gi.trace(&trace, self->currentOrigin, mins, maxs, point, self->s.number,
-                 clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP, EG2_Collision::G2_NOCOLLIDE, 0);
+                 clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP, EG2_Collision::G2_NOCOLLIDE);
         if (trace.startsolid && Any(trace.contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
             clipmask &= ~contentsFlags_t::CONTENTS_BOTCLIP;
             gi.trace(&trace, self->currentOrigin, mins, maxs, point, self->s.number, clipmask | contentsFlags_t::CONTENTS_MONSTERCLIP,
-                     EG2_Collision::G2_NOCOLLIDE, 0);
+                     EG2_Collision::G2_NOCOLLIDE);
         }
 
         if (((!trace.startsolid) && (!trace.allsolid)) && (trace.fraction == 1.0f)) { // FIXME: check for drops
@@ -454,11 +454,11 @@ bool NAV_CheckAhead(gentity_t* self, vec3_t end, trace_t& trace, contentsFlags_t
     // Offset the step height
     VectorSet(mins, self->mins[0], self->mins[1], self->mins[2] + STEPSIZE);
 
-    gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE);
 
     if (trace.startsolid && Any(trace.contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
         clipmask &= ~contentsFlags_t::CONTENTS_BOTCLIP;
-        gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE);
     }
     // Do a simple check
     if ((!trace.allsolid) && (!trace.startsolid) && (trace.fraction == 1.0f))
@@ -713,10 +713,10 @@ bool NAV_StackedCanyon(gentity_t* self, gentity_t* blocker, vec3_t pathDir)
     VectorMA(blocker->currentOrigin, avoidRadius, cross, test);
 
     trace_t tr;
-    gi.trace(&tr, test, self->mins, self->maxs, test, self->s.number, self->clipmask | extraClip, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, test, self->mins, self->maxs, test, self->s.number, self->clipmask | extraClip, EG2_Collision::G2_NOCOLLIDE);
     if (tr.startsolid && Any(tr.contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
         extraClip &= ~contentsFlags_t::CONTENTS_BOTCLIP;
-        gi.trace(&tr, test, self->mins, self->maxs, test, self->s.number, self->clipmask | extraClip, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, test, self->mins, self->maxs, test, self->s.number, self->clipmask | extraClip, EG2_Collision::G2_NOCOLLIDE);
     }
 
     if (NAVDEBUG_showCollision) {
@@ -733,10 +733,10 @@ bool NAV_StackedCanyon(gentity_t* self, gentity_t* blocker, vec3_t pathDir)
 
     VectorMA(blocker->currentOrigin, -avoidRadius, cross, test);
 
-    gi.trace(&tr, test, self->mins, self->maxs, test, self->s.number, self->clipmask | extraClip, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, test, self->mins, self->maxs, test, self->s.number, self->clipmask | extraClip, EG2_Collision::G2_NOCOLLIDE);
     if (tr.startsolid && Any(tr.contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
         extraClip &= ~contentsFlags_t::CONTENTS_BOTCLIP;
-        gi.trace(&tr, test, self->mins, self->maxs, test, self->s.number, self->clipmask | extraClip, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, test, self->mins, self->maxs, test, self->s.number, self->clipmask | extraClip, EG2_Collision::G2_NOCOLLIDE);
     }
 
     if (!tr.startsolid && !tr.allsolid)
@@ -908,11 +908,11 @@ int NAV_TestBestNode(gentity_t* self, int startID, int endID, bool failEdge)
     // Offset the step height
     VectorSet(mins, self->mins[0], self->mins[1], self->mins[2] + STEPSIZE);
 
-    gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE);
 
     if (trace.startsolid && Any(trace.contents & contentsFlags_t::CONTENTS_BOTCLIP)) { // started inside do not enter, so ignore them
         clipmask &= ~contentsFlags_t::CONTENTS_BOTCLIP;
-        gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&trace, self->currentOrigin, mins, self->maxs, end, self->s.number, clipmask, EG2_Collision::G2_NOCOLLIDE);
     }
     // Do a simple check
     if ((!trace.allsolid) && (!trace.startsolid) && (trace.fraction == 1.0f)) { // it's clear
@@ -1137,7 +1137,7 @@ unsigned int waypoint_testDirection(vec3_t origin, float yaw, unsigned int minDi
     VectorMA(origin, minDist, trace_dir, test_pos);
 
     gi.trace(&tr, origin, mins, maxs, test_pos, ENTITYNUM_NONE,
-             (contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP), EG2_Collision::G2_NOCOLLIDE, 0);
+             (contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_MONSTERCLIP | contentsFlags_t::CONTENTS_BOTCLIP), EG2_Collision::G2_NOCOLLIDE);
 
     // return (unsigned int) ( (float) MAX_RADIUS_CHECK * tr.fraction );
     return (unsigned int)((float)minDist * tr.fraction);

@@ -1142,7 +1142,7 @@ bool PM_CheckEnemyInBack(float backCheckDist)
     VectorMA(pm->ps->origin, -backCheckDist, fwd, end);
 
     pm->trace(&trace, pm->ps->origin, vec3_origin, vec3_origin, end, pm->ps->clientNum, contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY,
-              EG2_Collision::G2_NOCOLLIDE, 0);
+              EG2_Collision::G2_NOCOLLIDE);
     if (trace.fraction < 1.0f && trace.entityNum < ENTITYNUM_WORLD) {
         gentity_t* traceEnt = &g_entities[trace.entityNum];
         if (traceEnt && traceEnt->health > 0 && traceEnt->client && traceEnt->client->playerTeam == pm->gent->client->enemyTeam &&
@@ -2320,10 +2320,11 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
                             Q_Println("trson {}     {} {} {:4.2f} {:4.2f} {}", actualTime, firstFrame, lastFrame, animSpeed, -1, -1);
 #endif
                             gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone, // gent->upperLumbarBone
-                                                      firstFrame, lastFrame, animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, cg.time, -1, -1);
+                                                      firstFrame, lastFrame, animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed,
+                                                      (cg.time ? cg.time : level.time), -1, -1);
                             if (gent->motionBone != -1) {
                                 gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->motionBone, firstFrame, lastFrame,
-                                                          animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, cg.time, -1, -1);
+                                                          animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, (cg.time ? cg.time : level.time), -1, -1);
                             }
                         }
                     }
@@ -2493,7 +2494,7 @@ setAnimLegs:
                         Q_Println("legsn {}     {} {} {:4.2f} {:4.2f} {}", actualTime, firstFrame, lastFrame, animSpeed, -1, -1);
 #endif
                         gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->rootBone, firstFrame, lastFrame,
-                                                  animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, cg.time, -1, -1);
+                                                  animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, (cg.time ? cg.time : level.time), -1, -1);
                     }
                 }
             }

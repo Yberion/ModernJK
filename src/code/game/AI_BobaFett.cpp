@@ -226,8 +226,7 @@ void Boba_DustFallNear(const vec3_t origin, int dustcount)
         testDirection[2] = 1.0f;
 
         VectorMA(origin, 1000.0f, testDirection, testEndPos);
-        gi.trace(&testTrace, origin, nullptr, nullptr, testEndPos, (player && player->inuse) ? (0) : (ENTITYNUM_NONE), MASK_SHOT, EG2_Collision::G2_NOCOLLIDE,
-                 0);
+        gi.trace(&testTrace, origin, nullptr, nullptr, testEndPos, (player && player->inuse) ? (0) : (ENTITYNUM_NONE), MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
         if (!testTrace.startsolid && !testTrace.allsolid && testTrace.fraction > 0.1f && testTrace.fraction < 0.9f) {
             G_PlayEffect("chunks/dustFall", testTrace.endpos, testTrace.plane.normal);
@@ -422,7 +421,7 @@ void Boba_FireFlameThrower(gentity_t* self)
     if (g_bobaDebug->integer) {
         CG_DrawEdge(start, end, edgeType_t::EDGE_IMPACT_POSSIBLE);
     }
-    gi.trace(&tr, start, self->mins, self->maxs, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+    gi.trace(&tr, start, self->mins, self->maxs, end, self->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
     traceEnt = &g_entities[tr.entityNum];
     if (tr.entityNum < ENTITYNUM_WORLD && traceEnt->takedamage) {
@@ -916,7 +915,7 @@ void Boba_Update()
             trace_t testTrace;
             vec3_t eyes;
             CalcEntitySpot(NPC, spot_t::SPOT_HEAD_LEAN, eyes);
-            gi.trace(&testTrace, eyes, nullptr, nullptr, NPC->enemy->currentOrigin, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+            gi.trace(&testTrace, eyes, nullptr, nullptr, NPC->enemy->currentOrigin, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
 
             bool wasSeen = Boba_CanSeeEnemy(NPC);
 

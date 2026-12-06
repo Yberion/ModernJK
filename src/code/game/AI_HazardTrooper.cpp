@@ -635,7 +635,7 @@ private:
             mOrders[0].mPosition = mFormHead;
 
             gi.trace(&trace, mActors[0]->currentOrigin, mActors[0]->mins, mActors[0]->maxs, mOrders[0].mPosition.v, mActors[0]->s.number, mActors[0]->clipmask,
-                     EG2_Collision::G2_NOCOLLIDE, 0);
+                     EG2_Collision::G2_NOCOLLIDE);
 
             if (trace.fraction < 1.0f) {
                 mOrders[0].mPosition = trace.endpos;
@@ -742,7 +742,7 @@ private:
                 gi.trace(&trace, Order.mPosition.v, mActors[actorIndex]->mins, mActors[actorIndex]->maxs, OrderUp.v, mActors[actorIndex]->s.number,
                          contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_TERRAIN | contentsFlags_t::CONTENTS_MONSTERCLIP |
                              contentsFlags_t::CONTENTS_BOTCLIP,
-                         EG2_Collision::G2_NOCOLLIDE, 0);
+                         EG2_Collision::G2_NOCOLLIDE);
 
                 if (trace.startsolid || trace.allsolid) {
                     combatPointSearchFlags_t cpFlags =
@@ -954,7 +954,7 @@ void Trooper_UpdateTroop(gentity_t* actor)
                     gi.trace(&trace, actor->currentOrigin, actor->mins, actor->maxs, iTroop->TroopLeader()->currentOrigin, actor->s.number,
                              contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_TERRAIN | contentsFlags_t::CONTENTS_MONSTERCLIP |
                                  contentsFlags_t::CONTENTS_BOTCLIP,
-                             EG2_Collision::G2_NOCOLLIDE, 0);
+                             EG2_Collision::G2_NOCOLLIDE);
 
                     if (!trace.allsolid && !trace.startsolid && (trace.fraction >= 1.0f || trace.entityNum == iTroop->TroopLeader()->s.number)) {
                         closestDist = curDist;
@@ -1093,7 +1093,7 @@ int Trooper_CanHitTarget(gentity_t* actor, gentity_t* target, CTroop& troop, flo
     if (MuzzleDirection.Dot(MuzzleToTarget) > 0.95) {
         // Clear Line Of Sight To Target?
         //--------------------------------
-        gi.trace(&tr, MuzzlePoint.v, nullptr, nullptr, troop.TargetVisablePosition().v, actor->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE, 0);
+        gi.trace(&tr, MuzzlePoint.v, nullptr, nullptr, troop.TargetVisablePosition().v, actor->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);
         if (tr.startsolid || tr.allsolid) {
             return ENTITYNUM_NONE;
         }
