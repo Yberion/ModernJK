@@ -939,6 +939,14 @@ contentsFlags_t CM_ModelContents(clipHandle_t model, [[maybe_unused]] int subBSP
     return target.map != nullptr ? target.map->ModelContents(target.model) : State().box.Contents();
 }
 
+bool CM_ModelClosesAreaPortals(clipHandle_t model)
+{
+    // the model's brushes, which do not change, rather than the entity's contents, which a game clears before or after
+    // it opens the portal: the same answer when the entity opens it and when it closes it
+    const Target target = Resolve(model);
+    return target.map != nullptr && Any(target.map->ModelContents(target.model) & contentsFlags_t::CONTENTS_OPAQUE);
+}
+
 contentsFlags_t CM_PointContents(const vec3_t p, clipHandle_t model)
 {
     Maps& maps = State();

@@ -476,6 +476,11 @@ static void SV_AdjustAreaPortalState(sharedEntity_t* ent, bool open)
 {
     svEntity_t* svEnt;
 
+    // only a brush model that can hide what is behind it opens and closes the portals it spans
+    if (!ent->r.bmodel || !CM_ModelClosesAreaPortals(CM_InlineModel(ent->s.modelindex))) {
+        return;
+    }
+
     svEnt = SV_SvEntityForGentity(ent);
     if (svEnt->areanum2 == -1)
         return;

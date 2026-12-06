@@ -81,6 +81,9 @@ int CM_LeafCluster(int leafnum);
 int CM_LeafArea(int leafnum);
 
 void CM_AdjustAreaPortalState(int area1, int area2, bool open);
+// whether an entity of this brush model opens and closes the area portals it spans: one of its brushes is opaque, so
+// that it can hide what is behind it; an invisible wall, a window or a clip leaves its portals as the doors set them
+bool CM_ModelClosesAreaPortals(clipHandle_t model);
 bool CM_AreasConnected(int area1, int area2);
 // how many doors are open between each two areas of the world, its areas by its areas, for a saved game
 std::span<const int> CM_AreaPortals();

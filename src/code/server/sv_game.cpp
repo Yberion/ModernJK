@@ -304,14 +304,13 @@ SV_AdjustAreaPortalState
 */
 void SV_AdjustAreaPortalState(gentity_t* ent, bool open)
 {
-#ifndef JK2_MODE
-    if (!Any(ent->contents & contentsFlags_t::CONTENTS_OPAQUE)) {
+    // only a brush model that can hide what is behind it opens and closes the portals it spans
+    if (!ent->bmodel || !CM_ModelClosesAreaPortals(CM_InlineModel(ent->s.modelindex))) {
 #ifndef FINAL_BUILD
 //		Q_Println("INFO: entity number {} not opaque: not affecting area portal!", ent->s.number);
 #endif
         return;
     }
-#endif
 
     svEntity_t* svEnt;
 

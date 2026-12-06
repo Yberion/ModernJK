@@ -45,7 +45,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 28. **The players' models fuzzed**: the code that poses a model and tests a saber or a shot against it was given millions of random skeletons, animations and meshes; seven defects that only a malformed model or call could reach are fixed (a model with a coordinate that is not a number could make a hit be lost, be counted 47 units away or carry a position that is not a number; an animation's frame that is not a number could read outside the animation), and every real game is the same (section [58](#58-the-players-models-fuzzed-seven-defects-fixed)).
 29. **The single player's collision the multiplayer's**: Jedi Academy's and Jedi Outcast's single player trace through the same library, its curved surfaces the triangles drawn and their cracks closed in the drawing, its view of the collision with `r_debugSurface 1`; every difference from its code before a decided one, on 33.9 million calls (section [61](#61-the-single-players-collision-written-once-its-curved-surfaces-as-drawn)).
 30. **The single player's entities clipped as the multiplayer's**: a shot, a trace or the camera meets the entities of Jedi Academy's and Jedi Outcast's single player by the rules of the multiplayer, written once for the three games; the third-person camera, the debris and the saber's flare stop on the crates, racks and wall units at their real shape, where they went through them; water or a door moved by a script is found where it is (section [62](#62-the-single-players-entities-clipped-as-the-multiplayers)).
-31. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+31. **The areas behind a closed door hidden in the three games**: a wall, a window or a clip that the player cannot see no longer opens the way to the room behind a closed door, so that the game no longer draws that room, sends its characters or lets them see the player through the door (section [63](#63-the-areas-behind-a-closed-door-hidden-in-the-three-games)).
+32. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2592,5 +2593,31 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | The single player's Ghoul2 test of the traces | its 16 records, the normal alone | the same, its model tested along the move up to the world's hit, until the single player's Ghoul2 step |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 15.3, decisions 45, 69, 75 and 150 to 153.
+
+</details>
+
+### 63. The areas behind a closed door hidden in the three games
+
+**Before.** A map is cut into areas at its doors: while a door is closed, the game does not draw the area behind it, does not send its entities and does not let the characters on each side see each other. In the multiplayer and Jedi Outcast any entity standing across two areas opened that way when it was turned off or broken, even where a door that hides the other side stays closed: on Jedi Outcast's `artus_detention`, once the invisible wall in front of the warden's door was turned off, the room behind the closed door was drawn (326 surfaces instead of 37), its entities sent (41 instead of 20) and its guard could see the player through the door. Jedi Academy's single player let only an opaque entity do it, read from its contents at that moment, which Jedi Outcast's code clears before it opens the way.
+
+**Now.** In the three games, only a door or a mover with an opaque brush opens and closes the way between two areas, read from its brushes, the same when it opens and when it closes.
+
+**Why.** An entity the player sees through cannot hide what is behind it; every such entity of the game's maps stands in the opening of a real door (decision 51 of [progress/step-24-collision.md](progress/step-24-collision.md)).
+
+**Gain.** Less drawn and sent behind closed doors, no character seeing through them. **Cost**: none measured; a map that puts an areaportal inside a door made only of transparent brushes, already wrong before (the room behind hidden while the door is closed), keeps that room hidden when the door is open too (none among the game's maps).
+
+| fix | before | now |
+|---|---|---|
+| an invisible wall turned off in front of a closed door (`artus_detention`'s `block_warden_door`) | the room behind drawn, its entities sent, its guard seeing the player through the door | hidden until the door opens |
+| a window broken in a door's opening (`t2_wedge`) | Jedi Academy: nothing; Jedi Outcast's and the multiplayer's rule would have kept the room behind joined once the door closed | nothing, in the three games |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| `SV_AdjustAreaPortalState` | Jedi Academy: the entity's contents `CONTENTS_OPAQUE` at the call; Jedi Outcast and the multiplayer: any entity | a brush model whose brushes hold `CONTENTS_OPAQUE` (`CM_ModelClosesAreaPortals`, `src/shared/collision/engine/cm_engine.cpp`), both servers |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 15.4, decision 51.
 
 </details>
