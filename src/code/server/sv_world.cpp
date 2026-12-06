@@ -47,6 +47,16 @@ Ghoul2 Insert Start
 Ghoul2 Insert End
 */
 
+#include <shared/collision/collision.h>
+#include <shared/collision/sectors.h>
+#include <shared/qcommon/q_trace_merge.h>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <span>
+#include <vector>
+
 #if 0 // G2_SUPERSIZEDBBOX is not being used
 static const float superSizedAdd=64.0f;
 #endif
@@ -67,8 +77,9 @@ clipHandle_t SV_ClipHandleForEntity(const gentity_t* ent)
         return CM_InlineModel(ent->s.modelindex);
     }
 
-    // create a temp tree from bounding box sizes
-    return CM_TempBoxModel(ent->mins, ent->maxs); //, ent->contents );
+    // create a temp tree from bounding box sizes, with the entity's contents: what a point in it holds, what a trace
+    // hitting it reports, and which masks see it
+    return CM_TempBoxModel(ent->mins, ent->maxs, ent->contents);
 }
 
 /*
@@ -78,68 +89,16 @@ ENTITY CHECKING
 
 To avoid linearly searching through lists of entities during environment testing,
 the world is carved up with an evenly spaced, axially aligned bsp tree.  Entities
-are kept in chains either at the final leafs, or at the first node that splits
-them, which prevents having to deal with multiple fragments of a single entity.
+are kept either at the final leafs, or at the first node that splits them, which
+prevents having to deal with multiple fragments of a single entity. Each node keeps
+a copy of its entities' boxes, tested four at once (collision::EntitySectors).
 
 ===============================================================================
 */
 
-typedef struct worldSector_s {
-    int axis; // -1 = leaf node
-    float dist;
-    struct worldSector_s* children[2];
-    svEntity_t* entities;
-} worldSector_t;
-
 constexpr int AREA_DEPTH = 8;
-constexpr int AREA_NODES = 1024;
 
-worldSector_t sv_worldSectors[AREA_NODES];
-int sv_numworldSectors;
-
-/*
-===============
-SV_CreateworldSector
-
-Builds a uniformly subdivided tree for the given world size
-===============
-*/
-worldSector_t* SV_CreateworldSector(int depth, vec3_t mins, vec3_t maxs)
-{
-    worldSector_t* anode;
-    vec3_t size;
-    vec3_t mins1, maxs1, mins2, maxs2;
-
-    anode = &sv_worldSectors[sv_numworldSectors];
-    sv_numworldSectors++;
-
-    if (depth == AREA_DEPTH) {
-        anode->axis = -1;
-        anode->children[0] = anode->children[1] = nullptr;
-        return anode;
-    }
-
-    VectorSubtract(maxs, mins, size);
-    if (size[0] > size[1]) {
-        anode->axis = 0;
-    }
-    else {
-        anode->axis = 1;
-    }
-
-    anode->dist = 0.5 * (maxs[anode->axis] + mins[anode->axis]);
-    VectorCopy(mins, mins1);
-    VectorCopy(mins, mins2);
-    VectorCopy(maxs, maxs1);
-    VectorCopy(maxs, maxs2);
-
-    maxs1[anode->axis] = mins2[anode->axis] = anode->dist;
-
-    anode->children[0] = SV_CreateworldSector(depth + 1, mins2, maxs2);
-    anode->children[1] = SV_CreateworldSector(depth + 1, mins1, maxs1);
-
-    return anode;
-}
+static collision::EntitySectors s_sectors;
 
 /*
 ===============
@@ -150,15 +109,12 @@ SV_ClearWorld
 void SV_ClearWorld(void)
 {
     clipHandle_t h;
-    vec3_t mins, maxs;
-
-    memset(sv_worldSectors, 0, sizeof(sv_worldSectors));
-    sv_numworldSectors = 0;
+    collision::Bounds bounds;
 
     // get world map bounds
     h = CM_InlineModel(0);
-    CM_ModelBounds(h, mins, maxs);
-    SV_CreateworldSector(0, mins, maxs);
+    CM_ModelBounds(h, bounds.mins.data(), bounds.maxs.data());
+    s_sectors.Clear(bounds, AREA_DEPTH, MAX_GENTITIES);
 }
 
 /*
@@ -169,38 +125,13 @@ SV_UnlinkEntity
 */
 void SV_UnlinkEntity(gentity_t* gEnt)
 {
-    svEntity_t* ent;
-    svEntity_t* scan;
-    worldSector_t* ws;
-
     // this should never be called with a freed entity
     if (!gEnt->inuse) {
         return;
     }
 
-    ent = SV_SvEntityForGentity(gEnt);
-
     gEnt->linked = false;
-
-    ws = ent->worldSector;
-    if (!ws) {
-        return; // not linked in anywhere
-    }
-    ent->worldSector = nullptr;
-
-    if (ws->entities == ent) {
-        ws->entities = ent->nextEntityInWorldSector;
-        return;
-    }
-
-    for (scan = ws->entities; scan; scan = scan->nextEntityInWorldSector) {
-        if (scan->nextEntityInWorldSector == ent) {
-            scan->nextEntityInWorldSector = ent->nextEntityInWorldSector;
-            return;
-        }
-    }
-
-    Q_PrintlnWarning("SV_UnlinkEntity: not found in worldSector");
+    s_sectors.Unlink(SV_SvEntityForGentity(gEnt) - sv.svEntities);
 }
 
 /*
@@ -210,10 +141,19 @@ SV_LinkEntity
 ===============
 */
 constexpr int MAX_TOTAL_ENT_LEAFS = 128;
+
+// the clusters of each entity linked in more than MAX_ENT_CLUSTERS (svEntity_t::manyClusters), by entity number
+static std::array<collision::ClusterSet, MAX_GENTITIES> s_entityClusters;
+
+bool SV_EntityClustersVisible(const svEntity_t* ent, std::span<const std::uint8_t> row)
+{
+    return s_entityClusters[static_cast<std::size_t>(ent - sv.svEntities)].Meets(row);
+}
+
 void SV_LinkEntity(gentity_t* gEnt)
 {
-    worldSector_t* node;
-    int leafs[MAX_TOTAL_ENT_LEAFS];
+    static std::vector<int> leafs(MAX_TOTAL_ENT_LEAFS); // grown to the most leaves an entity touched
+    static std::vector<int> clusters;
     int cluster;
     int num_leafs;
     int i, j, k;
@@ -229,7 +169,7 @@ void SV_LinkEntity(gentity_t* gEnt)
 
     ent = SV_SvEntityForGentity(gEnt);
 
-    if (ent->worldSector) {
+    if (s_sectors.IsLinked(ent - sv.svEntities)) {
         SV_UnlinkEntity(gEnt); // unlink from old position
     }
 
@@ -297,12 +237,15 @@ void SV_LinkEntity(gentity_t* gEnt)
 
     // link to PVS leafs
     ent->numClusters = 0;
-    ent->lastCluster = 0;
+    ent->manyClusters = false;
     ent->areanum = -1;
     ent->areanum2 = -1;
 
-    // get all leafs, including solids
-    num_leafs = CM_BoxLeafnums(gEnt->absmin, gEnt->absmax, leafs, MAX_TOTAL_ENT_LEAFS, &lastLeaf);
+    // get all leafs, including solids: the list grown until it holds them all
+    while ((num_leafs = CM_BoxLeafnums(gEnt->absmin, gEnt->absmax, leafs.data(), static_cast<int>(leafs.size()), &lastLeaf)) ==
+           static_cast<int>(leafs.size())) {
+        leafs.resize(leafs.size() * 2);
+    }
 
     // if none of the leafs were inside the map, the
     // entity is outside the world and can be considered unlinked
@@ -327,40 +270,31 @@ void SV_LinkEntity(gentity_t* gEnt)
         }
     }
 
-    // store as many explicit clusters as we can
-    ent->numClusters = 0;
+    // store as many explicit clusters as we can; an entity in more keeps a set of all of them
     for (i = 0; i < num_leafs; i++) {
         cluster = CM_LeafCluster(leafs[i]);
         if (cluster != -1) {
-            ent->clusternums[ent->numClusters++] = cluster;
             if (ent->numClusters == MAX_ENT_CLUSTERS) {
+                ent->manyClusters = true;
                 break;
             }
+            ent->clusternums[ent->numClusters++] = cluster;
         }
     }
-
-    // store off a last cluster if we need to
-    if (i != num_leafs) {
-        ent->lastCluster = CM_LeafCluster(lastLeaf);
+    if (ent->manyClusters) {
+        clusters.clear();
+        for (i = 0; i < num_leafs; i++) {
+            cluster = CM_LeafCluster(leafs[i]);
+            if (cluster != -1) {
+                clusters.push_back(cluster);
+            }
+        }
+        s_entityClusters[static_cast<std::size_t>(ent - sv.svEntities)].Assign(clusters);
     }
 
-    // find the first world sector node that the ent's box crosses
-    node = sv_worldSectors;
-    while (1) {
-        if (node->axis == -1)
-            break;
-        if (gEnt->absmin[node->axis] > node->dist)
-            node = node->children[0];
-        else if (gEnt->absmax[node->axis] < node->dist)
-            node = node->children[1];
-        else
-            break; // crosses the node
-    }
-
-    // link it in
-    ent->worldSector = node;
-    ent->nextEntityInWorldSector = node->entities;
-    node->entities = ent;
+    // link it in at the first world sector node that the ent's box crosses
+    s_sectors.Link(ent - sv.svEntities,
+                   {.mins = {gEnt->absmin[0], gEnt->absmin[1], gEnt->absmin[2]}, .maxs = {gEnt->absmax[0], gEnt->absmax[1], gEnt->absmax[2]}});
 
     gEnt->linked = true;
 }
@@ -375,54 +309,14 @@ bounds.  This does NOT mean that they actually touch in the case of bmodels.
 ============================================================================
 */
 
-typedef struct {
-    const float* mins;
-    const float* maxs;
-    gentity_t** list;
-    int count, maxcount;
-} areaParms_t;
-
-/*
-====================
-SV_AreaEntities_r
-
-====================
-*/
-void SV_AreaEntities_r(worldSector_t* node, areaParms_t* ap)
+// the numbers of the linked entities whose box meets this one, in the sectors' order, as many as list holds
+static int SV_AreaEntityNumbers(const vec3_t mins, const vec3_t maxs, std::span<int> list)
 {
-    svEntity_t *check, *next;
-    gentity_t* gcheck;
-
-    for (check = node->entities; check; check = next) {
-        next = check->nextEntityInWorldSector;
-
-        gcheck = SV_GEntityForSvEntity(check);
-
-        if (gcheck->absmin[0] > ap->maxs[0] || gcheck->absmin[1] > ap->maxs[1] || gcheck->absmin[2] > ap->maxs[2] || gcheck->absmax[0] < ap->mins[0] ||
-            gcheck->absmax[1] < ap->mins[1] || gcheck->absmax[2] < ap->mins[2]) {
-            continue;
-        }
-
-        if (ap->count == ap->maxcount) {
-            Q_DPrintln("SV_AreaEntities: reached maxcount ({})", ap->maxcount);
-            return;
-        }
-
-        ap->list[ap->count] = gcheck;
-        ap->count++;
+    const collision::SectorQuery found = s_sectors.Query({.mins = {mins[0], mins[1], mins[2]}, .maxs = {maxs[0], maxs[1], maxs[2]}}, list);
+    if (found.full) {
+        Q_DPrintln("SV_AreaEntities: reached maxcount ({})", list.size());
     }
-
-    if (node->axis == -1) {
-        return; // terminal node
-    }
-
-    // recurse down both sides
-    if (ap->maxs[node->axis] > node->dist) {
-        SV_AreaEntities_r(node->children[0], ap);
-    }
-    if (ap->mins[node->axis] < node->dist) {
-        SV_AreaEntities_r(node->children[1], ap);
-    }
+    return found.count;
 }
 
 /*
@@ -432,17 +326,12 @@ SV_AreaEntities
 */
 int SV_AreaEntities(const vec3_t mins, const vec3_t maxs, gentity_t** elist, int maxcount)
 {
-    areaParms_t ap;
-
-    ap.mins = mins;
-    ap.maxs = maxs;
-    ap.list = elist;
-    ap.count = 0;
-    ap.maxcount = maxcount;
-
-    SV_AreaEntities_r(sv_worldSectors, &ap);
-
-    return ap.count;
+    int numbers[MAX_GENTITIES];
+    const int count = SV_AreaEntityNumbers(mins, maxs, std::span(numbers, static_cast<std::size_t>(std::clamp(maxcount, 0, MAX_GENTITIES))));
+    for (int i = 0; i < count; i++) {
+        elist[i] = SV_GentityNum(numbers[i]);
+    }
+    return count;
 }
 
 /*
@@ -450,103 +339,12 @@ int SV_AreaEntities(const vec3_t mins, const vec3_t maxs, gentity_t** elist, int
 SV_SectorList_f
 ===============
 */
-#if 1
-
 void SV_SectorList_f(void)
 {
-    int i, c;
-    worldSector_t* sec;
-    svEntity_t* ent;
-
-    for (i = 0; i < AREA_NODES; i++) {
-        sec = &sv_worldSectors[i];
-
-        c = 0;
-        for (ent = sec->entities; ent; ent = ent->nextEntityInWorldSector) {
-            c++;
-        }
-        Q_Println("sector {}: {} entities", i, c);
+    for (int i = 0; i < s_sectors.NumNodes(); i++) {
+        Q_Println("sector {}: {} entities", i, s_sectors.CountAt(i));
     }
 }
-
-#else
-
-#include <list>
-#include <map>
-
-class CBBox {
-public:
-    float mMins[3];
-    float mMaxs[3];
-
-    CBBox(vec3_t mins, vec3_t maxs)
-    {
-        VectorCopy(mins, mMins);
-        VectorCopy(maxs, mMaxs);
-    }
-};
-
-static multimap<int, pair<int, list<CBBox>>> entStats;
-
-void SV_AreaEntitiesTree(worldSector_t* node, areaParms_t* ap, int level)
-{
-    svEntity_t *check, *next;
-    gentity_t* gcheck;
-    int count;
-    list<CBBox> bblist;
-
-    count = 0;
-
-    for (check = node->entities; check; check = next) {
-        next = check->nextEntityInWorldSector;
-
-        gcheck = SV_GEntityForSvEntity(check);
-
-        CBBox bBox(gcheck->absmin, gcheck->absmax);
-        bblist.push_back(bBox);
-        count++;
-    }
-
-    entStats.insert(pair<int, pair<int, list<CBBox>>>(level, pair<int, list<CBBox>>(count, bblist)));
-    if (node->axis == -1) {
-        return; // terminal node
-    }
-
-    // recurse down both sides
-    SV_AreaEntitiesTree(node->children[0], ap, level + 1);
-    SV_AreaEntitiesTree(node->children[1], ap, level + 1);
-}
-
-void SV_SectorList_f(void)
-{
-    areaParms_t ap;
-
-    //	ap.mins = mins;
-    //	ap.maxs = maxs;
-    //	ap.list = list;
-    //	ap.count = 0;
-    //	ap.maxcount = maxcount;
-
-    entStats.clear();
-    SV_AreaEntitiesTree(sv_worldSectors, &ap, 0);
-    char mess[1000];
-    multimap<int, pair<int, list<CBBox>>>::iterator j;
-    for (j = entStats.begin(); j != entStats.end(); j++) {
-        Q_FormatTo(mess, "**************************************************\n");
-        Sleep(5);
-        OutputDebugString(mess);
-        Q_FormatTo(mess, "level={}, count={}\n", (*j).first, (*j).second.first);
-        Sleep(5);
-        OutputDebugString(mess);
-        list<CBBox>::iterator k;
-        for (k = (*j).second.second.begin(); k != (*j).second.second.end(); k++) {
-            Q_FormatTo(mess, "mins={:f} {:f} {:f}, maxs={:f} {:f} {:f}\n", (*k).mMins[0], (*k).mMins[1], (*k).mMins[2], (*k).mMaxs[0], (*k).mMaxs[1],
-                       (*k).mMaxs[2]);
-            OutputDebugString(mess);
-        }
-    }
-}
-#endif
 
 //===========================================================================
 
@@ -562,8 +360,10 @@ typedef struct {
     Ghoul2 Insert End
     */
     vec3_t end;
+    vec3_t g2End; // where the world stops the move: a Ghoul2 model is tested up to there
     int passEntityNum;
     contentsFlags_t contentmask;
+    contentsFlags_t startContents; // of everything the box starts in, the world and the entities tested
     /*
     Ghoul2 Insert Start
     */
@@ -581,15 +381,19 @@ SV_ClipMoveToEntities
 
 ====================
 */
-void SV_ClipMoveToEntities(moveclip_t* clip)
+static void SV_ClipMoveToEntities(moveclip_t* clip)
 {
+    int touchlist[MAX_GENTITIES];
     int i, num;
-    gentity_t *touchlist[MAX_GENTITIES], *touch, *owner;
-    trace_t trace, oldTrace;
+    gentity_t *touch, *owner;
+    trace_t trace;
     clipHandle_t clipHandle;
     const float *origin, *angles;
 
-    num = SV_AreaEntities(clip->boxmins, clip->boxmaxs, touchlist, MAX_GENTITIES);
+    num = SV_AreaEntityNumbers(clip->boxmins, clip->boxmaxs, touchlist);
+    // in the order of their numbers, as the client tests them, merged by the rules of q_trace_merge.h
+    SortEntityNumbers(std::span(touchlist, static_cast<std::size_t>(num)));
+    TraceMerge<trace_t> merge(clip->trace, clip->startContents, clip->eG2TraceType != EG2_Collision::G2_NOCOLLIDE);
 
     if (clip->passEntityNum != ENTITYNUM_NONE) {
         owner = (SV_GentityNum(clip->passEntityNum))->owner;
@@ -599,10 +403,7 @@ void SV_ClipMoveToEntities(moveclip_t* clip)
     }
 
     for (i = 0; i < num; i++) {
-        if (clip->trace.allsolid) {
-            return;
-        }
-        touch = touchlist[i];
+        touch = SV_GentityNum(touchlist[i]);
 
         // see if we should ignore this entity
         if (clip->passEntityNum != ENTITYNUM_NONE) {
@@ -636,6 +437,7 @@ void SV_ClipMoveToEntities(moveclip_t* clip)
             angles = vec3_origin; // boxes don't rotate
         }
 
+        traceDetails_t details;
 #if 0 // G2_SUPERSIZEDBBOX is not being used
 		bool shrinkBox=true;
 
@@ -659,50 +461,20 @@ void SV_ClipMoveToEntities(moveclip_t* clip)
 			}
 			CM_TransformedBoxTrace ( &trace, clip->start, clip->end,
 				sh_mins, sh_maxs, clipHandle,  clip->contentmask,
-				origin, angles);
+				origin, angles, &details);
 		}
 		else
 #endif
         {
-#ifdef __MACOS__
-            // compiler bug with const
-            CM_TransformedBoxTrace(&trace, (float*)clip->start, (float*)clip->end, (float*)clip->mins, (float*)clip->maxs, clipHandle, clip->contentmask,
-                                   origin, angles);
-#else
-            CM_TransformedBoxTrace(&trace, clip->start, clip->end, clip->mins, clip->maxs, clipHandle, clip->contentmask, origin, angles);
-#endif
-            // FIXME: when startsolid in another ent, doesn't return correct entityNum
-            // ALSO: 2 players can be standing next to each other and this function will
+            CM_TransformedBoxTrace(&trace, clip->start, clip->end, clip->mins, clip->maxs, clipHandle, clip->contentmask, origin, angles, &details);
+            // FIXME: 2 players can be standing next to each other and this function will
             // think they're in each other!!!
         }
-        oldTrace = clip->trace;
 
-        if (trace.allsolid) {
-            if (!clip->trace.allsolid) { // We didn't come in here all solid, so set the clip->trace's entityNum
-                clip->trace.entityNum = touch->s.number;
-            }
-            clip->trace.allsolid = true;
-            trace.entityNum = touch->s.number;
-        }
-        else if (trace.startsolid) {
-            if (!clip->trace.startsolid) { // We didn't come in here starting solid, so set the clip->trace's entityNum
-                clip->trace.entityNum = touch->s.number;
-            }
-            clip->trace.startsolid = true;
-            trace.entityNum = touch->s.number;
-        }
-
-        if (trace.fraction < clip->trace.fraction) {
-            bool oldStart;
-
-            // make sure we keep a startsolid from a previous trace
-            oldStart = clip->trace.startsolid;
-
-            trace.entityNum = touch->s.number;
-            clip->trace = trace;
-            if (oldStart) {
-                clip->trace.startsolid = true;
-            }
+        // the trace names the entity only when its box is hit nearest or holds the start: the Ghoul2 test is only for
+        // an entity whose box was hit; the trace before the entity kept for that test
+        if (!merge.Add(trace, details, touch->s.number)) {
+            continue;
         }
         /*
         Ghoul2 Insert Start
@@ -749,13 +521,13 @@ void SV_ClipMoveToEntities(moveclip_t* clip)
                     world_angles[ROLL] = 0;
 
                     re.G2API_CollisionDetect(clip->trace.G2CollisionMap, touch->ghoul2, world_angles, touch->client->origin, sv.time, touch->s.number,
-                                             clip->start, clip->end, touch->s.modelScale, G2VertSpaceServer, clip->eG2TraceType, clip->useLod, radius);
+                                             clip->start, clip->g2End, touch->s.modelScale, G2VertSpaceServer, clip->eG2TraceType, clip->useLod, radius);
                 }
                 // no, so use the normal entity state
                 else {
                     // use the correct origin and angles!  is this right now?
                     re.G2API_CollisionDetect(clip->trace.G2CollisionMap, touch->ghoul2, touch->currentAngles, touch->currentOrigin, sv.time, touch->s.number,
-                                             clip->start, clip->end, touch->s.modelScale, G2VertSpaceServer, clip->eG2TraceType, clip->useLod, radius);
+                                             clip->start, clip->g2End, touch->s.modelScale, G2VertSpaceServer, clip->eG2TraceType, clip->useLod, radius);
                 }
 
                 // set our new trace record size
@@ -768,7 +540,7 @@ void SV_ClipMoveToEntities(moveclip_t* clip)
 
                 // did we actually touch this model? If not, lets reset this ent as being hit..
                 if (newTraceRecSize == oldTraceRecSize) {
-                    clip->trace = oldTrace;
+                    merge.Restore();
                 }
                 else // this trace was valid, so copy the best collision into quake trace place info
                 {
@@ -789,6 +561,9 @@ void SV_ClipMoveToEntities(moveclip_t* clip)
         Ghoul2 Insert End
         */
     }
+
+    // we want to get the number of an ent even if our trace starts inside it: the one it starts deepest in
+    merge.NameStartEntity();
 }
 
 /*
@@ -815,7 +590,6 @@ Ghoul2 Insert End
     moveclip_t clip;
     int i;
     //	int			startMS, endMS;
-    float world_frac;
 
     /*
     startMS = Sys_Milliseconds ();
@@ -832,11 +606,7 @@ Ghoul2 Insert End
     memset((void*)&clip, 0, sizeof(moveclip_t) - sizeof(clip.trace.G2CollisionMap));
 
     // clip to world
-    // NOTE: this will stop not only on static architecture but also entity brushes such as
-    // doors, etc.  This prevents us from being able to shorten the trace so that we can
-    // ignore all ents past this endpoint... perhaps need to check the entityNum in this
-    // BoxTrace or have it not clip against entity brushes here.
-    CM_BoxTrace(&clip.trace, start, end, mins, maxs, 0, contentmask);
+    CM_BoxTrace(&clip.trace, start, end, mins, maxs, 0, contentmask, &clip.startContents);
     clip.trace.entityNum = clip.trace.fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
     if (clip.trace.fraction == 0) { // blocked immediately by the world
         *results = clip.trace;
@@ -854,18 +624,9 @@ Ghoul2 Insert End
     /*
     Ghoul2 Insert End
     */
-    // Shorten the trace to the size of the trace until it hit the world
-    VectorCopy(clip.trace.endpos, clip.end);
-    // remember the current completion fraction
-    world_frac = clip.trace.fraction;
-    // set the fraction back to 1.0 for the trace vs. entities
-    clip.trace.fraction = 1.0f;
-
-    // VectorCopy( end, clip.end );
-    //  create the bounding box of the entire move
-    //  we can limit it to the part of the move not
-    //  already clipped off by the world, which can be
-    //  a significant savings for line of sight and shot traces
+    // the entities traced over the whole move, the nearest kept by its fraction against the world's
+    VectorCopy(end, clip.end);
+    VectorCopy(clip.trace.endpos, clip.g2End);
     clip.passEntityNum = passEntityNum;
 
 #if 0 // G2_SUPERSIZEDBBOX is not being used
@@ -889,6 +650,7 @@ Ghoul2 Insert End
         clip.maxs = maxs;
     }
 
+    // create the bounding box of the entire move
     for (i = 0; i < 3; i++) {
         if (end[i] > start[i]) {
             clip.boxmins[i] = clip.start[i] + clip.mins[i] - 1;
@@ -903,8 +665,8 @@ Ghoul2 Insert End
     // clip to other solid entities
     SV_ClipMoveToEntities(&clip);
 
-    // scale the trace back down by the previous fraction
-    clip.trace.fraction *= world_frac;
+    // the contents of what is hit nearest, and of everything the box starts in
+    clip.trace.contents |= clip.startContents;
     *results = clip.trace;
 
     /*
@@ -922,7 +684,8 @@ SV_PointContents
 */
 contentsFlags_t SV_PointContents(const vec3_t p, int passEntityNum)
 {
-    gentity_t *touch[MAX_GENTITIES], *hit;
+    int touch[MAX_GENTITIES];
+    gentity_t* hit;
     int i, num;
     contentsFlags_t contents, c2;
     clipHandle_t clipHandle;
@@ -931,17 +694,18 @@ contentsFlags_t SV_PointContents(const vec3_t p, int passEntityNum)
     contents = CM_PointContents(p, 0);
 
     // or in contents from all the other entities
-    num = SV_AreaEntities(p, p, touch, MAX_GENTITIES);
+    num = SV_AreaEntityNumbers(p, p, touch);
 
     for (i = 0; i < num; i++) {
-        hit = touch[i];
+        hit = SV_GentityNum(touch[i]);
         if (hit->s.number == passEntityNum) {
             continue;
         }
         // might intersect, so do an exact clip
         clipHandle = SV_ClipHandleForEntity(hit);
 
-        c2 = CM_TransformedPointContents(p, clipHandle, hit->s.origin, hit->s.angles);
+        // where the entity is now, as the traces test it
+        c2 = CM_TransformedPointContents(p, clipHandle, hit->currentOrigin, hit->currentAngles);
 
         contents |= c2;
     }

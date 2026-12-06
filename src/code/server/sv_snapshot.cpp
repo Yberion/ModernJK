@@ -364,6 +364,7 @@ static void SV_AddEntitiesVisibleFromPoint(vec3_t origin, clientSnapshot_t* fram
     frame->areabytes = CM_WriteAreaBits(frame->areabits, clientarea);
 
     clientpvs = CM_ClusterPVS(clientcluster);
+    const std::span<const std::uint8_t> clientRow = CM_ClusterVisibility(clientcluster);
 
 #ifndef JK2_MODE
     if (!portal) { // not if this if through a portal...???  James said to do this...
@@ -440,34 +441,24 @@ static void SV_AddEntitiesVisibleFromPoint(vec3_t origin, clientSnapshot_t* fram
 
         bitvector = clientpvs;
 
-        // check individual leafs
-        if (!svEnt->numClusters) {
-            continue;
-        }
-        l = 0;
-
-        for (i = 0; i < svEnt->numClusters; i++) {
-            l = svEnt->clusternums[i];
-            if (bitvector[l >> 3] & (1 << (l & 7))) {
-                break;
+        // check individual leafs; an entity in more clusters than it stores, through the set of all of them
+        if (svEnt->manyClusters) {
+            if (!SV_EntityClustersVisible(svEnt, clientRow)) {
+                continue; // not visible
             }
         }
-
-        // if we haven't found it to be visible,
-        // check overflow clusters that coudln't be stored
-        if (i == svEnt->numClusters) {
-            if (svEnt->lastCluster) {
-                for (; l <= svEnt->lastCluster; l++) {
-                    if (bitvector[l >> 3] & (1 << (l & 7))) {
-                        break;
-                    }
-                }
-                if (l == svEnt->lastCluster) {
-                    continue; // not visible
-                }
-            }
-            else {
+        else {
+            if (!svEnt->numClusters) {
                 continue;
+            }
+            for (i = 0; i < svEnt->numClusters; i++) {
+                l = svEnt->clusternums[i];
+                if (bitvector[l >> 3] & (1 << (l & 7))) {
+                    break;
+                }
+            }
+            if (i == svEnt->numClusters) {
+                continue; // not visible
             }
         }
 

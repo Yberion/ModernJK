@@ -869,14 +869,21 @@ void cgi_UpdateScreen(void);
 // model collision
 void cgi_CM_LoadMap(const char* mapname, bool subBSP);
 int cgi_CM_NumInlineModels(void);
-clipHandle_t cgi_CM_InlineModel(int index);                             // 0 = world, 1+ = bmodels
-clipHandle_t cgi_CM_TempBoxModel(const vec3_t mins, const vec3_t maxs); //, const contentsFlags_t contents );
+clipHandle_t cgi_CM_InlineModel(int index); // 0 = world, 1+ = bmodels
+// a box with the contents of the entity it stands for: what a point in it holds, what a trace hitting it reports, and
+// which masks see it
+clipHandle_t cgi_CM_TempBoxModel(const vec3_t mins, const vec3_t maxs, contentsFlags_t contents);
 contentsFlags_t cgi_CM_PointContents(const vec3_t p, clipHandle_t model);
-contentsFlags_t cgi_CM_TransformedPointContents(const vec3_t p, clipHandle_t model, const vec3_t origin, const vec3_t angles);
 void cgi_CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
                      contentsFlags_t brushmask);
 void cgi_CM_TransformedBoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
                                 contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles);
+// the same, for the merge of the entities' traces: the world's trace with the contents of everything the box starts in
+// (none when nullptr), an entity's with what the trace tells besides trace_t
+void cgi_CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
+                     contentsFlags_t brushmask, contentsFlags_t* startContents);
+void cgi_CM_TransformedBoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
+                                contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles, traceDetails_t* details);
 
 // Returns the projection of a polygon onto the solid brushes in the world
 int cgi_CM_MarkFragments(int numPoints, const vec3_t* points, const vec3_t projection, int maxPoints, vec3_t pointBuffer, int maxFragments,

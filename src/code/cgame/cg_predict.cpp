@@ -32,6 +32,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "cg_media.h"
 
 #include <game/g_vehicles.h>
+#include <shared/qcommon/q_trace_merge.h>
+
+#include <algorithm>
 
 static pmove_t cg_pmove;
 
@@ -89,23 +92,33 @@ void CG_BuildSolidList(void)
             cent->currentValid = false;
         }
     }
+
+    // in the order of their numbers, as the server tests them (SV_ClipMoveToEntities)
+    std::sort(cg_solidEntities, cg_solidEntities + cg_numSolidEntities,
+              [](const centity_t* a, const centity_t* b) { return a->currentState.number < b->currentState.number; });
 }
 
 /*
 ====================
 CG_ClipMoveToEntities
 
+The server's rules (SV_ClipMoveToEntities): the entities in the order of their
+numbers, each tested as the server tests it from the game's entity the cgame shares
+(its contents against the mask, a box's exact size and contents), merged by the rules
+of q_trace_merge.h, the contents of what the box starts in added to startContents
 ====================
 */
-void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask, trace_t* tr)
+static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask, trace_t* tr,
+                                  contentsFlags_t* startContents)
 {
-    int i, x, zd, zu;
+    int i;
     trace_t trace;
     entityState_t* ent;
     clipHandle_t cmodel;
     vec3_t bmins, bmaxs;
     vec3_t origin, angles;
     centity_t* cent;
+    TraceMerge<trace_t> merge(*tr, *startContents, false);
 
     for (i = 0; i < cg_numSolidEntities; i++) {
         cent = cg_solidEntities[i];
@@ -122,6 +135,12 @@ void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const vec3_t m
             continue;
         }
 
+        // if it doesn't have any brushes of a type we are looking for, ignore it: the game's entity, which the cgame
+        // shares with the server, as the server tests it
+        if (!Any(mask & cent->gent->contents)) {
+            continue;
+        }
+
         if (ent->solid == SOLID_BMODEL) {
             // special value for bmodel
             cmodel = cgi_CM_InlineModel(ent->modelindex);
@@ -133,51 +152,48 @@ void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const vec3_t m
             VectorCopy(cent->lerpOrigin, origin);
         }
         else {
-            // encoded bbox
-            x = (ent->solid & 255);
-            zd = ((ent->solid >> 8) & 255);
-            zu = ((ent->solid >> 16) & 255) - 32;
-
-            bmins[0] = bmins[1] = -x;
-            bmaxs[0] = bmaxs[1] = x;
-            bmins[2] = -zd;
-            bmaxs[2] = zu;
-
-            cmodel = cgi_CM_TempBoxModel(bmins, bmaxs); //, cent->gent->contents );
+            // the game entity's box, exact, with its contents, where the entity is drawn
+            VectorCopy(cent->gent->mins, bmins);
+            VectorCopy(cent->gent->maxs, bmaxs);
+            cmodel = cgi_CM_TempBoxModel(bmins, bmaxs, cent->gent->contents);
             VectorCopy(vec3_origin, angles);
             VectorCopy(cent->lerpOrigin, origin);
         }
 
-        cgi_CM_TransformedBoxTrace(&trace, start, end, mins, maxs, cmodel, mask, origin, angles);
-
-        if (trace.allsolid || trace.fraction < tr->fraction) {
-            trace.entityNum = ent->number;
-            *tr = trace;
-        }
-        else if (trace.startsolid) {
-            tr->startsolid = true;
-        }
-        if (tr->allsolid) {
-            return;
-        }
+        traceDetails_t details;
+        cgi_CM_TransformedBoxTrace(&trace, start, end, mins, maxs, cmodel, mask, origin, angles, &details);
+        // the trace names the entity only when its box is hit nearest or holds the start
+        merge.Add(trace, details, ent->number);
     }
+
+    // the entity the box starts deepest in named, when it starts in one
+    merge.NameStartEntity();
 }
 
 /*
 ================
 CG_Trace
+
+The world, then the entities, as the server traces them (SV_Trace)
 ================
 */
 void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int skipNumber, const contentsFlags_t mask,
               const EG2_Collision eG2TraceType /*=EG2_Collision::G2_NOCOLLIDE*/, const int useLod /*=0*/)
 {
     trace_t t;
+    contentsFlags_t startContents = contentsFlags_t::CONTENTS_NONE;
 
-    cgi_CM_BoxTrace(&t, start, end, mins, maxs, 0, mask);
+    cgi_CM_BoxTrace(&t, start, end, mins, maxs, 0, mask, &startContents);
     t.entityNum = t.fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
+    if (t.fraction == 0) {
+        *result = t;
+        return; // blocked immediately by the world
+    }
     // check all other solid models
-    CG_ClipMoveToEntities(start, mins, maxs, end, skipNumber, mask, &t);
+    CG_ClipMoveToEntities(start, mins, maxs, end, skipNumber, mask, &t, &startContents);
 
+    // the contents of what is hit nearest, and of everything the box starts in
+    t.contents |= startContents;
     *result = t;
 }
 

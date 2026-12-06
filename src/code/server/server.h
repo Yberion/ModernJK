@@ -42,14 +42,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_limits.h>
 
-typedef struct svEntity_s {
-    struct worldSector_s* worldSector;
-    struct svEntity_s* nextEntityInWorldSector;
+#include <cstdint>
+#include <span>
 
+typedef struct svEntity_s {
     entityState_t baseline; // for delta compression of initial sighting
     int numClusters;        // if -1, use headnode instead
     int clusternums[MAX_ENT_CLUSTERS];
-    int lastCluster; // if all the clusters don't fit in clusternums
+    bool manyClusters; // in more clusters than clusternums holds: all of them in SV_EntityClustersVisible's set
     int areanum, areanum2;
     int snapshotCounter; // used to prevent double adding from portal views
 } svEntity_t;
@@ -244,6 +244,9 @@ void SV_LinkEntity(gentity_t* ent);
 // sets ent->v.absmin and ent->v.absmax
 // sets ent->leafnums[] for pvs determination even if the entity
 // is not solid
+
+// whether a cluster of an entity linked in many clusters (svEntity_t::manyClusters) is visible in a row of the visible set
+bool SV_EntityClustersVisible(const svEntity_t* ent, std::span<const std::uint8_t> row);
 
 clipHandle_t SV_ClipHandleForEntity(const gentity_t* ent);
 

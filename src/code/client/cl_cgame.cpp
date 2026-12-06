@@ -868,18 +868,18 @@ intptr_t CL_CgameSystemCalls(intptr_t* args)
     case cgameImport_t::CG_CM_INLINEMODEL:
         return CM_InlineModel(args[1]);
     case cgameImport_t::CG_CM_TEMPBOXMODEL:
-        return CM_TempBoxModel((const float*)VMA(1), (const float*)VMA(2)); //, (int) VMA(3) );
+        return CM_TempBoxModel((const float*)VMA(1), (const float*)VMA(2), static_cast<contentsFlags_t>(args[3]));
     case cgameImport_t::CG_CM_POINTCONTENTS:
         return std::to_underlying(CM_PointContents((float*)VMA(1), args[2]));
     case cgameImport_t::CG_CM_TRANSFORMEDPOINTCONTENTS:
         return std::to_underlying(CM_TransformedPointContents((const float*)VMA(1), args[2], (const float*)VMA(3), (const float*)VMA(4)));
     case cgameImport_t::CG_CM_BOXTRACE:
         CM_BoxTrace((trace_t*)VMA(1), (const float*)VMA(2), (const float*)VMA(3), (const float*)VMA(4), (const float*)VMA(5), args[6],
-                    static_cast<contentsFlags_t>(args[7]));
+                    static_cast<contentsFlags_t>(args[7]), (contentsFlags_t*)VMA(8));
         return 0;
     case cgameImport_t::CG_CM_TRANSFORMEDBOXTRACE:
         CM_TransformedBoxTrace((trace_t*)VMA(1), (const float*)VMA(2), (const float*)VMA(3), (const float*)VMA(4), (const float*)VMA(5), args[6],
-                               static_cast<contentsFlags_t>(args[7]), (const float*)VMA(8), (const float*)VMA(9));
+                               static_cast<contentsFlags_t>(args[7]), (const float*)VMA(8), (const float*)VMA(9), (traceDetails_t*)VMA(10));
         return 0;
     case cgameImport_t::CG_CM_MARKFRAGMENTS:
         return re.MarkFragments(args[1], (float (*)[3])VMA(2), (const float*)VMA(3), args[4], (float*)VMA(5), args[6], (markFragment_t*)VMA(7));

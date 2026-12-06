@@ -157,9 +157,9 @@ clipHandle_t cgi_CM_InlineModel(int index)
     return Q_syscall(cgameImport_t::CG_CM_INLINEMODEL, index);
 }
 
-clipHandle_t cgi_CM_TempBoxModel(const vec3_t mins, const vec3_t maxs)
-{                                                                    //, const contentsFlags_t contents ) {
-    return Q_syscall(cgameImport_t::CG_CM_TEMPBOXMODEL, mins, maxs); //, contents );
+clipHandle_t cgi_CM_TempBoxModel(const vec3_t mins, const vec3_t maxs, contentsFlags_t contents)
+{
+    return Q_syscall(cgameImport_t::CG_CM_TEMPBOXMODEL, mins, maxs, contents);
 }
 
 contentsFlags_t cgi_CM_PointContents(const vec3_t p, clipHandle_t model)
@@ -175,13 +175,25 @@ contentsFlags_t cgi_CM_TransformedPointContents(const vec3_t p, clipHandle_t mod
 void cgi_CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
                      contentsFlags_t brushmask)
 {
-    Q_syscall(cgameImport_t::CG_CM_BOXTRACE, results, start, end, mins, maxs, model, brushmask);
+    cgi_CM_BoxTrace(results, start, end, mins, maxs, model, brushmask, nullptr);
+}
+
+void cgi_CM_BoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
+                     contentsFlags_t brushmask, contentsFlags_t* startContents)
+{
+    Q_syscall(cgameImport_t::CG_CM_BOXTRACE, results, start, end, mins, maxs, model, brushmask, startContents);
 }
 
 void cgi_CM_TransformedBoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
                                 contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles)
 {
-    Q_syscall(cgameImport_t::CG_CM_TRANSFORMEDBOXTRACE, results, start, end, mins, maxs, model, brushmask, origin, angles);
+    cgi_CM_TransformedBoxTrace(results, start, end, mins, maxs, model, brushmask, origin, angles, nullptr);
+}
+
+void cgi_CM_TransformedBoxTrace(trace_t* results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, clipHandle_t model,
+                                contentsFlags_t brushmask, const vec3_t origin, const vec3_t angles, traceDetails_t* details)
+{
+    Q_syscall(cgameImport_t::CG_CM_TRANSFORMEDBOXTRACE, results, start, end, mins, maxs, model, brushmask, origin, angles, details);
 }
 
 int cgi_CM_MarkFragments(int numPoints, const vec3_t* points, const vec3_t projection, int maxPoints, vec3_t pointBuffer, int maxFragments,

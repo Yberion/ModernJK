@@ -44,7 +44,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 27. **The pose as the client draws it, the blends without a fold**: the server turns each player's legs and torso as the client does (13° a tick, no longer 60° at once when a move starts or stops), fades the spine's correction over a blend instead of switching it (a strong attack's blade no longer jumps 34 to 39 units at its start), and blends the animations with the client's times; the models of every game blend each bone in the space of the bone whose animation changes, so that an arm turned far between two animations no longer folds and flips half way (the strong attacks' blade: 31 units in a tick before, 11 now), and an animation changed during its blend starts from the pose shown; the saber's damage scale 1.20 keeps the damage and the deaths per minute of games of bots; the server's tick 4 to 6 % longer (section [57](#57-the-pose-as-the-client-draws-it-the-blends-without-a-fold)).
 28. **The players' models fuzzed**: the code that poses a model and tests a saber or a shot against it was given millions of random skeletons, animations and meshes; seven defects that only a malformed model or call could reach are fixed (a model with a coordinate that is not a number could make a hit be lost, be counted 47 units away or carry a position that is not a number; an animation's frame that is not a number could read outside the animation), and every real game is the same (section [58](#58-the-players-models-fuzzed-seven-defects-fixed)).
 29. **The single player's collision the multiplayer's**: Jedi Academy's and Jedi Outcast's single player trace through the same library, its curved surfaces the triangles drawn and their cracks closed in the drawing, its view of the collision with `r_debugSurface 1`; every difference from its code before a decided one, on 33.9 million calls (section [61](#61-the-single-players-collision-written-once-its-curved-surfaces-as-drawn)).
-30. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+30. **The single player's entities clipped as the multiplayer's**: a shot, a trace or the camera meets the entities of Jedi Academy's and Jedi Outcast's single player by the rules of the multiplayer, written once for the three games; the third-person camera, the debris and the saber's flare stop on the crates, racks and wall units at their real shape, where they went through them; water or a door moved by a script is found where it is (section [62](#62-the-single-players-entities-clipped-as-the-multiplayers)).
+31. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2552,5 +2553,44 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | The proof | | `collision_replay_sp`, `collision_replay_jo` (`reference_sp/`, the single player's code before), `collision_replay` classing each difference; `sp_random.sh`, `sp_sessions.sh`, `sp_load_maps.sh` |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 15.2, decisions 16, 17, 39, 48, 49 and 149.
+
+</details>
+
+### 62. The single player's entities clipped as the multiplayer's
+
+**Before.** Jedi Academy's and Jedi Outcast's single player kept Quake 3's server for the entities: a trace stopped its search of the entities where the world stopped it and multiplied the two fractions; of several entities it met, the one named depended on the order the server had linked them; a trace that started in an entity reported its contents only when it hit it; a trace that missed the player's box still tested the player's model; every entity traced as a box answered as a body; the contents of a point tested each brush model where it spawned, so that water or a door a script had moved read empty where it was; an entity in more than 16 clusters could be culled from a place that sees it, and a point in solid read the byte before the visibility's row. The cgames clipped their traces with rules of their own: every box a body taken from the snapshot's rounded square, the trace's mask never tested, so that the third-person camera, the debris and a saber's flare went through the solid crates, racks and wall units.
+
+**Now.** The single player's server and cgames clip the entities by the multiplayer's rules (section [52](#52-the-collisions-defects-fixed-the-curved-patches-as-drawn-one-clipping-rule-for-the-client-and-the-server)), the merge of the entities' traces written once for the three games: the entities traced over the whole move, in the order of their numbers, the one the box starts deepest in named, else the nearest hit; the contents of every entity the box starts in; the player's model tested only when its box is hit; each box with its entity's contents; the contents of a point at the entities' current places, which Jedi Outcast's cgame now asks the server for, as Jedi Academy's did. The cgames, which share the game's entities, test each entity as the server does: its contents against the mask, a box's exact size. The entities' search through the multiplayer's sectors, every cluster of an entity kept, a point in solid seeing nothing.
+
+**Why.** Precision and one rule for the three games (decisions 45, 69, 75, 150 to 153 of [progress/step-24-collision.md](progress/step-24-collision.md)).
+
+**Gain.** What a player sees stopped is what stops the camera and the effects; a moved water or door is where it is drawn. **Cost**: more entities' boxes traced when the world stops a trace early, the entities behind the wall now tested (1.0 to 2.9 times as many box traces on four recorded sessions, about 0.8 µs each, at most 0.03 % of a session's time); no byte on the network (none in the single player), the engine and the game module built together (three of the cgame's system calls take one argument more).
+
+| fix | before | now |
+|---|---|---|
+| water moved by a script (`vjun2`'s pool, drained 96 units down) | read empty where it went, and where it was (the entities found by their current box, tested at their first place) | water where it is |
+| the third-person camera against a solid crate (`artus_detention`'s crate 375, the player crouched with the crate behind) | through the crate, ending behind it: the screen shows the crate, the player hidden | stopped at the crate's face, the player in view |
+| the cgames' boxes (1,727 box entities on the 79 maps: 1,178 solid, 679 not square, 1,011 on their origin) | a body's, the snapshot's square of whole numbers one unit deeper, the mask never tested: the camera, the debris and the saber's flare passed through every solid one | the game entity's exact box and contents, the mask tested as the server tests it |
+| a box entity on the server (a `misc_model_breakable` with its solid flag) | a body: the traces of `MASK_SOLID` went through it | its contents: they stop on it |
+| the entities a trace searches (`SV_Trace`) | those before the world's hit, the fractions multiplied (an entity within 0.125 units of the wall skipped) | the whole move, the nearest by its fraction |
+| the entity a trace against several names | the order the server linked them in | the one the box starts deepest in, else the nearest hit, of equal hits the one whose face holds the box's centre |
+| the contents of what a trace starts in | the entity's only when it was hit | every entity the box starts in |
+| a trace missing the player's box | the player's model tested anyway | no model tested |
+| an entity in more than 16 clusters | 16 clusters and a last one | every cluster |
+| a point in solid (`SV_inPVS`, `SV_inPVSIgnorePortals`) | the byte before the visibility's row read | sees nothing |
+| Jedi Outcast's cgame's contents of a point | the brush models alone, where they spawned | the server's, as Jedi Academy's |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The entities' merge | written in each server and cgame (the multiplayer's two after section 52) | `src/shared/qcommon/q_trace_merge.h` (`TraceMerge`, `SortEntityNumbers`), the five callers |
+| The single player's sectors | Quake 3's lists in `sv_world.cpp`, 8 levels | `collision::EntitySectors` (8 levels), `collision::ClusterSet` |
+| The single player's `svEntity_t` | the sectors' links, a last cluster | `manyClusters` |
+| The cgames' system calls | `CG_CM_BOXTRACE`, `CG_CM_TRANSFORMEDBOXTRACE`, `CG_CM_TEMPBOXMODEL` as Quake 3's | one argument more each: the contents of what the world's box starts in, an entity's trace's details (`traceDetails_t`), a box's contents |
+| The single player's Ghoul2 test of the traces | its 16 records, the normal alone | the same, its model tested along the move up to the world's hit, until the single player's Ghoul2 step |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 15.3, decisions 45, 69, 75 and 150 to 153.
 
 </details>

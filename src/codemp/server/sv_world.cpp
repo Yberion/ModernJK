@@ -30,8 +30,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/g2_trace.h>
 #include <shared/collision/collision.h>
 #include <shared/collision/sectors.h>
+#include <shared/qcommon/q_trace_merge.h>
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <span>
@@ -369,38 +369,15 @@ static void SV_ClipMoveToEntities(moveclip_t* clip)
     int i, num;
     sharedEntity_t* touch;
     int passOwnerNum;
-    trace_t trace, oldTrace = {0};
+    trace_t trace;
     clipHandle_t clipHandle;
     float *origin, *angles;
     int thisOwnerShared = 1;
 
     num = SV_AreaEntities(clip->boxmins, clip->boxmaxs, touchlist, MAX_GENTITIES);
-    // in the order of their numbers, as the client tests them. The entity named: the one the box starts deepest in (a
-    // contact at the start is the nearest), else the nearest hit; of the entities hit at the same fraction, the one
-    // whose face holds the box's centre there; the lowest number only when the geometry does not part them
-    // (an insertion sort for the short lists, about two entities on average, cheaper than std::sort's dispatch)
-    constexpr int SHORT_LIST = 16;
-    if (num > SHORT_LIST) {
-        std::sort(touchlist, touchlist + num);
-    }
-    else {
-        for (int k = 1; k < num; k++) {
-            const int entity = touchlist[k];
-            int j = k;
-            for (; j > 0 && touchlist[j - 1] > entity; j--) {
-                touchlist[j] = touchlist[j - 1];
-            }
-            touchlist[j] = entity;
-        }
-    }
-    int startEntity = ENTITYNUM_NONE; // the entity the box starts deepest in
-    double startDepth = 0;
-    bool entityHit = false; // the trace's fraction and plane are an entity's
-    bool bestHolds = false; // that entity's face holds the box's centre
-    int oldStartEntity = ENTITYNUM_NONE;
-    double oldStartDepth = 0;
-    bool oldEntityHit = false;
-    bool oldBestHolds = false;
+    // in the order of their numbers, as the client tests them, merged by the rules of q_trace_merge.h
+    SortEntityNumbers(std::span(touchlist, static_cast<std::size_t>(num)));
+    TraceMerge<trace_t> merge(clip->trace, clip->startContents, Any(clip->traceFlags & g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE));
 
     if (clip->passEntityNum != ENTITYNUM_NONE) {
         passOwnerNum = (SV_GentityNum(clip->passEntityNum))->r.ownerNum;
@@ -469,57 +446,10 @@ static void SV_ClipMoveToEntities(moveclip_t* clip)
         traceDetails_t details;
         CM_TransformedBoxTrace(&trace, (float*)clip->start, (float*)clip->end, (float*)clip->mins, (float*)clip->maxs, clipHandle, clip->contentmask, origin,
                                angles, &details);
-        // no entity unless its box is hit or holds the start, below: the Ghoul2 test is only for an entity whose box was hit
-        trace.entityNum = ENTITYNUM_NONE;
-
-        // the contents of every entity the box starts in, and the one it starts deepest in, whatever the order they are
-        // tested in; once the box is all in solid, nothing else of the trace can change
-        clip->startContents |= details.startContents;
-        const int startEntityBefore = startEntity;
-        const double startDepthBefore = startDepth;
-        if (trace.startsolid && (startEntity == ENTITYNUM_NONE || details.startDepth > startDepth)) {
-            startEntity = touch->s.number;
-            startDepth = details.startDepth;
-        }
-        if (clip->trace.allsolid) {
+        // the trace names the entity only when its box is hit nearest or holds the start: the Ghoul2 test is only for
+        // an entity whose box was hit; the trace before the entity kept for that test
+        if (!merge.Add(trace, details, touch->s.number)) {
             continue;
-        }
-
-        if (Any(clip->traceFlags & g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE)) { // keep these older variables around for a bit, incase we need to replace them in
-                                                                             // the Ghoul2 Collision check
-            oldTrace = clip->trace;
-            oldStartEntity = startEntityBefore;
-            oldStartDepth = startDepthBefore;
-            oldEntityHit = entityHit;
-            oldBestHolds = bestHolds;
-        }
-
-        if (trace.allsolid) {
-            clip->trace.allsolid = true;
-            trace.entityNum = touch->s.number;
-        }
-        else if (trace.startsolid) {
-            clip->trace.startsolid = true;
-            trace.entityNum = touch->s.number;
-
-            // rww - added this because we want to get the number of an ent even if our trace starts inside it.
-            clip->trace.entityNum = touch->s.number;
-        }
-
-        // nearer, or at the same place with its face holding the box's centre where the nearest entity's does not
-        const bool nearer = trace.fraction < clip->trace.fraction;
-        const bool heldTie = !nearer && entityHit && trace.fraction < 1 && trace.fraction == clip->trace.fraction && details.faceHolds && !bestHolds;
-        if (nearer || heldTie) {
-            byte oldStart;
-
-            // make sure we keep a startsolid from a previous trace
-            oldStart = clip->trace.startsolid;
-
-            trace.entityNum = touch->s.number;
-            clip->trace = trace;
-            clip->trace.startsolid = (bool)((unsigned)clip->trace.startsolid | (unsigned)oldStart);
-            entityHit = true;
-            bestHolds = details.faceHolds;
         }
 /*
 Ghoul2 Insert Start
@@ -564,7 +494,7 @@ Ghoul2 Insert Start
 				// did we actually touch this model? If not, lets reset this ent as being hit..
 				if (newTraceRecSize == oldTraceRecSize)
 				{
-					clip->trace = oldTrace;
+					merge.Restore();
 				}
 			}
 		}
@@ -607,11 +537,8 @@ Ghoul2 Insert Start
                                       clip->end, touch->modelScale, G2VertSpaceServer, 0, G2_TraceRadius(clip->mins, clip->maxs, clip->traceFlags));
 
             // the model's contact, nearer than what the trace had before the entity; else that stays (the client's traces the same)
-            if (!G2_TraceTakeHit(clip->trace, oldTrace, G2Trace[0], touch->s.number, clip->traceFlags)) {
-                startEntity = oldStartEntity;
-                startDepth = oldStartDepth;
-                entityHit = oldEntityHit;
-                bestHolds = oldBestHolds;
+            if (!G2_TraceTakeHit(clip->trace, merge.Before(), G2Trace[0], touch->s.number, clip->traceFlags)) {
+                merge.Restore();
             }
         }
 #endif
@@ -621,9 +548,7 @@ Ghoul2 Insert Start
     }
 
     // rww - we want to get the number of an ent even if our trace starts inside it: the one it starts deepest in
-    if (startEntity != ENTITYNUM_NONE) {
-        clip->trace.entityNum = startEntity;
-    }
+    merge.NameStartEntity();
 }
 
 /*
