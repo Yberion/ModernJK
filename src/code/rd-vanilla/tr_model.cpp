@@ -82,6 +82,12 @@ typedef struct CachedEndianedModelBinary_s CachedEndianedModelBinary_t;
 typedef std::map<sstring_t, CachedEndianedModelBinary_t> CachedModels_t;
 CachedModels_t* CachedModels = nullptr; // the important cache item.
 
+static int modelGeneration = 1;
+int R_ModelGeneration(void)
+{
+    return modelGeneration;
+}
+
 void RE_RegisterModels_StoreShaderRequest(const char* psModelFileName, const char* psShaderName, const int* piShaderIndexPoke)
 {
     char sModelName[MAX_QPATH];
@@ -227,6 +233,7 @@ extern cvar_t* r_modelpoolmegs;
 extern bool gbInsideRegisterModel;
 bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel /* = false */)
 {
+    modelGeneration++; // the models a Ghoul2 skeleton kept may be freed (R_ModelGeneration)
     bool bAtLeastoneModelFreed = false;
 
     if (gbInsideRegisterModel) {
@@ -305,6 +312,7 @@ void RE_RegisterModels_Info_f(void)
 
 static void RE_RegisterModels_DeleteAll(void)
 {
+    modelGeneration++; // the models a Ghoul2 skeleton kept are freed (R_ModelGeneration)
     if (!CachedModels) {
         return; // argh!
     }
@@ -942,6 +950,8 @@ R_ModelInit
 */
 void R_ModelInit(void)
 {
+    // the models a Ghoul2 skeleton kept are made again (R_ModelGeneration)
+    modelGeneration++;
     static CachedModels_t singleton; // sorry vv, your dynamic allocation was a (false) memory leak
     CachedModels = &singleton;
 

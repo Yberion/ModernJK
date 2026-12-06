@@ -104,6 +104,9 @@ typedef struct {
 
 #include <shared/qcommon/q_ghoul2flags.h>
 
+enum class Eorientations; // q_shared.h's, which includes this file before it defines it
+#include <shared/ghoul2/engine/G2_bone_list.h>
+
 // we save the whole structure here.
 struct boneInfo_t {
     int boneNumber;    // what bone are we overriding?
@@ -187,6 +190,8 @@ struct boneInfo_t {
 
     int airTime; // base is in air, be more quick and sensitive about collisions
     // rww - RAGDOLL_END
+
+    G2AnglesInputs anglesInputs; // not saved: a game loaded computes its matrices again
 
     boneInfo_t()
         : boneNumber(-1), flags(boneFlags_t::BONE_NONE), startFrame(0), endFrame(0), startTime(0), pauseTime(0), animSpeed(0), blendFrame(0), blendLerpFrame(0),
@@ -372,7 +377,7 @@ struct boltInfo_t {
 };
 
 typedef std::vector<surfaceInfo_t> surfaceInfo_v;
-typedef std::vector<boneInfo_t> boneInfo_v;
+using boneInfo_v = G2BoneList<boneInfo_t>;
 typedef std::vector<boltInfo_t> boltInfo_v;
 typedef std::vector<mdxaBone_t> mdxaBone_v;
 

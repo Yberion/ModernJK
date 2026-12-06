@@ -986,14 +986,16 @@ bool SameFrames(const ghoul2::BoneFrames& a, const ghoul2::BoneFrames& b)
            a.blendMode == b.blendMode && std::bit_cast<std::uint32_t>(a.blendLerp) == std::bit_cast<std::uint32_t>(b.blendLerp);
 }
 
-// the evaluation against the engines' code before outside blends: during one, the bones' joints are blended in the space
-// of the bone whose override blends (TestTheBlendFollowsTheJoints), the code before blended their matrices linearly
+// the evaluation against the engines' code before outside blends and on whole frames: during a blend, the bones' joints
+// are blended in the space of the bone whose override blends (TestTheBlendFollowsTheJoints), and between two frames their
+// quaternions are mixed (TestTheFramesMixAsQuaternions), where the code before mixed their matrices linearly
 void TestTheEvaluationIsTheEnginesToTheBit()
 {
     qrand_t rng;
     Q_RandSeed(&rng, 26);
     int bones = 0;
     int blended = 0;
+    int mixed = 0;
     int different = 0;
     for (int n = 0; n < 4000; n++) {
         const RefSkeleton k = RandomSkeleton(rng);
@@ -1026,6 +1028,7 @@ void TestTheEvaluationIsTheEnginesToTheBit()
             std::vector<ghoul2::BoneFrames> refFrames(static_cast<std::size_t>(k.numBones));
             std::vector<ghoul2::BoneFrames> libFrames(static_cast<std::size_t>(k.numBones));
             std::vector<char> inBlend(static_cast<std::size_t>(k.numBones)); // the bone or a bone above it blends
+            std::vector<char> inMix(static_cast<std::size_t>(k.numBones));   // the bone or a bone above it lies between two frames
             for (int b = 0; b < k.numBones; b++) {
                 const auto ub = static_cast<std::size_t>(b);
                 const int parent = k.parents[ub];
@@ -1054,8 +1057,10 @@ void TestTheEvaluationIsTheEnginesToTheBit()
                 }
                 bones++;
                 inBlend[ub] = static_cast<char>(libFrames[ub].blendMode || (parent >= 0 && inBlend[static_cast<std::size_t>(parent)] != 0));
+                inMix[ub] = static_cast<char>(libFrames[ub].backlerp != 0.0f || (parent >= 0 && inMix[static_cast<std::size_t>(parent)] != 0));
                 blended += inBlend[ub] != 0 ? 1 : 0;
-                const bool same = (inBlend[ub] != 0 || SameBits(refFinal[ub], libFinal[ub])) && SameFrames(refFrames[ub], libFrames[ub]);
+                mixed += inBlend[ub] == 0 && inMix[ub] != 0 ? 1 : 0;
+                const bool same = (inBlend[ub] != 0 || inMix[ub] != 0 || SameBits(refFinal[ub], libFinal[ub])) && SameFrames(refFrames[ub], libFrames[ub]);
                 different += same ? 0 : 1;
             }
         }
@@ -1063,8 +1068,9 @@ void TestTheEvaluationIsTheEnginesToTheBit()
             different += refList[i].flags == libList[i].flags ? 0 : 1;
         }
     }
-    fmt::println("the evaluation against the code before: {} bones ({} in a blend: their frames only), {} different", bones, blended, different);
-    CHECK(bones > 10000 && blended > 1000 && bones - blended > 10000 && different == 0);
+    fmt::println("the evaluation against the code before: {} bones ({} in a blend, {} between two frames: their frames only), {} different", bones, blended,
+                 mixed, different);
+    CHECK(bones > 10000 && blended > 1000 && mixed > 1000 && bones - blended - mixed > 5000 && different == 0);
 }
 
 // a rotation of d degrees about z, its rows scaled, at a translation
@@ -1144,6 +1150,43 @@ void PushTurnAboutZ(std::vector<std::uint8_t>& pool, float degrees, float tx)
     std::array<std::uint8_t, 14> bytes{};
     std::memcpy(bytes.data(), in.data(), bytes.size());
     pool.insert(pool.end(), bytes.begin(), bytes.end());
+}
+
+void TestTheFramesMixAsQuaternions()
+{
+    // one bone, its frames at 0, 170 and 350 degrees about z, 4, 8 and 0 units along x; a fourth whose quaternion is 0
+    std::vector<std::uint8_t> pool;
+    PushTurnAboutZ(pool, 0.0f, 4.0f);
+    PushTurnAboutZ(pool, 170.0f, 8.0f);
+    PushTurnAboutZ(pool, 350.0f, 0.0f);
+    const std::array<std::uint16_t, 7> zero{32766, 32766, 32766, 32766, 512 * 64, 512 * 64, 512 * 64};
+    pool.insert(pool.end(), reinterpret_cast<const std::uint8_t*>(zero.data()), reinterpret_cast<const std::uint8_t*>(zero.data()) + 14);
+    const std::vector<std::uint8_t> indices{0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0};
+    const ghoul2::Animation animation{.indices = indices, .pool = pool, .numBones = 1, .numFrames = 4};
+
+    // its ends: each frame's own matrix
+    CHECK(SameBits(ghoul2::AnimationBetween(animation, 1, 0.0f, 0, 0), ghoul2::AnimationBone(animation, 0, 0)));
+    CHECK(SameBits(ghoul2::AnimationBetween(animation, 1, 1.0f, 0, 0), ghoul2::AnimationBone(animation, 1, 0)));
+
+    // 170 degrees apart: the linear mix nearly cancels the rows half way, the quaternions' keeps their length; the
+    // translation in a straight line, the code before's
+    const auto rowLength = [](const mdxaBone_t& m) { return std::sqrt((m.matrix[0][0] * m.matrix[0][0]) + (m.matrix[0][1] * m.matrix[0][1])); };
+    const mdxaBone_t linear = ghoul2::BlendBones(0.5f, ghoul2::AnimationBone(animation, 1, 0), 0.5f, ghoul2::AnimationBone(animation, 0, 0));
+    const mdxaBone_t half = ghoul2::AnimationBetween(animation, 1, 0.5f, 0, 0);
+    CHECK(rowLength(linear) < 0.1f && std::fabs(rowLength(half) - 1.0f) < 1e-3f && std::fabs(AngleAboutZ(half) - 85.0f) < 0.02f);
+    CHECK(std::bit_cast<std::uint32_t>(half.matrix[0][3]) == std::bit_cast<std::uint32_t>(linear.matrix[0][3]) && half.matrix[0][3] == 6.0f);
+
+    // a quarter of the way: the normalized mix of the quaternions, 2 atan2(w sin(theta / 2), 1 - w + w cos(theta / 2))
+    const double quarter = 2.0 * Q_atan2(0.25 * Q_sin(85.0 * Q_PI / 180.0), 0.75 + (0.25 * Q_cos(85.0 * Q_PI / 180.0))) * 180.0 / Q_PI;
+    CHECK(std::fabs(AngleAboutZ(ghoul2::AnimationBetween(animation, 1, 0.25f, 0, 0)) - quarter) < 0.02);
+
+    // the shorter way round: from 0 to 350 degrees through -5, not through 175
+    CHECK(std::fabs(AngleAboutZ(ghoul2::AnimationBetween(animation, 2, 0.5f, 0, 0)) + 5.0f) < 0.02f);
+
+    // quaternions of length 0: the matrices mixed linearly
+    CHECK(SameBits(ghoul2::AnimationBetween(animation, 3, 0.25f, 3, 0),
+                   ghoul2::BlendBones(0.25f, ghoul2::AnimationBone(animation, 3, 0), 0.75f, ghoul2::AnimationBone(animation, 3, 0))));
+    fmt::println("the frames' mix: the ends, 170 degrees apart, a quarter, the shorter way, quaternions of length 0");
 }
 
 void TestABlendInterruptedStartsFromTheShownPose()
@@ -1651,6 +1694,7 @@ int main(int argc, char** argv)
     TestTheBonesKernelsAreTheEnginesToTheBit();
     TestTheEvaluationIsTheEnginesToTheBit();
     TestTheBlendFollowsTheJoints();
+    TestTheFramesMixAsQuaternions();
     TestABlendInterruptedStartsFromTheShownPose();
     TestTheIndexIsTheSearch();
     TestTheSkinningIsTheEnginesToTheBit();

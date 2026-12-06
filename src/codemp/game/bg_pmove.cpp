@@ -7843,57 +7843,29 @@ static void BG_G2ClientNeckAngles(void* ghoul2, int time, const vec3_t lookAngle
 }
 
 // rww - Finally decided to convert all this stuff to BG form.
-// the spine's correction's weight at a pose's time: from the weight it had when it last changed to its target, over the fade
-static float BG_SpineCorrectionWeight(const bgSpineCorrection_t& correction, int poseTime)
-{
-    const float target = correction.on ? 1.0f : 0.0f;
-    if (poseTime >= correction.until) {
-        return target;
-    }
-    return correction.from +
-           (target - correction.from) * (static_cast<float>(poseTime - correction.since) / static_cast<float>(correction.until - correction.since));
-}
-
 // the spine's correction's state at a pose: the end of the animations' blend when one of them changes, the blend's time the
 // cgame and the server give the change (a saber lock's frames their own, none without blends: the cgame's cg_animBlend 0); a
 // switch of the correction fades from the weight reached until the blend in progress ends, at once without one (a
 // death, cg_animBlend 0, a switch without a change of animation), the first pose and a clock gone back from the target
 static void BG_UpdateSpineCorrection(bgSpineCorrection_t& correction, const entityState_t& cent, bool doCorr, int poseTime, bool animBlend)
 {
-    const animNumber_t legsAnim = ES_LegsAnim(cent);
-    const animNumber_t torsoAnim = ES_TorsoAnim(cent);
-    if (!correction.valid || poseTime < correction.since) {
-        correction.valid = true;
-        correction.on = doCorr;
-        correction.since = correction.until = correction.blendEnd = poseTime;
-        correction.from = doCorr ? 1.0f : 0.0f;
-        correction.legsAnim = legsAnim;
-        correction.torsoAnim = torsoAnim;
-        return;
-    }
-    if (legsAnim != correction.legsAnim || torsoAnim != correction.torsoAnim) {
-        int blendTime = 0;
+    const auto blendTime = [&cent, animBlend](bool legsChanged, animNumber_t oldLegs, animNumber_t newLegs, bool torsoChanged, animNumber_t oldTorso,
+                                              animNumber_t newTorso) {
         if (cent.forceFrame) {
-            blendTime = SABER_LOCK_BLEND_TIME;
+            return SABER_LOCK_BLEND_TIME;
         }
-        else if (animBlend) {
-            if (legsAnim != correction.legsAnim) {
-                blendTime = BG_AnimBlendTime(correction.legsAnim, legsAnim);
+        int time = 0;
+        if (animBlend) {
+            if (legsChanged) {
+                time = BG_AnimBlendTime(oldLegs, newLegs);
             }
-            if (torsoAnim != correction.torsoAnim) {
-                blendTime = std::max(blendTime, BG_AnimBlendTime(correction.torsoAnim, torsoAnim));
+            if (torsoChanged) {
+                time = std::max(time, BG_AnimBlendTime(oldTorso, newTorso));
             }
         }
-        correction.blendEnd = poseTime + blendTime;
-        correction.legsAnim = legsAnim;
-        correction.torsoAnim = torsoAnim;
-    }
-    if (doCorr != correction.on) {
-        correction.from = BG_SpineCorrectionWeight(correction, poseTime);
-        correction.on = doCorr;
-        correction.since = poseTime;
-        correction.until = std::max(correction.blendEnd, poseTime);
-    }
+        return time;
+    };
+    SpineCorrectionUpdate(correction, ES_LegsAnim(cent), ES_TorsoAnim(cent), doCorr, poseTime, blendTime);
 }
 
 static void BG_G2ClientSpineAngles(void* ghoul2, int motionBolt, vec3_t cent_lerpOrigin, vec3_t cent_lerpAngles, entityState_t* cent, int time,
@@ -7945,7 +7917,7 @@ static void BG_G2ClientSpineAngles(void* ghoul2, int motionBolt, vec3_t cent_ler
     // or leave it: the motion bone it compensates is blended over that time, and a switch turned the spine by the bone's
     // whole angles in one frame (a strong attack's blade 34 to 39 units in one tick)
     BG_UpdateSpineCorrection(*spineCorrection, *cent, doCorr, poseTime, animBlend);
-    const float weight = BG_SpineCorrectionWeight(*spineCorrection, poseTime);
+    const float weight = SpineCorrectionWeight(*spineCorrection, poseTime);
 
     if (weight > 0.0f) { // FIXME: no need to do this if legs and torso on are same frame
         // adjust for motion offset

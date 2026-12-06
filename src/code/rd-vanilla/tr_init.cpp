@@ -153,10 +153,7 @@ cvar_t* r_modelpoolmegs;
 
 cvar_t* r_noGhoul2;
 cvar_t* r_Ghoul2AnimSmooth;
-cvar_t* r_Ghoul2UnSqash;
 cvar_t* r_Ghoul2TimeBase = nullptr;
-cvar_t* r_Ghoul2NoLerp;
-cvar_t* r_Ghoul2NoBlend;
 cvar_t* r_Ghoul2BlendMultiplier = nullptr;
 cvar_t* r_Ghoul2UnSqashAfterSmooth;
 
@@ -1515,10 +1512,7 @@ void R_Register(void)
     */
     r_noGhoul2 = ri.Cvar_Get("r_noghoul2", "0", cvarFlags_t::CVAR_CHEAT);
     r_Ghoul2AnimSmooth = ri.Cvar_Get("r_ghoul2animsmooth", "0.25", cvarFlags_t::CVAR_NONE);
-    r_Ghoul2UnSqash = ri.Cvar_Get("r_ghoul2unsquash", "1", cvarFlags_t::CVAR_NONE);
     r_Ghoul2TimeBase = ri.Cvar_Get("r_ghoul2timebase", "2", cvarFlags_t::CVAR_NONE);
-    r_Ghoul2NoLerp = ri.Cvar_Get("r_ghoul2nolerp", "0", cvarFlags_t::CVAR_NONE);
-    r_Ghoul2NoBlend = ri.Cvar_Get("r_ghoul2noblend", "0", cvarFlags_t::CVAR_NONE);
     r_Ghoul2BlendMultiplier = ri.Cvar_Get("r_ghoul2blendmultiplier", "1", cvarFlags_t::CVAR_NONE);
     r_Ghoul2UnSqashAfterSmooth = ri.Cvar_Get("r_ghoul2unsquashaftersmooth", "1", cvarFlags_t::CVAR_NONE);
 

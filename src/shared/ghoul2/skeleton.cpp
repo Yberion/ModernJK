@@ -37,7 +37,15 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 namespace ghoul2 {
 
-Bone DecompressBone(std::span<const std::uint8_t, 14> compressed) noexcept
+namespace {
+
+// a compressed bone's quaternion (w, x, y, z) and translation
+struct DecodedBone {
+    std::array<float, 4> rotation;
+    std::array<float, 3> translation;
+};
+
+[[nodiscard]] DecodedBone Decoded(std::span<const std::uint8_t, 14> compressed) noexcept
 {
     // seven unsigned 16-bit values: the quaternion's w, x, y and z, then the translation
     std::array<std::uint16_t, 7> in{};
@@ -45,20 +53,26 @@ Bone DecompressBone(std::span<const std::uint8_t, 14> compressed) noexcept
     std::memcpy(in.data(), compressed.data(), sizeof(in));
 
     // the quaternion's parts from 0 .. 65535 to -2 .. 2, the four divisions at once: the same IEEE division in each lane
-    std::array<float, 4> q{};
+    DecodedBone out{};
 #if defined(__x86_64__) || defined(_M_X64)
     const __m128 parts = _mm_cvtepi32_ps(_mm_set_epi32(in[3], in[2], in[1], in[0]));
-    _mm_storeu_ps(q.data(), _mm_sub_ps(_mm_div_ps(parts, _mm_set1_ps(16383.0f)), _mm_set1_ps(2.0f)));
+    _mm_storeu_ps(out.rotation.data(), _mm_sub_ps(_mm_div_ps(parts, _mm_set1_ps(16383.0f)), _mm_set1_ps(2.0f)));
 #else
     const std::array<std::uint32_t, 4> wide{in[0], in[1], in[2], in[3]};
     const float32x4_t parts = vcvtq_f32_u32(vld1q_u32(wide.data()));
-    vst1q_f32(q.data(), vsubq_f32(vdivq_f32(parts, vdupq_n_f32(16383.0f)), vdupq_n_f32(2.0f)));
+    vst1q_f32(out.rotation.data(), vsubq_f32(vdivq_f32(parts, vdupq_n_f32(16383.0f)), vdupq_n_f32(2.0f)));
 #endif
-    const float w = q[0];
-    const float x = q[1];
-    const float y = q[2];
-    const float z = q[3];
+    // the translation: a division by 64, a power of two, is the multiplication by its inverse to the bit
+    constexpr float ONE_64TH = 1.0f / 64.0f;
+    for (std::size_t i = 0; i < 3; i++) {
+        out.translation[i] = (static_cast<float>(in[4 + i]) * ONE_64TH) - 512.0f;
+    }
+    return out;
+}
 
+// a bone's matrix from its quaternion and translation, as MC_UnCompressQuat built it
+[[nodiscard]] Bone FromQuaternion(float w, float x, float y, float z, const std::array<float, 3>& t) noexcept
+{
     const float tx = 2.0f * x;
     const float ty = 2.0f * y;
     const float tz = 2.0f * z;
@@ -71,12 +85,25 @@ Bone DecompressBone(std::span<const std::uint8_t, 14> compressed) noexcept
     const float tyy = ty * y;
     const float tyz = tz * y;
     const float tzz = tz * z;
+    return {
+        {{1.0f - (tyy + tzz), txy - twz, txz + twy, t[0]}, {txy + twz, 1.0f - (txx + tzz), tyz - twx, t[1]}, {txz - twy, tyz + twx, 1.0f - (txx + tyy), t[2]}}};
+}
 
-    // the translation: a division by 64, a power of two, is the multiplication by its inverse to the bit
-    constexpr float ONE_64TH = 1.0f / 64.0f;
-    return {{{1.0f - (tyy + tzz), txy - twz, txz + twy, (static_cast<float>(in[4]) * ONE_64TH) - 512.0f},
-             {txy + twz, 1.0f - (txx + tzz), tyz - twx, (static_cast<float>(in[5]) * ONE_64TH) - 512.0f},
-             {txz - twy, tyz + twx, 1.0f - (txx + tyy), (static_cast<float>(in[6]) * ONE_64TH) - 512.0f}}};
+// a bone's compressed matrix at a frame of the animation
+[[nodiscard]] std::span<const std::uint8_t, 14> CompressedBone(const Animation& animation, int frame, int bone) noexcept
+{
+    const auto at = (static_cast<std::size_t>(frame) * static_cast<std::size_t>(animation.numBones) * 3) + (static_cast<std::size_t>(bone) * 3);
+    const auto index = (static_cast<std::size_t>(animation.indices[at + 2]) << 16U) + (static_cast<std::size_t>(animation.indices[at + 1]) << 8U) +
+                       static_cast<std::size_t>(animation.indices[at]);
+    return animation.pool.subspan(index * 14).first<14>();
+}
+
+} // namespace
+
+Bone DecompressBone(std::span<const std::uint8_t, 14> compressed) noexcept
+{
+    const DecodedBone d = Decoded(compressed);
+    return FromQuaternion(d.rotation[0], d.rotation[1], d.rotation[2], d.rotation[3], d.translation);
 }
 
 Bone BlendBones(float wa, const Bone& a, float wb, const Bone& b) noexcept
@@ -135,10 +162,7 @@ Bone MultiplyBones(const Bone& a, const Bone& b) noexcept
 
 Bone AnimationBone(const Animation& animation, int frame, int bone) noexcept
 {
-    const auto at = (static_cast<std::size_t>(frame) * static_cast<std::size_t>(animation.numBones) * 3) + (static_cast<std::size_t>(bone) * 3);
-    const auto index = (static_cast<std::size_t>(animation.indices[at + 2]) << 16U) + (static_cast<std::size_t>(animation.indices[at + 1]) << 8U) +
-                       static_cast<std::size_t>(animation.indices[at]);
-    return DecompressBone(animation.pool.subspan(index * 14).first<14>());
+    return DecompressBone(CompressedBone(animation, frame, bone));
 }
 
 namespace {
@@ -404,6 +428,40 @@ Bone BlendJoints(float w, const Bone& now, const Bone& before, std::array<float,
     return out;
 }
 
+Bone AnimationBetween(const Animation& animation, int a, float w, int b, int bone) noexcept
+{
+    if (w == 0.0f) {
+        return AnimationBone(animation, b, bone);
+    }
+    const DecodedBone da = Decoded(CompressedBone(animation, a, bone));
+    DecodedBone db = Decoded(CompressedBone(animation, b, bone));
+    // the shorter way round: q and -q are the same rotation
+    if (Dot(da.rotation, db.rotation) < 0.0f) {
+        for (float& v : db.rotation) {
+            v = -v;
+        }
+    }
+    const float c = Complement(w);
+    Quaternion q{};
+    for (std::size_t i = 0; i < 4; i++) {
+        q[i] = (w * da.rotation[i]) + (c * db.rotation[i]);
+    }
+    const float mixed = Q_sqrtf(Dot(q, q));
+    if (!(mixed > 0.0f)) {
+        // quaternions of length 0 or not numbers: the matrices mixed linearly, as the code before mixed them
+        return BlendBones(w, DecompressBone(CompressedBone(animation, a, bone)), c, DecompressBone(CompressedBone(animation, b, bone)));
+    }
+    // the length the files' rounding gives the two frames' quaternions, mixed as they are, so that the bone meets each
+    // frame's own matrix at its ends
+    const float length = (w * Q_sqrtf(Dot(da.rotation, da.rotation))) + (c * Q_sqrtf(Dot(db.rotation, db.rotation)));
+    const float scale = length / mixed;
+    std::array<float, 3> t{};
+    for (std::size_t i = 0; i < 3; i++) {
+        t[i] = (w * da.translation[i]) + (c * db.translation[i]);
+    }
+    return FromQuaternion(q[0] * scale, q[1] * scale, q[2] * scale, q[3] * scale, t);
+}
+
 std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int currentTime) noexcept
 {
     const float animSpeed = bone.animSpeed;
@@ -550,8 +608,7 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
 
     // the animation's matrix at the bone's frames
     const Bone local = frames.backlerp == 0.0f ? AnimationBone(animation, frames.currentFrame, in.bone)
-                                               : BlendBones(frames.backlerp, AnimationBone(animation, frames.newFrame, in.bone), Complement(frames.backlerp),
-                                                            AnimationBone(animation, frames.currentFrame, in.bone));
+                                               : AnimationBetween(animation, frames.newFrame, frames.backlerp, frames.currentFrame, in.bone);
     // the root has no parent: its replaced angles are taken from the root matrix
     const Bone& parent = in.parent != nullptr ? *in.parent : *in.root;
     BlendPoses& poses = *in.blend;
@@ -565,8 +622,7 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
     // down the blend's own bones: from the parent's evaluated matrix at the bone whose override blends, from the parent's
     // two below it; the two joints then blended
     const float back = frames.blendFrame - static_cast<float>(static_cast<int>(frames.blendFrame));
-    const Bone before = BlendBones(back, AnimationBone(animation, static_cast<int>(frames.blendFrame), in.bone), Complement(back),
-                                   AnimationBone(animation, frames.blendOldFrame, in.bone));
+    const Bone before = AnimationBetween(animation, static_cast<int>(frames.blendFrame), back, frames.blendOldFrame, in.bone);
     const bool newBlend = !poses.known || poses.blend != frames.blendStart;
     if (newBlend) {
         poses.known = true;

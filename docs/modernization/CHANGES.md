@@ -46,7 +46,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 29. **The single player's collision the multiplayer's**: Jedi Academy's and Jedi Outcast's single player trace through the same library, its curved surfaces the triangles drawn and their cracks closed in the drawing, its view of the collision with `r_debugSurface 1`; every difference from its code before a decided one, on 33.9 million calls (section [61](#61-the-single-players-collision-written-once-its-curved-surfaces-as-drawn)).
 30. **The single player's entities clipped as the multiplayer's**: a shot, a trace or the camera meets the entities of Jedi Academy's and Jedi Outcast's single player by the rules of the multiplayer, written once for the three games; the third-person camera, the debris and the saber's flare stop on the crates, racks and wall units at their real shape, where they went through them; water or a door moved by a script is found where it is (section [62](#62-the-single-players-entities-clipped-as-the-multiplayers)).
 31. **The areas behind a closed door hidden in the three games**: a wall, a window or a clip that the player cannot see no longer opens the way to the room behind a closed door, so that the game no longer draws that room, sends its characters or lets them see the player through the door (section [63](#63-the-areas-behind-a-closed-door-hidden-in-the-three-games)).
-32. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+32. **The limbs keep their length between two frames, in the three games**: an arm or a leg that turns fast between two frames of its animation shrank in the multiplayer (the strong attack's hand to 59 % of its length half way) and was stretched back in the single player along a path off its turn; now it turns along its arc at its length, so that the blade on the hand and the body a blow meets are where the animation puts them; the single player's legs no longer jump into a new animation (its game cut their blend after 10 to 20 ms) and its torso no longer jerks when the legs join its animation (the spine's largest turn in one frame 61.9° before, 11.5° now) (section [64](#64-the-limbs-at-their-length-between-two-frames-the-single-players-skeleton-shared)).
+33. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2619,5 +2620,38 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | `SV_AdjustAreaPortalState` | Jedi Academy: the entity's contents `CONTENTS_OPAQUE` at the call; Jedi Outcast and the multiplayer: any entity | a brush model whose brushes hold `CONTENTS_OPAQUE` (`CM_ModelClosesAreaPortals`, `src/shared/collision/engine/cm_engine.cpp`), both servers |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 15.4, decision 51.
+
+</details>
+
+### 64. The limbs at their length between two frames, the single player's skeleton shared
+
+**Before.** An animation holds 20 frames a second; between two of them, at every tick and every frame drawn, each bone mixed the two frames' matrices linearly, which shortens a bone that turns fast: half way between two frames 107° apart (the strong attack's left hand), the hand was at 59 % of its length, pulled towards the elbow; running, the shin 2.7 % shorter; a medium blow's forearm 13.7 %. The multiplayer drew and traced that shrunken pose (the blade on the hand, the body a blow meets). Jedi Academy's and Jedi Outcast's single player stretched each bone back to its length afterwards, along the linear mix's path, which lags the real turn (19.5° of the hand's 107° a quarter of the way, in place of 26.75°), and evaluated its skeleton with its own copy of the code, without the multiplayer's corrections of the blends (the arm folding through a strong attack's start) and without its savings. Its torso jerked when the legs joined the torso's animation: the spine's correction switched off at once (61.9° of yaw in one frame on `t2_rancor`), 90 ms after the bones; and its game, setting the same animation again at most frames as the feet's speed changed, cut a blend into a walk or an attack 10 to 20 ms after it started, the legs jumping to the new animation (59.2° of the spine in one frame).
+
+**Now.** Between two frames each bone turns along its arc, keeping its length (the two frames' rotations mixed as quaternions), in the three games; a whole frame is posed as before. The single player's skeleton is the multiplayer's code, now written once for the three games' renderers, with its blends, its exactness and its savings; its blends last the time the game asks; its torso's correction switches with the bones and fades over the blend in progress, as the multiplayer's (11.5° in a frame at most in the same scene).
+
+**Why.** A limb does not shrink between two frames of its animation; the measure on the game's animation files found two frames far enough apart to shorten a bone by more than 1 % in 5.8 % of Jedi Academy's players' bones and 11.7 % of Jedi Outcast's (decisions 145 and 154 of [progress/step-24-collision.md](progress/step-24-collision.md)); one code for the three games (decision 129).
+
+**Gain.** The models posed where the animation puts them between frames, in the multiplayer and the single player; the single player's skeleton exact to its code before outside the blends (1.26 million bones compared, none different) and evaluated less often (a skeleton asked again with the same inputs kept, a bone's angles' matrix kept for the same angles). The saber scenarios' damage +4.3 %, their wounds +1.5 %, their blocks +3.2 %; in games of 16 saber bots every count within its noise, the saber's damage scale kept. **Cost**: the frames' mix 4.9 ns a bone against 3.2 (a micro-benchmark), the server's tick +0.4 to +1.3 % with 16 saber bots (about 1 µs of 100); the single player's saved games of the three commits before do not load (the bones' list larger).
+
+| fix | before | now |
+|---|---|---|
+| a limb turning fast between two frames, in the multiplayer | shortened (the strong attack's hand to 59 % half way) | at its length, along its arc |
+| the same in the single player | stretched back along the straight mix, behind the turn (19.5° in place of 26.75° a quarter of the way through 107°) | along its arc (25.2°) |
+| a blend in the single player (a strong attack's start) | the arm folding through the linear mix of each bone's matrix, a blend interrupted jumping back to the old animation's frame | the multiplayer's blends (section 57) |
+| the single player's torso when the legs join its animation | the spine's correction off at once, 90 ms after the bones: 61.9° of yaw in one frame | switched with the bones, faded over the blend: 11.5° at most |
+| the single player's blend into a walk or an attack | cut 10 to 20 ms after it starts (the game sets the same animation again at most frames): the legs jumping, the spine 59.2° in one frame | kept for the 100 ms the game asked |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the mix of two frames | the matrices' twelve floats, linearly (`BlendBones`); the single player's `r_ghoul2unsquash` normalizing each bone's rows after | the quaternions the shorter way round, given the length the two have between them, one matrix built (`ghoul2::AnimationBetween`, `src/shared/ghoul2/skeleton.cpp`); the translation linearly as before |
+| the skeleton's engine side | a copy in each of the multiplayer's two renderers, the single player's own `G2_TransformBone` | `src/shared/ghoul2/engine/G2_skeleton.cpp` and `G2_bone_list.h`, compiled by the three games' renderers; each tree's own part: `G2_BoneSmoothing`, `G2_Generate_Matrix`, `G2_Find_Bone_In_List`, `R_ModelGeneration` |
+| the single player's settings | `r_ghoul2unsquash` 1, `r_ghoul2nolerp` 0, `r_ghoul2noblend` 0 | removed (their defaults' behaviour, unsquash replaced by the mix) |
+| the spine's correction | the multiplayer's fade in `bg_pmove.cpp`; the single player's switch at once (`CG_G2ClientSpineAngles`), on the entity's state's animations | written once, `src/shared/qcommon/q_spine_correction.h`; the single players' on the game's animations (`ps.legsAnim`, `ps.torsoAnim`), their blend time the one their game gave the changed part's bone |
+| the single player's animation set again | `G2_Set_Bone_Anim_Index` without the blend's flag: the blend in progress cut | the blend in progress kept when the animation is the one the bone plays |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 15.5, decisions 145, 154 to 158; the scenarios' changed lines: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) section 3.15.
 
 </details>

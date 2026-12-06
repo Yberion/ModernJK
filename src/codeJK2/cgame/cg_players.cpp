@@ -1579,11 +1579,20 @@ void CG_G2ClientSpineAngles(centity_t* cent, vec3_t viewAngles, const vec3_t ang
     viewAngles[YAW] = AngleDelta(cent->lerpAngles[YAW], angles[YAW]);
     cent->pe.torso.yawAngle = viewAngles[YAW];
 
-    if (cg_motionBoneComp.integer && !PM_FlippingAnim(cent->currentState.legsAnim) && !PM_SpinningSaberAnim(cent->currentState.legsAnim) &&
-        !PM_SpinningSaberAnim(cent->currentState.torsoAnim) &&
-        cent->currentState.legsAnim != cent->currentState.torsoAnim) // NOTE: presumes your legs & torso are on the same frame, though they *should* be because
-                                                                     // PM_SetAnimFinal tries to keep them in synch
-    {                                                                // FIXME: no need to do this if legs and torso on are same frame
+    // the animations the bones play now, the game's: the entity's state brings them to the cgame a few frames later (90 ms
+    // in the game's sessions), when the correction would switch behind the bones
+    const animNumber_t legsAnim = cent->gent->client->ps.legsAnim;
+    const animNumber_t torsoAnim = cent->gent->client->ps.torsoAnim;
+    const bool doCorr = cg_motionBoneComp.integer && !PM_FlippingAnim(legsAnim) && !PM_SpinningSaberAnim(legsAnim) && !PM_SpinningSaberAnim(torsoAnim) &&
+                        legsAnim != torsoAnim; // NOTE: presumes your legs & torso are on the same frame, though they
+                                               // *should* be because PM_SetAnimFinal tries to keep them in synch
+
+    // the correction fades over the animations' blend instead of switching at once when the legs join the torso's animation
+    // or leave it: the motion bone it compensates is blended over that time (q_spine_correction.h)
+    SpineCorrectionUpdateSinglePlayer(cent->spineCorrection, cent->spineLegsBlend, cent->spineTorsoBlend, *cent->gent, legsAnim, torsoAnim, doCorr, cg.time);
+    const float weight = SpineCorrectionWeight(cent->spineCorrection, cg.time);
+
+    if (weight > 0.0f) { // FIXME: no need to do this if legs and torso on are same frame
         // adjust for motion offset
         mdxaBone_t boltMatrix;
         vec3_t motionFwd, motionAngles;
@@ -1600,7 +1609,7 @@ void CG_G2ClientSpineAngles(centity_t* cent, vec3_t viewAngles, const vec3_t ang
         }
 
         for (int ang = 0; ang < 3; ang++) {
-            viewAngles[ang] = AngleNormalize180(viewAngles[ang] - AngleNormalize180(motionAngles[ang]));
+            viewAngles[ang] = AngleNormalize180(viewAngles[ang] - weight * AngleNormalize180(motionAngles[ang]));
         }
     }
     // distribute the angles differently up the spine

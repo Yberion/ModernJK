@@ -43,6 +43,7 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		ghoul2/G2_gore.cpp
 		ghoul2/G2_skin_cache.cpp
 		ghoul2/G2_triangle_trees.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 		qcommon/matcomp.cpp
 		qcommon/q_shared.cpp
 		rd-dedicated/G2_API.cpp
@@ -174,6 +175,7 @@ if(modernjk_BUILD_MP_SERVER)
 		ghoul2/G2_gore.cpp
 		ghoul2/G2_skin_cache.cpp
 		ghoul2/G2_triangle_trees.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 		null/null_client.cpp
 		null/null_renderer.cpp
 		rd-dedicated/G2_API.cpp

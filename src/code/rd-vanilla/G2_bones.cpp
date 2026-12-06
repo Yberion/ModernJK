@@ -39,6 +39,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #if !defined(G2_H_INC)
 #include <ghoul2/G2.h>
 #endif
+#include <ghoul2/G2_skeleton.h>
 
 // rww - RAGDOLL_BEGIN
 #include <float.h>
@@ -137,6 +138,7 @@ int G2_Add_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName)
         else {
             // if we found an entry that had a -1 for the bonenumber, then we hit a bone slot that was empty
             blist[i].boneNumber = x;
+            blist.Changed();
             blist[i].flags = boneFlags_t::BONE_NONE;
 #if DEBUG_G2_BONES
             {
@@ -153,6 +155,7 @@ int G2_Add_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName)
     tempBone.boneNumber = x;
     tempBone.flags = boneFlags_t::BONE_NONE;
     blist.push_back(tempBone);
+    blist.Changed();
 #if DEBUG_G2_BONES
     {
         char mess[1000];
@@ -172,22 +175,18 @@ bool G2_Remove_Bone_Index(boneInfo_v& blist, int index)
         if (!Any(blist[index].flags)) {
             // set this bone to not used
             blist[index].boneNumber = -1;
+            blist.Changed();
         }
         return true;
     }
     return false;
 }
 
-// given a bone number, see if there is an override bone in the bone list
+// given a bone number, see if there is an override bone in the bone list: the place of its first entry, through the
+// list's index of them
 int G2_Find_Bone_In_List(boneInfo_v& blist, const int boneNum)
 {
-    // look through entire list
-    for (size_t i = 0; i < blist.size(); i++) {
-        if (blist[i].boneNumber == boneNum) {
-            return i;
-        }
-    }
-    return -1;
+    return blist.Find(boneNum);
 }
 
 // given a model, bonelist and bonename, lets stop an anim if it's playing.
@@ -428,7 +427,7 @@ bool G2_Set_Bone_Angles_Index(CGhoul2Info* ghlInfo, boneInfo_v& blist, const int
                                yaw, pitch, roll, flags)
                           .c_str());
 #endif
-    G2_Generate_Matrix(ghlInfo->animModel, blist, index, angles, flags, yaw, pitch, roll);
+    G2_Generate_Matrix_If_Changed(ghlInfo->animModel, ghlInfo->animModel->mdxa, blist, index, angles, flags, yaw, pitch, roll);
     return true;
 }
 
@@ -446,7 +445,7 @@ bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* bon
         blist[index].boneBlendStart = currentTime;
         blist[index].boneBlendTime = blendTime;
 
-        G2_Generate_Matrix(ghlInfo->animModel, blist, index, angles, flags, up, left, forward);
+        G2_Generate_Matrix_If_Changed(ghlInfo->animModel, ghlInfo->animModel->mdxa, blist, index, angles, flags, up, left, forward);
         return true;
     }
     return false;
@@ -519,8 +518,20 @@ bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int startF
     // sanity check to see if setfram is within animation bounds
     assert((setFrame == -1) || ((setFrame >= startFrame) && (setFrame < endFrame)) || ((setFrame > endFrame) && (setFrame <= (startFrame + 1))));
 
+    // the animation the bone plays set again without a blend of its own (the game sets it at every frame its speed changes,
+    // the feet's speed among them): the blend in progress into it kept, which that set cut 10 to 20 ms after it started, the
+    // bones jumping to the animation
+    const boneInfo_t& was = blist[index];
+    const bool keepsBlend = !Any(modFlags & boneFlags_t::BONE_ANIM_BLEND) && !(r_Ghoul2BlendMultiplier && r_Ghoul2BlendMultiplier->value <= 0.0f) &&
+                            Any(was.flags & boneFlags_t::BONE_ANIM_BLEND) &&
+                            Any(was.flags & (boneFlags_t::BONE_ANIM_OVERRIDE_LOOP | boneFlags_t::BONE_ANIM_OVERRIDE)) && was.startFrame == startFrame &&
+                            was.endFrame == endFrame && currentTime >= was.blendStart && currentTime - was.blendStart < was.blendTime;
+
     // since we already existed, we can check to see if we want to start some blending
-    if (Any(modFlags & boneFlags_t::BONE_ANIM_BLEND)) {
+    if (keepsBlend) {
+        modFlags |= boneFlags_t::BONE_ANIM_BLEND; // its frames, time and start as they are
+    }
+    else if (Any(modFlags & boneFlags_t::BONE_ANIM_BLEND)) {
         float currentFrame, animSpeed;
         int startFrame, endFrame;
         boneFlags_t flags;
@@ -4229,6 +4240,7 @@ bool G2_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params)
 void G2_Init_Bone_List(boneInfo_v& blist, int numBones)
 {
     blist.clear();
+    blist.Changed();
     blist.reserve(numBones);
 }
 

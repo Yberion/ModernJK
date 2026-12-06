@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2.h>
 #include <ghoul2/G2_gore.h>
 #include <ghoul2/g2_local.h>
+#include <ghoul2/G2_skeleton.h>
 
 #include "tr_local.h"
 
@@ -452,33 +453,6 @@ bool G2_Set_Bone_Angles_Index(boneInfo_v& blist, const int index, const float* a
 }
 
 // Given a model handle, and a bone name, we want to set angles specifically for overriding
-// the override's angles' matrix (G2_Generate_Matrix), computed again only when its inputs, or the matrix itself, have
-// changed since it was last computed: the same inputs give the same bits
-static void G2_Set_Bone_Angles_Matrix(const model_t* mod, boneInfo_v& blist, int index, const float* angles, const boneFlags_t flags, const Eorientations up,
-                                      const Eorientations left, const Eorientations forward)
-{
-    boneInfo_t& bone = blist[index];
-    boneInfo_t::anglesInputs_t& last = bone.anglesInputs;
-    const bool same = last.valid && !memcmp(last.angles, angles, sizeof(last.angles)) && last.flags == flags && last.up == up && last.left == left &&
-                      last.forward == forward && last.boneNumber == bone.boneNumber && last.skeleton == mod->mdxa && last.generation == R_ModelGeneration() &&
-                      !memcmp(&last.matrix, &bone.matrix, sizeof(mdxaBone_t));
-    if (same) {
-        memcpy(&bone.newMatrix, &bone.matrix, sizeof(mdxaBone_t)); // what G2_Generate_Matrix ends with
-        return;
-    }
-    G2_Generate_Matrix(mod, blist, index, angles, flags, up, left, forward);
-    memcpy(last.angles, angles, sizeof(last.angles));
-    last.flags = flags;
-    last.up = up;
-    last.left = left;
-    last.forward = forward;
-    last.boneNumber = bone.boneNumber;
-    last.skeleton = mod->mdxa;
-    last.generation = R_ModelGeneration();
-    last.matrix = bone.matrix;
-    last.valid = true;
-}
-
 bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const float* angles, const boneFlags_t flags, const Eorientations up,
                         const Eorientations left, const Eorientations forward, qhandle_t* modelList, const int modelIndex, const int blendTime,
                         const int currentTime)
@@ -505,7 +479,7 @@ bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* bon
             Q_Format("{:2} {:6}   ({:6.2f},{:6.2f},{:6.2f}) {} {} {} {}\n", index, currentTime, angles[0], angles[1], angles[2], up, left, forward, flags)
                 .c_str());
 #endif
-        G2_Set_Bone_Angles_Matrix(mod_a, blist, index, angles, flags, up, left, forward);
+        G2_Generate_Matrix_If_Changed(mod_a, mod_a->mdxa, blist, index, angles, flags, up, left, forward);
         return true;
     }
 
@@ -525,7 +499,7 @@ bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* bon
                 .c_str());
 #endif
 
-        G2_Set_Bone_Angles_Matrix(mod_a, blist, index, angles, flags, up, left, forward);
+        G2_Generate_Matrix_If_Changed(mod_a, mod_a->mdxa, blist, index, angles, flags, up, left, forward);
         return true;
     }
     //	assert(0);

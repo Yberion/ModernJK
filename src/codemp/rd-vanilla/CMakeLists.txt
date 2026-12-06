@@ -54,6 +54,7 @@ add_library(rd-vanilla MODULE
 	../ghoul2/G2_gore.cpp
 	../ghoul2/G2_skin_cache.cpp
 	../ghoul2/G2_triangle_trees.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 	../qcommon/matcomp.cpp
 	../qcommon/q_shared.cpp
 	../rd-common/tr_font.cpp

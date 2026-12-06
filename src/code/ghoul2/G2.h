@@ -201,7 +201,7 @@ std::optional<g2SurfaceFlags_t> G2API_GetSurfaceRenderStatus(CGhoul2Info* ghlInf
 // From tr_ghoul2.cpp
 void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool checkForNewOrigin, const vec3_t scale);
 void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, mdxaBone_t& retMatrix);
-void G2_TimingModel(boneInfo_t& bone, int time, int numFramesInFile, int& currentFrame, int& newFrame, float& lerp);
+bool G2_TimingModel(boneInfo_t& bone, int time, int numFramesInFile, int& currentFrame, int& newFrame, float& lerp);
 
 bool G2_SetupModelPointers(CGhoul2Info_v& ghoul2); // returns true if any model is properly set up
 bool G2_SetupModelPointers(CGhoul2Info* ghlInfo);  // returns true if the model is properly set up

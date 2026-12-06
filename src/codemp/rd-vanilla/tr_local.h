@@ -1714,7 +1714,7 @@ void RE_EndFrame(int* frontEndMsec, int* backEndMsec);
 Ghoul2 Insert Start
 */
 // tr_ghoul2.cpp
-void Multiply_3x4Matrix(mdxaBone_t* out, mdxaBone_t* in2, mdxaBone_t* in);
+void Multiply_3x4Matrix(mdxaBone_t* out, const mdxaBone_t* in2, const mdxaBone_t* in);
 extern bool R_LoadMDXM(model_t* mod, void* buffer, const char* name, bool& bAlreadyCached);
 extern bool R_LoadMDXA(model_t* mod, void* buffer, const char* name, bool& bAlreadyCached);
 void RE_InsertModelIntoHash(const char* name, model_t* mod);

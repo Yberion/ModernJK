@@ -1727,12 +1727,22 @@ static void CG_G2ClientSpineAngles(centity_t* cent, vec3_t viewAngles, const vec
         return;
     }
 
-    if (cg_motionBoneComp.integer && !PM_FlippingAnim(cent->currentState.legsAnim) && !PM_SpinningSaberAnim(cent->currentState.legsAnim) &&
-        !PM_SpinningSaberAnim(cent->currentState.torsoAnim) &&
-        cent->currentState.legsAnim != cent->currentState.torsoAnim // NOTE: presumes your legs & torso are on the same frame, though they *should* be because
-                                                                    // PM_SetAnimFinal tries to keep them in synch
-        && !G_ClassHasBadBones(cent->gent->client->NPC_class))      // these guys' bones are so fucked up we shouldn't even bother with this motion bone comp...
-    {                                                               // FIXME: no need to do this if legs and torso on are same frame
+    // the animations the bones play now, the game's: the entity's state brings them to the cgame a few frames later (90 ms
+    // in the game's sessions), when the correction would switch behind the bones
+    const animNumber_t legsAnim = cent->gent->client->ps.legsAnim;
+    const animNumber_t torsoAnim = cent->gent->client->ps.torsoAnim;
+    const bool doCorr =
+        cg_motionBoneComp.integer && !PM_FlippingAnim(legsAnim) && !PM_SpinningSaberAnim(legsAnim) && !PM_SpinningSaberAnim(torsoAnim) &&
+        legsAnim != torsoAnim                                  // NOTE: presumes your legs & torso are on the same frame, though they *should* be because
+                                                               // PM_SetAnimFinal tries to keep them in synch
+        && !G_ClassHasBadBones(cent->gent->client->NPC_class); // these guys' bones are so fucked up we shouldn't even bother with this motion bone comp...
+
+    // the correction fades over the animations' blend instead of switching at once when the legs join the torso's animation
+    // or leave it: the motion bone it compensates is blended over that time (q_spine_correction.h)
+    SpineCorrectionUpdateSinglePlayer(cent->spineCorrection, cent->spineLegsBlend, cent->spineTorsoBlend, *cent->gent, legsAnim, torsoAnim, doCorr, cg.time);
+    const float weight = SpineCorrectionWeight(cent->spineCorrection, cg.time);
+
+    if (weight > 0.0f) { // FIXME: no need to do this if legs and torso on are same frame
         mdxaBone_t boltMatrix;
 
         if (cg_motionBoneComp.integer > 2 && cent->gent->rootBone >= 0 && cent->gent->lowerLumbarBone >= 0) { // expensive version
@@ -1774,7 +1784,7 @@ static void CG_G2ClientSpineAngles(centity_t* cent, vec3_t viewAngles, const vec
 
             // get the difference
             for (int ang = 0; ang < 3; ang++) {
-                motionBoneCorrectAngles[ang] = AngleNormalize180(AngleDelta(AngleNormalize180(destPAngles[ang]), AngleNormalize180(curPAngles[ang])));
+                motionBoneCorrectAngles[ang] = weight * AngleNormalize180(AngleDelta(AngleNormalize180(destPAngles[ang]), AngleNormalize180(curPAngles[ang])));
             }
 #ifdef _DEBUG
             Q_Println("motion bone correction:  {:4.2f} {:4.2f} {:4.2f}", motionBoneCorrectAngles[PITCH], motionBoneCorrectAngles[YAW],
@@ -1803,7 +1813,7 @@ static void CG_G2ClientSpineAngles(centity_t* cent, vec3_t viewAngles, const vec
             }
 
             for (int ang = 0; ang < 3; ang++) {
-                viewAngles[ang] = AngleNormalize180(viewAngles[ang] - AngleNormalize180(motionAngles[ang]));
+                viewAngles[ang] = AngleNormalize180(viewAngles[ang] - weight * AngleNormalize180(motionAngles[ang]));
             }
         }
     }

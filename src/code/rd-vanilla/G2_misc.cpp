@@ -1711,7 +1711,9 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
         // now load all the bones
         for (decltype(bone_count) x = 0; x < bone_count; ++x) {
             ghoul2[i].mBlist[x].sg_import(saved_game);
+            ghoul2[i].mBlist[x].anglesInputs.valid = false;
         }
+        ghoul2[i].mBlist.Changed();
 
         // give us enough bolts to load up the data
         int bolt_count = 0;

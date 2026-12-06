@@ -55,13 +55,14 @@ target_sources(sp_renderer_common INTERFACE
 	../qcommon/matcomp.cpp
 	../qcommon/q_shared.cpp
 	../rd-common/tr_font.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_curve.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_debug_draw.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_patch_stitch.cpp)
 target_include_directories(sp_renderer_common INTERFACE "${PROJECT_SOURCE_DIR}/src/code" "${PROJECT_SOURCE_DIR}/src")
 target_compile_definitions(sp_renderer_common INTERFACE RENDERER _JK2EXE)
 target_link_libraries(sp_renderer_common INTERFACE vendored::gsl_lite modernjk_shared_common modernjk_safe_string
-	modernjk_rd_common modernjk_render_output_engine OpenGL::GL)
+	modernjk_rd_common modernjk_render_output_engine modernjk_ghoul2 OpenGL::GL)
 
 if(modernjk_BUILD_SP)
 	add_library(rdsp-vanilla MODULE)

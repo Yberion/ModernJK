@@ -18,9 +18,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-// A Ghoul2 skeleton's evaluation, written once for the engines: each result the engines' code before to the bit, the
-// same operations in the same order, without a fused multiply-add (the project compiles with -ffp-contract=off and
-// /fp:precise), the vector units doing four of them at once
+// A Ghoul2 skeleton's evaluation, written once for the engines: each result the engines' code before to the bit but
+// between two frames and during a blend (AnimationBetween, BlendJoints), the same operations in the same order, without a
+// fused multiply-add (the project compiles with -ffp-contract=off and /fp:precise), the vector units doing four of them at
+// once
 #pragma once
 
 #include <shared/qcommon/q_bone.h>
@@ -60,6 +61,12 @@ struct Animation {
 
 // a bone's matrix at a frame of the animation, as the engines' UnCompressBone gave it
 [[nodiscard]] Bone AnimationBone(const Animation& animation, int frame, int bone) noexcept;
+
+// a bone's matrix between two frames of the animation, at weight w of frame a and 1 - w of frame b (frame b's own matrix
+// at w = 0): their quaternions mixed the shorter way round and given the length the two have between them (the files'
+// rounding), the translation in a straight line as before; the bone keeps its size, where the engines' twelve floats
+// mixed linearly shortened it to cos(theta / 2) half way between two frames theta apart
+[[nodiscard]] Bone AnimationBetween(const Animation& animation, int a, float w, int b, int bone) noexcept;
 
 // what a bone's override does: the engines' boneFlags_t bits the evaluation reads, with their values (the engines check
 // them), on an unsigned type for the bitwise operations (ES.101 of the C++ Core Guidelines)
@@ -212,7 +219,8 @@ struct BoneResult {
 [[nodiscard]] Bone BlendJoints(float w, const Bone& now, const Bone& before, std::array<float, 4>& turn, bool newBlend) noexcept;
 
 // a bone's matrix, as G2_TransformBone computed it: its frames changed by its override's animation and blend, its
-// animation's matrix at them, then its angles replaced, premultiplied or postmultiplied; during a blend, its matrices with
+// animation's matrix at them (between two frames, AnimationBetween's), then its angles replaced, premultiplied or
+// postmultiplied; during a blend, its matrices with
 // the animation before and the new one each composed down the blend's own bones, their joints blended (BlendJoints): in
 // the space of the bone whose override blends, so that a bone turning far from its parent with each animation, as the
 // strong saber attacks' arms, follows its own turn and is not squashed through the parent's space by a linear blend

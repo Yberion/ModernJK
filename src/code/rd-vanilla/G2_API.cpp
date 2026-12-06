@@ -381,6 +381,11 @@ static size_t DeserializeGhoul2Info(const char* buffer, CGhoul2Info& g2Info)
 
     g2Info.mBlist.assign((boneInfo_t*)buffer, (boneInfo_t*)buffer + size);
     buffer += sizeof(boneInfo_t) * size;
+    // the angles' matrices computed again: the models' cache they were kept for may have been made again
+    for (boneInfo_t& bone : g2Info.mBlist) {
+        bone.anglesInputs.valid = false;
+    }
+    g2Info.mBlist.Changed();
 
     // Bolt vector
     size = *(int*)buffer;

@@ -34,6 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <game/g_shared.h>
 #include "cg_camera.h"
 #include <shared/cgame/cg_sound.h>
+#include <shared/qcommon/q_spine_correction.h>
 
 // The entire cgame module is unloaded and reloaded on each level change,
 // so there is NO persistant data between levels on the client side.
@@ -140,6 +141,9 @@ struct centity_s {
     int miscTime;
 
     playerEntity_t pe;
+    SpineCorrectionAnims<animNumber_t> spineCorrection; // the spine's correction kept from one frame to the next (CG_G2ClientSpineAngles)
+    SpineBlendSeen spineLegsBlend;                      // the last blends its legs' and torso's bones were given, as seen
+    SpineBlendSeen spineTorsoBlend;
 
     //	int				errorTime;		// decay the error from this time
     //	vec3_t			errorOrigin;
