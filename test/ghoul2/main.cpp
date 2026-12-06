@@ -1136,7 +1136,7 @@ void TestTheBlendFollowsTheJoints()
 }
 
 // a bone's compressed matrix (mdxaCompQuatBone_t) turned d degrees about z at a translation
-void PushTurnAboutZ(std::vector<std::uint8_t>& pool, float degrees, float tx)
+void PushTurnAboutZ(std::vector<std::uint8_t>& pool, float degrees, float tx, float ty = 0.0f)
 {
     const float half = degrees / 360.0f;
     const std::array<float, 4> q{Q_cospif(half), 0.0f, 0.0f, Q_sinpif(half)};
@@ -1145,7 +1145,7 @@ void PushTurnAboutZ(std::vector<std::uint8_t>& pool, float degrees, float tx)
         in[i] = static_cast<std::uint16_t>(Q_lrintf((q[i] + 2.0f) * 16383.0f));
     }
     in[4] = static_cast<std::uint16_t>(Q_lrintf((tx + 512.0f) * 64.0f));
-    in[5] = static_cast<std::uint16_t>(512 * 64);
+    in[5] = static_cast<std::uint16_t>(Q_lrintf((ty + 512.0f) * 64.0f));
     in[6] = static_cast<std::uint16_t>(512 * 64);
     std::array<std::uint8_t, 14> bytes{};
     std::memcpy(bytes.data(), in.data(), bytes.size());
@@ -1163,30 +1163,54 @@ void TestTheFramesMixAsQuaternions()
     pool.insert(pool.end(), reinterpret_cast<const std::uint8_t*>(zero.data()), reinterpret_cast<const std::uint8_t*>(zero.data()) + 14);
     const std::vector<std::uint8_t> indices{0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0};
     const ghoul2::Animation animation{.indices = indices, .pool = pool, .numBones = 1, .numFrames = 4};
+    const mdxaBone_t origin = TurnedAboutZ(0.0f, 1.0f, 0.0f); // the rest pose at the model's origin
 
     // its ends: each frame's own matrix
-    CHECK(SameBits(ghoul2::AnimationBetween(animation, 1, 0.0f, 0, 0), ghoul2::AnimationBone(animation, 0, 0)));
-    CHECK(SameBits(ghoul2::AnimationBetween(animation, 1, 1.0f, 0, 0), ghoul2::AnimationBone(animation, 1, 0)));
+    CHECK(SameBits(ghoul2::AnimationBetween(animation, 1, 0.0f, 0, 0, origin), ghoul2::AnimationBone(animation, 0, 0)));
+    CHECK(SameBits(ghoul2::AnimationBetween(animation, 1, 1.0f, 0, 0, origin), ghoul2::AnimationBone(animation, 1, 0)));
 
     // 170 degrees apart: the linear mix nearly cancels the rows half way, the quaternions' keeps their length; the
     // translation in a straight line, the code before's
     const auto rowLength = [](const mdxaBone_t& m) { return std::sqrt((m.matrix[0][0] * m.matrix[0][0]) + (m.matrix[0][1] * m.matrix[0][1])); };
     const mdxaBone_t linear = ghoul2::BlendBones(0.5f, ghoul2::AnimationBone(animation, 1, 0), 0.5f, ghoul2::AnimationBone(animation, 0, 0));
-    const mdxaBone_t half = ghoul2::AnimationBetween(animation, 1, 0.5f, 0, 0);
+    const mdxaBone_t half = ghoul2::AnimationBetween(animation, 1, 0.5f, 0, 0, origin);
     CHECK(rowLength(linear) < 0.1f && std::fabs(rowLength(half) - 1.0f) < 1e-3f && std::fabs(AngleAboutZ(half) - 85.0f) < 0.02f);
     CHECK(std::bit_cast<std::uint32_t>(half.matrix[0][3]) == std::bit_cast<std::uint32_t>(linear.matrix[0][3]) && half.matrix[0][3] == 6.0f);
 
     // a quarter of the way: the normalized mix of the quaternions, 2 atan2(w sin(theta / 2), 1 - w + w cos(theta / 2))
     const double quarter = 2.0 * Q_atan2(0.25 * Q_sin(85.0 * Q_PI / 180.0), 0.75 + (0.25 * Q_cos(85.0 * Q_PI / 180.0))) * 180.0 / Q_PI;
-    CHECK(std::fabs(AngleAboutZ(ghoul2::AnimationBetween(animation, 1, 0.25f, 0, 0)) - quarter) < 0.02);
+    CHECK(std::fabs(AngleAboutZ(ghoul2::AnimationBetween(animation, 1, 0.25f, 0, 0, origin)) - quarter) < 0.02);
 
     // the shorter way round: from 0 to 350 degrees through -5, not through 175
-    CHECK(std::fabs(AngleAboutZ(ghoul2::AnimationBetween(animation, 2, 0.5f, 0, 0)) + 5.0f) < 0.02f);
+    CHECK(std::fabs(AngleAboutZ(ghoul2::AnimationBetween(animation, 2, 0.5f, 0, 0, origin)) + 5.0f) < 0.02f);
+
+    // the turn about the bone's joint: a bone whose joint lies 10 units along x from the model's origin turned 170 degrees
+    // about it between two frames keeps its joint where it is half way (the translation mixed in a straight line would
+    // swing it 9.1 units off), its far end on the arc about it
+    {
+        std::vector<std::uint8_t> turns;
+        PushTurnAboutZ(turns, 0.0f, 0.0f);
+        const float c = Q_cospif(170.0f / 180.0f);
+        const float sn = Q_sinpif(170.0f / 180.0f);
+        PushTurnAboutZ(turns, 170.0f, 10.0f - (10.0f * c), -10.0f * sn); // the joint at 10 0 0 in both frames
+        const std::vector<std::uint8_t> frames{0, 0, 0, 1, 0, 0};
+        const ghoul2::Animation about{.indices = frames, .pool = turns, .numBones = 1, .numFrames = 2};
+        const mdxaBone_t joint = TurnedAboutZ(0.0f, 1.0f, 10.0f);
+        const mdxaBone_t mid = ghoul2::AnimationBetween(about, 1, 0.5f, 0, 0, joint);
+        const auto place = [&mid](float x) {
+            return std::array<float, 2>{(mid.matrix[0][0] * x) + mid.matrix[0][3], (mid.matrix[1][0] * x) + mid.matrix[1][3]};
+        };
+        const std::array<float, 2> at = place(10.0f);
+        const std::array<float, 2> end = place(20.0f); // 10 units beyond the joint, half way round: at 85 degrees
+        const float ex = 10.0f + (10.0f * Q_cospif(85.0f / 180.0f));
+        const float ey = 10.0f * Q_sinpif(85.0f / 180.0f);
+        CHECK(std::fabs(at[0] - 10.0f) < 0.05f && std::fabs(at[1]) < 0.05f && std::fabs(end[0] - ex) < 0.05f && std::fabs(end[1] - ey) < 0.05f);
+    }
 
     // quaternions of length 0: the matrices mixed linearly
-    CHECK(SameBits(ghoul2::AnimationBetween(animation, 3, 0.25f, 3, 0),
+    CHECK(SameBits(ghoul2::AnimationBetween(animation, 3, 0.25f, 3, 0, origin),
                    ghoul2::BlendBones(0.25f, ghoul2::AnimationBone(animation, 3, 0), 0.75f, ghoul2::AnimationBone(animation, 3, 0))));
-    fmt::println("the frames' mix: the ends, 170 degrees apart, a quarter, the shorter way, quaternions of length 0");
+    fmt::println("the frames' mix: the ends, 170 degrees apart, a quarter, the shorter way, the turn about the joint, quaternions of length 0");
 }
 
 void TestABlendInterruptedStartsFromTheShownPose()

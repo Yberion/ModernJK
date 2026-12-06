@@ -418,7 +418,6 @@ typedef struct {
     bool (*ConsoleCommand)(void);
 
     // void		(*PrintEntClassname)( int clientNum );
-    // int			(*ValidateAnimRange)( int startFrame, int endFrame, float animSpeed );
 
     void (*GameSpawnRMGEntity)(char* s);
     //

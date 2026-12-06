@@ -951,14 +951,6 @@ bool G2API_SetBoneAnimIndex(CGhoul2Info* ghlInfo, const int index, const int sta
         if (index >= 0 && index < (int)ghlInfo->mBlist.size()) {
             G2ERROR(ghlInfo->mBlist[index].boneNumber >= 0, Q_Format("Bone Index is not Active ({})", ghlInfo->mFileName).c_str());
             int currentTime = G2API_GetTime(AcurrentTime);
-#if 0
-			/*
-			if ( ge->ValidateAnimRange( startFrame, endFrame, animSpeed ) == -1 )
-			{
-				int wtf = 1;
-			}
-			*/
-#endif
             ret = G2_Set_Bone_Anim_Index(ghlInfo->mBlist, index, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime,
                                          ghlInfo->aHeader->numFrames);
             G2ANIM(ghlInfo, "G2API_SetBoneAnimIndex");

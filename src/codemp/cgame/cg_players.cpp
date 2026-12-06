@@ -2488,9 +2488,9 @@ static void CG_SetLerpFrameAnimation(centity_t* cent, clientInfo_t* ci, lerpFram
             flags = boneFlags_t::BONE_ANIM_OVERRIDE_LOOP;
         }
 
-        if (animSpeed < 0) {
-            lastFrame = anim->firstFrame;
-            firstFrame = anim->firstFrame + anim->numFrames;
+        if (animSpeed < 0) { // backwards: from its last frame down to its first, Ghoul2 stopping one frame above the end frame given
+            lastFrame = anim->firstFrame - 1;
+            firstFrame = anim->firstFrame + anim->numFrames - 1;
         }
         else {
             firstFrame = anim->firstFrame;

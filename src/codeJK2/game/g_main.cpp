@@ -696,7 +696,6 @@ Returns a pointer to the structure with all entry points
 and global variables
 =================
 */
-extern std::optional<animNumber_t> PM_ValidateAnimRange(int startFrame, int endFrame, float animSpeed);
 extern "C" Q_EXPORT game_export_t* QDECL GetGameAPI(game_import_t* import)
 {
     gameinfo_import_t gameinfo_import;
@@ -722,8 +721,6 @@ extern "C" Q_EXPORT game_export_t* QDECL GetGameAPI(game_import_t* import)
 
     globals.ConsoleCommand = ConsoleCommand;
     //	globals.PrintEntClassname = PrintEntClassname;
-
-    //	globals.ValidateAnimRange = PM_ValidateAnimRange;
 
     globals.gentitySize = sizeof(gentity_t);
 

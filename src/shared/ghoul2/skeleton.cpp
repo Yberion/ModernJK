@@ -428,7 +428,7 @@ Bone BlendJoints(float w, const Bone& now, const Bone& before, std::array<float,
     return out;
 }
 
-Bone AnimationBetween(const Animation& animation, int a, float w, int b, int bone) noexcept
+Bone AnimationBetween(const Animation& animation, int a, float w, int b, int bone, const Bone& basePose) noexcept
 {
     if (w == 0.0f) {
         return AnimationBone(animation, b, bone);
@@ -455,11 +455,21 @@ Bone AnimationBetween(const Animation& animation, int a, float w, int b, int bon
     // frame's own matrix at its ends
     const float length = (w * Q_sqrtf(Dot(da.rotation, da.rotation))) + (c * Q_sqrtf(Dot(db.rotation, db.rotation)));
     const float scale = length / mixed;
-    std::array<float, 3> t{};
-    for (std::size_t i = 0; i < 3; i++) {
-        t[i] = (w * da.translation[i]) + (c * db.translation[i]);
+    // the turn about the bone's joint, its rest pose's origin, whose place each frame gives is mixed in a straight line: a
+    // bone's matrix turns about the model's origin, so that its translation mixed in a straight line under a large turn
+    // swings the joint far off its path (a staff attack's elbow 54 units off half way between two frames 7 units apart)
+    const Bone ma = FromQuaternion(da.rotation[0], da.rotation[1], da.rotation[2], da.rotation[3], da.translation);
+    const Bone mb = FromQuaternion(db.rotation[0], db.rotation[1], db.rotation[2], db.rotation[3], db.translation);
+    Bone out = FromQuaternion(q[0] * scale, q[1] * scale, q[2] * scale, q[3] * scale, {});
+    for (std::size_t r = 0; r < 3; r++) {
+        const auto at = [&basePose, r](const Bone& m) {
+            return (((m.matrix[r][0] * basePose.matrix[0][3]) + (m.matrix[r][1] * basePose.matrix[1][3])) + (m.matrix[r][2] * basePose.matrix[2][3])) +
+                   m.matrix[r][3];
+        };
+        const float joint = (w * at(ma)) + (c * at(mb));
+        out.matrix[r][3] = joint - at(out);
     }
-    return FromQuaternion(q[0] * scale, q[1] * scale, q[2] * scale, q[3] * scale, t);
+    return out;
 }
 
 std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int currentTime) noexcept
@@ -608,7 +618,7 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
 
     // the animation's matrix at the bone's frames
     const Bone local = frames.backlerp == 0.0f ? AnimationBone(animation, frames.currentFrame, in.bone)
-                                               : AnimationBetween(animation, frames.newFrame, frames.backlerp, frames.currentFrame, in.bone);
+                                               : AnimationBetween(animation, frames.newFrame, frames.backlerp, frames.currentFrame, in.bone, *in.basePose);
     // the root has no parent: its replaced angles are taken from the root matrix
     const Bone& parent = in.parent != nullptr ? *in.parent : *in.root;
     BlendPoses& poses = *in.blend;
@@ -622,7 +632,7 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
     // down the blend's own bones: from the parent's evaluated matrix at the bone whose override blends, from the parent's
     // two below it; the two joints then blended
     const float back = frames.blendFrame - static_cast<float>(static_cast<int>(frames.blendFrame));
-    const Bone before = AnimationBetween(animation, static_cast<int>(frames.blendFrame), back, frames.blendOldFrame, in.bone);
+    const Bone before = AnimationBetween(animation, static_cast<int>(frames.blendFrame), back, frames.blendOldFrame, in.bone, *in.basePose);
     const bool newBlend = !poses.known || poses.blend != frames.blendStart;
     if (newBlend) {
         poses.known = true;

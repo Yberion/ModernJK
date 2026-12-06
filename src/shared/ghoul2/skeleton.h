@@ -64,9 +64,10 @@ struct Animation {
 
 // a bone's matrix between two frames of the animation, at weight w of frame a and 1 - w of frame b (frame b's own matrix
 // at w = 0): their quaternions mixed the shorter way round and given the length the two have between them (the files'
-// rounding), the translation in a straight line as before; the bone keeps its size, where the engines' twelve floats
-// mixed linearly shortened it to cos(theta / 2) half way between two frames theta apart
-[[nodiscard]] Bone AnimationBetween(const Animation& animation, int a, float w, int b, int bone) noexcept;
+// rounding), the turn about the bone's joint (the origin of its rest pose, basePose) whose place each frame gives is mixed
+// in a straight line; the bone keeps its size, where the engines' twelve floats mixed linearly shortened it to
+// cos(theta / 2) half way between two frames theta apart
+[[nodiscard]] Bone AnimationBetween(const Animation& animation, int a, float w, int b, int bone, const Bone& basePose) noexcept;
 
 // what a bone's override does: the engines' boneFlags_t bits the evaluation reads, with their values (the engines check
 // them), on an unsigned type for the bitwise operations (ES.101 of the C++ Core Guidelines)

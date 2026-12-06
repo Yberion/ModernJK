@@ -2704,9 +2704,9 @@ void G_UpdateClientAnims(gentity_t* self, float animSpeedScale)
             aFlags = boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE;
         }
 
-        if (animSpeed < 0) {
-            lastFrame = (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].firstFrame;
-            firstFrame = (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].firstFrame + (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].numFrames;
+        if (animSpeed < 0) { // backwards: from its last frame down to its first, Ghoul2 stopping one frame above the end frame given
+            lastFrame = (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].firstFrame - 1;
+            firstFrame = (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].firstFrame + (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].numFrames - 1;
         }
         else {
             firstFrame = (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].firstFrame;
@@ -2759,9 +2759,9 @@ tryTorso:
             aFlags |= boneFlags_t::BONE_ANIM_BLEND;
         }
 
-        if (animSpeed < 0) {
-            lastFrame = (*bgAllAnims[self->localAnimIndex].anims)[f].firstFrame;
-            firstFrame = (*bgAllAnims[self->localAnimIndex].anims)[f].firstFrame + (*bgAllAnims[self->localAnimIndex].anims)[f].numFrames;
+        if (animSpeed < 0) { // backwards: from its last frame down to its first, Ghoul2 stopping one frame above the end frame given
+            lastFrame = (*bgAllAnims[self->localAnimIndex].anims)[f].firstFrame - 1;
+            firstFrame = (*bgAllAnims[self->localAnimIndex].anims)[f].firstFrame + (*bgAllAnims[self->localAnimIndex].anims)[f].numFrames - 1;
         }
         else {
             firstFrame = (*bgAllAnims[self->localAnimIndex].anims)[f].firstFrame;

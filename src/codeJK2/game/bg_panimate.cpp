@@ -1857,34 +1857,6 @@ std::optional<animNumber_t> PM_LegsAnimForFrame(gentity_t* ent, int legsFrame)
     return std::nullopt;
 }
 
-std::optional<animNumber_t> PM_ValidateAnimRange(int startFrame, int endFrame, float animSpeed)
-{ // given a startframe and endframe, see if that lines up with any known animation
-    auto& animations = level.knownAnimFileSets[0].animations;
-
-    for (animNumber_t anim = animNumber_t::BOTH_1CRUFTFORGIL; anim < animNumber_t::MAX_ANIMATIONS; anim++) {
-        if (animSpeed < 0) { // playing backwards
-            if (animations[anim].firstFrame == endFrame) {
-                if (animations[anim].numFrames + animations[anim].firstFrame == startFrame) {
-                    // Q_Println("valid reverse anim: {}", BG_AnimName( anim ));
-                    return anim;
-                }
-            }
-        }
-        else {                                                                              // playing forwards
-            if (animations[anim].firstFrame == startFrame) {                                // This anim starts on this frame
-                if (animations[anim].firstFrame + animations[anim].numFrames == endFrame) { // This anim ends on this frame
-                    // Q_Println("valid forward anim: {}", BG_AnimName( anim ));
-                    return anim;
-                }
-            }
-        }
-        // else, must not be this anim!
-    }
-
-    // Not in ANY anim?  SHOULD NEVER HAPPEN
-    Q_Println("invalid anim range {} to {}, speed {:4.2f}", startFrame, endFrame, animSpeed);
-    return std::nullopt;
-}
 /*
 -------------------------
 PM_TorsoAnimForFrame
@@ -2296,9 +2268,10 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
                                 ((oldAnimSpeed > 0 && animSpeed > 0) || (oldAnimSpeed < 0 && animSpeed < 0))) { // match the new speed, actually
                                 legAnimSpeed = animSpeed;
                             }
-                            if (legAnimSpeed < 0) {                                                      // play anim backwards
-                                lastFrame = animations[anim].firstFrame;                                 // -1;
-                                firstFrame = (animations[anim].numFrames) + animations[anim].firstFrame; // -1) + animations[anim].firstFrame;
+                            if (legAnimSpeed < 0) { // play anim backwards
+                                // backwards: from its last frame down to its first, Ghoul2 stopping one frame above the end frame given
+                                lastFrame = animations[anim].firstFrame - 1;
+                                firstFrame = (animations[anim].numFrames - 1) + animations[anim].firstFrame;
                             }
                             else {
                                 firstFrame = animations[anim].firstFrame;
@@ -2316,10 +2289,10 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
                         // animSpeed is 1.0 if the frameLerp (ms/frame) is 50 (20 fps).
                         int firstFrame;
                         int lastFrame;
-                        if (animSpeed < 0) {                         // play anim backwards
-                            lastFrame = animations[anim].firstFrame; // -1;
-                            firstFrame = (animations[anim].numFrames) + animations[anim].firstFrame;
-                            ; // -1) + animations[anim].firstFrame;
+                        if (animSpeed < 0) { // play anim backwards
+                            // backwards: from its last frame down to its first, Ghoul2 stopping one frame above the end frame given
+                            lastFrame = animations[anim].firstFrame - 1;
+                            firstFrame = (animations[anim].numFrames - 1) + animations[anim].firstFrame;
                         }
                         else {
                             firstFrame = animations[anim].firstFrame;
@@ -2455,9 +2428,10 @@ setAnimLegs:
             else {
                 int firstFrame;
                 int lastFrame;
-                if (animSpeed < 0) {                                                         // play anim backwards
-                    lastFrame = animations[anim].firstFrame;                                 // -1;
-                    firstFrame = (animations[anim].numFrames) + animations[anim].firstFrame; // -1) + animations[anim].firstFrame;
+                if (animSpeed < 0) { // play anim backwards
+                    // backwards: from its last frame down to its first, Ghoul2 stopping one frame above the end frame given
+                    lastFrame = animations[anim].firstFrame - 1;
+                    firstFrame = (animations[anim].numFrames - 1) + animations[anim].firstFrame;
                 }
                 else {
                     firstFrame = animations[anim].firstFrame;
@@ -2485,9 +2459,10 @@ setAnimLegs:
                         ((oldAnimSpeed > 0 && animSpeed > 0) || (oldAnimSpeed < 0 && animSpeed < 0))) { // match the new speed, actually
                         torsoAnimSpeed = animSpeed;
                     }
-                    if (torsoAnimSpeed < 0) {                                                    // play anim backwards
-                        lastFrame = animations[anim].firstFrame;                                 // -1;
-                        firstFrame = (animations[anim].numFrames) + animations[anim].firstFrame; // -1) + animations[anim].firstFrame;
+                    if (torsoAnimSpeed < 0) { // play anim backwards
+                        // backwards: from its last frame down to its first, Ghoul2 stopping one frame above the end frame given
+                        lastFrame = animations[anim].firstFrame - 1;
+                        firstFrame = (animations[anim].numFrames - 1) + animations[anim].firstFrame;
                     }
                     else {
                         firstFrame = animations[anim].firstFrame;

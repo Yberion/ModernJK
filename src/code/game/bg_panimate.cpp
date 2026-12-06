@@ -3851,34 +3851,6 @@ std::optional<animNumber_t> PM_LegsAnimForFrame(gentity_t* ent, int legsFrame)
     return std::nullopt;
 }
 
-std::optional<animNumber_t> PM_ValidateAnimRange(const int startFrame, const int endFrame, const float animSpeed)
-{ // given a startframe and endframe, see if that lines up with any known animation
-    auto& animations = level.knownAnimFileSets[0].animations;
-
-    for (animNumber_t anim = animNumber_t::FACE_TALK0; anim < animNumber_t::MAX_ANIMATIONS; anim++) {
-        if (animSpeed < 0) { // playing backwards
-            if (animations[anim].firstFrame == endFrame) {
-                if (animations[anim].numFrames + animations[anim].firstFrame == startFrame) {
-                    // Q_Println("valid reverse anim: {}", BG_AnimName( anim ));
-                    return anim;
-                }
-            }
-        }
-        else {                                                                              // playing forwards
-            if (animations[anim].firstFrame == startFrame) {                                // This anim starts on this frame
-                if (animations[anim].firstFrame + animations[anim].numFrames == endFrame) { // This anim ends on this frame
-                    // Q_Println("valid forward anim: {}", BG_AnimName( anim ));
-                    return anim;
-                }
-            }
-        }
-        // else, must not be this anim!
-    }
-
-    // Not in ANY anim?  SHOULD NEVER HAPPEN
-    Q_Println("invalid anim range {} to {}, speed {:4.2f}", startFrame, endFrame, animSpeed);
-    return std::nullopt;
-}
 /*
 -------------------------
 PM_TorsoAnimForFrame
@@ -4300,7 +4272,9 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
         int temp = animEnd;
         animEnd = animStart;
         animStart = temp;
-        blendTime = 0;
+        // backwards: from its last frame down to its first, Ghoul2 stopping one frame above the end frame given
+        animStart--;
+        animEnd--;
     }
 
     // If The Animation Is Walking Or Running, Attempt To Scale The Playback Speed To Match
