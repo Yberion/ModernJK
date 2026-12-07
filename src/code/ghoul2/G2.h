@@ -32,7 +32,13 @@ class CMiniHeap;
 // defines to setup the
 #include <shared/qcommon/q_renderer.h>
 
+#include <shared/ghoul2/engine/G2_calls.h>
+#include <shared/ghoul2/engine/G2_file.h>
 #include <shared/ghoul2/engine/G2_trace.h>
+
+// the models an instance holds at most, its first and those the game adds to it (G2API_InitGhoul2Model): the
+// skeletons' construction lists them in 32 entries on the stack (G2_Sort_Models)
+inline constexpr int G2_MAX_INSTANCE_MODELS = 8;
 
 // rww - RAGDOLL_BEGIN
 class CRagDollUpdateParams;

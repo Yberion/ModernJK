@@ -20,13 +20,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // The models' files the renderers read from the disk, a Ghoul2 mesh or animation checked whole before its numbers are
 // followed (ghoul2::CheckMeshFile, ghoul2::CheckAnimationFile), so that a malformed one never reaches the models'
-// cache. Both renderers, the server's and the client's, compile it.
+// cache; a mesh's bones against its animation's. The three games' renderers compile it.
 
-#include "g2_local.h"
+#include "G2_file.h"
 
 #include <shared/ghoul2/file.h>
 #include <shared/qcommon/q_color.h>
 #include <shared/qcommon/q_fmt.h>
+#include <shared/rd-common/mdx_format.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -62,4 +63,13 @@ bool G2_CheckFile(const char* name, const void* buffer, long length)
         Q_Println(S_COLOR_YELLOW "RE_RegisterModel: {}: {}", name, checked.error());
     }
     return checked.has_value();
+}
+
+bool G2_CheckMeshBones(const char* loader, const char* name, int bonesNamed, int animationBones, const char* animName)
+{
+    if (bonesNamed != animationBones) {
+        Q_Println(S_COLOR_YELLOW "{}: {}: its surfaces name {} bones, not the {} of {}.gla", loader, name, bonesNamed, animationBones, animName);
+        return false;
+    }
+    return true;
 }

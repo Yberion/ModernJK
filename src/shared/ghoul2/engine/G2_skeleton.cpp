@@ -51,10 +51,12 @@ static ghoul2::Animation G2_Animation(const mdxaHeader_t* header)
             .numFrames = header->numFrames};
 }
 
-// a bone's matrix at a frame of the animation
+// a bone's matrix at a frame of the animation; a frame out of the animation reads its first, as the evaluation reads one
+// (the ragdoll's settle frame is the game's)
 void UnCompressBone(float mat[3][4], int iBoneIndex, const mdxaHeader_t* pMDXAHeader, int iFrame)
 {
-    const mdxaBone_t bone = ghoul2::AnimationBone(G2_Animation(pMDXAHeader), iFrame, iBoneIndex);
+    const int frame = iFrame >= 0 && iFrame < pMDXAHeader->numFrames ? iFrame : 0;
+    const mdxaBone_t bone = ghoul2::AnimationBone(G2_Animation(pMDXAHeader), frame, iBoneIndex);
     memcpy(mat, bone.matrix, sizeof(bone.matrix));
 }
 

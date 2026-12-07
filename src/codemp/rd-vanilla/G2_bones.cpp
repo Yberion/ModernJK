@@ -1427,7 +1427,8 @@ void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms)
             break;
         }
     }
-    if (model == ghoul2V.size()) {
+    // the ragdoll's settling and solving work on the instance's first model (ghoul2V[0]): none when it is free
+    if (model != 0 || model == ghoul2V.size()) {
         return;
     }
     CGhoul2Info& ghoul2 = ghoul2V[model];
@@ -2010,6 +2011,12 @@ static bool G2_RagDollSetup(CGhoul2Info& ghoul2, int frameNum, bool resetOrigin,
 
     assert(ghoul2.mFileName[0]);
     boneInfo_v& blist = ghoul2.mBlist;
+    // room for the bones the operation adds after this (the parents its matrices of the animation need, each a bone of
+    // the skeleton the list lacks, at most their count), so that the list never moves under the pointers taken here
+    // (rag, ragBoneData) and the references its functions hold: a copied instance's list has no more room than it holds
+    if (ghoul2.aHeader) {
+        blist.reserve(blist.size() + static_cast<std::size_t>(ghoul2.aHeader->numBones));
+    }
     rag.clear();
     // int pelvisAt=-1;
     for (size_t i = 0; i < blist.size(); i++) {
@@ -3010,7 +3017,14 @@ static inline void G2_RagGetPelvisLumbarOffsets(CGhoul2Info& ghoul2, CRagDollUpd
 
     assert(ghoul2.animModel);
     int boneIndex = G2_Find_Bone(ghoul2.animModel, ghoul2.mBlist, "pelvis");
-    assert(boneIndex != -1);
+    // no pelvis in the model's list (a skeleton without one, or its bone removed): no offset, the same directions
+    if (boneIndex == -1) {
+        VectorClear(pos);
+        VectorClear(animPos);
+        VectorSet(dir, 1.0f, 0.0f, 0.0f);
+        VectorSet(animDir, 1.0f, 0.0f, 0.0f);
+        return;
+    }
 
     G2_RagGetWorldAnimMatrix(ghoul2, ghoul2.mBlist[boneIndex], params, final);
     G2API_GiveMeVectorFromMatrix(&final, orientations_t::ORIGIN, animPos);
@@ -4157,6 +4171,11 @@ bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sh
         assert(params);
 
         if (!params) {
+            return false;
+        }
+
+        // the inverse kinematics of a model set up, as below
+        if (!rmod_a || !mod_a) {
             return false;
         }
 

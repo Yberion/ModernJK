@@ -219,9 +219,8 @@ int G2_Add_Bolt(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist,
 // Given a model handle, and a bone name, we want to remove this bone from the bone override list
 bool G2_Remove_Bolt(boltInfo_v& bltlist, int index)
 {
-    assert(index >= 0 && index < (int)bltlist.size());
-    // did we find it?
-    if (index != -1) {
+    // did we find it? (one of the list's bolts: a game's call may give any int)
+    if (index >= 0 && index < (int)bltlist.size()) {
         bltlist[index].boltUsed--;
         if (!bltlist[index].boltUsed) {
             // set this bone to not used

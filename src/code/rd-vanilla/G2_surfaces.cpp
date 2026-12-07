@@ -131,7 +131,7 @@ int G2_IsSurfaceLegal(const model_s* mod_m, const char* surfaceName, g2SurfaceFl
             return i;
         }
         // find the next surface
-        surf = (mdxmSurfHierarchy_t*)((byte*)surf + (intptr_t)(&((mdxmSurfHierarchy_t*)nullptr)->childIndexes[surf->numChildren]));
+        surf = (mdxmSurfHierarchy_t*)((byte*)surf + G2_SurfaceInfoBytes(surf));
     }
     return -1;
 }
@@ -263,8 +263,10 @@ bool G2_SetRootSurface(CGhoul2Info_v& ghoul2, const int modelIndex, const char* 
     int surf;
     g2SurfaceFlags_t flags;
     assert(modelIndex >= 0 && modelIndex < ghoul2.size());
-    assert(ghoul2[modelIndex].currentModel);
-    assert(ghoul2[modelIndex].currentModel->mdxm);
+    // did we find a ghoul 2 model or not? (none at a free index of the instance)
+    if (!ghoul2[modelIndex].currentModel || !ghoul2[modelIndex].currentModel->mdxm) {
+        return false;
+    }
     // first find if we already have this surface in the list
     surf = G2_IsSurfaceLegal(ghoul2[modelIndex].currentModel, surfaceName, &flags);
     if (surf != -1) {
@@ -302,7 +304,8 @@ int G2_AddSurface(CGhoul2Info* ghoul2, int surfaceNumber, int polyNumber, float 
 
 bool G2_RemoveSurface(surfaceInfo_v& slist, const int index)
 {
-    if (index != -1) {
+    // one of the list's surfaces: a game's call may give any int
+    if (index >= 0 && index < (int)slist.size()) {
         slist[index].surface = -1;
         return true;
     }

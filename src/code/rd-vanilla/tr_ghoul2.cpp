@@ -888,7 +888,11 @@ void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, m
     CBoneCache& boneCache = *ghoul2.mBoneCache;
     assert(boneCache.mod);
     boltInfo_v& boltList = ghoul2.mBltlist;
-    assert(boltNum >= 0 && boltNum < (int)boltList.size());
+    // a bolt a model's link or new origin names beyond the model's bolts: none
+    if (boltNum < 0 || boltNum >= (int)boltList.size()) {
+        retMatrix = identityMatrix;
+        return;
+    }
     if (boltList[boltNum].boneNumber >= 0) {
         mdxaSkel_t* skel;
         mdxaSkelOffsets_t* offsets;
@@ -1131,21 +1135,26 @@ void RenderSurfaces(CRenderSurface& RS)
 // on the previous model, since it ensures the model being attached to is built and rendered first.
 
 // NOTE!! This assumes at least one model will NOT have a parent. If it does - we are screwed
-static void G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* const modelCount)
+// (no longer: the models bolted in a loop come last, as models without a parent, so that every model is built)
+// returns the instance's count of models, read once (an instance's size asks its table through two virtual calls)
+static int G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* const modelCount)
 {
     int startPoint, endPoint;
     int i, boltTo, j;
 
     *modelCount = 0;
+    const int models = ghoul2.size();
+    int validModels = 0;
 
     // first walk all the possible ghoul2 models, and stuff the out array with those with no parents
-    for (i = 0; i < ghoul2.size(); i++) {
+    for (i = 0; i < models; i++) {
         // have a ghoul model here?
         if (ghoul2[i].mModelindex == -1 || !ghoul2[i].mValid) {
             continue;
         }
-        // are we attached to anything?
-        if (ghoul2[i].mModelBoltLink == -1) {
+        validModels++;
+        // are we attached to anything? (a link naming no other model of the instance attaches to nothing)
+        if (!G2_BoltLinkOf(ghoul2[i].mModelBoltLink, i, models)) {
             // no, insert us first
             modelList[(*modelCount)++] = i;
         }
@@ -1156,15 +1165,15 @@ static void G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* con
 
     // now, using that list of parentless models, walk the descendant tree for each of them, inserting the descendents in the list
     while (startPoint != endPoint) {
-        for (i = 0; i < ghoul2.size(); i++) {
+        for (i = 0; i < models; i++) {
             // have a ghoul model here?
             if (ghoul2[i].mModelindex == -1 || !ghoul2[i].mValid) {
                 continue;
             }
 
             // what does this model think it's attached to?
-            if (ghoul2[i].mModelBoltLink != -1) {
-                boltTo = (ghoul2[i].mModelBoltLink >> MODEL_SHIFT) & MODEL_AND;
+            if (const std::optional<G2BoltLink> link = G2_BoltLinkOf(ghoul2[i].mModelBoltLink, i, models)) {
+                boltTo = link->model;
                 // is it any of the models we just added to the list?
                 for (j = startPoint; j < endPoint; j++) {
                     // is this my parent model?
@@ -1180,6 +1189,16 @@ static void G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* con
         startPoint = endPoint;
         endPoint = *modelCount;
     }
+
+    // the models bolted in a loop, each to another of the loop, never reached from a model without a parent: last (looked
+    // for only when a model is missing)
+    for (i = 0; *modelCount < validModels && i < models; i++) {
+        if (ghoul2[i].mModelindex == -1 || !ghoul2[i].mValid || std::find(modelList, modelList + *modelCount, i) != modelList + *modelCount) {
+            continue;
+        }
+        modelList[(*modelCount)++] = i;
+    }
+    return models;
 }
 
 static void RootMatrix(CGhoul2Info_v& ghoul2, int time, const vec3_t scale, mdxaBone_t& retMatrix)
@@ -1283,7 +1302,7 @@ void R_AddGhoulSurfaces(trRefEntity_t* ent)
     fogNum = R_GComputeFogNum(ent);
 
     // sort the ghoul 2 models so bolt ons get bolted to the right model
-    G2_Sort_Models(ghoul2, modelList, &modelCount);
+    const int models = G2_Sort_Models(ghoul2, modelList, &modelCount);
     assert(modelList[31] == 548);
 
 #ifdef _G2_GORE
@@ -1317,11 +1336,10 @@ void R_AddGhoulSurfaces(trRefEntity_t* ent)
                 }
             }
 
-            if (j && ghoul2[i].mModelBoltLink != -1) {
-                int boltMod = (ghoul2[i].mModelBoltLink >> MODEL_SHIFT) & MODEL_AND;
-                int boltNum = (ghoul2[i].mModelBoltLink >> BOLT_SHIFT) & BOLT_AND;
+            const std::optional<G2BoltLink> link = j ? G2_BoltLinkOf(ghoul2[i].mModelBoltLink, i, models) : std::nullopt;
+            if (link) {
                 mdxaBone_t bolt;
-                G2_GetBoltMatrixLow(ghoul2[boltMod], boltNum, ent->e.modelScale, bolt);
+                G2_GetBoltMatrixLow(ghoul2[link->model], link->bolt, ent->e.modelScale, bolt);
                 G2_TransformGhoulBones(ghoul2[i].mBlist, bolt, ghoul2[i], currentTime);
             }
             else {
@@ -1392,7 +1410,7 @@ void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool c
         rootMatrix = identityMatrix;
     }
 
-    G2_Sort_Models(ghoul2, modelList, &modelCount);
+    const int models = G2_Sort_Models(ghoul2, modelList, &modelCount);
     assert(modelList[31] == 548);
 
     for (j = 0; j < modelCount; j++) {
@@ -1400,12 +1418,10 @@ void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool c
         i = modelList[j];
 
         if (ghoul2[i].mValid) {
-            if (j && ghoul2[i].mModelBoltLink != -1) {
-                int boltMod = (ghoul2[i].mModelBoltLink >> MODEL_SHIFT) & MODEL_AND;
-                int boltNum = (ghoul2[i].mModelBoltLink >> BOLT_SHIFT) & BOLT_AND;
-
+            const std::optional<G2BoltLink> link = j ? G2_BoltLinkOf(ghoul2[i].mModelBoltLink, i, models) : std::nullopt;
+            if (link) {
                 mdxaBone_t bolt;
-                G2_GetBoltMatrixLow(ghoul2[boltMod], boltNum, scale, bolt);
+                G2_GetBoltMatrixLow(ghoul2[link->model], link->bolt, scale, bolt);
                 G2_TransformGhoulBones(ghoul2[i].mBlist, bolt, ghoul2[i], frameNum, checkForNewOrigin);
             }
             else {
@@ -1768,417 +1784,6 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
 R_LoadMDXM - load a Ghoul 2 Mesh file
 =================
 */
-/*
-
-Some information used in the creation of the JK2 - JKA bone remap table
-
-These are the old bones:
-Complete list of all 72 bones:
-
-*/
-
-int OldToNewRemapTable[72] = {
-    0,  // Bone 0:   "model_root":           Parent: ""  (index -1)
-    1,  // Bone 1:   "pelvis":               Parent: "model_root"  (index 0)
-    2,  // Bone 2:   "Motion":               Parent: "pelvis"  (index 1)
-    3,  // Bone 3:   "lfemurYZ":             Parent: "pelvis"  (index 1)
-    4,  // Bone 4:   "lfemurX":              Parent: "pelvis"  (index 1)
-    5,  // Bone 5:   "ltibia":               Parent: "pelvis"  (index 1)
-    6,  // Bone 6:   "ltalus":               Parent: "pelvis"  (index 1)
-    6,  // Bone 7:   "ltarsal":              Parent: "pelvis"  (index 1)
-    7,  // Bone 8:   "rfemurYZ":             Parent: "pelvis"  (index 1)
-    8,  // Bone 9:   "rfemurX":	            Parent: "pelvis"  (index 1)
-    9,  // Bone10:   "rtibia":	            Parent: "pelvis"  (index 1)
-    10, // Bone11:   "rtalus":	            Parent: "pelvis"  (index 1)
-    10, // Bone12:   "rtarsal":              Parent: "pelvis"  (index 1)
-    11, // Bone13:   "lower_lumbar":         Parent: "pelvis"  (index 1)
-    12, // Bone14:   "upper_lumbar":	        Parent: "lower_lumbar"  (index 13)
-    13, // Bone15:   "thoracic":	            Parent: "upper_lumbar"  (index 14)
-    14, // Bone16:   "cervical":	            Parent: "thoracic"  (index 15)
-    15, // Bone17:   "cranium":              Parent: "cervical"  (index 16)
-    16, // Bone18:   "ceyebrow":	            Parent: "face_always_"  (index 71)
-    17, // Bone19:   "jaw":                  Parent: "face_always_"  (index 71)
-    18, // Bone20:   "lblip2":	            Parent: "face_always_"  (index 71)
-    19, // Bone21:   "leye":		            Parent: "face_always_"  (index 71)
-    20, // Bone22:   "rblip2":	            Parent: "face_always_"  (index 71)
-    21, // Bone23:   "ltlip2":               Parent: "face_always_"  (index 71)
-    22, // Bone24:   "rtlip2":	            Parent: "face_always_"  (index 71)
-    23, // Bone25:   "reye":		            Parent: "face_always_"  (index 71)
-    24, // Bone26:   "rclavical":            Parent: "thoracic"  (index 15)
-    25, // Bone27:   "rhumerus":             Parent: "thoracic"  (index 15)
-    26, // Bone28:   "rhumerusX":            Parent: "thoracic"  (index 15)
-    27, // Bone29:   "rradius":              Parent: "thoracic"  (index 15)
-    28, // Bone30:   "rradiusX":             Parent: "thoracic"  (index 15)
-    29, // Bone31:   "rhand":                Parent: "thoracic"  (index 15)
-    29, // Bone32:   "mc7":                  Parent: "thoracic"  (index 15)
-    34, // Bone33:   "r_d5_j1":              Parent: "thoracic"  (index 15)
-    35, // Bone34:   "r_d5_j2":              Parent: "thoracic"  (index 15)
-    35, // Bone35:   "r_d5_j3":              Parent: "thoracic"  (index 15)
-    30, // Bone36:   "r_d1_j1":              Parent: "thoracic"  (index 15)
-    31, // Bone37:   "r_d1_j2":              Parent: "thoracic"  (index 15)
-    31, // Bone38:   "r_d1_j3":              Parent: "thoracic"  (index 15)
-    32, // Bone39:   "r_d2_j1":              Parent: "thoracic"  (index 15)
-    33, // Bone40:   "r_d2_j2":              Parent: "thoracic"  (index 15)
-    33, // Bone41:   "r_d2_j3":              Parent: "thoracic"  (index 15)
-    32, // Bone42:   "r_d3_j1":			    Parent: "thoracic"  (index 15)
-    33, // Bone43:   "r_d3_j2":		        Parent: "thoracic"  (index 15)
-    33, // Bone44:   "r_d3_j3":              Parent: "thoracic"  (index 15)
-    34, // Bone45:   "r_d4_j1":              Parent: "thoracic"  (index 15)
-    35, // Bone46:   "r_d4_j2":	            Parent: "thoracic"  (index 15)
-    35, // Bone47:   "r_d4_j3":		        Parent: "thoracic"  (index 15)
-    36, // Bone48:   "rhang_tag_bone":	    Parent: "thoracic"  (index 15)
-    37, // Bone49:   "lclavical":            Parent: "thoracic"  (index 15)
-    38, // Bone50:   "lhumerus":	            Parent: "thoracic"  (index 15)
-    39, // Bone51:   "lhumerusX":	        Parent: "thoracic"  (index 15)
-    40, // Bone52:   "lradius":	            Parent: "thoracic"  (index 15)
-    41, // Bone53:   "lradiusX":	            Parent: "thoracic"  (index 15)
-    42, // Bone54:   "lhand":	            Parent: "thoracic"  (index 15)
-    42, // Bone55:   "mc5":		            Parent: "thoracic"  (index 15)
-    43, // Bone56:   "l_d5_j1":	            Parent: "thoracic"  (index 15)
-    44, // Bone57:   "l_d5_j2":	            Parent: "thoracic"  (index 15)
-    44, // Bone58:   "l_d5_j3":	            Parent: "thoracic"  (index 15)
-    43, // Bone59:   "l_d4_j1":	            Parent: "thoracic"  (index 15)
-    44, // Bone60:   "l_d4_j2":	            Parent: "thoracic"  (index 15)
-    44, // Bone61:   "l_d4_j3":	            Parent: "thoracic"  (index 15)
-    45, // Bone62:   "l_d3_j1":	            Parent: "thoracic"  (index 15)
-    46, // Bone63:   "l_d3_j2":	            Parent: "thoracic"  (index 15)
-    46, // Bone64:   "l_d3_j3":	            Parent: "thoracic"  (index 15)
-    45, // Bone65:   "l_d2_j1":	            Parent: "thoracic"  (index 15)
-    46, // Bone66:   "l_d2_j2":	            Parent: "thoracic"  (index 15)
-    46, // Bone67:   "l_d2_j3":	            Parent: "thoracic"  (index 15)
-    47, // Bone68:   "l_d1_j1":				Parent: "thoracic"  (index 15)
-    48, // Bone69:   "l_d1_j2":	            Parent: "thoracic"  (index 15)
-    48, // Bone70:   "l_d1_j3":				Parent: "thoracic"  (index 15)
-    52  // Bone71:   "face_always_":			Parent: "cranium"  (index 17)
-};
-
-/*
-
-Bone   0:   "model_root":
-            Parent: ""  (index -1)
-            #Kids:  1
-            Child 0: (index 1), name "pelvis"
-
-Bone   1:   "pelvis":
-            Parent: "model_root"  (index 0)
-            #Kids:  4
-            Child 0: (index 2), name "Motion"
-            Child 1: (index 3), name "lfemurYZ"
-            Child 2: (index 7), name "rfemurYZ"
-            Child 3: (index 11), name "lower_lumbar"
-
-Bone   2:   "Motion":
-            Parent: "pelvis"  (index 1)
-            #Kids:  0
-
-Bone   3:   "lfemurYZ":
-            Parent: "pelvis"  (index 1)
-            #Kids:  3
-            Child 0: (index 4), name "lfemurX"
-            Child 1: (index 5), name "ltibia"
-            Child 2: (index 49), name "ltail"
-
-Bone   4:   "lfemurX":
-            Parent: "lfemurYZ"  (index 3)
-            #Kids:  0
-
-Bone   5:   "ltibia":
-            Parent: "lfemurYZ"  (index 3)
-            #Kids:  1
-            Child 0: (index 6), name "ltalus"
-
-Bone   6:   "ltalus":
-            Parent: "ltibia"  (index 5)
-            #Kids:  0
-
-Bone   7:   "rfemurYZ":
-            Parent: "pelvis"  (index 1)
-            #Kids:  3
-            Child 0: (index 8), name "rfemurX"
-            Child 1: (index 9), name "rtibia"
-            Child 2: (index 50), name "rtail"
-
-Bone   8:   "rfemurX":
-            Parent: "rfemurYZ"  (index 7)
-            #Kids:  0
-
-Bone   9:   "rtibia":
-            Parent: "rfemurYZ"  (index 7)
-            #Kids:  1
-            Child 0: (index 10), name "rtalus"
-
-Bone  10:   "rtalus":
-            Parent: "rtibia"  (index 9)
-            #Kids:  0
-
-Bone  11:   "lower_lumbar":
-            Parent: "pelvis"  (index 1)
-            #Kids:  1
-            Child 0: (index 12), name "upper_lumbar"
-
-Bone  12:   "upper_lumbar":
-            Parent: "lower_lumbar"  (index 11)
-            #Kids:  1
-            Child 0: (index 13), name "thoracic"
-
-Bone  13:   "thoracic":
-            Parent: "upper_lumbar"  (index 12)
-            #Kids:  5
-            Child 0: (index 14), name "cervical"
-            Child 1: (index 24), name "rclavical"
-            Child 2: (index 25), name "rhumerus"
-            Child 3: (index 37), name "lclavical"
-            Child 4: (index 38), name "lhumerus"
-
-Bone  14:   "cervical":
-            Parent: "thoracic"  (index 13)
-            #Kids:  1
-            Child 0: (index 15), name "cranium"
-
-Bone  15:   "cranium":
-            Parent: "cervical"  (index 14)
-            #Kids:  1
-            Child 0: (index 52), name "face_always_"
-
-Bone  16:   "ceyebrow":
-            Parent: "face_always_"  (index 52)
-            #Kids:  0
-
-Bone  17:   "jaw":
-            Parent: "face_always_"  (index 52)
-            #Kids:  0
-
-Bone  18:   "lblip2":
-            Parent: "face_always_"  (index 52)
-            #Kids:  0
-
-Bone  19:   "leye":
-            Parent: "face_always_"  (index 52)
-            #Kids:  0
-
-Bone  20:   "rblip2":
-            Parent: "face_always_"  (index 52)
-            #Kids:  0
-
-Bone  21:   "ltlip2":
-            Parent: "face_always_"  (index 52)
-            #Kids:  0
-
-Bone  22:   "rtlip2":
-            Parent: "face_always_"  (index 52)
-            #Kids:  0
-
-Bone  23:   "reye":
-            Parent: "face_always_"  (index 52)
-            #Kids:  0
-
-Bone  24:   "rclavical":
-            Parent: "thoracic"  (index 13)
-            #Kids:  0
-
-Bone  25:   "rhumerus":
-            Parent: "thoracic"  (index 13)
-            #Kids:  2
-            Child 0: (index 26), name "rhumerusX"
-            Child 1: (index 27), name "rradius"
-
-Bone  26:   "rhumerusX":
-            Parent: "rhumerus"  (index 25)
-            #Kids:  0
-
-Bone  27:   "rradius":
-            Parent: "rhumerus"  (index 25)
-            #Kids:  9
-            Child 0: (index 28), name "rradiusX"
-            Child 1: (index 29), name "rhand"
-            Child 2: (index 30), name "r_d1_j1"
-            Child 3: (index 31), name "r_d1_j2"
-            Child 4: (index 32), name "r_d2_j1"
-            Child 5: (index 33), name "r_d2_j2"
-            Child 6: (index 34), name "r_d4_j1"
-            Child 7: (index 35), name "r_d4_j2"
-            Child 8: (index 36), name "rhang_tag_bone"
-
-Bone  28:   "rradiusX":
-            Parent: "rradius"  (index 27)
-            #Kids:  0
-
-Bone  29:   "rhand":
-            Parent: "rradius"  (index 27)
-            #Kids:  0
-
-Bone  30:   "r_d1_j1":
-            Parent: "rradius"  (index 27)
-            #Kids:  0
-
-Bone  31:   "r_d1_j2":
-            Parent: "rradius"  (index 27)
-            #Kids:  0
-
-Bone  32:   "r_d2_j1":
-            Parent: "rradius"  (index 27)
-            #Kids:  0
-
-Bone  33:   "r_d2_j2":
-            Parent: "rradius"  (index 27)
-            #Kids:  0
-
-Bone  34:   "r_d4_j1":
-            Parent: "rradius"  (index 27)
-            #Kids:  0
-
-Bone  35:   "r_d4_j2":
-            Parent: "rradius"  (index 27)
-            #Kids:  0
-
-Bone  36:   "rhang_tag_bone":
-            Parent: "rradius"  (index 27)
-            #Kids:  0
-
-Bone  37:   "lclavical":
-            Parent: "thoracic"  (index 13)
-            #Kids:  0
-
-Bone  38:   "lhumerus":
-            Parent: "thoracic"  (index 13)
-            #Kids:  2
-            Child 0: (index 39), name "lhumerusX"
-            Child 1: (index 40), name "lradius"
-
-Bone  39:   "lhumerusX":
-            Parent: "lhumerus"  (index 38)
-            #Kids:  0
-
-Bone  40:   "lradius":
-            Parent: "lhumerus"  (index 38)
-            #Kids:  9
-            Child 0: (index 41), name "lradiusX"
-            Child 1: (index 42), name "lhand"
-            Child 2: (index 43), name "l_d4_j1"
-            Child 3: (index 44), name "l_d4_j2"
-            Child 4: (index 45), name "l_d2_j1"
-            Child 5: (index 46), name "l_d2_j2"
-            Child 6: (index 47), name "l_d1_j1"
-            Child 7: (index 48), name "l_d1_j2"
-            Child 8: (index 51), name "lhang_tag_bone"
-
-Bone  41:   "lradiusX":
-            Parent: "lradius"  (index 40)
-            #Kids:  0
-
-Bone  42:   "lhand":
-            Parent: "lradius"  (index 40)
-            #Kids:  0
-
-Bone  43:   "l_d4_j1":
-            Parent: "lradius"  (index 40)
-            #Kids:  0
-
-Bone  44:   "l_d4_j2":
-            Parent: "lradius"  (index 40)
-            #Kids:  0
-
-Bone  45:   "l_d2_j1":
-            Parent: "lradius"  (index 40)
-            #Kids:  0
-
-Bone  46:   "l_d2_j2":
-            Parent: "lradius"  (index 40)
-            #Kids:  0
-
-Bone  47:   "l_d1_j1":
-            Parent: "lradius"  (index 40)
-            #Kids:  0
-
-Bone  48:   "l_d1_j2":
-            Parent: "lradius"  (index 40)
-            #Kids:  0
-
-Bone  49:   "ltail":
-            Parent: "lfemurYZ"  (index 3)
-            #Kids:  0
-
-Bone  50:   "rtail":
-            Parent: "rfemurYZ"  (index 7)
-            #Kids:  0
-
-Bone  51:   "lhang_tag_bone":
-            Parent: "lradius"  (index 40)
-            #Kids:  0
-
-Bone  52:   "face_always_":
-            Parent: "cranium"  (index 15)
-            #Kids:  8
-            Child 0: (index 16), name "ceyebrow"
-            Child 1: (index 17), name "jaw"
-            Child 2: (index 18), name "lblip2"
-            Child 3: (index 19), name "leye"
-            Child 4: (index 20), name "rblip2"
-            Child 5: (index 21), name "ltlip2"
-            Child 6: (index 22), name "rtlip2"
-            Child 7: (index 23), name "reye"
-
-
-
-*/
-
-#ifdef JK2_MODE
-int NewToOldRemapTable[53] = {
-    0,  // JKA Bone 00 model_root           to JK2 Bone 00 model_root
-    1,  // JKA Bone 01 pelvis               to JK2 Bone 01 pelvis
-    2,  // JKA Bone 02 Motion               to JK2 Bone 02 Motion
-    3,  // JKA Bone 03 lfemurYZ             to JK2 Bone 03 lfemurYZ
-    4,  // JKA Bone 04 lfemurX              to JK2 Bone 04 lfemurX
-    5,  // JKA Bone 05 ltibia               to JK2 Bone 05 ltibia
-    6,  // JKA Bone 06 ltalus               to JK2 Bone 06 ltalus
-    8,  // JKA Bone 07 rfemurYZ             to JK2 Bone 08 rfemurYZ
-    9,  // JKA Bone 08 rfemurX              to JK2 Bone 09 rfemurX
-    10, // JKA Bone 09 rtibia               to JK2 Bone 10 rtibia
-    11, // JKA Bone 10 rtalus               to JK2 Bone 11 rtalus
-    13, // JKA Bone 11 lower_lumbar         to JK2 Bone 13 lower_lumbar
-    14, // JKA Bone 12 upper_lumbar         to JK2 Bone 14 upper_lumbar
-    15, // JKA Bone 13 thoracic             to JK2 Bone 15 thoracic
-    16, // JKA Bone 14 cervical             to JK2 Bone 16 cervical
-    17, // JKA Bone 15 cranium              to JK2 Bone 17 cranium
-    18, // JKA Bone 16 ceyebrow             to JK2 Bone 18 ceyebrow
-    19, // JKA Bone 17 jaw                  to JK2 Bone 19 jaw
-    20, // JKA Bone 18 lblip2               to JK2 Bone 20 lblip2
-    21, // JKA Bone 19 leye                 to JK2 Bone 21 leye
-    22, // JKA Bone 20 rblip2               to JK2 Bone 22 rblip2
-    23, // JKA Bone 21 ltlip2               to JK2 Bone 23 ltlip2
-    24, // JKA Bone 22 rtlip2               to JK2 Bone 24 rtlip2
-    25, // JKA Bone 23 reye                 to JK2 Bone 25 reye
-    26, // JKA Bone 24 rclavical            to JK2 Bone 26 rclavical
-    27, // JKA Bone 25 rhumerus             to JK2 Bone 27 rhumerus
-    28, // JKA Bone 26 rhumerusX            to JK2 Bone 28 rhumerusX
-    29, // JKA Bone 27 rradius              to JK2 Bone 29 rradius
-    30, // JKA Bone 28 rradiusX             to JK2 Bone 30 rradiusX
-    31, // JKA Bone 29 rhand                to JK2 Bone 31 rhand
-    36, // JKA Bone 30 r_d1_j1              to JK2 Bone 36 r_d1_j1
-    37, // JKA Bone 31 r_d1_j2              to JK2 Bone 37 r_d1_j2
-    39, // JKA Bone 32 r_d2_j1              to JK2 Bone 39 r_d2_j1
-    40, // JKA Bone 33 r_d2_j2              to JK2 Bone 40 r_d2_j2
-    45, // JKA Bone 34 r_d4_j1              to JK2 Bone 45 r_d4_j1
-    46, // JKA Bone 35 r_d4_j2              to JK2 Bone 46 r_d4_j2
-    48, // JKA Bone 36 rhang_tag_bone       to JK2 Bone 48 rhang_tag_bone
-    49, // JKA Bone 37 lclavical            to JK2 Bone 49 lclavical
-    50, // JKA Bone 38 lhumerus             to JK2 Bone 50 lhumerus
-    51, // JKA Bone 39 lhumerusX            to JK2 Bone 51 lhumerusX
-    52, // JKA Bone 40 lradius              to JK2 Bone 52 lradius
-    53, // JKA Bone 41 lradiusX             to JK2 Bone 53 lradiusX
-    54, // JKA Bone 42 lhand                to JK2 Bone 54 lhand
-    59, // JKA Bone 43 l_d4_j1              to JK2 Bone 59 l_d4_j1
-    60, // JKA Bone 44 l_d4_j2              to JK2 Bone 60 l_d4_j2
-    65, // JKA Bone 45 l_d2_j1              to JK2 Bone 65 l_d2_j1
-    66, // JKA Bone 46 l_d2_j2              to JK2 Bone 66 l_d2_j2
-    68, // JKA Bone 47 l_d1_j1              to JK2 Bone 68 l_d1_j1
-    69, // JKA Bone 48 l_d1_j2              to JK2 Bone 69 l_d1_j2
-    3,  // JKA Bone 49 ltail                to JK2 Bone 03 lfemurYZ
-    8,  // JKA Bone 50 rtail                to JK2 Bone 08 rfemurYZ
-    54, // JKA Bone 51 lhang_tag_bone       to JK2 Bone 54 lhand
-    71  // JKA Bone 52 face                 to JK2 Bone 71 face
-};
-#endif
 
 bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlreadyCached)
 {
@@ -2293,30 +1898,20 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
         Q_PrintlnWarning("R_LoadMDXM: missing animation file {} for mesh {}", mdxm->animName, mdxm->name);
         return false;
     }
+
+    // the bones its surfaces name, its animation's (a humanoid of the other game's skeleton renamed into this game's),
+    // checked at each registration: the animation may come from another pk3 than the mesh the cache keeps
 #ifndef JK2_MODE
-    else {
-        // let us mix JK2/JKA models and animations
-        if (tr.models[mdxm->animIndex]->mdxa->numBones != 53 && tr.models[mdxm->animIndex]->mdxa->numBones != 72 && mdxm->numBones != 53 &&
-            mdxm->numBones != 72) {
-            assert(tr.models[mdxm->animIndex]->mdxa->numBones == mdxm->numBones);
-        }
-        if (tr.models[mdxm->animIndex]->mdxa->numBones != mdxm->numBones) {
-            if (isAnOldModelFile) {
-                Q_PrintlnWarning("R_LoadMDXM: converting jk2 model {}", mod_name);
-            }
-            else {
-#ifdef _DEBUG
-                Q_Error(errorParm_t::ERR_DROP, "R_LoadMDXM: {} has different bones than anim ({} != {})", mod_name, mdxm->numBones,
-                        tr.models[mdxm->animIndex]->mdxa->numBones);
+    const int bonesNamed = isAnOldModelFile ? G2_OLD_HUMANOID_BONES_NAMED : mdxm->numBones;
 #else
-                Q_PrintlnWarning("R_LoadMDXM: {} has different bones than anim ({} != {})", mod_name, mdxm->numBones,
-                                 tr.models[mdxm->animIndex]->mdxa->numBones);
+    const int bonesNamed = isANewModelFile ? G2_NEW_HUMANOID_BONES_NAMED : mdxm->numBones;
 #endif
-            }
-            if (!isAnOldModelFile) { // hmm, load up the old JK2 ones anyway?
-                return false;
-            }
-        }
+    if (!G2_CheckMeshBones("R_LoadMDXM", mod_name, bonesNamed, tr.models[mdxm->animIndex]->mdxa->numBones, mdxm->animName)) {
+        return false;
+    }
+#ifndef JK2_MODE
+    if (isAnOldModelFile) { // let us mix JK2/JKA models and animations
+        Q_PrintlnWarning("R_LoadMDXM: converting jk2 model {}", mod_name);
     }
 #endif
 
@@ -2337,13 +1932,13 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
 
 #ifndef JK2_MODE
         Q_strlwr(surfInfo->name); // just in case
-        if (!strcmp(&surfInfo->name[strlen(surfInfo->name) - 4], "_off")) {
+        if (std::string_view(surfInfo->name).ends_with("_off")) {
             surfInfo->name[strlen(surfInfo->name) - 4] = 0; // remove "_off" from name
         }
 #else
         if (isANewModelFile) {
             Q_strlwr(surfInfo->name); // just in case
-            if (!strcmp(&surfInfo->name[strlen(surfInfo->name) - 4], "_off")) {
+            if (std::string_view(surfInfo->name).ends_with("_off")) {
                 surfInfo->name[strlen(surfInfo->name) - 4] = 0; // remove "_off" from name
             }
         }
@@ -2363,7 +1958,7 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
         // insert it in the surface list
 
         if (!sh) {
-            surfInfo = (mdxmSurfHierarchy_t*)((byte*)surfInfo + (intptr_t)(&((mdxmSurfHierarchy_t*)nullptr)->childIndexes[surfInfo->numChildren]));
+            surfInfo = (mdxmSurfHierarchy_t*)((byte*)surfInfo + G2_SurfaceInfoBytes(surfInfo));
             continue;
         }
 
@@ -2382,7 +1977,7 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
 #endif
 
         // find the next surface
-        surfInfo = (mdxmSurfHierarchy_t*)((byte*)surfInfo + (intptr_t)(&((mdxmSurfHierarchy_t*)nullptr)->childIndexes[surfInfo->numChildren]));
+        surfInfo = (mdxmSurfHierarchy_t*)((byte*)surfInfo + G2_SurfaceInfoBytes(surfInfo));
     }
 
     // swap all the LOD's	(we need to do the middle part of this even for intel, because of shader reg and err-check)
@@ -2401,14 +1996,6 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
             LL(surf->numBoneReferences);
             LL(surf->ofsBoneReferences);
             LL(surf->ofsEnd);
-
-            if (surf->numVerts > SHADER_MAX_VERTEXES) {
-                Q_Error(errorParm_t::ERR_DROP, "R_LoadMDXM: {} has more than {} verts on a surface ({})", mod_name, SHADER_MAX_VERTEXES, surf->numVerts);
-            }
-            if (surf->numTriangles * 3 > SHADER_MAX_INDEXES) {
-                Q_Error(errorParm_t::ERR_DROP, "R_LoadMDXM: {} has more than {} triangles on a surface ({})", mod_name, SHADER_MAX_INDEXES / 3,
-                        surf->numTriangles);
-            }
 
             // change to surface identifier
             surf->ident = std::to_underlying(surfaceType_t::SF_MDX);

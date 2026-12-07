@@ -1388,8 +1388,8 @@ bool G2API_AttachG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2Info_v
         return false;
     }
     if (G2_SetupModelPointers(ghoul2From) && G2_SetupModelPointers(ghoul2To)) {
-        // make sure we have a model to attach, a model to attach to, and a bolt on that model
-        if ((ghoul2From.size() > modelFrom) && (ghoul2To.size() > toModel) &&
+        // make sure we have a model to attach, a model to attach to, and a bolt on that model (one of its bolts)
+        if (ghoul2From.InRange(modelFrom) && ghoul2To.InRange(toModel) && toBoltIndex < (int)ghoul2To[toModel].mBltlist.size() &&
             ((ghoul2To[toModel].mBltlist[toBoltIndex].boneNumber != -1) || (ghoul2To[toModel].mBltlist[toBoltIndex].surfaceNumber != -1))) {
             // encode the bolt address into the model bolt link
             toModel &= MODEL_AND;
@@ -1425,8 +1425,9 @@ bool G2API_AttachEnt(int* boltInfo, CGhoul2Info_v& ghoul2, int modelIndex, int t
     CGhoul2Info* ghlInfoTo = &ghoul2[modelIndex];
 
     if (boltInfo && G2_SetupModelPointers(ghlInfoTo)) {
-        // make sure we have a model to attach, a model to attach to, and a bolt on that model
-        if (ghlInfoTo->mBltlist.size() && ((ghlInfoTo->mBltlist[toBoltIndex].boneNumber != -1) || (ghlInfoTo->mBltlist[toBoltIndex].surfaceNumber != -1))) {
+        // make sure we have a model to attach, a model to attach to, and a bolt on that model (one of its bolts)
+        if (toBoltIndex >= 0 && toBoltIndex < (int)ghlInfoTo->mBltlist.size() &&
+            ((ghlInfoTo->mBltlist[toBoltIndex].boneNumber != -1) || (ghlInfoTo->mBltlist[toBoltIndex].surfaceNumber != -1))) {
             // encode the bolt address into the model bolt link
             toModelNum &= MODEL_AND;
             toBoltIndex &= BOLT_AND;

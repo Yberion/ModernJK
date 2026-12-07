@@ -32,6 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/matcomp.h>
 #include <qcommon/sstring.h>
 
+#include <shared/ghoul2/engine/G2_file.h>
 #include <shared/ghoul2/engine/G2_trace.h>
 
 #define LL(x) x = LittleLong(x)
@@ -152,9 +153,14 @@ bool RE_RegisterModels_GetDiskFile(const char* psModelFileName, void** ppvBuffer
             return true;
         }
 
-        ri.FS_ReadFile(sModelName, ppvBuffer);
+        const long length = ri.FS_ReadFile(sModelName, ppvBuffer);
         *pqbAlreadyCached = false;
 
+        // a Ghoul2 file checked whole before its numbers are followed: a refused one never reaches the cache
+        if (*ppvBuffer != nullptr && !G2_CheckFile(sModelName, *ppvBuffer, length)) {
+            ri.FS_FreeFile(*ppvBuffer);
+            *ppvBuffer = nullptr;
+        }
         return (*ppvBuffer != nullptr);
     }
     else {

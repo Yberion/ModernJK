@@ -48,7 +48,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 31. **The areas behind a closed door hidden in the three games**: a wall, a window or a clip that the player cannot see no longer opens the way to the room behind a closed door, so that the game no longer draws that room, sends its characters or lets them see the player through the door (section [63](#63-the-areas-behind-a-closed-door-hidden-in-the-three-games)).
 32. **The limbs keep their length between two frames, in the three games**: an arm or a leg that turns fast between two frames of its animation shrank in the multiplayer (the strong attack's hand to 59 % of its length half way) and was stretched back in the single player along a path off its turn; now it turns along its arc at its length, so that the blade on the hand and the body a blow meets are where the animation puts them; the single player's legs no longer jump into a new animation (its game cut their blend after 10 to 20 ms) and its torso no longer jerks when the legs join its animation (the spine's largest turn in one frame 61.9° before, 11.5° now); in the three games, an animation played backwards (the sabers' bounces, the transitions such as the one between the back-left attack and the left attack) no longer starts with a frame of another animation (section [64](#64-the-limbs-at-their-length-between-two-frames-the-single-players-skeleton-shared)).
 33. **The single player's blows land on the bodies as drawn**: a saber blow, a shot or a missile meets the character's body as the game draws it, exactly, as in the multiplayer; the blade of the player, of its allies and of the bosses no longer counts lengths thousands of units beyond it (a special attack dealt up to 30,883 points of health in one blow), the part hit is the one the blade touches first, and a shot stops on the body rather than on its box (section [65](#65-the-single-players-blows-on-the-bodies-as-drawn)).
-34. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+34. **The single player's models checked**: a model's file a pk3 brings to Jedi Academy's or Jedi Outcast's single player is checked whole before the game reads it, as in the multiplayer: a broken one no longer crashes the game or corrupts its memory, the character appears with the game's fallback model; the game's calls to the models were given millions of random sequences, and eleven defects they found are fixed, among them a ragdoll that could write into freed memory (section [66](#66-the-single-players-models-files-and-calls-checked)).
+35. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2694,5 +2695,49 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | the Ghoul2 time | the renderer's clocks (`G2API_SetTime`, `G2API_GetTime`) replacing every call's time; the UI setting them to its own | each call's time (the games' calls that passed 0, `level.time` or `cg.time` alone given `cg.time ? cg.time : level.time`); the engine's hook `Com_Ghoul2Time`; `G2API_SetRagDoll` given one |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 15.6, decisions 85, 141 to 144 and 162 to 164.
+
+</details>
+
+### 66. The single player's models' files and calls checked
+
+**Before.** Jedi Academy's and Jedi Outcast's single player followed every number of a model's files as the file gave them (section 59 checked only the multiplayer's): a broken file from a pk3 made the game read or write outside it, a surface of more than 1,000 vertices or 2,000 triangles sent the game to the menu (`ERR_DROP`), a file named as an animation that held a mesh crashed it. A mesh's bones were compared with its animation's by three rules: the multiplayer refused more and took fewer, Jedi Academy's single player refused another count but took one of Jedi Outcast's old humanoids unbounded, Jedi Outcast's checked nothing. The calls the single player's game makes to its models took its values as they came: an index past a model's lists, an offset naming any model of the cache as an animation, a ragdoll on an instance whose first model is free. An animation that had ended without looping or freezing left its frames unset, then read when a blend started from it, as in the multiplayer before section 60.
+
+**Now.** Each model's file is checked whole when it is read from the disk, by the multiplayer's code, now the three games' (`stormtrooper` taken for a refused character, the single player's fallback); a mesh names its animation's bones, after a humanoid of the other game's skeleton is renamed, in the three games. A fuzzer runs the single player's renderer, Jedi Academy's and Jedi Outcast's, with the calls its game makes, in sequence, with any values, under AddressSanitizer and UndefinedBehaviorSanitizer; every value is defined where it is first followed; the games' own calls give the same results as before.
+
+**Why.** A file from outside is checked before its numbers are followed, and a module's call before its indices are (GUIDELINES.md section 6), in the three games with one code (decisions 146 to 148 and 165 to 171 of [progress/step-24-collision.md](progress/step-24-collision.md)).
+
+**Gain.** A broken model no longer crashes or corrupts the single player; Jedi Outcast's 92 model files and Jedi Academy's 193 are all accepted (the longest check 0.32 ms, once a file); no defect left after 10 minutes of each fuzzer (558,215 and 779,768 inputs). The four sessions end as before, the multiplayer's scenarios are the same (golden: SAME). **Cost**: none measured in a game; the multiplayer's server's tick the same (16 bots, three maps: -0.4, +0.1 and -0.3 %, the same games); a ragdoll's bones' list keeps room for its skeleton's bones (53 entries a body at most).
+
+| fix | before | now |
+|---|---|---|
+| a model's file from a pk3, in the single player | every offset, count and index followed as the file gives it; a surface too large sent the game to the menu | checked whole when read from the disk; a broken one refused with why, the game's fallback model |
+| a mesh's bones against its animation's | three rules; a Jedi Outcast humanoid in Jedi Academy unbounded, nothing checked in Jedi Outcast (bones read past the skeleton) | one rule, the animation's bones after the renaming; a mesh made for another skeleton refused |
+| more than 8 models on one instance (the single player) | the 33rd overwrote a list on the stack | the 9th refused, as a missing file |
+| a model's name longer than its 64 bytes (the single player) | cut, the file of the cut name loaded | refused |
+| a bolt past the bolts given to an attachment (the three games) | read out of the list | refused |
+| a bolt or an added surface removed by an index past its list | read and written out of the list | refused |
+| a surface's name or parent asked by a number past the model's surfaces | read past the file's tables | refused |
+| an offset of a model's animation (`G2API_SetAnimIndex`) | any model of the cache taken as its animation: another skeleton, its vertices read past the bones | an animation with the mesh's bones, else refused |
+| a ragdoll whose bones' list grows during its frame (the three games) | the list moved under the pointers the ragdoll holds: a write into freed memory | the list keeps room for the skeleton's bones |
+| a ragdoll on an instance whose first model is free, or without a pelvis in its list (the three games) | read through a free model, or before its list | no ragdoll, or no pelvis offset |
+| a ragdoll's settle frame past its animation (the three games) | read past the animation's frames | its first frame, as the other frames out of an animation |
+| an angle not a number or beyond an int's range (the three games) | converted to an int, undefined in C++ | 0; every real angle the same |
+| the inverse kinematics started on a model not set up (the three games) | read through a null animation | refused |
+| the gore of the first model when the trace skips it (the three games) | the next model traced, which the transform had not built | the trace stops at the first model too |
+| an animation ended without looping or freezing | its frames read unset by a blend starting from it | the bone animates no more: no blend from it |
+| the multiplayer client's drawing of a model bolted by a link to no model of the instance | the link decoded by hand, the list read out of its models | the link decoded once, as its skeletons' construction does since section 60 |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The files' check | `src/codemp/ghoul2/G2_file.cpp`, the multiplayer's renderers | `src/shared/ghoul2/engine/G2_file.cpp` and `.h`, the three games' renderers, from each `RE_RegisterModels_GetDiskFile` |
+| The mesh's bones | `bonesNamed > animationBones` in the multiplayer; Raven's count in Jedi Academy's single player; none in Jedi Outcast's | `G2_CheckMeshBones` in the four loaders, `G2_OLD_HUMANOID_BONES_NAMED` (53) and `G2_NEW_HUMANOID_BONES_NAMED` (72) from `OldToNewRemapTable` and `NewToOldRemapTable`, one definition in `G2_file.h` (three identical copies before) |
+| The calls' checks | the multiplayer's `g2_local.h` | `src/shared/ghoul2/engine/G2_calls.h` (`G2_BoltLinkOf`, `G2_BoundAnimFrames`, `G2_IntOr`); each tree's `G2_MAX_INSTANCE_MODELS` (5, 8) and `CGhoul2Info_v::InRange` |
+| The ragdoll's list | room for the skeleton's bones reserved when the list was made (`G2_Init_Bone_List`), lost by a copy; Raven's `G2_Add_Bone` can also make a second entry for a bone | `G2_RagDollSetup` reserves the list's size plus the skeleton's bones before it takes its pointers |
+| The fuzzer | `ghoul2_fuzz_calls`, the dedicated server's renderer, a bone's name never null | the same with a null bone's name (the inverse kinematics' start), and `ghoul2_fuzz_calls_sp`, `ghoul2_fuzz_calls_jo` (`src/code/ghoul2/fuzz/fuzz_calls_sp.cpp`, the `windows-clang-fuzz` preset), the models from `build/ghoul2/models` and `build/ghoul2/jo/models` |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 15.7, decisions 146 to 148 and 165 to 171.
 
 </details>

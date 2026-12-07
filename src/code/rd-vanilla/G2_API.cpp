@@ -685,6 +685,10 @@ int G2API_InitGhoul2Model(CGhoul2Info_v& ghoul2, const char* fileName, int, qhan
         assert(fileName[0]);
         return -1;
     }
+    // a name its record holds
+    if (strlen(fileName) >= sizeof(CGhoul2Info::mFileName)) {
+        return -1;
+    }
 
     // find a free spot in the list
     for (model = 0; model < ghoul2.size(); model++) {
@@ -694,7 +698,10 @@ int G2API_InitGhoul2Model(CGhoul2Info_v& ghoul2, const char* fileName, int, qhan
         }
     }
     if (model == ghoul2.size()) {
-        assert(model < 8); // arb, just catching run-away models
+        // no more than an instance holds (its skeletons are built in a list of 32)
+        if (model >= G2_MAX_INSTANCE_MODELS) {
+            return -1;
+        }
         CGhoul2Info info;
         Q_strncpyz(info.mFileName, fileName, sizeof(info.mFileName));
         info.mModelindex = 0;
@@ -814,7 +821,8 @@ bool G2API_RemoveSurface(CGhoul2Info* ghlInfo, const int index)
 
 int G2API_GetParentSurface(CGhoul2Info* ghlInfo, const int index)
 {
-    if (G2_SetupModelPointers(ghlInfo)) {
+    // one of the model's surfaces: a game's call may give any int
+    if (G2_SetupModelPointers(ghlInfo) && index >= 0 && index < ghlInfo->currentModel->mdxm->numSurfaces) {
         return G2_GetParentSurface(ghlInfo, index);
     }
     return -1;
@@ -875,6 +883,19 @@ bool G2API_SetAnimIndex(CGhoul2Info* ghlInfo, const int index)
         // Is This A New Anim Index?
         //---------------------------
         if (ghlInfo->animModelIndexOffset != index) {
+            // an animation with the bones of the mesh's own at that offset from it (the level's copy of the humanoid's,
+            // registered after it): a game's call may give any int, any model of the cache
+            if (index != 0) {
+                if (!G2_SetupModelPointers(ghlInfo)) {
+                    return false;
+                }
+                const qhandle_t own = ghlInfo->currentModel->mdxm->animIndex;
+                const std::int64_t handle = std::int64_t{own} + index;
+                const model_t* animation = handle >= 1 && handle < tr.numModels ? R_GetModelByHandle(static_cast<qhandle_t>(handle)) : nullptr;
+                if (!animation || !animation->mdxa || animation->mdxa->numBones != R_GetModelByHandle(own)->mdxa->numBones) {
+                    return false;
+                }
+            }
             ghlInfo->animModelIndexOffset = index;
             ghlInfo->currentAnimModelSize = 0; // Clear anim size so SetupModelPointers recalcs
 
@@ -1281,6 +1302,9 @@ int G2_Find_Bone_Rag(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneNa
 static inline boneInfo_t* G2_GetRagBoneConveniently(CGhoul2Info_v& ghoul2, const char* boneName)
 {
     assert(ghoul2.size());
+    if (!ghoul2.InRange(0)) { // no model
+        return nullptr;
+    }
     CGhoul2Info* ghlInfo = &ghoul2[0];
 
     if (!Any(ghlInfo->mFlags & ghoul2Flags_t::GHOUL2_RAG_STARTED)) { // can't do this if not in ragdoll
@@ -1386,6 +1410,9 @@ bool G2API_RagEffectorKick(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t v
 bool G2API_RagForceSolve(CGhoul2Info_v& ghoul2, bool force)
 {
     assert(ghoul2.size());
+    if (!ghoul2.InRange(0)) { // no model
+        return false;
+    }
     CGhoul2Info* ghlInfo = &ghoul2[0];
 
     if (!Any(ghlInfo->mFlags & ghoul2Flags_t::GHOUL2_RAG_STARTED)) { // can't do this if not in ragdoll
@@ -1406,6 +1433,9 @@ bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sh
 
 bool G2API_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params)
 {
+    if (!ghoul2.InRange(0)) { // the inverse kinematics of the instance's first model: none
+        return false;
+    }
     return G2_SetBoneIKState(ghoul2, time, boneName, ikState, params);
 }
 
@@ -1413,6 +1443,9 @@ bool G2_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params);
 
 bool G2API_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params)
 {
+    if (!ghoul2.InRange(0)) { // the inverse kinematics of the instance's first model: none
+        return false;
+    }
     return G2_IKMove(ghoul2, time, params);
 }
 
@@ -1454,7 +1487,8 @@ bool G2API_AttachG2Model(CGhoul2Info* ghlInfo, CGhoul2Info* ghlInfoTo, int toBol
         G2ERROR(toBoltIndex >= 0 && toBoltIndex < (int)ghlInfoTo->mBltlist.size(), "Invalid Bolt Index");
         G2ERROR(ghlInfoTo->mBltlist.size() > 0, "Empty Bolt List");
         assert(toBoltIndex >= 0);
-        if (toBoltIndex >= 0 && ghlInfoTo->mBltlist.size()) {
+        // a bolt of the model attached to
+        if (toBoltIndex >= 0 && toBoltIndex < (int)ghlInfoTo->mBltlist.size()) {
             // make sure we have a model to attach, a model to attach to, and a bolt on that model
             if (((ghlInfoTo->mBltlist[toBoltIndex].boneNumber != -1) || (ghlInfoTo->mBltlist[toBoltIndex].surfaceNumber != -1))) {
                 // encode the bolt address into the model bolt link
@@ -1483,8 +1517,9 @@ bool G2API_AttachEnt(int* boltInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int
     bool ret = false;
     G2ERROR(boltInfo, "NULL boltInfo");
     if (boltInfo && G2_SetupModelPointers(ghlInfoTo)) {
-        // make sure we have a model to attach, a model to attach to, and a bolt on that model
-        if (ghlInfoTo->mBltlist.size() && ((ghlInfoTo->mBltlist[toBoltIndex].boneNumber != -1) || (ghlInfoTo->mBltlist[toBoltIndex].surfaceNumber != -1))) {
+        // make sure we have a model to attach, a model to attach to, and a bolt on that model (one of its bolts)
+        if (toBoltIndex >= 0 && toBoltIndex < (int)ghlInfoTo->mBltlist.size() &&
+            ((ghlInfoTo->mBltlist[toBoltIndex].boneNumber != -1) || (ghlInfoTo->mBltlist[toBoltIndex].surfaceNumber != -1))) {
             // encode the bolt address into the model bolt link
             toModelNum &= MODEL_AND;
             toBoltIndex &= BOLT_AND;
@@ -1771,7 +1806,8 @@ void G2API_CopyGhoul2Instance(CGhoul2Info_v& ghoul2From, CGhoul2Info_v& ghoul2To
 char* G2API_GetSurfaceName(CGhoul2Info* ghlInfo, int surfNumber)
 {
     static char noSurface[1] = "";
-    if (G2_SetupModelPointers(ghlInfo)) {
+    // one of the model's surfaces: a game's call may give any int
+    if (G2_SetupModelPointers(ghlInfo) && surfNumber >= 0 && surfNumber < ghlInfo->currentModel->mdxm->numSurfaces) {
         mdxmSurface_t* surf = nullptr;
         mdxmSurfHierarchy_t* surfInfo = nullptr;
 
@@ -1874,6 +1910,10 @@ void G2API_AddSkinGore(CGhoul2Info_v& ghoul2, SSkinGoreData& gore)
 {
     if (VectorLength(gore.rayDirection) < .1f) {
         assert(0); // can't add gore without a shot direction
+        return;
+    }
+    // the levels of detail of the instance's first model: none for an empty instance or a free first index
+    if (!ghoul2.InRange(0) || !ghoul2[0].currentModel) {
         return;
     }
 

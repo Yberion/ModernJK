@@ -635,7 +635,9 @@ void Session::Call(Reader& in)
         params.forceAnimOnBone = (in.Byte() & 1U) != 0;
         const auto state = static_cast<sharedEIKMoveState>(in.IntWithin(0, 1, false));
         if (g2 != nullptr) {
-            G2API_SetBoneIKState(*g2, time, bone, state, (in.Byte() & 7U) == 0 && state == sharedEIKMoveState::IKS_NONE ? nullptr : &params);
+            // a null bone's name starts the inverse kinematics on the instance (G2_InitIK), as the game's first call does
+            const char* name = (in.Byte() & 3U) == 0 ? nullptr : bone;
+            G2API_SetBoneIKState(*g2, time, name, state, (in.Byte() & 7U) == 0 && state == sharedEIKMoveState::IKS_NONE ? nullptr : &params);
         }
         break;
     }

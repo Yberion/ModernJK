@@ -767,7 +767,6 @@ bool ServerLoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlr
 ServerLoadMDXM - load a Ghoul 2 Mesh file
 =================
 */
-extern int OldToNewRemapTable[72];
 bool ServerLoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlreadyCached)
 {
     int i, l, j;
@@ -841,14 +840,11 @@ bool ServerLoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlr
         return false;
     }
 
-    // the bones its surfaces name within the animation's (an old model's 72 renamed into the new skeleton's), checked at
-    // each registration: the animation may come from another pk3 than the mesh the cache keeps
+    // the bones its surfaces name, its animation's (an old model's 72 renamed into the new skeleton's), checked at each
+    // registration: the animation may come from another pk3 than the mesh the cache keeps
     const bool isAnOldModelFile = mdxm->numBones == 72 && strstr(mdxm->animName, "_humanoid");
-    const int bonesNamed = isAnOldModelFile ? std::ranges::max(OldToNewRemapTable) + 1 : mdxm->numBones;
-    const int animationBones = R_GetModelByHandle(mdxm->animIndex)->mdxa->numBones;
-    if (bonesNamed > animationBones) {
-        Q_Println(S_COLOR_YELLOW "ServerLoadMDXM: {}: its surfaces name {} bones, more than the {} of {}.gla", mod_name, bonesNamed, animationBones,
-                  mdxm->animName);
+    const int bonesNamed = isAnOldModelFile ? G2_OLD_HUMANOID_BONES_NAMED : mdxm->numBones;
+    if (!G2_CheckMeshBones("ServerLoadMDXM", mod_name, bonesNamed, R_GetModelByHandle(mdxm->animIndex)->mdxa->numBones, mdxm->animName)) {
         return false;
     }
 

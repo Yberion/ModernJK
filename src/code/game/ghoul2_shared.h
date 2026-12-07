@@ -606,6 +606,8 @@ public:
             }
         }
     }
+    // whether idx names one of the instance's models: a game's call may give any int
+    [[nodiscard]] bool InRange(int idx) const { return idx >= 0 && idx < size(); }
     CGhoul2Info& operator[](int idx)
     {
         assert(mItem);

@@ -31,8 +31,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "ghoul2_shared.h"
 
-#include <shared/qcommon/q_libm.h>
-
+#include <shared/ghoul2/engine/G2_calls.h>
+#include <shared/ghoul2/engine/G2_file.h>
 #include <shared/ghoul2/engine/G2_trace.h>
 
 // rww - RAGDOLL_BEGIN
@@ -243,45 +243,6 @@ void* G2_FindSurface(void* mod, int index, int lod);
 int G2_DecideTraceLod(CGhoul2Info& ghoul2, int useLod);
 // the models an instance holds at most, its first and those copied onto it (G2API_CopySpecificG2Model)
 inline constexpr int G2_MAX_INSTANCE_MODELS = 5;
-// the model and the bolt the model modelIndex of an instance of modelCount models is bolted to by its link (its
-// mModelBoltLink), or none: the model not bolted (-1), or bolted by a link naming no other model of the instance, which a
-// game's call (G2API_SetBoltInfo) may give; the bolt is checked against that model's bolts where it is read
-// (G2_GetBoltMatrixLow). From the values, so that the skeleton's construction reads the instance no more than it did
-struct G2BoltLink {
-    int model = -1;
-    int bolt = -1;
-};
-inline std::optional<G2BoltLink> G2_BoltLinkOf(int link, int modelIndex, int modelCount)
-{
-    if (link == -1) {
-        return std::nullopt;
-    }
-    const int model = (link >> MODEL_SHIFT) & MODEL_AND;
-    if (model == modelIndex || model >= modelCount) {
-        return std::nullopt;
-    }
-    return G2BoltLink{.model = model, .bolt = (link >> BOLT_SHIFT) & BOLT_AND};
-}
-// an animation's frames as an override holds them, any int a call gives (the game's, the ragdoll's, the inverse
-// kinematics'): a start out of [0, 100000) is 0, an end out of [1, 100000) is 1, as G2API_SetBoneAnim always took them
-inline void G2_BoundAnimFrames(int& startFrame, int& endFrame)
-{
-    if (endFrame <= 0 || endFrame >= 100000) {
-        endFrame = 1;
-    }
-    if (startFrame < 0 || startFrame >= 100000) {
-        startFrame = 0;
-    }
-}
-// a double's whole part toward zero, as its conversion to an int gives it, or fallback beyond an int's range or for a
-// NaN, whose conversion C++ leaves undefined (a game's call with a speed of 0 or a frame far beyond its animation)
-inline int G2_IntOr(double value, int fallback)
-{
-    return Q_isnan(value) != 0 || value <= -2147483649.0 || value >= 2147483648.0 ? fallback : static_cast<int>(value);
-}
-// a model's file read from the disk (G2_file.cpp): a Ghoul2 mesh or animation checked whole, a file named .gla an
-// animation; a refused one printed with why
-[[nodiscard]] bool G2_CheckFile(const char* name, const void* buffer, long length);
 bool G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2, char** buffer, int* size);
 void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer);
 

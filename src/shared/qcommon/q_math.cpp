@@ -296,7 +296,13 @@ returns angle normalized to the range [0 <= angle < 360]
 */
 float AngleNormalize360(float angle)
 {
-    return (360.0f / 65536) * ((int)(angle * (65536 / 360.0f)) & 65535);
+    // converted to an int only within an int's range: none for an angle beyond it, an infinity or a NaN (a module's call
+    // may give one), whose conversion C++ leaves undefined
+    const float turns = angle * (65536 / 360.0f);
+    if (Q_isnan(turns) != 0 || turns < -2147483648.0f || turns >= 2147483648.0f) {
+        return 0.0f;
+    }
+    return (360.0f / 65536) * ((int)turns & 65535);
 }
 
 /*

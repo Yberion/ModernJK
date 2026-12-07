@@ -93,3 +93,46 @@ if(modernjk_BUILD_JK2)
 	target_link_libraries(openjo_sp PRIVATE sp_engine_common modernjk_options modernjk_warnings modernjk_defines)
 	install(TARGETS openjo_sp RUNTIME DESTINATION "${modernjk_INSTALL_JK2}")
 endif()
+
+# The single player's renderer fuzzed through the Ghoul2 calls its game module makes (ghoul2/fuzz/fuzz_calls_sp.cpp):
+# the renderer's Ghoul2 files and its models' cache built here as the renderer builds them, the engine's parts and the
+# drawing they call given by the target; Jedi Academy's (ghoul2_fuzz_calls_sp) on its models extracted into
+# build/ghoul2/models, Jedi Outcast's (ghoul2_fuzz_calls_jo, JK2_MODE) on its own in build/ghoul2/jo/models
+# (GHOUL2_FUZZ_MODELS for another folder). Clang only, instrumented for libFuzzer as the multiplayer's (src/codemp)
+if(modernjk_BUILD_FUZZ_TESTS)
+	foreach(game IN ITEMS sp jo)
+		set(fuzzer ghoul2_fuzz_calls_${game})
+		add_executable(${fuzzer}
+			ghoul2/fuzz/fuzz_calls_sp.cpp
+			qcommon/q_shared.cpp
+			rd-vanilla/G2_API.cpp
+			rd-vanilla/G2_bolts.cpp
+			rd-vanilla/G2_bones.cpp
+			rd-vanilla/G2_misc.cpp
+			rd-vanilla/G2_surfaces.cpp
+			rd-vanilla/tr_ghoul2.cpp
+			rd-vanilla/tr_model.cpp
+			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
+			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
+			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
+			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
+			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp)
+		target_include_directories(${fuzzer} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
+		target_compile_definitions(${fuzzer} PRIVATE RENDERER _JK2EXE)
+		if(game STREQUAL "jo")
+			target_compile_definitions(${fuzzer} PRIVATE JK2_MODE "GHOUL2_FUZZ_MODELS_DEFAULT=\"${PROJECT_SOURCE_DIR}/build/ghoul2/jo/models\"")
+		else()
+			target_compile_definitions(${fuzzer} PRIVATE "GHOUL2_FUZZ_MODELS_DEFAULT=\"${PROJECT_SOURCE_DIR}/build/ghoul2/models\"")
+		endif()
+		target_link_libraries(${fuzzer} PRIVATE vendored::gsl_lite modernjk_shared_common modernjk_safe_string modernjk_ghoul2 modernjk_options
+			modernjk_warnings modernjk_defines)
+		if(MINGW)
+			target_compile_options(${fuzzer} PRIVATE -fsanitize-coverage=inline-8bit-counters,pc-table,trace-cmp)
+			execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -print-resource-dir OUTPUT_VARIABLE clang_resources OUTPUT_STRIP_TRAILING_WHITESPACE)
+			target_link_libraries(${fuzzer} PRIVATE "${clang_resources}/lib/windows/libclang_rt.fuzzer-x86_64.a")
+		else()
+			target_compile_options(${fuzzer} PRIVATE -fsanitize=fuzzer-no-link)
+			target_link_options(${fuzzer} PRIVATE -fsanitize=fuzzer)
+		endif()
+	endforeach()
+endif()

@@ -55,6 +55,7 @@ target_sources(sp_renderer_common INTERFACE
 	../qcommon/matcomp.cpp
 	../qcommon/q_shared.cpp
 	../rd-common/tr_font.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp

@@ -35,6 +35,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <cmath>
 #include <new>
+#include <utility>
 
 constexpr int GORE_TAG_UPPER = 256;
 constexpr int GORE_TAG_MASK = ~255;
@@ -831,6 +832,9 @@ void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, Colli
 
     // the nearest contact over the models (G2_RETURNONHIT, G2_COLLIDE: the multiplayer's game reads no other)
     G2TraceContacts contacts;
+#ifdef _G2_GORE
+    bool firstModelReached = false;
+#endif
     // walk each possible model for this entity and try tracing against it
     for (i = 0; i < ghoul2.size(); i++) {
 #ifdef _G2_GORE
@@ -845,6 +849,13 @@ void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, Colli
         if (!ghoul2[i].mValid) {
             continue;
         }
+#ifdef _G2_GORE
+        // the gore of the first model only: the one G2_TransformModel built, even when it is not traced (its level of
+        // detail another, no collision); the next ones were not built for it
+        if (!collRecMap && firstModelOnly && std::exchange(firstModelReached, true)) {
+            break;
+        }
+#endif
         //		assert(G2_MODEL_OK(&ghoul2[i]));
         // do we really want to collide with this object?
         if (Any(ghoul2[i].mFlags & ghoul2Flags_t::GHOUL2_NOCOLLIDE)) {

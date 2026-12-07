@@ -50,7 +50,7 @@ add_library(rd-vanilla MODULE
 	tr_surface.cpp
 	tr_surfacesprites.cpp
 	tr_world.cpp
-	../ghoul2/G2_file.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
 	../ghoul2/G2_gore.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp

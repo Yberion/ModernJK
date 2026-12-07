@@ -48,6 +48,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <server/server.h>
 
 #include <float.h>
+#include <utility>
 
 #include <qcommon/ojk_saved_game_helper.h>
 
@@ -269,7 +270,7 @@ void G2_List_Model_Surfaces(const char* fileName)
             }
         }
         // find the next surface
-        surf = (mdxmSurfHierarchy_t*)((byte*)surf + (intptr_t)(&((mdxmSurfHierarchy_t*)nullptr)->childIndexes[surf->numChildren]));
+        surf = (mdxmSurfHierarchy_t*)((byte*)surf + G2_SurfaceInfoBytes(surf));
         surface = (mdxmSurface_t*)((byte*)surface + surface->ofsEnd);
     }
 }
@@ -897,6 +898,9 @@ void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, Colli
     // single player's games read the entry and the exit (the saber's damage the blade's length between them)
     G2TraceContacts contacts;
     contacts.wantFarthest = eG2TraceType == EG2_Collision::G2_COLLIDE;
+#ifdef _G2_GORE
+    bool firstModelReached = false;
+#endif
     // walk each possible model for this entity and try tracing against it
     for (i = firstModel; i < ghoul2.size(); i++) {
         CGhoul2Info& g = ghoul2[i];
@@ -911,6 +915,13 @@ void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, Colli
         if (!g.mValid) {
             continue;
         }
+#ifdef _G2_GORE
+        // the gore of the first model only: the one G2_TransformModel built, even when it is not traced (its level of
+        // detail another, no collision); the next ones were not built for it
+        if (!collRecMap && firstModelOnly && std::exchange(firstModelReached, true)) {
+            break;
+        }
+#endif
         assert(G2_MODEL_OK(&ghoul2[i]));
         // do we really want to collide with this object?
         if (Any(g.mFlags & ghoul2Flags_t::GHOUL2_NOCOLLIDE)) {
