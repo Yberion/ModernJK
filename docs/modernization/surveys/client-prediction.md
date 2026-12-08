@@ -1,0 +1,35 @@
+# The client's prediction and interpolation: what other games do, for plan step 33
+
+Plan step 33 ([../PLAN.md](../PLAN.md), [../progress/step-33-prediction.md](../progress/step-33-prediction.md)) reads the client's side again as the server computes it. This page sums up a survey made on 8 December 2026 from primary sources (the developers' talks, documentation, patch notes and source code at pinned commits), in two background reports beside it, each with its numbered sources, the claims it could only read through search excerpts and those it could not verify:
+
+- [client-prediction/01-prediction.md](client-prediction/01-prediction.md): what the client predicts, how a misprediction is corrected and smoothed, the predicted events, the prediction against movers, other players and vehicles, the client's clocks and its input (40 sources);
+- [client-prediction/02-interpolation.md](client-prediction/02-interpolation.md): how far behind and how the other players and entities are drawn, the extrapolation, the remote animations, what the attacker sees against what the server tests, the projectiles (58 sources).
+
+They continue step 14's survey ([tick-and-lag-compensation.md](tick-and-lag-compensation.md): the tick rates, the lag compensation, the input margin, the clock's steering), which they do not repeat. A reference "[01: 13]" is source 13 of the first report.
+
+## 1. This engine against the surveyed ones
+
+| subject | this engine (8 December 2026) | elsewhere |
+|---|---|---|
+| what is predicted | the local player's movement, weapon, events, items, jump pads, teleporters (Quake 3's set) | the same in Quake 3 [01: 1, 5-7]; Source adds entities the client creates and matches with the server's [01: 12, 13, 17]; Rocket League predicts everything, the ball and the other cars [01: 29]; Unity can predict nearby objects on demand [01: 36i] |
+| the error measured | `predictmiss`: every word of the player state, for the last and the first prediction of each tick | Source compares every predicted field of the acknowledged command (`cl_showerror 2`) [01: 13, 14]; Quake 3 the origin only [01: 1] |
+| the visible correction | `cg_errorDecay`, linear over 100 ms of time | the same law in Quake 3 and Source [01: 3, 15, 16]; Fusion corrects the rendered state only, at a rate per second [01: 37e]; Unity moves at most 1 unit per reconciliation, snaps above 10 [01: 36e] |
+| predicted events | played once, by the event sequence | everywhere: an effect only the first time its command is simulated [01: 12, 13, 36g, 37h] |
+| the other players met by the prediction | where the last frame drew them (part 0's finding) | Quake 3 where they are drawn (`lerpOrigin`) [01: 1]; Fusion asks for moving platforms predicted on every machine [01: 37e] |
+| the local player drawn | between its last two predicted ticks at the command clock, the tick in progress predicted (one tick ahead) | between or ahead of fixed ticks with a fraction (Source, VALORANT, Unity, Fusion) [01: 17, 36a, 37c, 38]; Fusion states that interpolating between the last two ticks costs a tick of input lag [01: 37c] (here the tick in progress is the newest predicted, the commands being made one tick ahead) |
+| input within a tick | made at the tick's start (step 14 part 10) | CS2 sends the fraction of the tick each input happened at [01: 26]; Fusion and Unity accumulate between ticks [01: 36h, 37g] |
+| the drawn delay of the others | 2 to 11 ms behind the newest snapshot, by the frame rate (kept on 15 November 2026) | a time, frame-rate independent, in Source, Half-Life, Unity, Fusion; adapted to the measured jitter and loss in Unity, Fusion and Overwatch [02: 1, 5, 29, 44-46, 52]; VALORANT's depends on the frame rate [02: 27] |
+| a missing snapshot | the player stays where it was | Source extrapolates up to 0.25 s only when nothing at all arrives [02: 6]; Unity up to 20 ticks [02: 46]; Fusion and Fiedler size the buffer instead [02: 2, 52] |
+| the interpolation | linear for positions, angle by angle | Hermite over three samples and slerp in Source [02: 6, 7]; Hermite with the sent velocity in Fiedler [02: 2]; no source measures the gain at 100 updates per second |
+| the remote animations | animation numbers sent; the client starts an animation when it sees it, at its own frame time | Source's server-animated entities send the cycle, rate and layers [02: 9-11]; CS:GO moved to server-initiated, synchronised sequences (2015) [02: 24]; For Honor shows a late attack at its proper phase [02: 35]; TF2's players work as this engine [02: 12-14] |
+| per-entity time | the snapshot's time for every entity | Source stamps each entity with its own simulation and animation time [02: 5, 8] |
+| what the server tests | the poses of its own tick, no rewind (step 14 part 8 dropped) | VALORANT sends the exact time seen and rewinds between stored poses [02: 27, 28]; Fusion tests at the exact fraction seen [02: 54]; Source and Unity rewind whole ticks [02: 16, 50] |
+| projectiles | drawn on their trajectory at the drawn time, not predicted | TF2 fills a new rocket's history from its launch velocity [02: 19]; Unity and Halo Infinite spawn the shooter's projectile on its client [02: 37, 49] |
+
+## 2. What it gives step 33
+
+- The client's own check, every field, the first prediction of each tick included, is what Source does; the paired measure of part 0 (a second prediction with the candidate rules, compared on the same ticks) has no counterpart in the sources.
+- Colliding with the others where they are drawn is Quake 3's choice; no source keeps a past position on purpose. The newest snapshot is the newest known state, which part 0 measured better (step-33-prediction.md section 4).
+- The remote animations: the surveyed games that keep the client in phase with the server send the phase (cycle, montage position) or start it from the server's time; this engine sends neither. Part 0 measured the drawn pose's distance to the server's (section 4); the phase is part 4's question.
+- The drawn delay: every surveyed engine but VALORANT defines it in time. It was kept depending on the frame rate on 15 November 2026; the survey is a new fact for that decision, not a decision.
+- The extrapolation, the interpolation's order and the projectiles' timeline are options the sources document without measures at this engine's rates: each would be measured first (parts 3 and 4).

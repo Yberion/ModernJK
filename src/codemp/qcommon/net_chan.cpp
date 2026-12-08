@@ -56,6 +56,10 @@ constexpr int FRAGMENT_BIT = 1 << 31;
 cvar_t* showpackets;
 cvar_t* showdrop;
 cvar_t* qport;
+// a latency for the measures on a listen server: the milliseconds each loopback packet takes, each way, and up to how many
+// more at random (the order kept)
+static cvar_t* net_delaysim;
+static cvar_t* net_jittersim;
 
 static const EnumArray<const char*, netsrc_t, 2> netsrcString = {"client", "server"};
 
@@ -71,6 +75,8 @@ void Netchan_Init(int port)
     showpackets = Cvar_Get("showpackets", "0", cvarFlags_t::CVAR_TEMP);
     showdrop = Cvar_Get("showdrop", "0", cvarFlags_t::CVAR_TEMP);
     qport = Cvar_Get("net_qport", Q_Format("{}", port).c_str(), cvarFlags_t::CVAR_INIT);
+    net_delaysim = Cvar_Get("net_delaysim", "0", cvarFlags_t::CVAR_TEMP);
+    net_jittersim = Cvar_Get("net_jittersim", "0", cvarFlags_t::CVAR_TEMP);
 }
 
 /*
@@ -465,12 +471,13 @@ LOOPBACK BUFFERS FOR LOCAL PLAYER
 */
 
 // there needs to be enough loopback messages to hold a complete
-// gamestate of maximum size
-constexpr int MAX_LOOPBACK = 16;
+// gamestate of maximum size, and the packets in flight of net_delaysim (a snapshot and a command per tick each way)
+constexpr int MAX_LOOPBACK = 64;
 
 typedef struct loopmsg_s {
     byte data[MAX_PACKETLEN];
     int datalen;
+    int64_t arrival; // when it may be taken, on Sys_Nanoseconds' clock (net_delaysim)
 } loopmsg_t;
 
 typedef struct loopback_s {
@@ -480,7 +487,12 @@ typedef struct loopback_s {
 
 EnumArray<loopback_t, netsrc_t, 2> loopbacks;
 
-bool NET_GetLoopPacket(netsrc_t sock, netadr_t* net_from, msg_t* net_message)
+static bool NET_LoopDelayed(void)
+{
+    return net_delaysim && (net_delaysim->integer > 0 || net_jittersim->integer > 0);
+}
+
+bool NET_GetLoopPacket(netsrc_t sock, netadr_t* net_from, msg_t* net_message, int64_t* time)
 {
     int i;
     loopback_t* loop;
@@ -494,12 +506,18 @@ bool NET_GetLoopPacket(netsrc_t sock, netadr_t* net_from, msg_t* net_message)
         return false;
 
     i = loop->get & (MAX_LOOPBACK - 1);
+    const int64_t now = Sys_Nanoseconds();
+    if (loop->msgs[i].arrival > now) {
+        return false; // still on its way
+    }
     loop->get++;
 
     Com_Memcpy(net_message->data, loop->msgs[i].data, loop->msgs[i].datalen);
     net_message->cursize = loop->msgs[i].datalen;
     Com_Memset(net_from, 0, sizeof(*net_from));
     net_from->type = netadrtype_t::NA_LOOPBACK;
+    // a delayed packet came when its delay ended, as the receive thread dates a datagram; else when it is taken
+    *time = NET_LoopDelayed() ? loop->msgs[i].arrival : now;
     return true;
 }
 
@@ -507,14 +525,33 @@ void NET_SendLoopPacket(netsrc_t sock, int length, const void* data)
 {
     int i;
     loopback_t* loop;
+    static qrand_t jitter;
+    static bool jitterSeeded = false;
 
     loop = &loopbacks[sock == netsrc_t::NS_CLIENT ? netsrc_t::NS_SERVER : netsrc_t::NS_CLIENT];
+
+    int64_t arrival = 0;
+    if (NET_LoopDelayed()) {
+        if (!jitterSeeded) { // its own stream: the engine's draws stay as they are
+            Q_RandSeed(&jitter, 1);
+            jitterSeeded = true;
+        }
+        int msec = Q_max(net_delaysim->integer, 0);
+        if (net_jittersim->integer > 0) {
+            msec += Q_RandInt(&jitter, 0, net_jittersim->integer);
+        }
+        arrival = Sys_Nanoseconds() + msec * 1'000'000LL;
+        if (loop->send > loop->get) { // never before the packet sent before it
+            arrival = Q_max(arrival, loop->msgs[(loop->send - 1) & (MAX_LOOPBACK - 1)].arrival);
+        }
+    }
 
     i = loop->send & (MAX_LOOPBACK - 1);
     loop->send++;
 
     Com_Memcpy(loop->msgs[i].data, data, length);
     loop->msgs[i].datalen = length;
+    loop->msgs[i].arrival = arrival;
 }
 
 //=============================================================================

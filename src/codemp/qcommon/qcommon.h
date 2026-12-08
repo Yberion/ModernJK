@@ -179,12 +179,13 @@ bool NET_CompareBaseAdr(const netadr_t* a, const netadr_t* b);
 bool NET_IsLocalAddress(const netadr_t* adr);
 const char* NET_AdrToString(const netadr_t* a);
 bool NET_StringToAdr(const char* s, netadr_t* a);
-bool NET_GetLoopPacket(netsrc_t sock, netadr_t* net_from, msg_t* net_message);
+// a loopback packet that has come (net_delaysim), and the time it came
+bool NET_GetLoopPacket(netsrc_t sock, netadr_t* net_from, msg_t* net_message, int64_t* time);
 // The datagrams received since the last call handled, by the server when one runs, else by the client; a thread reads
 // the socket and dates each datagram when it comes
 void NET_Receive(void);
 // The time the packet being handled came, on Sys_Nanoseconds' clock: a datagram's when the receive thread read it, a
-// loopback packet's when the event loop takes it (NET_SetPacketNanoseconds)
+// loopback packet's when the event loop takes it, or when its simulated delay ends (NET_SetPacketNanoseconds)
 int64_t NET_PacketNanoseconds(void);
 int NET_PacketMilliseconds(void); // the same in whole milliseconds, on Sys_Milliseconds' clock
 void NET_SetPacketNanoseconds(int64_t time);

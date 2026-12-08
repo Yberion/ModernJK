@@ -2887,6 +2887,9 @@ void G_RunFrame(int levelTime)
             WP_SaberBladesInstant(&g_entities[posed[k]]);
         }
     }
+    for (int k = 0; k < numPosed; k++) {
+        WP_PoseTruth(&g_entities[posed[k]]); // the command posetruth
+    }
 
     ent = &g_entities[0];
     for (i = 0; i < level.num_entities; i++, ent++) {

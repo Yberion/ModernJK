@@ -42,6 +42,27 @@ static centity_t* cg_triggerEntities[MAX_ENTITIES_IN_SNAPSHOT];
 // the local player's box in its last predicted move, which its entry in the solid list carries
 static bool cg_predictedBoxSet;
 static vec3_t cg_predictedMins, cg_predictedMaxs;
+// TMP33 (cg_predictNewestClip): while the movement is predicted, the players and NPCs are clipped at their place in the
+// snapshot the prediction starts from (the server's newest known), not where the last frame drew them
+static bool cg_clipPredicting;
+// TMP33 (cg_predictShadow): each frame's prediction run a second time from the same snapshot with the same commands and
+// every candidate rule on, its states kept apart and compared with the server's by predictmiss (a paired A/B)
+static bool cg_shadowRun;
+static int cg_clipStamp[MAX_GENTITIES];
+static vec3_t cg_clipOrigin[MAX_GENTITIES];
+static int cg_clipStampNow;
+
+static void CG_SetClipOrigins(const snapshot_t* base)
+{
+    cg_clipStampNow++;
+    for (int i = 0; i < base->numEntities; i++) {
+        const entityState_t* es = &base->entities[i];
+        if (es->eType == entityType_t::ET_PLAYER || es->eType == entityType_t::ET_NPC) {
+            cg_clipStamp[es->number] = cg_clipStampNow;
+            VectorCopy(es->pos.trBase, cg_clipOrigin[es->number]);
+        }
+    }
+}
 
 // is this client piloting this veh?
 static QINLINE bool CG_Piloting(int vehNum)
@@ -231,6 +252,9 @@ static clipHandle_t CG_EntityClipModel(centity_t* cent, vec3_t origin, vec3_t an
 
     VectorCopy(vec3_origin, angles);
     VectorCopy(cent->lerpOrigin, origin);
+    if (cg_clipPredicting && (cg_predictNewestClip.integer || cg_shadowRun) && cg_clipStamp[ent->number] == cg_clipStampNow) {
+        VectorCopy(cg_clipOrigin[ent->number], origin);
+    }
     return trap->CM_TempModel(bmins, bmaxs);
 }
 
@@ -901,11 +925,47 @@ static struct {
     int from;
     int numTouch;
     int touch[PREDICTED_TOUCH];
+    // the first prediction of the tick, the one the player saw first (from the oldest snapshot): its position, its ground
+    // entity, and the command time of the snapshot it started from
+    bool firstSet;
+    vec3_t firstOrigin;
+    int firstGround, firstFrom;
 } cg_predicted[PREDICTED_STATES];
+
+static struct {
+    bool valid;
+    int commandTime;
+    vec3_t origin;
+    int ground;
+    bool firstSet;
+    vec3_t firstOrigin;
+    int firstGround, firstFrom;
+} cg_shadow[PREDICTED_STATES];
+
+static void CG_RecordShadowMove(const playerState_t* ps, int from)
+{
+    const unsigned slot = (unsigned)ps->commandTime / TICK_MSEC % PREDICTED_STATES;
+    if (!cg_shadow[slot].valid || cg_shadow[slot].commandTime != ps->commandTime) {
+        cg_shadow[slot].firstSet = false;
+    }
+    cg_shadow[slot].valid = true;
+    cg_shadow[slot].commandTime = ps->commandTime;
+    VectorCopy(ps->origin, cg_shadow[slot].origin);
+    cg_shadow[slot].ground = ps->groundEntityNum;
+    if (!cg_shadow[slot].firstSet) {
+        cg_shadow[slot].firstSet = true;
+        VectorCopy(ps->origin, cg_shadow[slot].firstOrigin);
+        cg_shadow[slot].firstGround = ps->groundEntityNum;
+        cg_shadow[slot].firstFrom = from;
+    }
+}
 
 static void CG_RecordPredicted(const playerState_t* ps)
 {
     const unsigned slot = (unsigned)ps->commandTime / TICK_MSEC % PREDICTED_STATES;
+    if (!cg_predicted[slot].valid || cg_predicted[slot].ps.commandTime != ps->commandTime) {
+        cg_predicted[slot].firstSet = false; // another tick in the slot
+    }
     cg_predicted[slot].ps = *ps;
     cg_predicted[slot].valid = true;
     cg_predicted[slot].numTouch = 0;
@@ -922,6 +982,12 @@ static void CG_RecordPredictedMove(const pmove_t* pm, int from)
     CG_RecordPredicted(pm->ps);
     cg_predicted[slot].cmd = pm->cmd;
     cg_predicted[slot].from = from;
+    if (!cg_predicted[slot].firstSet) {
+        cg_predicted[slot].firstSet = true;
+        VectorCopy(pm->ps->origin, cg_predicted[slot].firstOrigin);
+        cg_predicted[slot].firstGround = pm->ps->groundEntityNum;
+        cg_predicted[slot].firstFrom = from;
+    }
     for (i = 0; i < pm->numtouch; i++) {
         if (pm->touchents[i] < ENTITYNUM_WORLD && cg_predicted[slot].numTouch < PREDICTED_TOUCH) {
             cg_predicted[slot].touch[cg_predicted[slot].numTouch++] = pm->touchents[i];
@@ -1039,6 +1105,8 @@ int CG_MoverTime(int serverTime)
 //  - the ticks whose position differs, sorted: a teleport or a respawn; within 200 ms of a hit (a knockback, a damage
 //    event); in contact with an entity (the server's or the predicted ground entity a player or a mover, one touched by
 //    the predicted movement, or another player within 64 units); or none of these;
+//  - the same for the first prediction of each tick (made from the oldest snapshot, the one the player saw first), whose
+//    error is that of the whole horizon of the prediction, where the last one starts a single tick from the server's state;
 //  - in full, the first misses of the last two kinds and the first ticks where only an animation differs: every word
 //    that differs with both values, the command, the snapshot the prediction started from and its state, the entities
 //    touched, the nearest player.
@@ -1075,6 +1143,15 @@ static struct {
     int animOnly;
     int positions, anims, details; // kept in cg_predictMissDetails
     int ahead;                     // frames whose prediction started from a snapshot ahead of cgame's
+    // the first prediction of each tick (the one the player saw first) against the server's state: the ticks compared,
+    // the sum of their horizons (ticks from the snapshot it started from), the position misses by cause
+    int firstChecked, firstTicks;
+    EnumArray<int, predictMissKind_t, MISS_CAUSES> firstOrigin;
+    EnumArray<float, predictMissKind_t, MISS_CAUSES> firstOriginSum, firstOriginMax;
+    // TMP33: the same for the shadow prediction (cg_predictShadow), its last and first predictions of each tick
+    int shadowChecked;
+    EnumArray<int, predictMissKind_t, MISS_CAUSES> shadowLast, shadowFirst;
+    EnumArray<float, predictMissKind_t, MISS_CAUSES> shadowLastSum, shadowLastMax, shadowFirstSum, shadowFirstMax;
 } cg_predictMiss;
 static predictMissDetail_t cg_predictMissDetails[PREDICT_MISS_POSITIONS + PREDICT_MISS_ANIMS];
 
@@ -1133,6 +1210,83 @@ static bool CG_PlayerWithin(const vec3_t origin, int self, float range)
     return false;
 }
 
+// the cause of a position that differs between the client's prediction of a tick and the server's state
+static predictMissKind_t CG_PredictMissCause(const playerState_t* predicted, const playerState_t* base)
+{
+    const unsigned slot = (unsigned)base->commandTime / TICK_MSEC % PREDICTED_STATES;
+
+    if (Any((predicted->eFlags ^ base->eFlags) & entityFlags_t::EF_TELEPORT_BIT) ||
+        predicted->persistant[persEnum_t::PERS_SPAWN_COUNT] != base->persistant[persEnum_t::PERS_SPAWN_COUNT]) {
+        return predictMissKind_t::MISS_TELEPORT;
+    }
+    if (cg_predictMiss.lastHit && base->commandTime - cg_predictMiss.lastHit <= 200) {
+        return predictMissKind_t::MISS_HIT;
+    }
+    if (base->groundEntityNum < ENTITYNUM_WORLD || predicted->groundEntityNum < ENTITYNUM_WORLD || cg_predicted[slot].numTouch ||
+        CG_PlayerWithin(predicted->origin, predicted->clientNum, 64.0f)) {
+        return predictMissKind_t::MISS_ENTITY;
+    }
+    return predictMissKind_t::MISS_OTHER;
+}
+
+// The first prediction of the tick, made from the oldest snapshot, against the server's state: the error of what the
+// player saw over the whole horizon of the prediction, where the last one is a single tick from the server's state
+static void CG_CountFirstPredictMiss(const playerState_t* predicted, const playerState_t* base)
+{
+    const unsigned slot = (unsigned)base->commandTime / TICK_MSEC % PREDICTED_STATES;
+    vec3_t first;
+
+    if (!cg_predicted[slot].firstSet) {
+        return;
+    }
+    VectorCopy(cg_predicted[slot].firstOrigin, first);
+    if (cg_predicted[slot].firstGround == base->groundEntityNum) { // carried by the mover as the server carries it
+        CG_AdjustPositionForMover(cg_predicted[slot].firstOrigin, cg_predicted[slot].firstGround, CG_MoverTime(cg_predicted[slot].firstFrom),
+                                  CG_MoverTime(base->commandTime), first);
+    }
+    cg_predictMiss.firstChecked++;
+    cg_predictMiss.firstTicks += (base->commandTime - cg_predicted[slot].firstFrom) / TICK_MSEC;
+    const float d = Distance(first, base->origin);
+    if (d > (VectorCompare(first, cg_predicted[slot].firstOrigin) ? 0.0f : 0.01f)) {
+        const predictMissKind_t cause = CG_PredictMissCause(predicted, base);
+        cg_predictMiss.firstOrigin[cause]++;
+        cg_predictMiss.firstOriginSum[cause] += d;
+        cg_predictMiss.firstOriginMax[cause] = Q_max(cg_predictMiss.firstOriginMax[cause], d);
+    }
+}
+
+// TMP33: a position of the shadow prediction against the server's, carried by a mover as the server carries it
+static void CG_CountShadowOne(const vec3_t origin, int ground, int from, const playerState_t* predicted, const playerState_t* base,
+                              EnumArray<int, predictMissKind_t, MISS_CAUSES>& count, EnumArray<float, predictMissKind_t, MISS_CAUSES>& sum,
+                              EnumArray<float, predictMissKind_t, MISS_CAUSES>& max)
+{
+    vec3_t carried;
+    VectorCopy(origin, carried);
+    if (ground == base->groundEntityNum) {
+        CG_AdjustPositionForMover(origin, ground, CG_MoverTime(from), CG_MoverTime(base->commandTime), carried);
+    }
+    const float d = Distance(carried, base->origin);
+    if (d > (VectorCompare(carried, origin) ? 0.0f : 0.01f)) {
+        const predictMissKind_t cause = CG_PredictMissCause(predicted, base);
+        count[cause]++;
+        sum[cause] += d;
+        max[cause] = Q_max(max[cause], d);
+    }
+}
+
+static void CG_CountShadowMiss(const playerState_t* predicted, const playerState_t* base)
+{
+    const unsigned slot = (unsigned)base->commandTime / TICK_MSEC % PREDICTED_STATES;
+    if (!cg_shadow[slot].valid || cg_shadow[slot].commandTime != base->commandTime || !cg_predicted[slot].firstSet) {
+        return;
+    }
+    cg_predictMiss.shadowChecked++;
+    CG_CountShadowOne(cg_shadow[slot].origin, cg_shadow[slot].ground, cg_predicted[slot].from, predicted, base, cg_predictMiss.shadowLast,
+                      cg_predictMiss.shadowLastSum, cg_predictMiss.shadowLastMax);
+    CG_CountShadowOne(cg_shadow[slot].firstOrigin, cg_shadow[slot].firstGround, cg_shadow[slot].firstFrom, predicted, base, cg_predictMiss.shadowFirst,
+                      cg_predictMiss.shadowFirstSum, cg_predictMiss.shadowFirstMax);
+}
+
 static void CG_CountPredictMiss(const playerState_t* base)
 {
     static int lastBase = -1;
@@ -1180,25 +1334,12 @@ static void CG_CountPredictMiss(const playerState_t* base)
                                   CG_MoverTime(cg_predicted[(unsigned)base->commandTime / TICK_MSEC % PREDICTED_STATES].from), CG_MoverTime(base->commandTime),
                                   riding);
     }
+    CG_CountFirstPredictMiss(predicted, base);
+    CG_CountShadowMiss(predicted, base);
     if (Distance(riding, base->origin) > (VectorCompare(riding, predicted->origin) ? 0.0f : 0.01f)) {
-        const unsigned slot = (unsigned)base->commandTime / TICK_MSEC % PREDICTED_STATES;
         const float d = Distance(riding, base->origin);
-        predictMissKind_t cause;
+        const predictMissKind_t cause = CG_PredictMissCause(predicted, base);
 
-        if (Any((predicted->eFlags ^ base->eFlags) & entityFlags_t::EF_TELEPORT_BIT) ||
-            predicted->persistant[persEnum_t::PERS_SPAWN_COUNT] != base->persistant[persEnum_t::PERS_SPAWN_COUNT]) {
-            cause = predictMissKind_t::MISS_TELEPORT;
-        }
-        else if (cg_predictMiss.lastHit && base->commandTime - cg_predictMiss.lastHit <= 200) {
-            cause = predictMissKind_t::MISS_HIT;
-        }
-        else if (base->groundEntityNum < ENTITYNUM_WORLD || predicted->groundEntityNum < ENTITYNUM_WORLD || cg_predicted[slot].numTouch ||
-                 CG_PlayerWithin(predicted->origin, predicted->clientNum, 64.0f)) {
-            cause = predictMissKind_t::MISS_ENTITY;
-        }
-        else {
-            cause = predictMissKind_t::MISS_OTHER;
-        }
         cg_predictMiss.origin[cause]++;
         cg_predictMiss.originSum[cause] += d;
         if (d > cg_predictMiss.originMax[cause]) {
@@ -1241,6 +1382,29 @@ static void CG_WritePredictMiss(fileHandle_t f)
     CG_PredictMissLine(f, line);
     Q_FormatTo(line, "predictmiss: {} frames predicted from a snapshot ahead of the drawn ones\n", cg_predictMiss.ahead);
     CG_PredictMissLine(f, line);
+    Q_FormatTo(line, "predictmiss: the first prediction of each tick: {} ticks compared, {:.2f} ticks from its snapshot on average\n",
+               cg_predictMiss.firstChecked, cg_predictMiss.firstChecked ? (float)cg_predictMiss.firstTicks / cg_predictMiss.firstChecked : 0.0f);
+    CG_PredictMissLine(f, line);
+    for (predictMissKind_t cause = predictMissKind_t::MISS_TELEPORT; cause < predictMissKind_t::MISS_ANIM; cause++) {
+        Q_FormatTo(line, "predictmiss: first prediction, position, {}: {} ticks, mean {:.2f} units, max {:.2f}\n", cg_predictMissKinds[cause],
+                   cg_predictMiss.firstOrigin[cause],
+                   cg_predictMiss.firstOrigin[cause] ? cg_predictMiss.firstOriginSum[cause] / cg_predictMiss.firstOrigin[cause] : 0.0f,
+                   cg_predictMiss.firstOriginMax[cause]);
+        CG_PredictMissLine(f, line);
+    }
+    if (cg_predictMiss.shadowChecked) { // TMP33
+        Q_FormatTo(line, "predictmiss: shadow prediction (the candidate rules): {} ticks compared\n", cg_predictMiss.shadowChecked);
+        CG_PredictMissLine(f, line);
+        for (predictMissKind_t cause = predictMissKind_t::MISS_TELEPORT; cause < predictMissKind_t::MISS_ANIM; cause++) {
+            Q_FormatTo(line, "predictmiss: shadow, position, {}: last {} ticks, mean {:.2f}, max {:.2f}; first {} ticks, mean {:.2f}, max {:.2f}\n",
+                       cg_predictMissKinds[cause], cg_predictMiss.shadowLast[cause],
+                       cg_predictMiss.shadowLast[cause] ? cg_predictMiss.shadowLastSum[cause] / cg_predictMiss.shadowLast[cause] : 0.0f,
+                       cg_predictMiss.shadowLastMax[cause], cg_predictMiss.shadowFirst[cause],
+                       cg_predictMiss.shadowFirst[cause] ? cg_predictMiss.shadowFirstSum[cause] / cg_predictMiss.shadowFirst[cause] : 0.0f,
+                       cg_predictMiss.shadowFirstMax[cause]);
+            CG_PredictMissLine(f, line);
+        }
+    }
     // per word: offset, ticks, last predicted and server values
     for (i = 0; i < PS_WORDS; i++) {
         if (cg_predictMiss.count[i]) {
@@ -1536,6 +1700,7 @@ void CG_PredictPlayerState(void)
             cg.predictedVehicleState = base->vps;
         }
         cg.physicsTime = CG_MoverTime(base->serverTime);
+        CG_SetClipOrigins(base);
     }
     else {
         cg.snap->ps.slopeRecalcTime = cg.predictedPlayerState.slopeRecalcTime; // this is the only value we want to maintain seperately on server/client
@@ -1544,12 +1709,14 @@ void CG_PredictPlayerState(void)
             cg.predictedVehicleState = cg.snap->vps;
         }
         cg.physicsTime = CG_MoverTime(cg.snap->serverTime);
+        CG_SetClipOrigins(cg.snap);
     }
     CG_CheckPredictedAnims(&cg.predictedPlayerState);
     CG_CountPredictMiss(&cg.predictedPlayerState);
     CG_CarryUnsentFields(&cg.predictedPlayerState);
     CG_RecordPredicted(&cg.predictedPlayerState);
     baseTime = cg.predictedPlayerState.commandTime;
+    const playerState_t shadowBase = cg.predictedPlayerState; // TMP33
 
     for (i = 0; i < MAX_GENTITIES; i++) {
         // Written this way for optimal speed, even though it doesn't look pretty.
@@ -1724,7 +1891,9 @@ void CG_PredictPlayerState(void)
         }
 
         CG_PreparePmove(pEnt, ci);
+        cg_clipPredicting = true;
         Pmove(&cg_pmove);
+        cg_clipPredicting = false;
         CG_RecordPredictedMove(&cg_pmove, baseTime);
         VectorCopy(cg_pmove.mins, cg_predictedMins);
         VectorCopy(cg_pmove.maxs, cg_predictedMaxs);
@@ -1823,6 +1992,28 @@ void CG_PredictPlayerState(void)
 
         // check for predictable events that changed from previous predictions
         // CG_CheckChangedPredictableEvents(&cg.predictedPlayerState);
+    }
+
+    // TMP33: the shadow prediction, the same commands from the same state with the candidate rules (not on a vehicle,
+    // whose state the movement code keeps outside the player state)
+    if (cg_predictShadow.integer && moved && !CG_Piloting(cg.predictedPlayerState.m_iVehicleNum) && !cg.predictedPlayerState.m_iVehicleNum) {
+        const playerState_t mainState = cg.predictedPlayerState;
+        cg.predictedPlayerState = shadowBase;
+        cg_shadowRun = true;
+        for (cmdNum = current - CMD_BACKUP + 1; cmdNum <= current; cmdNum++) {
+            trap->GetUserCmd(cmdNum, &cg_pmove.cmd);
+            if (cg_pmove.cmd.serverTime <= cg.predictedPlayerState.commandTime || cg_pmove.cmd.serverTime > latestCmd.serverTime) {
+                continue;
+            }
+            CG_PreparePmove(pEnt, ci);
+            cg_clipPredicting = true;
+            Pmove(&cg_pmove);
+            cg_clipPredicting = false;
+            CG_RecordShadowMove(cg_pmove.ps, baseTime);
+            CG_TouchTriggerPrediction();
+        }
+        cg_shadowRun = false;
+        cg.predictedPlayerState = mainState;
     }
 
     // the newest tick is the full state (the next frame measures the prediction error against it); the local player is

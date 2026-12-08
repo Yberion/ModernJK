@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Compares the poses a client drew with the server's.
+
+The server's command posetruth writes posetruth.txt: at each tick, every player's and NPC's pose as the server poses it
+for its saber's traces (WP_SaberPose); the cgame's command posedrawn writes posedrawn.txt: the same for every other player
+and NPC at each drawn frame, at the frame's time (cg.time). Both are written in the game folder of the home path. Lines:
+
+  p <time> <entity> <legs anim> <torso anim> <legs frame> <torso frame> <origin x y z> <pitch> <yaw> <legs yaw> <torso yaw> <torso pitch>
+  b <time> <entity> <saber> <blade> <base x y z> <direction x y z>
+
+A drawn pose at a time between two ticks is compared with the server's poses at the two ticks interpolated linearly (the
+server's own model of the blade between its samples, which its traces follow). Printed: for each quantity, the frames
+compared and the distribution of the difference (mean, median, 95th and 99th percentiles, largest); for the blades also
+the shift of the drawn times that fits the server's best (a drawn blade late or ahead of the server's).
+
+Usage: pose_cmp.py <posetruth.txt> <posedrawn.txt> [blade length for the tip, default 40]
+"""
+import math
+import sys
+from collections import defaultdict
+
+TICK = 10
+
+
+def angle_diff(a, b):
+    return (a - b + 180.0) % 360.0 - 180.0
+
+
+def lerp_angle(a, b, f):
+    return a + f * angle_diff(b, a)
+
+
+def read(path):
+    poses = defaultdict(dict)   # entity -> time -> fields
+    blades = defaultdict(dict)  # (entity, saber, blade) -> time -> (base, dir)
+    with open(path, encoding='ascii', errors='replace') as f:
+        for line in f:
+            w = line.split()
+            if not w:
+                continue
+            if w[0] == 'p' and len(w) == 15:
+                t, ent = int(w[1]), int(w[2])
+                poses[ent][t] = (int(w[3]), int(w[4]), float(w[5]), float(w[6]), tuple(map(float, w[7:10])), float(w[10]), float(w[11]),
+                                 float(w[12]), float(w[13]), float(w[14]))
+            elif w[0] == 'b' and len(w) == 11:
+                t, ent, s, b = int(w[1]), int(w[2]), int(w[3]), int(w[4])
+                blades[(ent, s, b)][t] = (tuple(map(float, w[5:8])), tuple(map(float, w[8:11])))
+    return poses, blades
+
+
+def stats(values):
+    if not values:
+        return 'none'
+    v = sorted(values)
+    n = len(v)
+    return '{} frames: mean {:.3f}, median {:.3f}, p95 {:.3f}, p99 {:.3f}, max {:.3f}'.format(n, sum(v) / n, v[n // 2], v[min(n - 1, int(n * 0.95))],
+                                                                                         v[min(n - 1, int(n * 0.99))], v[-1])
+
+
+def bracket(times, t):
+    a = t // TICK * TICK
+    if a == t and a in times:
+        return a, a, 0.0
+    b = a + TICK
+    if a in times and b in times:
+        return a, b, (t - a) / TICK
+    return None
+
+
+def norm(v):
+    length = math.sqrt(sum(c * c for c in v))
+    return tuple(c / length for c in v) if length > 0 else v
+
+
+def blade_at(series, t, length):
+    br = bracket(series, t)
+    if not br:
+        return None
+    a, b, f = br
+    (ba, da), (bb, db) = series[a], series[b]
+    base = tuple(x + f * (y - x) for x, y in zip(ba, bb))
+    d = norm(tuple(x + f * (y - x) for x, y in zip(da, db)))
+    return base, tuple(p + length * q for p, q in zip(base, d))
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    length = float(sys.argv[3]) if len(sys.argv) > 3 else 40.0
+    truth_p, truth_b = read(sys.argv[1])
+    drawn_p, drawn_b = read(sys.argv[2])
+
+    origin, yaw, pitch, legs_yaw, torso_yaw, torso_pitch, legs_frame, torso_frame = ([] for _ in range(8))
+    anim_differs = anim_compared = 0
+    for ent, frames in drawn_p.items():
+        series = truth_p.get(ent)
+        if not series:
+            continue
+        for t, d in frames.items():
+            br = bracket(series, t)
+            if not br:
+                continue
+            a, b, f = br
+            ta, tb = series[a], series[b]
+            o = tuple(x + f * (y - x) for x, y in zip(ta[4], tb[4]))
+            origin.append(math.dist(o, d[4]))
+            pitch.append(abs(angle_diff(d[5], lerp_angle(ta[5], tb[5], f))))
+            yaw.append(abs(angle_diff(d[6], lerp_angle(ta[6], tb[6], f))))
+            legs_yaw.append(abs(angle_diff(d[7], lerp_angle(ta[7], tb[7], f))))
+            torso_yaw.append(abs(angle_diff(d[8], lerp_angle(ta[8], tb[8], f))))
+            torso_pitch.append(abs(angle_diff(d[9], lerp_angle(ta[9], tb[9], f))))
+            anim_compared += 1
+            if (d[0], d[1]) != (ta[0], ta[1]):
+                anim_differs += 1
+            elif (ta[0], ta[1]) == (tb[0], tb[1]):  # the same animations at both ticks: the frames comparable
+                if abs(tb[2] - ta[2]) < 2.0:
+                    legs_frame.append(abs(d[2] - (ta[2] + f * (tb[2] - ta[2]))))
+                if abs(tb[3] - ta[3]) < 2.0:
+                    torso_frame.append(abs(d[3] - (ta[3] + f * (tb[3] - ta[3]))))
+
+    print('poses compared (drawn frames with the server\'s two ticks around them):')
+    print('  origin (units):         ' + stats(origin))
+    print('  view pitch (degrees):   ' + stats(pitch))
+    print('  view yaw (degrees):     ' + stats(yaw))
+    print('  legs yaw (degrees):     ' + stats(legs_yaw))
+    print('  torso yaw (degrees):    ' + stats(torso_yaw))
+    print('  torso pitch (degrees):  ' + stats(torso_pitch))
+    print('  animations: {} frames, {} with another legs or torso animation than the server\'s tick before'.format(anim_compared, anim_differs))
+    print('  legs frame (frames):    ' + stats(legs_frame))
+    print('  torso frame (frames):   ' + stats(torso_frame))
+
+    def blade_errors(shift):
+        base_err, tip_err = [], []
+        for key, frames in drawn_b.items():
+            series = truth_b.get(key)
+            if not series:
+                continue
+            for t, (db, dd) in frames.items():
+                at = blade_at(series, t + shift, length)
+                if not at:
+                    continue
+                tip = tuple(p + length * q for p, q in zip(db, norm(dd)))
+                base_err.append(math.dist(db, at[0]))
+                tip_err.append(math.dist(tip, at[1]))
+        return base_err, tip_err
+
+    base_err, tip_err = blade_errors(0)
+    print('blades compared ({} units for the tip):'.format(length))
+    print('  base (units):           ' + stats(base_err))
+    print('  tip (units):            ' + stats(tip_err))
+    if tip_err:
+        best = min(range(-60, 61), key=lambda s: (lambda e: sum(e) / len(e) if e else float('inf'))(blade_errors(s)[1]))
+        e = blade_errors(best)[1]
+        print('  the drawn times shifted by {} ms fit best: tip mean {:.3f} units'.format(best, sum(e) / len(e)))
+
+
+if __name__ == '__main__':
+    main()

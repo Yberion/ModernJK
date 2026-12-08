@@ -834,15 +834,16 @@ int Com_EventLoop(void)
         // if no more events are available
         if (ev.evType == sysEventType_t::SE_NONE) {
             // manually send packet events for the loopback channel
-            while (NET_GetLoopPacket(netsrc_t::NS_CLIENT, &evFrom, &buf)) {
-                NET_SetPacketNanoseconds(Sys_Nanoseconds());
+            int64_t packetTime;
+            while (NET_GetLoopPacket(netsrc_t::NS_CLIENT, &evFrom, &buf, &packetTime)) {
+                NET_SetPacketNanoseconds(packetTime);
                 CL_PacketEvent(&evFrom, &buf);
             }
 
-            while (NET_GetLoopPacket(netsrc_t::NS_SERVER, &evFrom, &buf)) {
+            while (NET_GetLoopPacket(netsrc_t::NS_SERVER, &evFrom, &buf, &packetTime)) {
                 // if the server just shut down, flush the events
                 if (com_sv_running->integer) {
-                    NET_SetPacketNanoseconds(Sys_Nanoseconds());
+                    NET_SetPacketNanoseconds(packetTime);
                     Com_RunAndTimeServerPacket(&evFrom, &buf);
                 }
             }

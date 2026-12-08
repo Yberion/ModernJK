@@ -5307,6 +5307,54 @@ void CG_SaberCompWork(vec3_t start, vec3_t end, centity_t* owner, int saberNum, 
 
 constexpr float SABER_TRAIL_TIME = 40.0f;
 
+// posedrawn (console command): writes posedrawn.txt, in the game folder of the home path, with the pose of every other
+// player and NPC as each frame draws it (its origin, angles, animations and their frames, the legs' and torso's turns, each
+// blade's base and direction, at cg.time); the server writes its own pose at each tick with its command posetruth, and
+// docs/modernization/tools/predict/pose_cmp.py compares the two. A second call closes the file.
+static fileHandle_t cg_poseDrawn;
+
+void CG_PoseDrawn_f(void)
+{
+    if (cg_poseDrawn) {
+        trap->FS_Close(cg_poseDrawn);
+        cg_poseDrawn = 0;
+        Q_Println("posedrawn: posedrawn.txt closed");
+        return;
+    }
+    trap->FS_Open("posedrawn.txt", &cg_poseDrawn, fsMode_t::FS_WRITE);
+    Q_Println("{}", cg_poseDrawn ? "posedrawn: writing posedrawn.txt" : "posedrawn: could not write posedrawn.txt");
+}
+
+static void CG_PoseDrawnWrite(const formatText_t& line)
+{
+    trap->FS_Write(line.c_str(), static_cast<int>(line.size()), cg_poseDrawn);
+}
+
+// a player's or an NPC's pose as drawn (not the local player, drawn from its prediction)
+static void CG_PoseDrawnPlayer(centity_t* cent)
+{
+    if (!cg_poseDrawn || cent->currentState.number == cg.predictedPlayerState.clientNum || !cent->ghoul2) {
+        return;
+    }
+    float legsFrame = 0.0f, torsoFrame = 0.0f;
+    trap->G2API_GetBoneFrame(cent->ghoul2, "model_root", cg.time, &legsFrame, cgs.gameModels, 0);
+    trap->G2API_GetBoneFrame(cent->ghoul2, "lower_lumbar", cg.time, &torsoFrame, cgs.gameModels, 0);
+    CG_PoseDrawnWrite(Q_Format("p {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", cg.time, cent->currentState.number,
+                               std::to_underlying(ES_LegsAnim(cent->currentState)), std::to_underlying(ES_TorsoAnim(cent->currentState)), legsFrame, torsoFrame,
+                               cent->lerpOrigin[0], cent->lerpOrigin[1], cent->lerpOrigin[2], cent->lerpAngles[PITCH], cent->lerpAngles[YAW],
+                               cent->pe.legs.yawAngle, cent->pe.torso.yawAngle, cent->pe.torso.pitchAngle));
+}
+
+// a blade as drawn: its base and direction
+static void CG_PoseDrawnBlade(const centity_t* cent, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir)
+{
+    if (!cg_poseDrawn || cent->currentState.number == cg.predictedPlayerState.clientNum) {
+        return;
+    }
+    CG_PoseDrawnWrite(Q_Format("b {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f}\n", cg.time, cent->currentState.number, saberNum, bladeNum, base[0],
+                               base[1], base[2], dir[0], dir[1], dir[2]));
+}
+
 bool BG_SuperBreakWinAnim(animNumber_t anim);
 
 void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, renderFxFlags_t renderfx, int modelIndex, int saberNum, int bladeNum,
@@ -5368,6 +5416,7 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
     // work the matrix axis stuff into the original axis and origins used.
     BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::ORIGIN, org_);
     BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::NEGATIVE_Y, axis_[0]);
+    CG_PoseDrawnBlade(cent, saberNum, bladeNum, org_, axis_[0]);
 
     if (!fromSaber && saberEnt && !cent->currentState.saberInFlight) {
         VectorCopy(org_, saberEnt->currentState.pos.trBase);
@@ -8258,6 +8307,7 @@ void CG_Player(centity_t* cent)
 
     // get the animation state (after rotation, to allow feet shuffle)
     CG_PlayerAnimation(cent, &legs.oldframe, &legs.frame, &legs.backlerp, &torso.oldframe, &torso.frame, &torso.backlerp);
+    CG_PoseDrawnPlayer(cent);
 
     // add the talk baloon or disconnect icon
     CG_PlayerSprites(cent);

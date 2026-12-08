@@ -1786,6 +1786,7 @@ void CG_G2Trace(trace_t* result, const vec3_t start, const vec3_t mins, const ve
                 g2TraceFlags_t flags);
 void CG_PredictPlayerState(void);
 void CG_PredictMiss_f(void);
+void CG_PoseDrawn_f(void);
 int CG_MoverTime(int serverTime);
 void CG_CarryWithMover(vec3_t origin, int moverNum, int serverTime);
 void CG_LoadDeferredPlayers(void);

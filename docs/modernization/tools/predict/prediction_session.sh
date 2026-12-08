@@ -1,0 +1,84 @@
+#!/bin/bash
+# A scripted multiplayer session for the measures of the prediction and the interpolation: a listen server on a map with
+# saber bots, the player running, strafing, jumping, turning and attacking among them, the packets delayed on the loopback
+# (net_delaysim each way, net_jittersim at random), the client silent and its window not taking the focus. Over the
+# scripted part the cgame's predictmiss, the server's posetruth and the cgame's posedrawn write their files, in the home
+# folder's base: predictmiss.txt (docs/modernization/tools/predict/ps_fields.sh names its fields), posetruth.txt and
+# posedrawn.txt (docs/modernization/tools/predict/pose_cmp.py compares them).
+# Usage: prediction_session.sh <bin folder> <home folder> [delay ms each way, 25] [jitter ms, 0] [frames per second, 125]
+#        [seconds of play, 40] [map, mp/ffa3] [bots, 8]; EXTRA="<cvar> <value>;..." sets more once the map runs
+set -u
+BIN=$1
+HOME_DIR=$2
+DELAY=${3:-25}
+JITTER=${4:-0}
+FPS=${5:-125}
+SECONDS_PLAY=${6:-40}
+MAP=${7:-mp/ffa3}
+BOTS=${8:-8}
+GAME="E:/Jeux/Jedi Academy default - ModernJK"
+
+rm -rf "$HOME_DIR"
+mkdir -p "$HOME_DIR/base"
+cp "$BIN/cgamex86_64.dll" "$BIN/jampgamex86_64.dll" "$BIN/uix86_64.dll" "$HOME_DIR/base/"
+: > "$HOME_DIR/base/modernjk.cfg" # the game's defaults, not the machine's settings
+
+# a wait of $1 ms: a client frame runs the command buffer twice (Com_Frame, before the server's frame and the client's),
+# so a wait counts half frames
+frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
+{
+	echo "set com_maxfps $FPS"
+	echo "set com_maxfpsUnfocused 0"
+	echo "set sv_maxclients 20"
+	echo "set g_gametype 0"
+	echo "set fraglimit 0"
+	echo "set timelimit 0"
+	echo "set g_weaponDisable 524279"
+	echo "set g_forcePowerDisable 163837"
+	echo "set g_saberLocking 0"
+	echo "set g_privateDuel 0"
+	echo "set com_debugSeed 7"
+	echo "set net_delaysim $DELAY"
+	echo "set net_jittersim $JITTER"
+	echo "devmap $MAP"
+	echo "wait $(frames 6000)"
+	# EXTRA: more settings once the map runs (cheat cvars, the cgame's), "<cvar> <value>" separated by ";" (the switches of an A/B)
+	IFS=';' read -ra extra <<< "${EXTRA:-}"
+	for c in "${extra[@]}"; do echo "set $c"; done
+	echo "team free"
+	echo "wait $(frames 2000)"
+	echo "togglemenu"
+	echo "wait $(frames 2000)"
+	names=(Reborn Jedi Reborn Desann Reborn Tavion Jedi Alora Cultist Reborn Jedi Reborn Cultist Reborn Jedi Cultist)
+	for (( i = 0; i < BOTS; i++ )); do echo "addbot ${names[i % 16]} 4"; done
+	echo "wait $(frames 3000)"
+	echo "predictmiss"
+	echo "posetruth"
+	echo "posedrawn"
+	# one round of moves lasts 3.2 s
+	for (( r = 0; r < SECONDS_PLAY * 10 / 32; r++ )); do
+		echo "+forward"; echo "wait $(frames 800)"
+		echo "+moveleft"; echo "wait $(frames 300)"; echo "-moveleft"
+		echo "+moveup"; echo "wait $(frames 50)"; echo "-moveup"; echo "wait $(frames 400)"
+		echo "+attack"; echo "wait $(frames 300)"; echo "-attack"
+		echo "+right"; echo "wait $(frames 300)"; echo "-right"
+		echo "+moveright"; echo "wait $(frames 300)"; echo "-moveright"
+		echo "-forward"
+		echo "+back"; echo "wait $(frames 300)"; echo "-back"
+		echo "+left"; echo "wait $(frames 200)"; echo "-left"
+		echo "+attack"; echo "+moveleft"; echo "wait $(frames 250)"; echo "-attack"; echo "-moveleft"
+	done
+	echo "predictmiss"
+	echo "posetruth"
+	echo "posedrawn"
+	echo "wait $(frames 500)"
+	echo "quit"
+} > "$HOME_DIR/base/session.cfg"
+
+export SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0 SDL_WINDOW_ACTIVATE_WHEN_RAISED=0
+export PATH="/c/Logiciels/llvm-mingw-20261104-ucrt-x86_64/x86_64-w64-mingw32/bin:/c/Logiciels/llvm-mingw-20261104-ucrt-x86_64/bin:$PATH"
+cd "$BIN" || exit 1
+timeout $(( SECONDS_PLAY + 120 )) ./modernjk.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$(cygpath -m "$HOME_DIR")" +set s_initsound 0 \
+	+set logfile 2 +set r_displayState 0 +set r_windowWidth 640 +set r_windowHeight 480 +set sensitivity 0 +exec session.cfg > "$HOME_DIR/stdout.txt" 2>&1
+echo "exit $?"
+ls -la "$HOME_DIR/base/"*.txt 2>/dev/null

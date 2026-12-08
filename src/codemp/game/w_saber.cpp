@@ -7511,6 +7511,55 @@ void WP_SaberBladesInstant(gentity_t* self)
     WP_SaberInstantBlades(self);
 }
 
+// posetruth (server command): writes posetruth.txt, in the game folder of the home path, with the pose of every player
+// and NPC as the server poses it at each tick (WP_SaberPose): its origin, view angles, animations and their frames, the
+// legs' and torso's turns, each blade's sample; the cgame's command posedrawn writes what a client draws, and
+// docs/modernization/tools/predict/pose_cmp.py compares the two. A second call closes the file.
+static fileHandle_t g_poseTruth;
+
+void Svcmd_PoseTruth_f(void)
+{
+    if (g_poseTruth) {
+        trap->FS_Close(g_poseTruth);
+        g_poseTruth = 0;
+        Q_Println("posetruth: posetruth.txt closed");
+        return;
+    }
+    trap->FS_Open("posetruth.txt", &g_poseTruth, fsMode_t::FS_WRITE);
+    Q_Println("{}", g_poseTruth ? "posetruth: writing posetruth.txt" : "posetruth: could not write posetruth.txt");
+}
+
+static void WP_PoseTruthWrite(const formatText_t& line)
+{
+    trap->FS_Write(line.c_str(), static_cast<int>(line.size()), g_poseTruth);
+}
+
+void WP_PoseTruth(gentity_t* self)
+{
+    if (!g_poseTruth || !self || !self->inuse || !self->client || !self->ghoul2) {
+        return;
+    }
+    const gclient_t* const client = self->client;
+    float legsFrame = 0.0f, torsoFrame = 0.0f, speed;
+    int startFrame, endFrame;
+    boneFlags_t flags;
+    trap->G2API_GetBoneAnim(self->ghoul2, "model_root", level.tickTime, &legsFrame, &startFrame, &endFrame, &flags, &speed, nullptr, 0);
+    trap->G2API_GetBoneAnim(self->ghoul2, "lower_lumbar", level.tickTime, &torsoFrame, &startFrame, &endFrame, &flags, &speed, nullptr, 0);
+    WP_PoseTruthWrite(Q_Format("p {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", level.tickTime, self->s.number,
+                               std::to_underlying(client->ps.legsAnim), std::to_underlying(client->ps.torsoAnim), legsFrame, torsoFrame, client->ps.origin[0],
+                               client->ps.origin[1], client->ps.origin[2], client->ps.viewangles[PITCH], client->ps.viewangles[YAW], client->poseLegsYaw,
+                               client->poseTorsoYaw, client->poseTorsoPitch));
+    for (int saberNum = 0; saberNum < MAX_SABERS; saberNum++) {
+        for (int bladeNum = 0; bladeNum < MAX_BLADES; bladeNum++) {
+            saberSample_t sample;
+            if (WP_SaberSampleAt(client, saberNum, bladeNum, level.tickTime, sample)) {
+                WP_PoseTruthWrite(Q_Format("b {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f}\n", level.tickTime, self->s.number, saberNum, bladeNum,
+                                           sample.base[0], sample.base[1], sample.base[2], sample.dir[0], sample.dir[1], sample.dir[2]));
+            }
+        }
+    }
+}
+
 void WP_SaberPositionUpdate(gentity_t* self, usercmd_t* ucmd)
 { // rww - keep the saber position as updated as possible on the server so that we can try to do realistic-looking contact stuff
   // Note that this function also does the majority of working in maintaining the server g2 client instance (updating angles/anims/etc)

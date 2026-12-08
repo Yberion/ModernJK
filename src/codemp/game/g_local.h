@@ -1447,6 +1447,8 @@ void WP_ForcePowerStop(gentity_t* self, forcePowers_t forcePower);
 void WP_SaberPositionUpdate(gentity_t* self, usercmd_t* ucmd);
 void WP_SaberPose(gentity_t* self);
 void WP_SaberBladesInstant(gentity_t* self);
+void WP_PoseTruth(gentity_t* self); // the command posetruth
+void Svcmd_PoseTruth_f(void);
 void WP_SaberResolveInstant(void);
 float WP_SaberAnimSpeedScale(const gentity_t* self);
 int WP_SaberCanBlock(gentity_t* self, vec3_t point, damageFlags_t dflags, meansOfDeath_t mod, bool projectile, int attackStr);

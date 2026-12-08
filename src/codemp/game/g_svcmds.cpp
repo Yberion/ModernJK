@@ -633,6 +633,7 @@ svcmd_t svcmds[] = {
     {"game_memory", Svcmd_GameMem_f, false},
     {"gamestats", Svcmd_GameStats_f, false},
     {"listip", Svcmd_ListIP_f, false},
+    {"posetruth", Svcmd_PoseTruth_f, false},
     {"removeip", Svcmd_RemoveIP_f, false},
     {"say", Svcmd_Say_f, true},
     {"scenario", Svcmd_Scenario_f, false},
