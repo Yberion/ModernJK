@@ -2,7 +2,7 @@
 
 The reference counts of the scripted bot scenarios (plan steps 14 and 20; [../../progress/step-20-scenarios.md](../../progress/step-20-scenarios.md)), in one place: what the two files hold, how to run and compare them, and every difference between them with its reason. Any difference not listed here is a bug until it is explained.
 
-State: 20 November 2026, plan step 20 part 10b; the golden of the day since then changed by plan step 24 (sections 3.5 to 3.15, last on 6 December 2026). 302 scenarios, 15 lines each, 4,530 lines per file.
+State: 20 November 2026, plan step 20 part 10b; the golden of the day since then changed by plan step 24 (sections 3.5 to 3.15, last on 6 December 2026); at that step's end (8 December 2026) `golden: SAME` with clang and MSVC on Windows and GCC 15 on Linux. 302 scenarios, 15 lines each, 4,530 lines per file.
 
 ## 1. The two files
 
