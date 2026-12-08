@@ -57,7 +57,7 @@ public:
     ~PatchBuilder();
 
     // the facets of a patch's grid (grid.h), the renderer's two triangles of each quad; or why the patch is refused
-    [[nodiscard]] std::expected<PatchCollide<Real>, std::string> Generate(const PatchGrid& grid);
+    [[nodiscard]] std::expected<PatchCollide<Real>, std::string> Generate(const PatchGrid& drawn);
     // a patch turned, each of its planes turned in turnedPlanes at the same index: its facets with their surfaces and
     // the grid's borders turned, their bevels for the boxes aligned with the axes made again, its box from their
     // polygons; or why it failed

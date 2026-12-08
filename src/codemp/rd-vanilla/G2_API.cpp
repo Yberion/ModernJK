@@ -1035,13 +1035,13 @@ bool G2API_SetBoneAnimIndex(CGhoul2Info* ghlInfo, const int index, const int Ast
     int endFrame = AendFrame;
     int startFrame = AstartFrame;
     float setFrame = AsetFrame;
-    assert(endFrame > 0);
+    assert(endFrame >= ghoul2::LowestEndFrame(startFrame, endFrame));
     assert(startFrame >= 0);
     assert(endFrame < 100000);
     assert(startFrame < 100000);
     assert(setFrame >= 0.0f || setFrame == -1.0f);
     assert(setFrame <= 100000.0f);
-    G2_BoundAnimFrames(startFrame, endFrame);
+    ghoul2::BoundFrames(startFrame, endFrame);
     if (setFrame < 0.0f && setFrame != -1.0f) {
         setFrame = 0.0f;
     }
@@ -1070,14 +1070,14 @@ bool G2API_SetBoneAnim(CGhoul2Info_v& ghoul2, const int modelIndex, const char* 
     int startFrame = AstartFrame;
     float setFrame = AsetFrame;
 #ifndef _PLEASE_SHUT_THE_HELL_UP
-    assert(endFrame > 0);
+    assert(endFrame >= ghoul2::LowestEndFrame(startFrame, endFrame));
     assert(startFrame >= 0);
     assert(endFrame < 100000);
     assert(startFrame < 100000);
     assert(setFrame >= 0.0f || setFrame == -1.0f);
     assert(setFrame <= 100000.0f);
 #endif
-    G2_BoundAnimFrames(startFrame, endFrame);
+    ghoul2::BoundFrames(startFrame, endFrame);
     if (setFrame < 0.0f && setFrame != -1.0f) {
         setFrame = 0.0f;
     }
@@ -1129,8 +1129,7 @@ bool G2API_GetBoneAnim(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneNa
     CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
 
     if (G2_SetupModelPointers(ghlInfo)) {
-        const int aCurrentTime = currentTime;
-        bool ret = G2_Get_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName, aCurrentTime, currentFrame, startFrame, endFrame, flags, animSpeed, modelList,
+        bool ret = G2_Get_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName, currentTime, currentFrame, startFrame, endFrame, flags, animSpeed, modelList,
                                     ghlInfo->mModelindex);
 #ifdef _DEBUG
         /*
@@ -1141,7 +1140,7 @@ bool G2API_GetBoneAnim(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneNa
         assert(*currentFrame>=0.0f);
         assert(*currentFrame<100000.0f);
         */
-        if (*endFrame < 1) {
+        if (*endFrame < ghoul2::LowestEndFrame(*startFrame, *endFrame)) {
             *endFrame = 1;
         }
         if (*endFrame > 100000) {
@@ -1171,11 +1170,11 @@ bool G2API_GetAnimRange(CGhoul2Info* ghlInfo, const char* boneName, int* startFr
     if (G2_SetupModelPointers(ghlInfo)) {
         bool ret = G2_Get_Bone_Anim_Range(ghlInfo, ghlInfo->mBlist, boneName, startFrame, endFrame);
 #ifdef _DEBUG
-        assert(*endFrame > 0);
+        assert(*endFrame >= ghoul2::LowestEndFrame(*startFrame, *endFrame));
         assert(*endFrame < 100000);
         assert(*startFrame >= 0);
         assert(*startFrame < 100000);
-        if (*endFrame < 1) {
+        if (*endFrame < ghoul2::LowestEndFrame(*startFrame, *endFrame)) {
             *endFrame = 1;
         }
         if (*endFrame > 100000) {
@@ -1225,8 +1224,8 @@ bool G2API_StopBoneAnim(CGhoul2Info* ghlInfo, const char* boneName)
     return false;
 }
 
-bool G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const Eorientations yaw,
-                              const Eorientations pitch, const Eorientations roll, qhandle_t* modelList, int blendTime, int currentTime)
+bool G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const orientations_t yaw,
+                              const orientations_t pitch, const orientations_t roll, qhandle_t* modelList, int blendTime, int currentTime)
 {
     bool setPtrs = false;
     bool res = false;
@@ -1257,7 +1256,7 @@ bool G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_
 }
 
 bool G2API_SetBoneAngles(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName, const vec3_t angles, const boneFlags_t flags,
-                         const Eorientations up, const Eorientations left, const Eorientations forward, qhandle_t* modelList, int blendTime, int currentTime)
+                         const orientations_t up, const orientations_t left, const orientations_t forward, qhandle_t* modelList, int blendTime, int currentTime)
 {
     if (ghoul2.InRange(modelIndex)) {
         CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
@@ -1386,10 +1385,9 @@ extern int ragSSCount;
 extern int ragTraceCount;
 #endif
 
-void G2API_AnimateG2ModelsRag(CGhoul2Info_v& ghoul2, int AcurrentTime, CRagDollUpdateParams* params)
+void G2API_AnimateG2ModelsRag(CGhoul2Info_v& ghoul2, int currentTime, CRagDollUpdateParams* params)
 {
     int model;
-    const int currentTime = AcurrentTime;
 
 #ifdef _DEBUG
     ragTraceTime = 0;
@@ -1718,7 +1716,7 @@ void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, m
 void G2_GetBoneMatrixLow(CGhoul2Info& ghoul2, int boneNum, const vec3_t scale, mdxaBone_t& retMatrix, mdxaBone_t*& retBasepose, mdxaBone_t*& retBaseposeInv);
 
 // bool G2API_GetBoltMatrix(CGhoul2Info_v &ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t *matrix, const vec3_t angles,
-//							 const vec3_t position, const int AframeNum, qhandle_t *modelList, const vec3_t scale )
+//							 const vec3_t position, const int frameNum, qhandle_t *modelList, const vec3_t scale )
 bool G2API_GetBoltMatrix(CGhoul2Info_v& ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
                          const int frameNum, qhandle_t* modelList, vec3_t scale)
 {
@@ -1957,7 +1955,7 @@ ghoul2Flags_t G2API_GetGhoul2ModelFlags(CGhoul2Info* ghlInfo)
 }
 
 // given a boltmatrix, return in vec a normalised vector for the axis requested in flags
-void G2API_GiveMeVectorFromMatrix(mdxaBone_t* boltMatrix, Eorientations flags, vec3_t vec)
+void G2API_GiveMeVectorFromMatrix(mdxaBone_t* boltMatrix, orientations_t flags, vec3_t vec)
 {
     switch (flags) {
     case orientations_t::ORIGIN:

@@ -3597,7 +3597,7 @@ void G_HeldByMonster(gentity_t* ent, usercmd_t** ucmd)
         gi.G2API_GetBoltMatrix(monster->ghoul2, monster->playerModel, boltIndex, &boltMatrix, monAngles, monster->currentOrigin,
                                (cg.time ? cg.time : level.time), nullptr, monster->s.modelScale);
         // Storing ent position, bolt position, and bolt axis
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, ent->client->ps.origin);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, ent->client->ps.origin);
         gi.linkentity(ent);
         // lock view angles
         PM_AdjustAnglesForHeldByMonster(ent, monster, *ucmd);

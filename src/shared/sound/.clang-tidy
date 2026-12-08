@@ -8,12 +8,14 @@
 #    presentation only (every target compiler supports #pragma once);
 #  - enum size: Enum.7 of the C++ Core Guidelines asks for an enumeration's underlying type only when necessary; the
 #    sound gives one only where it shrinks what is stored in numbers (each voice's Request, the zones' obstacle matrix);
-#  - identifier length, trailing return types, cognitive complexity, trailing commas: style only.
+#  - identifier length, trailing return types, cognitive complexity, trailing commas: style only;
+#  - recursion: the trees' walks are recursive, their depth bounded where each tree is read;
+#  - non-private member variables: a structure with public data and helper functions is an aggregate without an
+#    invariant (C.2 of the C++ Core Guidelines); a class with an invariant keeps its data private.
 # Every finding is an error, in engine/ too, which the engines compile.
 Checks: >
   -*,
   bugprone-*,
-  -bugprone-easily-swappable-parameters,
   cppcoreguidelines-*,
   -cppcoreguidelines-avoid-magic-numbers,
   -cppcoreguidelines-pro-bounds-constant-array-index,
@@ -22,7 +24,6 @@ Checks: >
   -cppcoreguidelines-non-private-member-variables-in-classes,
   misc-*,
   -misc-non-private-member-variables-in-classes,
-  -misc-include-cleaner,
   -misc-no-recursion,
   modernize-*,
   -modernize-use-trailing-return-type,
@@ -39,5 +40,12 @@ Checks: >
   -readability-uppercase-literal-suffix,
   -readability-trailing-comma
 WarningsAsErrors: '*'
-HeaderFilterRegex: '.*shared/sound/.*'
+HeaderFilterRegex: '.*shared[/\\]sound[/\\].*'
 FormatStyle: none
+CheckOptions:
+  # GUIDELINES.md section 7: the C library's math functions (in the global namespace or std, libc++'s inline one included),
+  # atof, rand and srand never called, so that the platforms' differences stay out
+  bugprone-unsafe-functions.ReportDefaultFunctions: true
+  bugprone-unsafe-functions.CustomFunctions: '^::(std::(__[a-z0-9]+::)?)?(sqrt|sin|cos|tan|asin|acos|atan|atan2|exp|exp2|log|log2|log10|pow|fmod|floor|ceil|round|lround|llround|trunc|fabs|hypot|cbrt|nextafter|fmin|fmax|remainder|rint|lrint|nearbyint)[fl]?$,LLVM libc,is a C library math function (GUIDELINES.md section 7);^::(std::(__[a-z0-9]+::)?)?(atof|rand|srand)$,Q_atof or q_rand.h,brings back the differences between platforms (GUIDELINES.md section 7)'
+  # I.24 of the C++ Core Guidelines warns of two consecutive parameters of the same type: the implicit conversions left out
+  bugprone-easily-swappable-parameters.ModelImplicitConversions: false

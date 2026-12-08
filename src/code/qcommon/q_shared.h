@@ -2404,18 +2404,6 @@ inline constexpr int iSG_COMMENT_SIZE = 64;
 
 #define sCVARNAME_PLAYERSAVE "playersave" // used for level-transition, accessed by game and server modules
 
-/*
-Ghoul2 Insert Start
-*/
-
-// For ghoul2 axis use
-
-enum class Eorientations { ORIGIN = 0, POSITIVE_X, POSITIVE_Z, POSITIVE_Y, NEGATIVE_X, NEGATIVE_Z, NEGATIVE_Y };
-template <> inline constexpr bool enableEnumArithmetic<Eorientations> = true;
-/*
-Ghoul2 Insert End
-*/
-
 typedef struct parseData_s {
     int com_lines; // Number of lines read in
     int com_tokenline;

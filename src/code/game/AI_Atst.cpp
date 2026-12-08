@@ -66,8 +66,8 @@ static void ATST_PlayEffect(gentity_t* self, const int boltID, const char* fx)
         gi.G2API_GetBoltMatrix(self->ghoul2, self->playerModel, boltID, &boltMatrix, self->currentAngles, self->currentOrigin, (cg.time ? cg.time : level.time),
                                nullptr, self->s.modelScale);
 
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, dir);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, dir);
 
         G_PlayEffect(fx, org, dir);
     }

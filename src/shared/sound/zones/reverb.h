@@ -116,8 +116,13 @@ private:
 
     static void Empty(Slot& slot);
     static void Apply(Slot& slot, const Reverb& reverb);
-    void Neighbours(const ZoneFile& zones, int environment, int now);
-    void OneReverb(const ZoneFile& zones, int environment, int now);
+    // the listener's environment, and the time
+    struct ListenerAt {
+        int environment = 0;
+        int now = 0;
+    };
+    void Neighbours(const ZoneFile& zones, ListenerAt at);
+    void OneReverb(const ZoneFile& zones, ListenerAt at);
     [[nodiscard]] Vector PanOf(const ZoneFile& zones, int held, int listenerEnvironment) const;
     [[nodiscard]] const Slot* SlotOf(int environment) const;
     [[nodiscard]] Slot* SlotOf(int environment);

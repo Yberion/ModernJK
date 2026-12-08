@@ -56,7 +56,6 @@ add_library(rd-vanilla MODULE
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
-	../qcommon/matcomp.cpp
 	../qcommon/q_shared.cpp
 	../rd-common/tr_font.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_curve.cpp

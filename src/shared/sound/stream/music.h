@@ -106,7 +106,12 @@ private:
     [[nodiscard]] float Fade(const Player& player) const noexcept;
     [[nodiscard]] static float Elapsed(const Player& player);
     [[nodiscard]] DynamicState Actual() const noexcept;
-    void StartPlain(std::string_view intro, std::string_view loop);
+    // a plain piece: its intro, then its loop
+    struct PlainPiece {
+        std::string_view intro;
+        std::string_view loop;
+    };
+    void StartPlain(PlainPiece piece);
     void Switch(std::optional<Track> track, bool startsFull, float seconds);
     void ChangeState();
     void Feed(Player& player, float gain);

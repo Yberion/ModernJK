@@ -41,6 +41,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/platform/platform.h>
 #include <shared/platform/window/window.h>
 #include <shared/sys/sys_public.h>
+#include <qcommon/q_shared.h>
+#include <shared/client/engine/keys.h>
+#include <shared/qcommon/q_enum.h>
+#include <shared/qcommon/q_fmt.h>
+#include <shared/sound/engine/engine.h>
 
 #include "window_icon.h"
 
@@ -1107,11 +1112,10 @@ bool Platform_IsKeyName(const char* name)
     return platform::KeyFromName(spaced).has_value();
 }
 
-bool Platform_SetPointerImage(std::span<const std::uint8_t> rgba, int width, int height, int shownWidth, int shownHeight)
+bool Platform_SetPointerImage(const platform::Image& image, platform::PixelSize shown)
 {
     std::optional<Layer>& running = Running();
-    const platform::Image image{.rgba = rgba, .size = {.width = width, .height = height}};
-    return running && running->window.SetPointerImage(image, {.width = shownWidth, .height = shownHeight}, {});
+    return running && running->window.SetPointerImage(image, shown, {});
 }
 
 std::span<const platform::Screen> Platform_Screens()

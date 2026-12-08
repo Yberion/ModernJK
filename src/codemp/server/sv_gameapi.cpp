@@ -329,7 +329,7 @@ int GVM_BG_GetItemIndexByTag(int tag, int type)
 siegePers_t sv_siegePersData = {false, {}, 0};
 
 extern float g_svCullDist;
-contentsFlags_t CM_ModelContents(clipHandle_t model, int subBSPIndex);
+contentsFlags_t CM_ModelContents(clipHandle_t model);
 int CM_LoadSubBSP(const char* name, bool clientload);
 int CM_FindSubBSP(int modelIndex);
 char* CM_SubBSPEntityString(int index);
@@ -414,7 +414,7 @@ static void SV_SetBrushModel(sharedEntity_t* ent, const char* name)
         VectorCopy(mins, ent->r.mins);
         VectorCopy(maxs, ent->r.maxs);
         ent->r.bmodel = true;
-        ent->r.contents = CM_ModelContents(h, -1);
+        ent->r.contents = CM_ModelContents(h);
     }
     else if (name[0] == '#') {
         ent->s.modelindex = CM_LoadSubBSP(Q_Format("maps/{}.bsp", name + 1).c_str(), false);
@@ -428,7 +428,7 @@ static void SV_SetBrushModel(sharedEntity_t* ent, const char* name)
         // Lots of stuff will explode if there's a brush with CONTENTS_LIGHTSABER that isn't attached to a client owner.
         // ent->contents = contentsFlags_t::CONTENTS_ALL;		// we don't know exactly what is in the brushes
         h = CM_InlineModel(ent->s.modelindex);
-        ent->r.contents = CM_ModelContents(h, CM_FindSubBSP(ent->s.modelindex));
+        ent->r.contents = CM_ModelContents(h);
     }
     else {
         Q_Error(errorParm_t::ERR_DROP, "SV_SetBrushModel: {} isn't a brush model", name);
@@ -1664,8 +1664,8 @@ static bool SV_G2API_SetBoneAngles(void* ghoul2, int modelIndex, const char* bon
 {
     if (!ghoul2)
         return false;
-    return re->G2API_SetBoneAngles(*((CGhoul2Info_v*)ghoul2), modelIndex, boneName, angles, flags, (const Eorientations)up, (const Eorientations)right,
-                                   (const Eorientations)forward, modelList, blendTime, sv.time);
+    return re->G2API_SetBoneAngles(*((CGhoul2Info_v*)ghoul2), modelIndex, boneName, angles, flags, (const orientations_t)up, (const orientations_t)right,
+                                   (const orientations_t)forward, modelList, blendTime, sv.time);
 }
 
 static bool SV_G2API_SetBoneAnim(void* ghoul2, const int modelIndex, const char* boneName, const int startFrame, const int endFrame, const boneFlags_t flags,

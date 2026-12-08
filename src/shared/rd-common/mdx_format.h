@@ -108,7 +108,7 @@ struct mdxaCompBone_t
 typedef struct
 #endif
 {
-    unsigned char Comp[24];		// MC_COMP_BYTES is in MatComp.h, but don't want to couple
+    unsigned char Comp[24];		// MC_COMP_BYTES of q_fileformats.h
 
     // I'm defining this '<' operator so this struct can be used as an STL <map> key...
     //

@@ -2394,7 +2394,7 @@ void welder_think(gentity_t* self)
         gi.G2API_GetBoltMatrix(self->ghoul2, self->playerModel, newBolt, &boltMatrix, self->currentAngles, self->currentOrigin,
                                (cg.time ? cg.time : level.time), nullptr, self->s.modelScale);
 
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org);
         VectorSubtract(self->currentOrigin, org, dir);
         VectorNormalize(dir);
         // we want the  welder effect to face inwards....

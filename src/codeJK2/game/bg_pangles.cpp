@@ -43,8 +43,8 @@ extern bool player_locked;
 extern pmove_t* pm;
 extern pml_t pml;
 
-void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const vec3_t angles, const boneFlags_t flags, const Eorientations up,
-                        const Eorientations left, const Eorientations forward, qhandle_t* modelList)
+void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
+                        const orientations_t left, const orientations_t forward, qhandle_t* modelList)
 {
     if (boneIndex != -1) {
         gi.G2API_SetBoneAnglesIndex(&cent->gent->ghoul2[0], boneIndex, angles, flags, up, left, forward, modelList, 0, (cg.time ? cg.time : level.time));

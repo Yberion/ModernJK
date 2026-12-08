@@ -106,7 +106,7 @@ levelmusic
 
 void TestDynamicMusicData()
 {
-    const std::expected<std::optional<sound::DynamicMusic>, std::string> read = sound::ParseDynamicMusic(kDms, "alias");
+    const std::expected<std::optional<sound::DynamicMusic>, std::string> read = sound::ParseDynamicMusic({.text = kDms, .level = "alias"});
     CHECK(read.has_value() && read->has_value());
 
     if (!read || !*read) {
@@ -144,13 +144,13 @@ void TestDynamicMusicData()
 
     // a level without music, and none at all (an empty name, which the fuzzer found reading a null entry); a
     // transition to a marker the explore piece lacks
-    const auto nothing = sound::ParseDynamicMusic(kDms, "nothing");
+    const auto nothing = sound::ParseDynamicMusic({.text = kDms, .level = "nothing"});
     CHECK(nothing.has_value() && !nothing->has_value());
-    const auto empty = sound::ParseDynamicMusic(kDms, "");
+    const auto empty = sound::ParseDynamicMusic({.text = kDms, .level = ""});
     CHECK(empty.has_value() && !empty->has_value());
     std::string broken(kDms);
     broken.replace(broken.find("nextmark\tmarker1"), 16, "nextmark\tmarker9");
-    const auto wrong = sound::ParseDynamicMusic(broken, "lvl");
+    const auto wrong = sound::ParseDynamicMusic({.text = broken, .level = "lvl"});
     CHECK(!wrong.has_value() && !wrong.error().empty());
 
     // groups nested a hundred thousand deep, which would overflow the stack of a reader without a bound
@@ -160,7 +160,7 @@ void TestDynamicMusicData()
         deep += "a{";
     }
 
-    const auto tooDeep = sound::ParseDynamicMusic(deep, "lvl");
+    const auto tooDeep = sound::ParseDynamicMusic({.text = deep, .level = "lvl"});
     CHECK(!tooDeep.has_value() && !tooDeep.error().empty());
 }
 
@@ -184,7 +184,7 @@ levelmusic
 // the reason a level's music is refused, empty when it is read
 std::string Refusal(const std::string& text, std::string_view level)
 {
-    const auto read = sound::ParseDynamicMusic(text, level);
+    const auto read = sound::ParseDynamicMusic({.text = text, .level = level});
     return read ? std::string() : read.error();
 }
 
@@ -201,7 +201,7 @@ void TestDynamicMusicRules()
     CHECK_EQUAL(Refusal(DmsWith("", "lvl { explore a_explore useboss other }\nother { explore a_explore }"), "lvl"), "'useboss' \"other\" has no boss entry");
 
     // a piece written "placeholder" is not there: the music read without it
-    const auto placeholder = sound::ParseDynamicMusic(DmsWith("", "lvl { explore a_explore action placeholder }"), "lvl");
+    const auto placeholder = sound::ParseDynamicMusic({.text = DmsWith("", "lvl { explore a_explore action placeholder }"), .level = "lvl"});
     CHECK(placeholder && *placeholder && (*placeholder)->explore.has_value() && !(*placeholder)->action.has_value());
 }
 

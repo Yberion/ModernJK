@@ -23,6 +23,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // header's "type" must be "ambientSet".
 #include "sets.h"
 
+#include <shared/sound/bank/bank.h>
+#include <shared/sound/host.h>
+
 #include <fmt/format.h>
 
 #include <algorithm>
@@ -31,6 +34,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <optional>
 #include <tuple>
 #include <utility>
+#include <cstddef>
+#include <functional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace sound {
 

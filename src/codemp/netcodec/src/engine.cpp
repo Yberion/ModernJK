@@ -22,12 +22,16 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <netcodec/engine.h>
 
 #include <netcodec/codec.h>
+#include <netcodec/rans.h>
 
 #include <algorithm>
 #include <cstring>
 #include <optional>
 #include <span>
 #include <string_view>
+#include <cstdint>
+#include <memory>
+#include <vector>
 
 namespace netcodec::engine {
 

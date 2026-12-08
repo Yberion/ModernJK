@@ -1,6 +1,6 @@
 # Sourced by the A/B scripts: the copies of netcodec they build, each in the layout of the tree it comes from.
 #  - project: a tree configured from its root (ProjectOptions.cmake at the root): the copy holds the build's files,
-#    src/shared and src/codemp (netcodec and the legacy benchmark's sources) and LLVM libc, configured from its root
+#    src/shared and src/codemp (netcodec and the legacy benchmark's sources), LLVM libc and fmt, configured from its root
 #    with the games, the tests and the tools off;
 #  - netcodec: an older tree, where netcodec is a project of its own (src/codemp/netcodec, or codemp/netcodec before
 #    the sources moved under src/; LLVM libc in libs/, or lib/): the copy holds netcodec and LLVM libc, configured
@@ -15,7 +15,7 @@ ab_netcodec() { if [ -d "$1/src/codemp/netcodec" ]; then echo src/codemp/netcode
 # ab_has_engine <root>: whether a tree holds the legacy benchmark's sources
 ab_has_engine() { [ -f "$1/$(dirname "$(ab_netcodec "$1")")/qcommon/msg.cpp" ]; }
 
-AB_PROJECT_PATHS="CMakeLists.txt CMakePresets.json ProjectOptions.cmake Dependencies.cmake cmake src/CMakeLists.txt src/shared src/codemp libs/llvm-libc"
+AB_PROJECT_PATHS="CMakeLists.txt CMakePresets.json ProjectOptions.cmake Dependencies.cmake cmake src/CMakeLists.txt src/shared src/codemp libs/llvm-libc libs/fmt"
 
 # ab_copy <root> <dir>: the files of the tree <root> an A/B build needs, copied into <dir> at their places (LLVM libc
 # from the working tree $R when an older <root> has none)

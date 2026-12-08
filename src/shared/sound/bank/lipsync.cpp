@@ -23,9 +23,13 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // squared; the thresholds are Jedi Academy's, as fractions of the sound's peak.
 #include "lipsync.h"
 
+#include <shared/sound/sound.h>
+
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <cstdint>
+#include <span>
 
 namespace sound {
 

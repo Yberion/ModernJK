@@ -24,12 +24,24 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "input.h"
 
 #include <shared/platform/window/window.h>
+#include <shared/platform/gamepad/gamepad.h>
+#include <shared/platform/platform.h>
 
-#include <SDL3/SDL.h>
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_keycode.h>
+#include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_scancode.h>
+#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_video.h>
 
 #include <cassert>
 #include <optional>
 #include <variant>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <vector>
 
 namespace platform {
 

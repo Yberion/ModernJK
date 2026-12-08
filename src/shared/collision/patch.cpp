@@ -24,7 +24,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // patch.cpp -- the curved patches (patch.h) for the games: patch_impl.h's definitions instantiated for double.
 
-#include "patch_impl.h"
+#include "patch_impl.h" // IWYU pragma: keep (the templates it defines, instantiated below)
+#include "geometry.h"
+#include "patch.h"
+#include "trace_work.h"
+#include "winding.h"
+
+#include <expected>
+#include <optional>
 
 namespace collision::detail {
 

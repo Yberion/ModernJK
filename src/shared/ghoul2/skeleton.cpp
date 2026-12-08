@@ -20,12 +20,17 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "skeleton.h"
 
+#include <shared/qcommon/q_enum.h>
 #include <shared/qcommon/q_libm.h>
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstring>
+#include <cassert>
+#include <cstdint>
+#include <optional>
+#include <span>
 
 #if defined(__x86_64__) || defined(_M_X64)
 #include <immintrin.h>
@@ -39,13 +44,15 @@ namespace ghoul2 {
 
 namespace {
 
-// a compressed bone's quaternion (w, x, y, z) and translation
+using Quaternion = std::array<float, 4>; // w, x, y, z
+
+// a compressed bone's quaternion and translation
 struct DecodedBone {
-    std::array<float, 4> rotation;
-    std::array<float, 3> translation;
+    Quaternion rotation{};
+    std::array<float, 3> translation{};
 };
 
-[[nodiscard]] DecodedBone Decoded(std::span<const std::uint8_t, 14> compressed) noexcept
+[[nodiscard]] DecodedBone Decoded(std::span<const std::uint8_t, COMPRESSED_BONE_BYTES> compressed) noexcept
 {
     // seven unsigned 16-bit values: the quaternion's w, x, y and z, then the translation
     std::array<std::uint16_t, 7> in{};
@@ -71,8 +78,9 @@ struct DecodedBone {
 }
 
 // a bone's matrix from its quaternion and translation, as MC_UnCompressQuat built it
-[[nodiscard]] Bone FromQuaternion(float w, float x, float y, float z, const std::array<float, 3>& t) noexcept
+[[nodiscard]] Bone FromQuaternion(Quaternion q, std::array<float, 3> t) noexcept
 {
+    const auto [w, x, y, z] = q;
     const float tx = 2.0f * x;
     const float ty = 2.0f * y;
     const float tz = 2.0f * z;
@@ -90,20 +98,22 @@ struct DecodedBone {
 }
 
 // a bone's compressed matrix at a frame of the animation
-[[nodiscard]] std::span<const std::uint8_t, 14> CompressedBone(const Animation& animation, int frame, int bone) noexcept
+[[nodiscard]] std::span<const std::uint8_t, COMPRESSED_BONE_BYTES> CompressedBone(const Animation& animation, int frame, int bone) noexcept
 {
-    const auto at = (static_cast<std::size_t>(frame) * static_cast<std::size_t>(animation.numBones) * 3) + (static_cast<std::size_t>(bone) * 3);
+    assert(frame >= 0 && frame < animation.numFrames && bone >= 0 && bone < animation.numBones);
+    const auto at = (static_cast<std::size_t>(frame) * static_cast<std::size_t>(animation.numBones) * BONE_INDEX_BYTES) +
+                    (static_cast<std::size_t>(bone) * BONE_INDEX_BYTES);
     const auto index = (static_cast<std::size_t>(animation.indices[at + 2]) << 16U) + (static_cast<std::size_t>(animation.indices[at + 1]) << 8U) +
                        static_cast<std::size_t>(animation.indices[at]);
-    return animation.pool.subspan(index * 14).first<14>();
+    return animation.pool.subspan(index * COMPRESSED_BONE_BYTES).first<COMPRESSED_BONE_BYTES>();
 }
 
 } // namespace
 
-Bone DecompressBone(std::span<const std::uint8_t, 14> compressed) noexcept
+Bone DecompressBone(std::span<const std::uint8_t, COMPRESSED_BONE_BYTES> compressed) noexcept
 {
     const DecodedBone d = Decoded(compressed);
-    return FromQuaternion(d.rotation[0], d.rotation[1], d.rotation[2], d.rotation[3], d.translation);
+    return FromQuaternion(d.rotation, d.translation);
 }
 
 Bone BlendBones(float wa, const Bone& a, float wb, const Bone& b) noexcept
@@ -198,9 +208,10 @@ namespace {
 }
 
 // a bone whose angles are replaced: the override's angles scaled as the bone's posed matrix, at its translation
-[[nodiscard]] Bone ReplacedAngles(const Bone& angles, const Bone& posed, const Bone& basePose, const Bone& basePoseInverse) noexcept
+[[nodiscard]] Bone ReplacedAngles(const BoneInputs& in, const Bone& posed) noexcept
 {
-    const Bone temp = MultiplyBones(posed, basePose);
+    const Bone& angles = *in.override->angles;
+    const Bone temp = MultiplyBones(posed, *in.basePose);
     const float scale = FirstRowLength(temp);
     Bone m{};
     for (std::size_t r = 0; r < 3; r++) {
@@ -209,7 +220,7 @@ namespace {
         }
         m.matrix[r][3] = temp.matrix[r][3];
     }
-    return MultiplyBones(m, basePoseInverse);
+    return MultiplyBones(m, *in.basePoseInverse);
 }
 
 // a bone's matrix from its parent's (the root's: the root matrix) and its animation's: its angles replaced, premultiplied
@@ -225,11 +236,10 @@ namespace {
         if (o->anglesBlendTime != 0 && (std::int64_t{o->anglesBlendTime} + o->anglesBlendStart) < in.time) {
             const auto blendTime = static_cast<float>(std::int64_t{in.time} - o->anglesBlendStart);
             const float blendLerp = blendTime / static_cast<float>(o->anglesBlendTime);
-            out = blendLerp <= 1.0f ? BlendBones(blendLerp, ReplacedAngles(*o->angles, posed, *in.basePose, *in.basePoseInverse), Complement(blendLerp), posed)
-                                    : posed;
+            out = blendLerp <= 1.0f ? BlendBones(blendLerp, ReplacedAngles(in, posed), Complement(blendLerp), posed) : posed;
         }
         else {
-            out = ReplacedAngles(*o->angles, posed, *in.basePose, *in.basePoseInverse);
+            out = ReplacedAngles(in, posed);
         }
     }
     else if (Any(angles & OverrideFlags::AnglesPreMultiply)) {
@@ -277,40 +287,38 @@ namespace {
 // than the longest blend (a flip's), it is no longer the pose shown
 constexpr int SHOWN_POSE_AGE = 200;
 
-// for a blend starting on a bone: whether the bone's last evaluation, a moment ago, was in a blend still in progress, and
-// then its matrix from its parent's as shown (poses.shownLocal), the angles its override multiplies it by after taken off;
+// for a blend starting on a bone whose last evaluation, a moment ago, was in a blend still in progress: its matrix from
+// its parent's as shown then, the angles its override multiplies it by after taken off (none otherwise);
 // the bones whose angles replace the animation's or take its place keep the animation before's frame, their matrix not
 // coming from it
-[[nodiscard]] bool ShownLocal(const BoneInputs& in, OverrideFlags angles, BlendPoses& poses) noexcept
+[[nodiscard]] std::optional<Bone> ShownLocal(const BoneInputs& in, OverrideFlags angles, const BlendPoses& poses) noexcept
 {
-    if (!poses.shownInBlend || in.time - poses.shownTime > SHOWN_POSE_AGE || Any(angles & (OverrideFlags::AnglesReplace | OverrideFlags::AnglesPreMultiply))) {
-        return false;
+    if (!poses.shownInBlend || std::int64_t{in.time} - poses.shownTime > SHOWN_POSE_AGE ||
+        Any(angles & (OverrideFlags::AnglesReplace | OverrideFlags::AnglesPreMultiply))) {
+        return std::nullopt;
     }
     const std::optional<Bone> parentInverse = Inverted(poses.shownParent);
     if (!parentInverse) {
-        return false;
+        return std::nullopt;
     }
     Bone local = MultiplyBones(*parentInverse, *in.previous);
     if (Any(angles & OverrideFlags::AnglesPostMultiply)) {
         const std::optional<Bone> anglesInverse = Inverted(*in.override->angles);
         if (!anglesInverse) {
-            return false;
+            return std::nullopt;
         }
         local = MultiplyBones(local, *anglesInverse);
     }
-    poses.shownLocal = local;
-    return true;
+    return local;
 }
 
-using Quaternion = std::array<float, 4>; // w, x, y, z
-
-[[nodiscard]] float Dot(const Quaternion& a, const Quaternion& b) noexcept
+[[nodiscard]] float Dot(Quaternion a, Quaternion b) noexcept
 {
     return (a[0] * b[0]) + (a[1] * b[1]) + (a[2] * b[2]) + (a[3] * b[3]);
 }
 
 // a's conjugate times b: the rotation from a to b
-[[nodiscard]] Quaternion Between(const Quaternion& a, const Quaternion& b) noexcept
+[[nodiscard]] Quaternion Between(Quaternion a, Quaternion b) noexcept
 {
     return {(a[0] * b[0]) + (a[1] * b[1]) + (a[2] * b[2]) + (a[3] * b[3]), (a[0] * b[1]) - (a[1] * b[0]) - (a[2] * b[3]) + (a[3] * b[2]),
             (a[0] * b[2]) + (a[1] * b[3]) - (a[2] * b[0]) - (a[3] * b[1]), (a[0] * b[3]) - (a[1] * b[2]) + (a[2] * b[1]) - (a[3] * b[0])};
@@ -364,7 +372,7 @@ struct Joint {
 }
 
 // w of a and the rest of b, normalized; none when the two cancel
-[[nodiscard]] std::optional<Quaternion> Normalized(float w, const Quaternion& a, const Quaternion& b) noexcept
+[[nodiscard]] std::optional<Quaternion> Normalized(float w, Quaternion a, Quaternion b) noexcept
 {
     Quaternion q{};
     for (std::size_t i = 0; i < 4; i++) {
@@ -458,9 +466,9 @@ Bone AnimationBetween(const Animation& animation, int a, float w, int b, int bon
     // the turn about the bone's joint, its rest pose's origin, whose place each frame gives is mixed in a straight line: a
     // bone's matrix turns about the model's origin, so that its translation mixed in a straight line under a large turn
     // swings the joint far off its path (a staff attack's elbow 54 units off half way between two frames 7 units apart)
-    const Bone ma = FromQuaternion(da.rotation[0], da.rotation[1], da.rotation[2], da.rotation[3], da.translation);
-    const Bone mb = FromQuaternion(db.rotation[0], db.rotation[1], db.rotation[2], db.rotation[3], db.translation);
-    Bone out = FromQuaternion(q[0] * scale, q[1] * scale, q[2] * scale, q[3] * scale, {});
+    const Bone ma = FromQuaternion(da.rotation, da.translation);
+    const Bone mb = FromQuaternion(db.rotation, db.translation);
+    Bone out = FromQuaternion({q[0] * scale, q[1] * scale, q[2] * scale, q[3] * scale}, {});
     for (std::size_t r = 0; r < 3; r++) {
         const auto at = [&basePose, r](const Bone& m) {
             return (((m.matrix[r][0] * basePose.matrix[0][3]) + (m.matrix[r][1] * basePose.matrix[1][3])) + (m.matrix[r][2] * basePose.matrix[2][3])) +
@@ -472,13 +480,60 @@ Bone AnimationBetween(const Animation& animation, int a, float w, int b, int bon
     return out;
 }
 
+namespace {
+
+// the frames of a looping animation run off its end: round to its start again, through a virtual frame between its end
+// and its start
+[[nodiscard]] AnimationFrames LoopedFrames(const BoneOverride& bone, float newFrame, float endFrame, int animSize) noexcept
+{
+    AnimationFrames frames;
+    int& current = frames.current;
+    int& next = frames.next;
+    float& lerp = frames.lerp;
+    if (bone.animSpeed < 0.0f) {
+        if (newFrame < endFrame + 1.0f && newFrame >= endFrame) { // a virtual frame between the end and the start
+            lerp = (endFrame + 1.0f) - newFrame;
+            current = bone.endFrame;
+            next = bone.startFrame;
+        }
+        else {
+            if (newFrame <= endFrame + 1.0f) {
+                newFrame = Wrapped(newFrame, endFrame, animSize);
+            }
+            lerp = static_cast<float>(Q_ceil(static_cast<double>(newFrame)) - static_cast<double>(newFrame));
+            current = Truncated(Q_ceil(static_cast<double>(newFrame)));
+            next = static_cast<float>(current) <= endFrame + 1.0f ? bone.startFrame : current - 1;
+        }
+    }
+    else {
+        if (newFrame > endFrame - 1.0f && newFrame < endFrame) { // a virtual frame between the end and the start
+            lerp = newFrame - static_cast<float>(Truncated(static_cast<double>(newFrame)));
+            current = Truncated(static_cast<double>(newFrame));
+            next = bone.startFrame;
+        }
+        else {
+            if (newFrame >= endFrame) {
+                newFrame = Wrapped(newFrame, endFrame, animSize);
+            }
+            lerp = newFrame - static_cast<float>(Truncated(static_cast<double>(newFrame)));
+            current = Truncated(static_cast<double>(newFrame));
+            next = newFrame >= endFrame - 1.0f ? bone.startFrame : current + 1;
+        }
+    }
+    return frames;
+}
+
+} // namespace
+
 std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int currentTime) noexcept
 {
+    assert(bone.startFrame >= 0 && bone.startFrame < FRAMES_LIMIT && bone.endFrame >= LowestEndFrame(bone.startFrame, bone.endFrame) &&
+           bone.endFrame < FRAMES_LIMIT);
     const float animSpeed = bone.animSpeed;
     // in 64 bits: a start time a call's frame put far from now (the same values where an int's difference is exact)
-    float time = static_cast<float>(std::int64_t{bone.pauseTime != 0 ? bone.pauseTime : currentTime} - bone.startTime) / 50.0f;
+    float time = static_cast<float>(std::int64_t{Any(bone.flags & OverrideFlags::AnimPaused) ? bone.pauseTime : currentTime} - bone.startTime) / 50.0f;
     time = std::max(time, 0.0f); // -0 and a NaN stay, as the engines' test left them
-    float newFrame = static_cast<float>(bone.startFrame) + (time * animSpeed);
+    const float newFrame = static_cast<float>(bone.startFrame) + (time * animSpeed);
     const int animSize = bone.endFrame - bone.startFrame;
     const auto endFrame = static_cast<float>(bone.endFrame);
     const bool loop = Any(bone.flags & OverrideFlags::AnimOverrideLoop);
@@ -496,37 +551,7 @@ std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int curre
     // ran off the end
     if ((animSpeed > 0.0f && newFrame > endFrame - 1.0f) || (animSpeed < 0.0f && newFrame < endFrame + 1.0f)) {
         if (loop) {
-            if (animSpeed < 0.0f) {
-                if (newFrame < endFrame + 1.0f && newFrame >= endFrame) { // a virtual frame between the end and the start
-                    lerp = (endFrame + 1.0f) - newFrame;
-                    current = static_cast<int>(endFrame);
-                    next = bone.startFrame;
-                }
-                else {
-                    if (newFrame <= endFrame + 1.0f) {
-                        newFrame = Wrapped(newFrame, endFrame, animSize);
-                    }
-                    lerp = static_cast<float>(Q_ceil(static_cast<double>(newFrame)) - static_cast<double>(newFrame));
-                    current = Truncated(Q_ceil(static_cast<double>(newFrame)));
-                    next = static_cast<float>(current) <= endFrame + 1.0f ? bone.startFrame : current - 1;
-                }
-            }
-            else {
-                if (newFrame > endFrame - 1.0f && newFrame < endFrame) { // a virtual frame between the end and the start
-                    lerp = newFrame - static_cast<float>(Truncated(static_cast<double>(newFrame)));
-                    current = Truncated(static_cast<double>(newFrame));
-                    next = bone.startFrame;
-                }
-                else {
-                    if (newFrame >= endFrame) {
-                        newFrame = Wrapped(newFrame, endFrame, animSize);
-                    }
-                    lerp = newFrame - static_cast<float>(Truncated(static_cast<double>(newFrame)));
-                    current = Truncated(static_cast<double>(newFrame));
-                    next = newFrame >= endFrame - 1.0f ? bone.startFrame : current + 1;
-                }
-            }
-            return frames;
+            return LoopedFrames(bone, newFrame, endFrame, animSize);
         }
         if ((bone.flags & OverrideFlags::AnimOverrideFreeze) == OverrideFlags::AnimOverrideFreeze) {
             current = animSpeed > 0.0f ? bone.endFrame - 1 : bone.endFrame + 1;
@@ -540,7 +565,7 @@ std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int curre
         current = Truncated(static_cast<double>(newFrame));
         lerp = newFrame - static_cast<float>(current);
         next = current + 1;
-        if (next >= static_cast<int>(endFrame)) {
+        if (next >= bone.endFrame) {
             // the first frame only for a loop; else the last one
             next = loop ? bone.startFrame : bone.endFrame - 1;
         }
@@ -562,46 +587,56 @@ std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int curre
     return frames;
 }
 
-BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFrames& frames) noexcept
-{
-    BoneResult result;
-    const BoneOverride* const o = in.override;
+namespace {
+
+// what a bone's override sets: its frames and blend (in frames), its angles' flags, whether the blend is its own, and
+// whether its animation has ended
+struct OverrideApplied {
     OverrideFlags angles = OverrideFlags::None;
     bool ownBlend = false; // the blend is this bone's override's, not one its parent's frames carry down
-    if (o != nullptr) {
-        angles = o->flags & OverrideFlags::AnglesTotal;
-        const OverrideFlags animated = OverrideFlags::AnimOverrideLoop | OverrideFlags::AnimOverride;
-        if (Any(o->flags & OverrideFlags::AnimBlend)) {
-            // only while some of the blend is left, so that a blend higher up the hierarchy is not corrupted
-            const auto blendTime = static_cast<float>(std::int64_t{in.time} - o->blendStart);
-            if (blendTime >= 0.0f && blendTime < static_cast<float>(o->blendTime)) {
-                frames.blendFrame = o->blendFrame;
-                frames.blendOldFrame = o->blendLerpFrame;
-                frames.blendLerp = blendTime / static_cast<float>(o->blendTime);
-                frames.blendMode = true;
-                frames.blendStart = o->blendStart;
-                ownBlend = true;
-            }
-            else {
-                frames.blendMode = false;
-            }
+    bool animationEnded = false;
+};
+
+[[nodiscard]] OverrideApplied ApplyOverride(const BoneOverride& o, int time, BoneFrames& frames) noexcept
+{
+    OverrideApplied applied;
+    applied.angles = o.flags & OverrideFlags::AnglesTotal;
+    constexpr OverrideFlags animated = OverrideFlags::AnimOverrideLoop | OverrideFlags::AnimOverride;
+    if (Any(o.flags & OverrideFlags::AnimBlend)) {
+        // only while some of the blend is left, so that a blend higher up the hierarchy is not corrupted
+        const auto blendTime = static_cast<float>(std::int64_t{time} - o.blendStart);
+        if (blendTime >= 0.0f && blendTime < static_cast<float>(o.blendTime)) {
+            frames.blendFrame = o.blendFrame;
+            frames.blendOldFrame = o.blendLerpFrame;
+            frames.blendLerp = blendTime / static_cast<float>(o.blendTime);
+            frames.blendMode = true;
+            frames.blendStart = o.blendStart;
+            applied.ownBlend = true;
         }
-        else if (Any(o->flags & animated)) {
-            frames.blendMode = false; // an animation of its own, without a blend
-        }
-        if (Any(o->flags & animated)) {
-            if (const std::optional<AnimationFrames> timed = TimeAnimation(*o, in.time)) {
-                frames.currentFrame = timed->current;
-                frames.newFrame = timed->next;
-                frames.backlerp = timed->lerp;
-            }
-            else {
-                result.animationEnded = true;
-            }
+        else {
+            frames.blendMode = false;
         }
     }
-    // a frame out of the animation reads its first; a blend frame's whole part too (the files hold no frame past their
-    // last, which the engines' rule, below the frames' count plus one, read from the compressed bones' bytes)
+    else if (Any(o.flags & animated)) {
+        frames.blendMode = false; // an animation of its own, without a blend
+    }
+    if (Any(o.flags & animated)) {
+        if (const std::optional<AnimationFrames> timed = TimeAnimation(o, time)) {
+            frames.currentFrame = timed->current;
+            frames.newFrame = timed->next;
+            frames.backlerp = timed->lerp;
+        }
+        else {
+            applied.animationEnded = true;
+        }
+    }
+    return applied;
+}
+
+// a frame out of the animation reads its first; a blend frame's whole part too (the files hold no frame past their
+// last, which the engines' rule, below the frames' count plus one, read from the compressed bones' bytes)
+void BoundToAnimation(BoneFrames& frames, const Animation& animation) noexcept
+{
     if (frames.newFrame < 0 || frames.newFrame >= animation.numFrames) {
         frames.newFrame = 0;
     }
@@ -615,6 +650,21 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
     if (frames.blendOldFrame < 0 || frames.blendOldFrame >= animation.numFrames) {
         frames.blendOldFrame = 0;
     }
+}
+
+} // namespace
+
+BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFrames& frames) noexcept
+{
+    // the inputs BoneInputs says are never null
+    assert(in.root != nullptr && in.basePose != nullptr && in.basePoseInverse != nullptr && in.blend != nullptr && in.previous != nullptr);
+    assert(in.override == nullptr || !Any(in.override->flags & OverrideFlags::AnglesTotal) || in.override->angles != nullptr);
+    BoneResult result;
+    const OverrideApplied applied = in.override != nullptr ? ApplyOverride(*in.override, in.time, frames) : OverrideApplied{};
+    const OverrideFlags angles = applied.angles;
+    const bool ownBlend = applied.ownBlend;
+    result.animationEnded = applied.animationEnded;
+    BoundToAnimation(frames, animation);
 
     // the animation's matrix at the bone's frames
     const Bone local = frames.backlerp == 0.0f ? AnimationBone(animation, frames.currentFrame, in.bone)
@@ -637,10 +687,10 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
     if (newBlend) {
         poses.known = true;
         poses.blend = frames.blendStart;
-        poses.fromShown = ShownLocal(in, angles, poses);
+        poses.shownLocal = ShownLocal(in, angles, poses);
     }
     const bool fromParent = ownBlend || in.parentBlend == nullptr;
-    poses.before = Composed(in, angles, fromParent ? parent : in.parentBlend->before, poses.fromShown ? poses.shownLocal : before);
+    poses.before = Composed(in, angles, fromParent ? parent : in.parentBlend->before, poses.shownLocal ? *poses.shownLocal : before);
     poses.now = Composed(in, angles, fromParent ? parent : in.parentBlend->now, local);
     result.matrix =
         MultiplyBones(BlendJoints(frames.blendLerp, MultiplyBones(poses.now, *in.basePose), MultiplyBones(poses.before, *in.basePose), poses.turn, newBlend),

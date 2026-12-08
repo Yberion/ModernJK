@@ -423,7 +423,7 @@ void CalcMuzzlePoint(gentity_t* const ent, vec3_t wpFwd, vec3_t right, vec3_t wp
                                    nullptr, ent->s.modelScale);
         }
 
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org);
 
         VectorCopy(org, muzzlePoint);
 
@@ -495,8 +495,8 @@ void FireWeapon(gentity_t* ent, bool alt_fire)
                                    nullptr, ent->s.modelScale);
 
             // work the matrix axis stuff into the original axis and origins used.
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, ent->client->renderInfo.muzzlePoint);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, ent->client->renderInfo.muzzleDir);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, ent->client->renderInfo.muzzlePoint);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, ent->client->renderInfo.muzzleDir);
             ent->client->renderInfo.mPCalcTime = level.time;
 
             AngleVectors(ent->client->ps.viewangles, wpFwd, wpVright, wpUp);
@@ -902,8 +902,8 @@ void emplaced_gun_die(gentity_t* self, gentity_t* inflictor, gentity_t* attacker
     ugly[YAW] = 4;
     ugly[PITCH] = self->lastAngles[PITCH] * 0.8f + Q_flrand(-1.0f, 1.0f) * 6;
     ugly[ROLL] = Q_flrand(-1.0f, 1.0f) * 7;
-    gi.G2API_SetBoneAnglesIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, ugly, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                                Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAnglesIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, ugly, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                                orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     VectorCopy(self->currentOrigin, org);
     org[2] += 20;
@@ -993,8 +993,8 @@ void SP_emplaced_gun(gentity_t* ent)
     ent->handRBolt = gi.G2API_AddBolt(&ent->ghoul2[0], "*flash02");
     ent->rootBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "base_bone", true);
     ent->lowerLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[0], "swivel_bone", true);
-    gi.G2API_SetBoneAngles(&ent->ghoul2[0], "swivel_bone", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y, Eorientations::POSITIVE_Z,
-                           Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAngles(&ent->ghoul2[0], "swivel_bone", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                           orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     RegisterItem(FindItemForWeapon(weapon_t::WP_EMPLACED_GUN));
     ent->s.weapon = weapon_t::WP_EMPLACED_GUN;

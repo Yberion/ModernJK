@@ -30,11 +30,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // SHIFT_KP_ENTER give Space, Enter and the keypad's Enter back.
 #include "keynames.h"
 
+#include <shared/qcommon/q_keycodes.h>
+
 #include <algorithm>
 #include <cstddef>
 #include <optional>
-#include <span>
 #include <string_view>
+#include <array>
+#include <utility>
 
 namespace client_input {
 

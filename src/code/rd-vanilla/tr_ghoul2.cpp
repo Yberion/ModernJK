@@ -74,7 +74,6 @@ void G2Time_ReportTimers(void)
 // rww - RAGDOLL_END
 
 extern cvar_t* r_Ghoul2AnimSmooth;
-extern cvar_t* r_Ghoul2UnSqashAfterSmooth;
 
 bool HackadelicOnClient = false; // means this is a render traversal
 
@@ -662,9 +661,6 @@ void G2_BoneSmoothing(CBoneCache& cache, const CGhoul2Info& ghoul2, const boneIn
 
         cache.mSmoothFactor = val;
         cache.mSmoothingActive = true;
-        if (r_Ghoul2UnSqashAfterSmooth->integer) {
-            cache.mUnsquash = true;
-        }
     }
     else {
         cache.mSmoothFactor = 1.0f;

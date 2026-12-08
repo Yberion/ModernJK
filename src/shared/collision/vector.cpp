@@ -28,6 +28,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "vector.h"
 
 #include <shared/qcommon/q_libm.h>
+#include <shared/qcommon/q_plane.h>
+
+#include <array>
+#include <cstddef>
 
 namespace collision::detail {
 
@@ -43,15 +47,15 @@ Axes AngleVectors(Vec3View angles) noexcept
     constexpr std::size_t ROLL = 2;
 
     // through half turns (degrees / 180): exact at multiples of 90 degrees, one rounding fewer than radians
-    double angle = static_cast<double>(angles[YAW]) / 180.0;
-    const double sy = Q_sinpi(angle);
-    const double cy = Q_cospi(angle);
-    angle = static_cast<double>(angles[PITCH]) / 180.0;
-    const double sp = Q_sinpi(angle);
-    const double cp = Q_cospi(angle);
-    angle = static_cast<double>(angles[ROLL]) / 180.0;
-    const double sr = Q_sinpi(angle);
-    const double cr = Q_cospi(angle);
+    const double yaw = static_cast<double>(angles[YAW]) / 180.0;
+    const double sy = Q_sinpi(yaw);
+    const double cy = Q_cospi(yaw);
+    const double pitch = static_cast<double>(angles[PITCH]) / 180.0;
+    const double sp = Q_sinpi(pitch);
+    const double cp = Q_cospi(pitch);
+    const double roll = static_cast<double>(angles[ROLL]) / 180.0;
+    const double sr = Q_sinpi(roll);
+    const double cr = Q_cospi(roll);
 
     Axes axes;
     axes.forward = {cp * cy, cp * sy, -sp};

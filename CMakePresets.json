@@ -107,7 +107,7 @@
       "name": "windows-clang-tidy",
       "displayName": "clang (llvm-mingw) x64 Release with clang-tidy (reports; netcodec's findings are errors)",
       "inherits": [ "mingw-clang", "release" ],
-      "cacheVariables": { "modernjk_ENABLE_CLANG_TIDY": "ON" }
+      "cacheVariables": { "modernjk_ENABLE_CLANG_TIDY": "ON", "modernjk_BUILD_FUZZ_TESTS": "ON" }
     },
     {
       "name": "windows-clang-cppcheck",

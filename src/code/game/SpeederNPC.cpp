@@ -355,8 +355,8 @@ static void ProcessMoveCommands(Vehicle_t* pVeh)
 
                         trap_G2API_GetBoltMatrix(pVeh->m_pParentEntity->ghoul2, 0, pVeh->m_iExhaustTag[i], &boltMatrix, boltDir,
                                                  pVeh->m_pParentEntity->playerState->origin, level.time, nullptr, pVeh->m_pParentEntity->modelScale);
-                        BG_GiveMeVectorFromMatrix(&boltMatrix, Eorientations::ORIGIN, boltOrg);
-                        BG_GiveMeVectorFromMatrix(&boltMatrix, Eorientations::ORIGIN, boltDir);
+                        BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::ORIGIN, boltOrg);
+                        BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::ORIGIN, boltDir);
                         G_PlayEffectID(pVeh->m_pVehicleInfo->iTurboStartFX, boltOrg, boltDir);
                     }
 #endif

@@ -33,6 +33,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <cstdint>
 
+// the fraction from which the games' tests of a free place (G_CheckInSolid) count a trace as having reached its end:
+// Raven's tolerance, about 7e-5 units of a move of 24, so that a box that ends a rounding inside the distance the traces
+// keep from a face is not taken as stuck
+inline constexpr double TRACE_REACHED_END = 0.99999713;
+
 // a trace is returned when a box is swept through the world
 struct traceResult_t {
     std::uint8_t allsolid;   // if true, plane is not valid

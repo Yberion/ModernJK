@@ -155,7 +155,6 @@ cvar_t* r_noGhoul2;
 cvar_t* r_Ghoul2AnimSmooth;
 cvar_t* r_Ghoul2TimeBase = nullptr;
 cvar_t* r_Ghoul2BlendMultiplier = nullptr;
-cvar_t* r_Ghoul2UnSqashAfterSmooth;
 
 cvar_t* broadsword;
 cvar_t* broadsword_kickbones;
@@ -1514,7 +1513,6 @@ void R_Register(void)
     r_Ghoul2AnimSmooth = ri.Cvar_Get("r_ghoul2animsmooth", "0.25", cvarFlags_t::CVAR_NONE);
     r_Ghoul2TimeBase = ri.Cvar_Get("r_ghoul2timebase", "2", cvarFlags_t::CVAR_NONE);
     r_Ghoul2BlendMultiplier = ri.Cvar_Get("r_ghoul2blendmultiplier", "1", cvarFlags_t::CVAR_NONE);
-    r_Ghoul2UnSqashAfterSmooth = ri.Cvar_Get("r_ghoul2unsquashaftersmooth", "1", cvarFlags_t::CVAR_NONE);
 
     broadsword = ri.Cvar_Get("broadsword", "1", cvarFlags_t::CVAR_NONE);
     broadsword_kickbones = ri.Cvar_Get("broadsword_kickbones", "1", cvarFlags_t::CVAR_NONE);
@@ -1843,7 +1841,7 @@ extern void R_LoadImage(const char* shortname, byte** pic, int* width, int* heig
 extern void R_WorldEffectCommand(const char* command);
 extern bool R_inPVS(vec3_t p1, vec3_t p2);
 extern void RE_GetModelBounds(refEntity_t* refEnt, vec3_t bounds1, vec3_t bounds2);
-extern void G2API_AnimateG2Models(CGhoul2Info_v& ghoul2, int AcurrentTime, CRagDollUpdateParams* params);
+extern void G2API_AnimateG2Models(CGhoul2Info_v& ghoul2, int currentTime, CRagDollUpdateParams* params);
 extern bool G2API_GetRagBonePos(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t pos, vec3_t entAngles, vec3_t entPos, vec3_t entScale);
 extern bool G2API_RagEffectorKick(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t velocity);
 extern bool G2API_RagForceSolve(CGhoul2Info_v& ghoul2, bool force);

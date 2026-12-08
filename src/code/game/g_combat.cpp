@@ -903,7 +903,7 @@ bool G_GetHitLocFromSurfName(gentity_t* ent, const char* surfName, hitLocation_t
             if (ent->kneeLBolt >= 0) {
                 gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->kneeLBolt, &boltMatrix, angles, ent->currentOrigin, actualTime, nullptr,
                                        ent->s.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, tagOrg);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, tagOrg);
                 if (DistanceSquared(point, tagOrg) < 100) { // actually hit the knee
                     *hitLoc = hitLocation_t::HL_LEG_LT;
                 }
@@ -912,7 +912,7 @@ bool G_GetHitLocFromSurfName(gentity_t* ent, const char* surfName, hitLocation_t
                 if (ent->kneeRBolt >= 0) {
                     gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->kneeRBolt, &boltMatrix, angles, ent->currentOrigin, actualTime, nullptr,
                                            ent->s.modelScale);
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, tagOrg);
+                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, tagOrg);
                     if (DistanceSquared(point, tagOrg) < 100) { // actually hit the knee
                         *hitLoc = hitLocation_t::HL_LEG_RT;
                     }
@@ -983,7 +983,7 @@ bool G_GetHitLocFromSurfName(gentity_t* ent, const char* surfName, hitLocation_t
             if (ent->handRBolt >= 0) {
                 gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->handRBolt, &boltMatrix, angles, ent->currentOrigin, actualTime, nullptr,
                                        ent->s.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, tagOrg);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, tagOrg);
                 if (DistanceSquared(point, tagOrg) < 256) { // actually hit the hand
                     *hitLoc = hitLocation_t::HL_HAND_RT;
                 }
@@ -1000,7 +1000,7 @@ bool G_GetHitLocFromSurfName(gentity_t* ent, const char* surfName, hitLocation_t
             if (ent->handLBolt >= 0) {
                 gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->handLBolt, &boltMatrix, angles, ent->currentOrigin, actualTime, nullptr,
                                        ent->s.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, tagOrg);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, tagOrg);
                 if (DistanceSquared(point, tagOrg) < 256) { // actually hit the hand
                     *hitLoc = hitLocation_t::HL_HAND_LT;
                 }
@@ -1017,7 +1017,7 @@ bool G_GetHitLocFromSurfName(gentity_t* ent, const char* surfName, hitLocation_t
             if (ent->footRBolt >= 0) {
                 gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->footRBolt, &boltMatrix, angles, ent->currentOrigin, actualTime, nullptr,
                                        ent->s.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, tagOrg);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, tagOrg);
                 if (DistanceSquared(point, tagOrg) < 100) { // actually hit the foot
                     *hitLoc = hitLocation_t::HL_FOOT_RT;
                 }
@@ -1034,7 +1034,7 @@ bool G_GetHitLocFromSurfName(gentity_t* ent, const char* surfName, hitLocation_t
             if (ent->footLBolt >= 0) {
                 gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->footLBolt, &boltMatrix, angles, ent->currentOrigin, actualTime, nullptr,
                                        ent->s.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, tagOrg);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, tagOrg);
                 if (DistanceSquared(point, tagOrg) < 100) { // actually hit the foot
                     *hitLoc = hitLocation_t::HL_FOOT_LT;
                 }
@@ -1127,8 +1127,8 @@ bool G_GetHitLocFromSurfName(gentity_t* ent, const char* surfName, hitLocation_t
                         VectorSet(angles, 0, ent->currentAngles[YAW], 0);
                         gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, tagBolt, &boltMatrix, angles, ent->currentOrigin, actualTime, nullptr,
                                                ent->s.modelScale);
-                        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, tagOrg);
-                        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, tagDir);
+                        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, tagOrg);
+                        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, tagDir);
                         if (DistanceSquared(point, tagOrg) < 256) { // hit close
                             float dot = DotProduct(dir, tagDir);
                             if (dot < aoa && dot > -aoa) { // hit roughly perpendicular
@@ -1795,7 +1795,7 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
 
             VectorSet(angles, 0, ent->currentAngles[YAW], 0);
             gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, newBolt, &boltMatrix, angles, ent->currentOrigin, actualTime, nullptr, ent->s.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, limb->s.origin);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, limb->s.origin);
             G_SetOrigin(limb, limb->s.origin);
             VectorCopy(limb->s.origin, limb->s.pos.trBase);
             // angles, too
@@ -1807,8 +1807,8 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
                 gi.G2API_GetBoltMatrix( ent->ghoul2, ent->playerModel, newBolt,
                                 &boltMatrix, angles, ent->currentOrigin,
                                 actualTime, nullptr, ent->s.modelScale );
-                gi.G2API_GiveMeVectorFromMatrix( boltMatrix, Eorientations::POSITIVE_X, limbF );
-                gi.G2API_GiveMeVectorFromMatrix( boltMatrix, Eorientations::NEGATIVE_Y, limbR );
+                gi.G2API_GiveMeVectorFromMatrix( boltMatrix, orientations_t::POSITIVE_X, limbF );
+                gi.G2API_GiveMeVectorFromMatrix( boltMatrix, orientations_t::NEGATIVE_Y, limbR );
                 vectoangles( limbF, limbAngles );
                 vectoangles( limbR, angles );
                 limbAngles[YAW] += 180;

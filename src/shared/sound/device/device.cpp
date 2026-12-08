@@ -25,6 +25,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // system's default device; the sound moves to them at the next frame, every sound going on.
 #include "device.h"
 
+#include <shared/sound/host.h>
+
 #define AL_ALEXT_PROTOTYPES
 #include <AL/al.h>
 #include <AL/alc.h>
@@ -37,6 +39,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <cstring>
 #include <string_view>
 #include <utility>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
 
 namespace sound {
 
@@ -85,6 +93,7 @@ std::string SystemName(std::string_view name)
 
 // called by OpenAL Soft on its own thread: a change of the default playback device, or a playback device that appears,
 // marks the device, which the next frame looks at
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the signature OpenAL Soft's ALC_SOFT_system_events gives
 void ALC_APIENTRY OnEvent(ALCenum eventType, ALCenum deviceType, ALCdevice* /*device*/, ALCsizei /*length*/, const ALCchar* /*message*/,
                           void* userParam) noexcept
 {

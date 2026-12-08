@@ -51,6 +51,67 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 namespace {
 
+// the tests' surfaces as flat lists, FLOATS_PER_VERTEX floats a vertex (its position, its texture coordinates) and three
+// ints a triangle, read as the library's records
+constexpr std::size_t FLOATS_PER_VERTEX = sizeof(ghoul2::SkinnedVertex) / sizeof(float);
+
+std::span<const ghoul2::SkinnedVertex> AsVertices(std::span<const float> v)
+{
+    return {reinterpret_cast<const ghoul2::SkinnedVertex*>(v.data()), v.size() / FLOATS_PER_VERTEX};
+}
+
+std::span<const mdxmTriangle_t> AsTriangles(std::span<const int> t)
+{
+    return {reinterpret_cast<const mdxmTriangle_t*>(t.data()), t.size() / 3};
+}
+
+bool SweepTriangles(const ghoul2::Sweep& sweep, std::span<const float> v, std::span<const int> t, ghoul2::Contact& c)
+{
+    return ghoul2::SweepTriangles(sweep, AsVertices(v), AsTriangles(t), c);
+}
+
+bool SweepTrianglesFarthest(const ghoul2::Sweep& sweep, std::span<const float> v, std::span<const int> t, ghoul2::Contact& c)
+{
+    return ghoul2::SweepTrianglesFarthest(sweep, AsVertices(v), AsTriangles(t), c);
+}
+
+ghoul2::SurfacePose PoseOf(const ghoul2::TriangleTree& tree, std::span<const ghoul2::TreeBoxes> boxes, std::span<const float> v, std::span<const int> t)
+{
+    return {.nodes = tree.Nodes(), .order = tree.Order(), .boxes = boxes, .vertices = AsVertices(v), .triangles = AsTriangles(t)};
+}
+
+bool SweepTree(const ghoul2::Sweep& sweep, const ghoul2::TriangleTree& tree, std::span<const ghoul2::TreeBoxes> boxes, std::span<const float> v,
+               std::span<const int> t, ghoul2::Contact& c)
+{
+    return ghoul2::SweepTree(sweep, PoseOf(tree, boxes, v, t), c);
+}
+
+bool SweepTreeFarthest(const ghoul2::Sweep& sweep, const ghoul2::TriangleTree& tree, std::span<const ghoul2::TreeBoxes> boxes, std::span<const float> v,
+                       std::span<const int> t, ghoul2::Contact& c)
+{
+    return ghoul2::SweepTreeFarthest(sweep, PoseOf(tree, boxes, v, t), c);
+}
+
+void RefitTriangleTree(const ghoul2::TriangleTree& tree, std::span<const float> v, std::span<const int> t, std::span<ghoul2::TreeBoxes> boxes)
+{
+    ghoul2::RefitTriangleTree(tree, AsVertices(v), AsTriangles(t), boxes);
+}
+
+ghoul2::SurfaceBounds BoundVertices(std::span<const float> v)
+{
+    return ghoul2::BoundVertices(AsVertices(v));
+}
+
+ghoul2::TriangleTree BuildTriangleTree(std::span<const std::array<float, 3>> positions, std::span<const int> t)
+{
+    return ghoul2::BuildTriangleTree(positions, AsTriangles(t));
+}
+
+template <typename BoneOf> void SkinSurface(const ghoul2::SurfaceData& surface, std::array<float, 3> scale, const BoneOf& bone, std::span<float> out)
+{
+    ghoul2::SkinSurface(surface, scale, bone, std::span(reinterpret_cast<ghoul2::SkinnedVertex*>(out.data()), out.size() / FLOATS_PER_VERTEX));
+}
+
 // the engines' R_TransformEachSurface before the library, its positions and texture coordinates, as it was written
 void ReferenceSkin(const std::vector<mdxmVertex_t>& verts, const std::vector<mdxmVertexTexCoord_t>& st, const std::vector<int>& refs,
                    const std::vector<mdxaBone_t>& bones, const float scale[3], float* out)
@@ -128,10 +189,10 @@ void TestTheSkinningIsTheEnginesToTheBit()
         return bones[static_cast<std::size_t>(b)];
     };
     for (const std::array<float, 3> scale : {std::array{1.0f, 1.0f, 1.0f}, std::array{1.25f, 0.75f, 1.0f}}) {
-        std::vector<float> expected(verts.size() * ghoul2::FLOATS_PER_VERTEX);
+        std::vector<float> expected(verts.size() * FLOATS_PER_VERTEX);
         std::vector<float> got(expected.size());
         ReferenceSkin(verts, st, refs, bones, scale.data(), expected.data());
-        ghoul2::SkinSurface(surface, scale, bone, got);
+        SkinSurface(surface, scale, bone, got);
         CHECK(std::memcmp(expected.data(), got.data(), expected.size() * sizeof(float)) == 0);
     }
     CHECK(asked > 0);
@@ -168,7 +229,7 @@ struct OneTriangle {
 ghoul2::Contact Sweep(const OneTriangle& t, std::array<float, 3> start, std::array<float, 3> end, float radius, bool& hit)
 {
     ghoul2::Contact c;
-    hit = ghoul2::SweepTriangles({.start = start, .end = end, .radius = radius}, t.vertices, t.triangles, c);
+    hit = SweepTriangles({.start = start, .end = end, .radius = radius}, t.vertices, t.triangles, c);
     return c;
 }
 
@@ -216,16 +277,16 @@ void TestTheNearestTriangleWins()
     std::vector<float> vertices{0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 4, 0, 0, 10, 0, 4, 0, 0, 0, 10, 4, 0, 0};
     std::vector<int> triangles{0, 1, 2, 3, 4, 5};
     ghoul2::Contact c;
-    CHECK(ghoul2::SweepTriangles({.start = {2, 2, 10}, .end = {2, 2, -10}, .radius = 0}, vertices, triangles, c));
+    CHECK(SweepTriangles({.start = {2, 2, 10}, .end = {2, 2, -10}, .radius = 0}, vertices, triangles, c));
     CHECK(c.triangle == 1 && c.fraction == 0.3);
     // a contact kept from before that is nearer stays
-    ghoul2::Contact nearer{.fraction = 0.1, .triangle = 7};
-    CHECK(!ghoul2::SweepTriangles({.start = {2, 2, 10}, .end = {2, 2, -10}, .radius = 0}, vertices, triangles, nearer));
+    ghoul2::Contact nearer{.fraction = 0.1, .triangle = 7, .held = true};
+    CHECK(!SweepTriangles({.start = {2, 2, 10}, .end = {2, 2, -10}, .radius = 0}, vertices, triangles, nearer));
     CHECK(nearer.triangle == 7);
     // two triangles in the same place: the first kept
     std::vector<int> twice{0, 1, 2, 0, 1, 2};
     ghoul2::Contact first;
-    CHECK(ghoul2::SweepTriangles({.start = {2, 2, 10}, .end = {2, 2, -10}, .radius = 1}, vertices, twice, first));
+    CHECK(SweepTriangles({.start = {2, 2, 10}, .end = {2, 2, -10}, .radius = 1}, vertices, twice, first));
     CHECK(first.triangle == 0);
 }
 
@@ -238,28 +299,28 @@ void TestTheFarthestTriangle()
     const ghoul2::Sweep down{.start = {2, 2, 10}, .end = {2, 2, -10}, .radius = 0};
     ghoul2::Contact entry;
     ghoul2::Contact exit;
-    CHECK(ghoul2::SweepTriangles(down, vertices, triangles, entry) && ghoul2::SweepTrianglesFarthest(down, vertices, triangles, exit));
+    CHECK(SweepTriangles(down, vertices, triangles, entry) && SweepTrianglesFarthest(down, vertices, triangles, exit));
     CHECK(entry.triangle == 1 && entry.fraction == 0.3 && entry.frontFace);
     CHECK(exit.triangle == 0 && exit.fraction == 0.5 && !exit.frontFace && exit.point == (std::array<float, 3>{2, 2, 0}));
     // a sphere of 1: the bottom first touched when its centre is 1 above it
     ghoul2::Contact thick;
-    CHECK(ghoul2::SweepTrianglesFarthest({.start = {2, 2, 10}, .end = {2, 2, -10}, .radius = 1}, vertices, triangles, thick));
+    CHECK(SweepTrianglesFarthest({.start = {2, 2, 10}, .end = {2, 2, -10}, .radius = 1}, vertices, triangles, thick));
     CHECK(thick.triangle == 0 && thick.fraction == 0.45);
     // a sweep that stops inside: the top is the farthest too
     ghoul2::Contact inside;
-    CHECK(ghoul2::SweepTrianglesFarthest({.start = {2, 2, 10}, .end = {2, 2, 2}, .radius = 0}, vertices, triangles, inside) && inside.triangle == 1);
+    CHECK(SweepTrianglesFarthest({.start = {2, 2, 10}, .end = {2, 2, 2}, .radius = 0}, vertices, triangles, inside) && inside.triangle == 1);
     // a contact kept from before that is farther stays; one as far stays too
-    ghoul2::Contact farther{.fraction = 0.7, .triangle = 7};
-    CHECK(!ghoul2::SweepTrianglesFarthest(down, vertices, triangles, farther) && farther.triangle == 7);
-    ghoul2::Contact asFar{.fraction = 0.5, .triangle = 7};
-    CHECK(!ghoul2::SweepTrianglesFarthest(down, vertices, triangles, asFar) && asFar.triangle == 7);
+    ghoul2::Contact farther{.fraction = 0.7, .triangle = 7, .held = true};
+    CHECK(!SweepTrianglesFarthest(down, vertices, triangles, farther) && farther.triangle == 7);
+    ghoul2::Contact asFar{.fraction = 0.5, .triangle = 7, .held = true};
+    CHECK(!SweepTrianglesFarthest(down, vertices, triangles, asFar) && asFar.triangle == 7);
     // two triangles in the same place: the first kept
     std::vector<int> twice{3, 5, 4, 0, 1, 2, 0, 1, 2};
     ghoul2::Contact first;
-    CHECK(ghoul2::SweepTrianglesFarthest(down, vertices, twice, first) && first.triangle == 1);
+    CHECK(SweepTrianglesFarthest(down, vertices, twice, first) && first.triangle == 1);
     // nothing touched
     ghoul2::Contact none;
-    CHECK(!ghoul2::SweepTrianglesFarthest({.start = {20, 20, 10}, .end = {20, 20, -10}}, vertices, triangles, none) && none.triangle == -1);
+    CHECK(!SweepTrianglesFarthest({.start = {20, 20, 10}, .end = {20, 20, -10}}, vertices, triangles, none) && !none.held);
 }
 
 // whether two contacts are the same to the bit
@@ -267,7 +328,7 @@ bool SameContact(const ghoul2::Contact& a, const ghoul2::Contact& b)
 {
     return std::bit_cast<std::uint64_t>(a.fraction) == std::bit_cast<std::uint64_t>(b.fraction) &&
            std::memcmp(a.point.data(), b.point.data(), sizeof(a.point)) == 0 && std::memcmp(a.normal.data(), b.normal.data(), sizeof(a.normal)) == 0 &&
-           a.triangle == b.triangle && a.frontFace == b.frontFace &&
+           a.triangle == b.triangle && a.frontFace == b.frontFace && a.held == b.held &&
            std::bit_cast<std::uint32_t>(a.barycentricI) == std::bit_cast<std::uint32_t>(b.barycentricI) &&
            std::bit_cast<std::uint32_t>(a.barycentricJ) == std::bit_cast<std::uint32_t>(b.barycentricJ);
 }
@@ -316,14 +377,14 @@ void CheckTreeSweep(const Surface& s, const ghoul2::TriangleTree& tree, std::spa
 {
     ghoul2::Contact all = before;
     ghoul2::Contact viaTree = before;
-    const bool hitAll = ghoul2::SweepTriangles(sweep, s.posed, s.triangles, all);
-    const bool hitTree = ghoul2::SweepTree(sweep, tree, boxes, s.posed, s.triangles, viaTree);
+    const bool hitAll = SweepTriangles(sweep, s.posed, s.triangles, all);
+    const bool hitTree = SweepTree(sweep, tree, boxes, s.posed, s.triangles, viaTree);
     tested++;
     if (hitAll != hitTree || !SameContact(all, viaTree)) {
         mismatches++;
     }
     // a surface whose box the sweep cannot reach changes nothing
-    if (hitAll && !ghoul2::SweepMayReach(sweep, ghoul2::BoundVertices(s.posed), before)) {
+    if (hitAll && !ghoul2::SweepMayReach(sweep, BoundVertices(s.posed), before.fraction)) {
         mismatches++;
     }
     // the farthest contact, from none, then from a contact kept from an earlier surface (as far ties stay its)
@@ -331,20 +392,20 @@ void CheckTreeSweep(const Surface& s, const ghoul2::TriangleTree& tree, std::spa
         ghoul2::Contact farAll;
         ghoul2::Contact farTree;
         if (kept != 0) {
-            (void)ghoul2::SweepTrianglesFarthest(sweep, s.posed, s.triangles, farAll);
-            if (farAll.triangle < 0) {
+            (void)SweepTrianglesFarthest(sweep, s.posed, s.triangles, farAll);
+            if (!farAll.held) {
                 break;
             }
-            farAll = {.fraction = farAll.fraction, .triangle = 5};
+            farAll = {.fraction = farAll.fraction, .triangle = 5, .held = true};
             farTree = farAll;
         }
-        const bool farHitAll = ghoul2::SweepTrianglesFarthest(sweep, s.posed, s.triangles, farAll);
-        const bool farHitTree = ghoul2::SweepTreeFarthest(sweep, tree, boxes, s.posed, s.triangles, farTree);
+        const bool farHitAll = SweepTrianglesFarthest(sweep, s.posed, s.triangles, farAll);
+        const bool farHitTree = SweepTreeFarthest(sweep, tree, boxes, s.posed, s.triangles, farTree);
         tested++;
         if (farHitAll != farHitTree || !SameContact(farAll, farTree)) {
             mismatches++;
         }
-        if (farHitAll && !ghoul2::SweepMayReach(sweep, ghoul2::BoundVertices(s.posed), {})) {
+        if (farHitAll && !ghoul2::SweepMayReach(sweep, BoundVertices(s.posed), 1.0)) {
             mismatches++;
         }
     }
@@ -359,17 +420,16 @@ void TestTheTreeGivesTheSweepsResult()
     for (const int columns : {2, 3, 4, 9, 30, 120, 400}) {
         for (const float bend : {0.0f, 4.0f, 20.0f}) {
             const Surface s = RandomSurface(rng, columns, bend);
-            const ghoul2::TriangleTree tree = ghoul2::BuildTriangleTree(s.rest, s.triangles);
-            std::vector<ghoul2::TreeBoxes> boxes(tree.nodes.size());
-            ghoul2::RefitTriangleTree(tree, s.posed, s.triangles, boxes);
+            const ghoul2::TriangleTree tree = BuildTriangleTree(s.rest, s.triangles);
+            std::vector<ghoul2::TreeBoxes> boxes(tree.Nodes().size());
+            RefitTriangleTree(tree, s.posed, s.triangles, boxes);
             const auto vertex = [&](std::size_t v) {
-                return std::array{s.posed[v * ghoul2::FLOATS_PER_VERTEX], s.posed[(v * ghoul2::FLOATS_PER_VERTEX) + 1],
-                                  s.posed[(v * ghoul2::FLOATS_PER_VERTEX) + 2]};
+                return std::array{s.posed[v * FLOATS_PER_VERTEX], s.posed[(v * FLOATS_PER_VERTEX) + 1], s.posed[(v * FLOATS_PER_VERTEX) + 2]};
             };
             for (int n = 0; n < 2000; n++) {
                 // a short sweep near a vertex (a blade's point), a long one across (a shot), one standing still
                 const std::array<float, 3> near =
-                    vertex(static_cast<std::size_t>(Q_RandInt(&rng, 0, static_cast<int>(s.posed.size() / ghoul2::FLOATS_PER_VERTEX) - 1)));
+                    vertex(static_cast<std::size_t>(Q_RandInt(&rng, 0, static_cast<int>(s.posed.size() / FLOATS_PER_VERTEX) - 1)));
                 std::array<float, 3> start{};
                 std::array<float, 3> end{};
                 const int kind = n % 3;
@@ -382,9 +442,9 @@ void TestTheTreeGivesTheSweepsResult()
                 CheckTreeSweep(s, tree, boxes, sweep, {}, tested, mismatches);
                 // a contact kept from an earlier surface: as near ties stay its, nearer ones win
                 ghoul2::Contact all;
-                (void)ghoul2::SweepTriangles(sweep, s.posed, s.triangles, all);
-                if (all.triangle >= 0) {
-                    CheckTreeSweep(s, tree, boxes, sweep, {.fraction = all.fraction, .triangle = 5}, tested, mismatches);
+                (void)SweepTriangles(sweep, s.posed, s.triangles, all);
+                if (all.held) {
+                    CheckTreeSweep(s, tree, boxes, sweep, {.fraction = all.fraction, .triangle = 5, .held = true}, tested, mismatches);
                 }
             }
         }
@@ -398,23 +458,23 @@ void TestTheTreesShape()
     qrand_t rng;
     Q_RandSeed(&rng, 91);
     const Surface s = RandomSurface(rng, 200, 0.0f);
-    const ghoul2::TriangleTree tree = ghoul2::BuildTriangleTree(s.rest, s.triangles);
+    const ghoul2::TriangleTree tree = BuildTriangleTree(s.rest, s.triangles);
     // every triangle once in the leaves, each node before its children, one to four children each
     std::vector<int> seen(s.triangles.size() / 3);
     std::size_t leafTriangles = 0;
     bool ordered = true;
     bool sized = true;
-    for (std::size_t n = 0; n < tree.nodes.size(); n++) {
-        const ghoul2::TreeNode& node = tree.nodes[n];
+    for (std::size_t n = 0; n < tree.Nodes().size(); n++) {
+        const ghoul2::TreeNode& node = tree.Nodes()[n];
         sized = sized && node.children >= 1 && node.children <= ghoul2::TREE_WIDTH;
         for (std::size_t c = 0; c < node.children; c++) {
-            if (node.count[c] == 0) {
+            if (!node.IsLeaf(c)) {
                 ordered = ordered && node.first[c] > n;
             }
             else {
                 sized = sized && node.count[c] <= ghoul2::TREE_LEAF_TRIANGLES;
                 for (std::size_t j = node.first[c]; j < node.first[c] + node.count[c]; j++) {
-                    seen[tree.order[j]]++;
+                    seen[tree.Order()[j]]++;
                     leafTriangles++;
                 }
             }
@@ -422,42 +482,42 @@ void TestTheTreesShape()
     }
     CHECK(ordered && sized && leafTriangles == seen.size() && std::ranges::all_of(seen, [](int x) { return x == 1; }));
     // the same tree built again
-    const ghoul2::TriangleTree again = ghoul2::BuildTriangleTree(s.rest, s.triangles);
-    CHECK(again.order == tree.order && again.nodes.size() == tree.nodes.size());
+    const ghoul2::TriangleTree again = BuildTriangleTree(s.rest, s.triangles);
+    CHECK(std::ranges::equal(again.Order(), tree.Order()) && again.Nodes().size() == tree.Nodes().size());
     // 10,000 triangles in one place: no axis parts them, split by their number, the depth bounded
     const std::vector<std::array<float, 3>> point{{1, 2, 3}, {1, 2, 3}, {1, 2, 3}};
     std::vector<int> same;
     for (int k = 0; k < 10000; k++) {
         same.insert(same.end(), {0, 1, 2});
     }
-    const ghoul2::TriangleTree pile = ghoul2::BuildTriangleTree(point, same);
-    std::vector<std::size_t> depth(pile.nodes.size());
+    const ghoul2::TriangleTree pile = BuildTriangleTree(point, same);
+    std::vector<std::size_t> depth(pile.Nodes().size());
     std::size_t deepest = 0;
-    for (std::size_t n = 0; n < pile.nodes.size(); n++) {
-        for (std::size_t c = 0; c < pile.nodes[n].children; c++) {
-            if (pile.nodes[n].count[c] == 0) {
-                depth[pile.nodes[n].first[c]] = depth[n] + 1;
+    for (std::size_t n = 0; n < pile.Nodes().size(); n++) {
+        for (std::size_t c = 0; c < pile.Nodes()[n].children; c++) {
+            if (!pile.Nodes()[n].IsLeaf(c)) {
+                depth[pile.Nodes()[n].first[c]] = depth[n] + 1;
                 deepest = std::max(deepest, depth[n] + 1);
             }
         }
     }
-    CHECK(pile.order.size() == 10000 && deepest <= ghoul2::TREE_MAX_DEPTH);
+    CHECK(pile.Order().size() == 10000 && deepest <= ghoul2::TREE_MAX_DEPTH);
     // the first of the 10,000 at the same fraction
     std::vector<float> posed;
     for (const auto& p : point) {
         posed.insert(posed.end(), {p[0], p[1], p[2], 0.0f, 0.0f});
     }
-    std::vector<ghoul2::TreeBoxes> boxes(pile.nodes.size());
-    ghoul2::RefitTriangleTree(pile, posed, same, boxes);
+    std::vector<ghoul2::TreeBoxes> boxes(pile.Nodes().size());
+    RefitTriangleTree(pile, posed, same, boxes);
     ghoul2::Contact c;
-    CHECK(ghoul2::SweepTree({.start = {1, 2, 13}, .end = {1, 2, -7}, .radius = 2}, pile, boxes, posed, same, c) && c.triangle == 0);
+    CHECK(SweepTree({.start = {1, 2, 13}, .end = {1, 2, -7}, .radius = 2}, pile, boxes, posed, same, c) && c.triangle == 0);
     // a surface without triangles has no node, and a sweep finds nothing
-    const ghoul2::TriangleTree empty = ghoul2::BuildTriangleTree({}, {});
+    const ghoul2::TriangleTree empty = BuildTriangleTree({}, {});
     ghoul2::Contact none;
-    CHECK(empty.nodes.empty() && !ghoul2::SweepTree({.start = {0, 0, 1}, .end = {0, 0, -1}}, empty, {}, {}, {}, none));
+    CHECK(empty.Nodes().empty() && !SweepTree({.start = {0, 0, 1}, .end = {0, 0, -1}}, empty, {}, {}, {}, none));
 }
 
-// the engines' MC_UnCompressQuat (src/codemp/qcommon/matcomp.cpp), written again
+// the engines' former MC_UnCompressQuat (Raven's matcomp.cpp, which the library's DecompressBone replaced), written again
 void ReferenceDecompress(float mat[3][4], const unsigned char* comp)
 {
     float w, x, y, z, f;
@@ -1000,6 +1060,7 @@ RefBone RandomOverride(qrand_t& rng, const RefSkeleton& k, int bone, int time)
     }
     b.startFrame = Q_RandInt(&rng, 0, k.numFrames - 1);
     b.endFrame = Q_RandInt(&rng, 0, 3) == 0 ? b.startFrame : Q_RandInt(&rng, 0, k.numFrames - 1);
+    ghoul2::BoundFrames(b.startFrame, b.endFrame); // as the engines bound a call's frames, TimeAnimation's precondition
     b.startTime = time - Q_RandInt(&rng, -200, 3000);
     b.pauseTime = Q_RandInt(&rng, 0, 4) == 0 ? time - Q_RandInt(&rng, -100, 2000) : 0;
     b.animSpeed = Q_RandInt(&rng, 0, 5) == 0 ? 0.0f : Q_RandFloat(&rng, -2.0f, 2.0f);
@@ -1022,6 +1083,9 @@ ghoul2::BoneOverride ViewOf(const RefBone& b, bool hackadelicOnClient)
     v.endFrame = b.endFrame;
     v.startTime = b.startTime;
     v.pauseTime = b.pauseTime;
+    if (b.pauseTime != 0) {
+        v.flags = v.flags | ghoul2::OverrideFlags::AnimPaused;
+    }
     v.animSpeed = b.animSpeed;
     v.blendFrame = b.blendFrame;
     v.blendLerpFrame = b.blendLerpFrame;
@@ -1093,12 +1157,12 @@ void TestTheEvaluationIsTheEnginesToTheBit()
                     libFrames[ub] = libFrames[static_cast<std::size_t>(parent)];
                 }
                 RefTransformBone(b, refFrames[ub], refList, k, now, root, refFinal, hackadelicOnClient);
-                const int place = index.Find(b);
+                const std::optional<int> place = index.Find(b);
                 ghoul2::BoneOverride view;
                 ghoul2::BoneInputs in{
                     .bone = b, .time = now, .root = &root, .basePose = &k.basePose[ub], .basePoseInverse = &k.basePoseInverse[ub], .blend = &blends[ub]};
-                if (place != -1) {
-                    view = ViewOf(libList[static_cast<std::size_t>(place)], hackadelicOnClient);
+                if (place) {
+                    view = ViewOf(libList[static_cast<std::size_t>(*place)], hackadelicOnClient);
                     in.override = &view;
                 }
                 in.parent = parent >= 0 ? &libFinal[static_cast<std::size_t>(parent)] : nullptr;
@@ -1108,7 +1172,7 @@ void TestTheEvaluationIsTheEnginesToTheBit()
                 libFinal[ub] = result.matrix;
                 libShown[ub] = result.matrix;
                 if (result.animationEnded) {
-                    libList[static_cast<std::size_t>(place)].flags &= ~REF_ANIM_TOTAL;
+                    libList[static_cast<std::size_t>(*place)].flags &= ~REF_ANIM_TOTAL;
                 }
                 bones++;
                 inBlend[ub] = static_cast<char>(libFrames[ub].blendMode || (parent >= 0 && inBlend[static_cast<std::size_t>(parent)] != 0));
@@ -1393,9 +1457,9 @@ void TestTheIndexIsTheSearch()
                     break;
                 }
             }
-            different += index.Find(bone) == search || bone < 0 ? 0 : 1;
+            different += index.Find(bone).value_or(-1) == search || bone < 0 ? 0 : 1;
         }
-        CHECK(index.Find(-1) == -1); // a free entry is no bone's
+        CHECK(!index.Find(-1)); // a free entry is no bone's
     }
     CHECK(different == 0);
 }
@@ -1759,6 +1823,34 @@ int CheckFiles(std::span<char* const> paths)
     return refused;
 }
 
+// an animation played backwards from frame 14 down to its frame 0, its end -1 (the end is not shown; the X-wing's gears
+// closing, 20 ms a frame): it runs through frame 1 towards frame 0 and, frozen at its end, shows frame 0, where an end of
+// 1 stopped it at frame 2
+void TestABackwardAnimationEndsOnItsFirstFrame()
+{
+    ghoul2::BoneOverride bone;
+    bone.flags = ghoul2::OverrideFlags::AnimOverrideFreeze;
+    bone.startFrame = 14;
+    bone.endFrame = -1;
+    bone.animSpeed = -2.5f;
+    const std::optional<ghoul2::AnimationFrames> last = ghoul2::TimeAnimation(bone, 270); // frame 0.5
+    CHECK(last && last->current == 1 && last->next == 0);
+    const std::optional<ghoul2::AnimationFrames> ended = ghoul2::TimeAnimation(bone, 1000);
+    CHECK(ended && ended->current == 0 && ended->next == 0);
+    bone.endFrame = 1;
+    const std::optional<ghoul2::AnimationFrames> before = ghoul2::TimeAnimation(bone, 1000);
+    CHECK(before && before->current == 2);
+    // the engines' bounds keep that end, and only for an animation played backwards
+    std::array<std::array<int, 4>, 7> cases{
+        {{14, -1, 14, -1}, {0, -1, 0, -1}, {14, -2, 14, 1}, {0, 0, 0, 1}, {3, 0, 3, 0}, {100001, 0, 0, 1}, {100001, -1, 0, -1}}};
+    for (const auto& [start, end, boundStart, boundEnd] : cases) {
+        int s = start;
+        int e = end;
+        ghoul2::BoundFrames(s, e);
+        CHECK(s == boundStart && e == boundEnd);
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -1774,6 +1866,7 @@ int main(int argc, char** argv)
     TestTheEvaluationIsTheEnginesToTheBit();
     TestTheBlendFollowsTheJoints();
     TestTheFramesMixAsQuaternions();
+    TestABackwardAnimationEndsOnItsFirstFrame();
     TestABlendInterruptedStartsFromTheShownPose();
     TestTheIndexIsTheSearch();
     TestTheSkinningIsTheEnginesToTheBit();

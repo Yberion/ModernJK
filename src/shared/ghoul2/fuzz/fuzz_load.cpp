@@ -30,12 +30,15 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // and .gla files under 100 KB. A wrong walk stops the fuzzer and names it. Example:
 //   ghoul2_fuzz_load -max_len=102400 <work folder> <files' folder>
 
+#include "reader.h"
+
 #include <shared/ghoul2/file.h>
 #include <shared/ghoul2/skeleton.h>
 #include <shared/ghoul2/skin.h>
 #include <shared/ghoul2/tree.h>
 #include <shared/ghoul2/vertex.h>
 #include <shared/rd-common/mdx_format.h>
+#include <shared/qcommon/q_bone.h>
 
 #include <array>
 #include <cstddef>
@@ -46,16 +49,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <span>
 #include <string_view>
 #include <vector>
+#include <algorithm>
 
 namespace {
 
-// a walk failed: its name, then the fuzzer stops
-[[noreturn]] void Fail(const char* what)
-{
-    std::fputs(what, stderr);
-    std::fputs("\n", stderr);
-    std::abort();
-}
+using ghoul2::fuzz::Fail;
 
 // a record of the file at a byte, as the renderers read it
 template <typename T> const T* At(const std::uint8_t* file, std::int64_t at)
@@ -63,17 +61,23 @@ template <typename T> const T* At(const std::uint8_t* file, std::int64_t at)
     return reinterpret_cast<const T*>(file + at);
 }
 
+// a bone or a surface of a hierarchy, and its depth below its root (1 at the root)
+struct Node {
+    int index = 0;
+    int depth = 0;
+};
+
 // the bones' children from each root, as the ragdoll walks a bone's dependents
-int CountBones(const std::uint8_t* file, const mdxaHeader_t* header, int bone, int depth)
+int CountBones(const std::uint8_t* file, const mdxaHeader_t* header, Node bone)
 {
-    if (depth > header->numBones) {
+    if (bone.depth > header->numBones) {
         Fail("the bones' children go deeper than the bones");
     }
     const auto* offsets = At<mdxaSkelOffsets_t>(file, sizeof(mdxaHeader_t));
-    const auto* skel = At<mdxaSkel_t>(file, static_cast<std::int64_t>(sizeof(mdxaHeader_t)) + offsets->offsets[bone]);
+    const auto* skel = At<mdxaSkel_t>(file, static_cast<std::int64_t>(sizeof(mdxaHeader_t)) + offsets->offsets[bone.index]);
     int count = 1;
     for (int c = 0; c < skel->numChildren; c++) {
-        count += CountBones(file, header, skel->children[c], depth + 1);
+        count += CountBones(file, header, {.index = skel->children[c], .depth = bone.depth + 1});
     }
     return count;
 }
@@ -92,7 +96,7 @@ void ReadAnimation(const std::uint8_t* file)
             }
         }
         if (At<mdxaSkel_t>(file, static_cast<std::int64_t>(sizeof(mdxaHeader_t)) + offsets->offsets[bone])->parent == -1) {
-            reached += CountBones(file, header, bone, 1);
+            reached += CountBones(file, header, {.index = bone, .depth = 1});
         }
     }
     if (reached != header->numBones) {
@@ -114,17 +118,17 @@ void ReadAnimation(const std::uint8_t* file)
 }
 
 // the surfaces' children from a surface, as the renderers walk the hierarchy
-int CountSurfaces(const std::uint8_t* file, const mdxmHeader_t* header, int surface, int depth)
+int CountSurfaces(const std::uint8_t* file, const mdxmHeader_t* header, Node surface)
 {
-    if (depth > ghoul2::MAX_SURFACE_DEPTH) {
+    if (surface.depth > ghoul2::MAX_SURFACE_DEPTH) {
         Fail("the surfaces' children go deeper than allowed");
     }
     const auto* offsets = At<mdxmHierarchyOffsets_t>(file, sizeof(mdxmHeader_t));
-    const auto* info = At<mdxmSurfHierarchy_t>(file, static_cast<std::int64_t>(sizeof(mdxmHeader_t)) + offsets->offsets[surface]);
-    static_cast<void>(std::string_view(info->name).ends_with("_off"));
+    const auto* info = At<mdxmSurfHierarchy_t>(file, static_cast<std::int64_t>(sizeof(mdxmHeader_t)) + offsets->offsets[surface.index]);
+    static_cast<void>(std::string_view(std::begin(info->name), std::ranges::find(info->name, '\0')).ends_with("_off"));
     int count = 1;
     for (int c = 0; c < info->numChildren; c++) {
-        count += CountSurfaces(file, header, info->childIndexes[c], depth + 1);
+        count += CountSurfaces(file, header, {.index = info->childIndexes[c], .depth = surface.depth + 1});
     }
     return count;
 }
@@ -135,7 +139,7 @@ void ReadSurface(const mdxmHeader_t* header, const mdxmSurface_t* surface)
     const std::span vertices(reinterpret_cast<const mdxmVertex_t*>(bytes + surface->ofsVerts), static_cast<std::size_t>(surface->numVerts));
     const std::span texCoords(reinterpret_cast<const mdxmVertexTexCoord_t*>(vertices.data() + vertices.size()), vertices.size());
     const std::span references(reinterpret_cast<const int*>(bytes + surface->ofsBoneReferences), static_cast<std::size_t>(surface->numBoneReferences));
-    const std::span triangles(reinterpret_cast<const int*>(bytes + surface->ofsTriangles), static_cast<std::size_t>(surface->numTriangles) * 3);
+    const std::span triangles(reinterpret_cast<const mdxmTriangle_t*>(bytes + surface->ofsTriangles), static_cast<std::size_t>(surface->numTriangles));
     if (reinterpret_cast<const std::uint8_t*>(header) - bytes != surface->ofsHeader) {
         Fail("a surface's header offset does not lead back to the header");
     }
@@ -148,7 +152,7 @@ void ReadSurface(const mdxmHeader_t* header, const mdxmSurface_t* surface)
 
     // skinned by bones each the identity, each bone asked within the file's bones
     const mdxaBone_t identity{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}};
-    std::vector<float> skinned(vertices.size() * ghoul2::FLOATS_PER_VERTEX);
+    std::vector<ghoul2::SkinnedVertex> skinned(vertices.size());
     const auto bone = [&](int b) -> const mdxaBone_t& {
         if (b < 0 || b >= header->numBones) {
             Fail("a bone reference out of the file's bones");
@@ -156,7 +160,7 @@ void ReadSurface(const mdxmHeader_t* header, const mdxmSurface_t* surface)
         return identity;
     };
     ghoul2::SkinSurface({.vertices = vertices, .texCoords = texCoords, .boneReferences = references}, {1.0f, 1.0f, 1.0f}, bone, skinned);
-    std::vector<ghoul2::TreeBoxes> boxes(tree.nodes.size());
+    std::vector<ghoul2::TreeBoxes> boxes(tree.Nodes().size());
     ghoul2::RefitTriangleTree(tree, skinned, triangles, boxes);
     if (!vertices.empty()) {
         static_cast<void>(ghoul2::BoundVertices(skinned));
@@ -170,7 +174,7 @@ void ReadMesh(const std::uint8_t* file)
     int reached = 0;
     for (int s = 0; s < header->numSurfaces; s++) {
         if (At<mdxmSurfHierarchy_t>(file, static_cast<std::int64_t>(sizeof(mdxmHeader_t)) + offsets->offsets[s])->parentIndex == -1) {
-            reached += CountSurfaces(file, header, s, 1);
+            reached += CountSurfaces(file, header, {.index = s, .depth = 1});
         }
     }
     if (reached != header->numSurfaces) {

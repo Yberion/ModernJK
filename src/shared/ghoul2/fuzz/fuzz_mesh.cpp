@@ -34,6 +34,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/ghoul2/trace.h>
 #include <shared/ghoul2/tree.h>
 #include <shared/ghoul2/vertex.h>
+#include <shared/qcommon/q_bone.h>
+#include <shared/qcommon/q_fileformats.h>
+#include <shared/qcommon/q_platform.h>
+#include <shared/rd-common/mdx_format.h>
 
 #include <array>
 #include <bit>
@@ -46,21 +50,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 namespace {
 
+using ghoul2::fuzz::Fail;
 using ghoul2::fuzz::Reader;
-
-// a check failed: its name, then the fuzzer stops
-[[noreturn]] void Fail(const char* what)
-{
-    std::fputs(what, stderr);
-    std::fputs("\n", stderr);
-    std::abort();
-}
 
 bool SameContact(const ghoul2::Contact& a, const ghoul2::Contact& b)
 {
     const auto same = [](float x, float y) { return std::bit_cast<std::uint32_t>(x) == std::bit_cast<std::uint32_t>(y); };
     bool equal = std::bit_cast<std::uint64_t>(a.fraction) == std::bit_cast<std::uint64_t>(b.fraction) && a.triangle == b.triangle &&
-                 a.frontFace == b.frontFace && same(a.barycentricI, b.barycentricI) && same(a.barycentricJ, b.barycentricJ);
+                 a.frontFace == b.frontFace && a.held == b.held && same(a.barycentricI, b.barycentricI) && same(a.barycentricJ, b.barycentricJ);
     for (std::size_t i = 0; i < 3; i++) {
         equal = equal && same(a.point[i], b.point[i]) && same(a.normal[i], b.normal[i]);
     }
@@ -70,24 +67,24 @@ bool SameContact(const ghoul2::Contact& a, const ghoul2::Contact& b)
 // the tree's shape: each node's children after it, each leaf within the triangles' order, every triangle in one leaf
 void CheckTree(const ghoul2::TriangleTree& tree, std::size_t triangles)
 {
-    if (tree.order.size() != triangles || (triangles == 0) != tree.nodes.empty()) {
+    if (tree.Order().size() != triangles || (triangles == 0) != tree.Nodes().empty()) {
         Fail("the tree's order or nodes do not match its triangles");
     }
     std::vector<int> seen(triangles);
-    for (const std::uint32_t t : tree.order) {
+    for (const std::uint32_t t : tree.Order()) {
         if (t >= triangles || seen[t]++ != 0) {
             Fail("a triangle twice or out of the surface in the tree's order");
         }
     }
     std::vector<int> covered(triangles);
-    for (std::size_t n = 0; n < tree.nodes.size(); n++) {
-        const ghoul2::TreeNode& node = tree.nodes[n];
+    for (std::size_t n = 0; n < tree.Nodes().size(); n++) {
+        const ghoul2::TreeNode& node = tree.Nodes()[n];
         if (node.children == 0 || node.children > ghoul2::TREE_WIDTH) {
             Fail("a node without children or with too many");
         }
         for (std::size_t c = 0; c < node.children; c++) {
-            if (node.count[c] == 0) {
-                if (node.first[c] <= n || node.first[c] >= tree.nodes.size()) {
+            if (!node.IsLeaf(c)) {
+                if (node.first[c] <= n || node.first[c] >= tree.Nodes().size()) {
                     Fail("a child node before its parent or out of the tree");
                 }
                 continue;
@@ -135,7 +132,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         texCoords[v].texCoords[0] = in.AnyFloat();
         texCoords[v].texCoords[1] = in.AnyFloat();
     }
-    std::array<int, 1U << iG2_BITS_PER_BONEREF> references{};
+    std::array<int, 1U << static_cast<unsigned>(iG2_BITS_PER_BONEREF)> references{};
     for (int& r : references) {
         r = static_cast<int>(in.Byte() % numBones);
     }
@@ -149,13 +146,15 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             s = in.Within(0.25f, 4.0f, (mode & 8U) != 0);
         }
     }
-    std::vector<int> triangles(numTriangles * 3);
-    for (int& t : triangles) {
-        t = static_cast<int>(in.Byte() % numVerts);
+    std::vector<mdxmTriangle_t> triangles(numTriangles);
+    for (mdxmTriangle_t& t : triangles) {
+        for (int& corner : t.indexes) {
+            corner = static_cast<int>(in.Byte() % numVerts);
+        }
     }
 
     // skinned, the tree built on the rest pose and refitted to the skinned one
-    std::vector<float> skinned(numVerts * ghoul2::FLOATS_PER_VERTEX);
+    std::vector<ghoul2::SkinnedVertex> skinned(numVerts);
     const ghoul2::SurfaceData surface{.vertices = vertices, .texCoords = texCoords, .boneReferences = references};
     ghoul2::SkinSurface(surface, scale, [&](int b) -> const mdxaBone_t& { return bones[static_cast<std::size_t>(b)]; }, skinned);
     std::vector<std::array<float, 3>> rest(numVerts);
@@ -164,9 +163,10 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
     const ghoul2::TriangleTree tree = ghoul2::BuildTriangleTree(rest, triangles);
     CheckTree(tree, numTriangles);
-    std::vector<ghoul2::TreeBoxes> boxes(tree.nodes.size());
+    std::vector<ghoul2::TreeBoxes> boxes(tree.Nodes().size());
     ghoul2::RefitTriangleTree(tree, skinned, triangles, boxes);
     const ghoul2::SurfaceBounds bounds = ghoul2::BoundVertices(skinned);
+    const ghoul2::SurfacePose pose{.nodes = tree.Nodes(), .order = tree.Order(), .boxes = boxes, .vertices = skinned, .triangles = triangles};
 
     // the sweeps: through the tree as over all the triangles, from no contact and from one found before
     while (!in.Done()) {
@@ -191,31 +191,31 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         ghoul2::Contact before;
         if ((kind & 8U) != 0) {
             before.fraction = in.Within(0.0f, 1.0f, false);
-            before.triangle = 0;
+            before.held = true;
         }
         ghoul2::Contact all = before;
         ghoul2::Contact through = before;
         const bool hitAll = ghoul2::SweepTriangles(sweep, skinned, triangles, all);
-        const bool hitThrough = ghoul2::SweepTree(sweep, tree, boxes, skinned, triangles, through);
+        const bool hitThrough = ghoul2::SweepTree(sweep, pose, through);
         if (hitAll != hitThrough || !SameContact(all, through)) {
             Fail("the sweep through the tree differs from the sweep over all the triangles");
         }
         // a box no sweep may reach hides no contact
-        if (!ghoul2::SweepMayReach(sweep, bounds, before) && hitAll) {
+        if (!ghoul2::SweepMayReach(sweep, bounds, before.fraction) && hitAll) {
             Fail("a contact within a box no sweep may reach");
         }
         // the farthest contact, from the same contact found before (none when the bit is clear)
         ghoul2::Contact farAll = before;
         ghoul2::Contact farThrough = before;
         if ((kind & 8U) == 0) {
-            farAll.triangle = farThrough.triangle = -1;
+            farAll.held = farThrough.held = false;
         }
         const bool farHitAll = ghoul2::SweepTrianglesFarthest(sweep, skinned, triangles, farAll);
-        const bool farHitThrough = ghoul2::SweepTreeFarthest(sweep, tree, boxes, skinned, triangles, farThrough);
+        const bool farHitThrough = ghoul2::SweepTreeFarthest(sweep, pose, farThrough);
         if (farHitAll != farHitThrough || !SameContact(farAll, farThrough)) {
             Fail("the farthest contact through the tree differs from the one over all the triangles");
         }
-        if (!ghoul2::SweepMayReach(sweep, bounds, {}) && farHitAll) {
+        if (!ghoul2::SweepMayReach(sweep, bounds, 1.0) && farHitAll) {
             Fail("a farthest contact within a box no sweep may reach");
         }
     }

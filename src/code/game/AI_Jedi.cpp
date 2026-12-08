@@ -312,8 +312,8 @@ void Tavion_ScepterDamage(void)
 
             gi.G2API_GetBoltMatrix(NPC->ghoul2, NPC->weaponModel[1], NPC->genericBolt1, &boltMatrix, angles, NPC->currentOrigin, time, nullptr,
                                    NPC->s.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, base);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_X, dir);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, base);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_X, dir);
             VectorMA(base, 512, dir, tip);
 #ifndef FINAL_BUILD
             if (d_saberCombat->integer > 1) {
@@ -379,7 +379,7 @@ void Tavion_ScepterSlam(void)
 
         gi.G2API_GetBoltMatrix(NPC->ghoul2, NPC->weaponModel[1], boltIndex, &boltMatrix, angles, NPC->currentOrigin, (cg.time ? cg.time : level.time), nullptr,
                                NPC->s.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, handle);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, handle);
         VectorCopy(handle, bottom);
         bottom[2] -= 128.0f;
 
@@ -5931,7 +5931,7 @@ bool Kothos_HealRosh(void)
 
                 gi.G2API_GetBoltMatrix(NPC->ghoul2, NPC->playerModel, (Q_irand(0, 1) ? NPC->handLBolt : NPC->handRBolt), &boltMatrix, angles,
                                        NPC->currentOrigin, (cg.time ? cg.time : level.time), nullptr, NPC->s.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, fxOrg);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, fxOrg);
                 VectorSubtract(NPC->client->leader->currentOrigin, fxOrg, fxDir);
                 VectorNormalize(fxDir);
                 G_PlayEffect(G_EffectIndex("force/kothos_beam.efx"), fxOrg, fxDir);

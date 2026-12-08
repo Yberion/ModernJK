@@ -32,6 +32,15 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/sound/names.h>
 #include <shared/sound/system.h>
+#include <qcommon/q_shared.h>
+#include <shared/qcommon/files.h>
+#include <shared/qcommon/q_fmt.h>
+#include <shared/qcommon/q_rand.h>
+#include <shared/qcommon/q_string.h>
+#include <shared/sound/bank/bank.h>
+#include <shared/sound/decoder/decoder.h>
+#include <shared/sound/host.h>
+#include <shared/sound/sound.h>
 
 #include <algorithm>
 #include <array>
@@ -45,6 +54,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include <cstdint>
 
 namespace {
 

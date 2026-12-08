@@ -29,8 +29,13 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "exact.h"
 #include "hierarchy.h"
 #include "oracle.h"
-#include "patch.h"
 #include "trace_work.h"
+#include "geometry.h"
+#include "vector.h"
+
+#include <shared/qcommon/q_enum.h>
+#include <shared/qcommon/q_surfaceflags.h>
+#include <shared/qcommon/q_trace.h>
 
 #include <array>
 #include <bit>
@@ -48,7 +53,7 @@ namespace {
 
 [[nodiscard]] Shapes<double> ShapesOf(const Geometry& g) noexcept
 {
-    return {.g = &g, .patches = g.patchCollides};
+    return {g, g.patchCollides};
 }
 
 // a child of a node the walk has still to visit, and where the segment enters it; written before it is read
@@ -69,9 +74,9 @@ struct Pending {
 // nodes' floats tested against the contact's fraction rounded up, so that a child entered at it is never skipped
 // the walk itself, the nodes tested by the ray given (SSE2 or NEON's four lanes, or AVX2's eight)
 template <typename Ray>
-COLLISION_ALWAYS_INLINE void WalkHierarchy(TraceWork<double>& tw, Nearest<double>& nearest, const Shapes<double>& s, const Ray& ray) noexcept
+COLLISION_ALWAYS_INLINE void WalkHierarchy(const TraceWork<double>& tw, Nearest<double>& nearest, const Shapes<double>& s, const Ray& ray) noexcept
 {
-    const Hierarchy& h = s.g->hierarchy;
+    const Hierarchy& h = s.g.hierarchy;
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): 4 KB written before they are read, not cleared at each trace
     std::array<Pending, HIERARCHY_STACK> stack;
     std::size_t top = 0;
@@ -135,15 +140,15 @@ COLLISION_ALWAYS_INLINE void WalkHierarchy(TraceWork<double>& tw, Nearest<double
 
 #if defined(__x86_64__) || defined(_M_X64)
 // the walk with AVX2's eight lanes, on a processor that has them (Hierarchy::avx2)
-COLLISION_TARGET_AVX2 void WalkHierarchyAvx2(TraceWork<double>& tw, Nearest<double>& nearest, const Shapes<double>& s, const RayValues& ray) noexcept
+COLLISION_TARGET_AVX2 void WalkHierarchyAvx2(const TraceWork<double>& tw, Nearest<double>& nearest, const Shapes<double>& s, const RayValues& ray) noexcept
 {
     WalkHierarchy(tw, nearest, s, BroadcastWide(ray));
 }
 #endif
 
-void TraceThroughHierarchy(TraceWork<double>& tw, Nearest<double>& nearest, const Shapes<double>& s) noexcept
+void TraceThroughHierarchy(const TraceWork<double>& tw, Nearest<double>& nearest, const Shapes<double>& s) noexcept
 {
-    const Hierarchy& h = s.g->hierarchy;
+    const Hierarchy& h = s.g.hierarchy;
 
     // a coordinate of the trace or of the map that is not finite, or beyond the limit (no node then): every primitive,
     // as the BSP walk took both sides of every node then
@@ -204,13 +209,13 @@ enum class Walk {
 
 // sweep: the game's floats, or a sweep turned into a model's frame
 // details: the hit's face test computed, for a caller that asks for the trace's details
-template <typename S>
+template <SweepLike S>
 [[nodiscard]] TraceResult<double> TraceInModel(const Geometry& g, const Model& model, const S& sweep, Walk walk, bool details = false) noexcept
 {
     const Shapes<double> s = ShapesOf(g);
     return TraceModel(
         s, model, sweep,
-        [&](TraceWork<double>& tw, Nearest<double>& nearest) {
+        [&](const TraceWork<double>& tw, Nearest<double>& nearest) {
             if (walk == Walk::HIERARCHY) {
                 TraceThroughHierarchy(tw, nearest, s);
             }

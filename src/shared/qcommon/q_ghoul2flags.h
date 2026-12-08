@@ -24,10 +24,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #pragma once
 
-// q_ghoul2flags.h -- the flags of ghoul2's surfaces and of the ragdoll's bones and effectors: one definition for the
-// trees that share them (multiplayer, and Jedi Academy's and Jedi Outcast's single player).
+// q_ghoul2flags.h -- the flags of ghoul2's surfaces and of the ragdoll's bones and effectors, and the axes of a bone's
+// matrix: one definition for the trees that share them (multiplayer, and Jedi Academy's and Jedi Outcast's single player).
 
 #include "q_enum.h"
+
+// an axis of a bone's matrix, or its origin, as the Ghoul2 calls name them (the bones' angles, a vector from a matrix)
+enum class orientations_t { ORIGIN = 0, POSITIVE_X, POSITIVE_Z, POSITIVE_Y, NEGATIVE_X, NEGATIVE_Z, NEGATIVE_Y };
+template <> inline constexpr bool enableEnumArithmetic<orientations_t> = true;
 
 // same thing but for surfaces...  (Carcass will only generate 1st 2 flags, others are ingame
 //

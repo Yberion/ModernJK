@@ -49,7 +49,7 @@ void R2D2_PartsMove(void)
 
         if (NPC->genericBone1) {
             gi.G2API_SetBoneAnglesIndex(&NPC->ghoul2[NPC->playerModel], NPC->genericBone1, NPC->pos1, boneFlags_t::BONE_ANGLES_POSTMULT,
-                                        Eorientations::POSITIVE_X, Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, nullptr, 0,
+                                        orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                         (cg.time ? cg.time : level.time));
         }
         TIMER_Set(NPC, "eyeDelay", Q_irand(100, 1000));

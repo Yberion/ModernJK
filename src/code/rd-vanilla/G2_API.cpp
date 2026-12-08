@@ -928,14 +928,14 @@ bool G2API_SetBoneAnimIndex(CGhoul2Info* ghlInfo, const int index, const int sta
     if (G2_SetupModelPointers(ghlInfo)) {
         G2ERROR(startFrame >= 0, "startframe<0");
         G2ERROR(startFrame < ghlInfo->aHeader->numFrames, "startframe>=numframes");
-        G2ERROR(endFrame > 0, "endframe<=0");
+        G2ERROR(endFrame >= ghoul2::LowestEndFrame(startFrame, endFrame), "endframe<=0");
         G2ERROR(endFrame <= ghlInfo->aHeader->numFrames, "endframe>numframes");
         G2ERROR(setFrame < ghlInfo->aHeader->numFrames, "setframe>=numframes");
         G2ERROR(setFrame == -1.0f || setFrame >= 0.0f, "setframe<0 but not -1");
         if (startFrame < 0 || startFrame >= ghlInfo->aHeader->numFrames) {
             *(int*)&startFrame = 0; // cast away const
         }
-        if (endFrame <= 0 || endFrame > ghlInfo->aHeader->numFrames) {
+        if (endFrame < ghoul2::LowestEndFrame(startFrame, endFrame) || endFrame > ghlInfo->aHeader->numFrames) {
             *(int*)&endFrame = 1;
         }
         if (setFrame != -1.0f && (setFrame < 0.0f || setFrame >= (float)ghlInfo->aHeader->numFrames)) {
@@ -968,14 +968,14 @@ bool G2API_SetBoneAnim(CGhoul2Info* ghlInfo, const char* boneName, const int sta
     if (boneName && G2_SetupModelPointers(ghlInfo)) {
         G2ERROR(startFrame >= 0, "startframe<0");
         G2ERROR(startFrame < ghlInfo->aHeader->numFrames, "startframe>=numframes");
-        G2ERROR(endFrame > 0, "endframe<=0");
+        G2ERROR(endFrame >= ghoul2::LowestEndFrame(startFrame, endFrame), "endframe<=0");
         G2ERROR(endFrame <= ghlInfo->aHeader->numFrames, "endframe>numframes");
         G2ERROR(setFrame < ghlInfo->aHeader->numFrames, "setframe>=numframes");
         G2ERROR(setFrame == -1.0f || setFrame >= 0.0f, "setframe<0 but not -1");
         if (startFrame < 0 || startFrame >= ghlInfo->aHeader->numFrames) {
             *(int*)&startFrame = 0; // cast away const
         }
-        if (endFrame <= 0 || endFrame > ghlInfo->aHeader->numFrames) {
+        if (endFrame < ghoul2::LowestEndFrame(startFrame, endFrame) || endFrame > ghlInfo->aHeader->numFrames) {
             *(int*)&endFrame = 1;
         }
         if (setFrame != -1.0f && (setFrame < 0.0f || setFrame >= (float)ghlInfo->aHeader->numFrames)) {
@@ -1142,8 +1142,8 @@ bool G2API_StopBoneAnim(CGhoul2Info* ghlInfo, const char* boneName)
     return ret;
 }
 
-bool G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const Eorientations yaw,
-                              const Eorientations pitch, const Eorientations roll, qhandle_t*, int blendTime, int currentTime)
+bool G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const orientations_t yaw,
+                              const orientations_t pitch, const orientations_t roll, qhandle_t*, int blendTime, int currentTime)
 {
     // rww - RAGDOLL_BEGIN
     if (ghlInfo && Any(ghlInfo->mFlags & ghoul2Flags_t::GHOUL2_RAG_STARTED)) {
@@ -1164,8 +1164,8 @@ bool G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_
     return ret;
 }
 
-bool G2API_SetBoneAngles(CGhoul2Info* ghlInfo, const char* boneName, const vec3_t angles, const boneFlags_t flags, const Eorientations up,
-                         const Eorientations left, const Eorientations forward, qhandle_t*, int blendTime, int currentTime)
+bool G2API_SetBoneAngles(CGhoul2Info* ghlInfo, const char* boneName, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
+                         const orientations_t left, const orientations_t forward, qhandle_t*, int blendTime, int currentTime)
 {
     // rww - RAGDOLL_BEGIN
     if (ghlInfo && Any(ghlInfo->mFlags & ghoul2Flags_t::GHOUL2_RAG_STARTED)) {
@@ -1728,40 +1728,40 @@ ghoul2Flags_t G2API_GetGhoul2ModelFlags(CGhoul2Info* ghlInfo)
 }
 
 // given a boltmatrix, return in vec a normalised vector for the axis requested in flags
-void G2API_GiveMeVectorFromMatrix(mdxaBone_t& boltMatrix, Eorientations flags, vec3_t& vec)
+void G2API_GiveMeVectorFromMatrix(mdxaBone_t& boltMatrix, orientations_t flags, vec3_t& vec)
 {
     switch (flags) {
-    case Eorientations::ORIGIN:
+    case orientations_t::ORIGIN:
         vec[0] = boltMatrix.matrix[0][3];
         vec[1] = boltMatrix.matrix[1][3];
         vec[2] = boltMatrix.matrix[2][3];
         break;
-    case Eorientations::POSITIVE_Y:
+    case orientations_t::POSITIVE_Y:
         vec[0] = boltMatrix.matrix[0][1];
         vec[1] = boltMatrix.matrix[1][1];
         vec[2] = boltMatrix.matrix[2][1];
         break;
-    case Eorientations::POSITIVE_X:
+    case orientations_t::POSITIVE_X:
         vec[0] = boltMatrix.matrix[0][0];
         vec[1] = boltMatrix.matrix[1][0];
         vec[2] = boltMatrix.matrix[2][0];
         break;
-    case Eorientations::POSITIVE_Z:
+    case orientations_t::POSITIVE_Z:
         vec[0] = boltMatrix.matrix[0][2];
         vec[1] = boltMatrix.matrix[1][2];
         vec[2] = boltMatrix.matrix[2][2];
         break;
-    case Eorientations::NEGATIVE_Y:
+    case orientations_t::NEGATIVE_Y:
         vec[0] = -boltMatrix.matrix[0][1];
         vec[1] = -boltMatrix.matrix[1][1];
         vec[2] = -boltMatrix.matrix[2][1];
         break;
-    case Eorientations::NEGATIVE_X:
+    case orientations_t::NEGATIVE_X:
         vec[0] = -boltMatrix.matrix[0][0];
         vec[1] = -boltMatrix.matrix[1][0];
         vec[2] = -boltMatrix.matrix[2][0];
         break;
-    case Eorientations::NEGATIVE_Z:
+    case orientations_t::NEGATIVE_Z:
         vec[0] = -boltMatrix.matrix[0][2];
         vec[1] = -boltMatrix.matrix[1][2];
         vec[2] = -boltMatrix.matrix[2][2];

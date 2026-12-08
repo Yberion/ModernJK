@@ -20,6 +20,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // The Ogg Vorbis decoder, over stb_vorbis (compiled in its own library from stb_vorbis.c; its declarations here).
 #include "formats.h"
+#include "decoder.h"
 
 #include <algorithm>
 #include <array>
@@ -29,6 +30,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // stb_vorbis comes as one .c file, whose declarations alone this define gives
 #define STB_VORBIS_HEADER_ONLY
 #include <stb_vorbis.c> // NOLINT(bugprone-suspicious-include)
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
 
 namespace sound {
 

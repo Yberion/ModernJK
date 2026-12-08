@@ -24,13 +24,25 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // Example: for a French player, Register("sound/chars/kyle/misc/pain25.wav") reads sound/chr_f/kyle/misc/pain25.mp3,
 // or the English sound/chars/kyle/misc/pain25.mp3 when the French one is missing.
 #include "bank.h"
+#include "lipsync.h"
 
 #include <shared/sound/decoder/decoder.h>
 #include <shared/sound/names.h>
+#include <shared/sound/host.h>
+#include <shared/sound/sound.h>
 
 #include <AL/al.h>
 
 #include <fmt/format.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace sound {
 

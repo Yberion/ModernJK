@@ -26,9 +26,17 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "vertex.h"
 
+#include <shared/rd-common/mdx_format.h>
+
 #include <algorithm>
 #include <limits>
 #include <utility>
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
 
 namespace ghoul2 {
 
@@ -43,7 +51,7 @@ struct Bounds {
     Point hi{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
 };
 
-void Grow(Bounds& b, const Point& p) noexcept
+void Grow(Bounds& b, Point p) noexcept
 {
     for (std::size_t i = 0; i < 3; i++) {
         b.lo[i] = std::min(b.lo[i], p[i]);
@@ -103,12 +111,18 @@ class Builder {
 public:
     explicit Builder(std::vector<Item> items) : items_(std::move(items)) {}
 
-    TriangleTree Build()
+    // the tree's nodes and order
+    struct Built {
+        std::vector<TreeNode> nodes;
+        std::vector<std::uint32_t> order;
+    };
+
+    Built Build()
     {
         if (!items_.empty()) {
-            (void)Node({.begin = 0, .end = items_.size()}, 0);
+            Node({.begin = 0, .end = items_.size()}, 0);
         }
-        return std::move(tree_);
+        return std::move(built_);
     }
 
 private:
@@ -182,8 +196,8 @@ private:
     // a node over the range and its children, the node before them; its index
     std::uint32_t Node(const Range& range, std::size_t depth)
     {
-        const auto index = static_cast<std::uint32_t>(tree_.nodes.size());
-        tree_.nodes.emplace_back();
+        const auto index = static_cast<std::uint32_t>(built_.nodes.size());
+        built_.nodes.emplace_back();
         std::array<Range, TREE_WIDTH> children{};
         children[0] = range;
         std::size_t used = 1;
@@ -210,81 +224,78 @@ private:
         for (std::size_t c = 0; c < used; c++) {
             const Range& child = children[c];
             if (child.Size() <= TREE_LEAF_TRIANGLES) {
-                tree_.nodes[index].first[c] = static_cast<std::uint32_t>(tree_.order.size());
-                tree_.nodes[index].count[c] = static_cast<std::uint8_t>(child.Size());
+                built_.nodes[index].first[c] = static_cast<std::uint32_t>(built_.order.size());
+                built_.nodes[index].count[c] = static_cast<std::uint8_t>(child.Size());
+                built_.nodes[index].leaves = static_cast<std::uint8_t>(built_.nodes[index].leaves | (1U << c));
                 for (std::size_t i = child.begin; i < child.end; i++) {
-                    tree_.order.push_back(items_[i].triangle);
+                    built_.order.push_back(items_[i].triangle);
                 }
             }
             else {
                 const std::uint32_t node = Node(child, depth + 1);
-                tree_.nodes[index].first[c] = node;
+                built_.nodes[index].first[c] = node;
             }
         }
-        tree_.nodes[index].children = static_cast<std::uint8_t>(used);
+        built_.nodes[index].children = static_cast<std::uint8_t>(used);
         return index;
     }
 
     std::vector<Item> items_;
-    TriangleTree tree_;
+    Built built_;
 };
 
 } // namespace
 
-TriangleTree BuildTriangleTree(std::span<const std::array<float, 3>> positions, std::span<const int> triangles)
+TriangleTree BuildTriangleTree(std::span<const std::array<float, 3>> positions, std::span<const mdxmTriangle_t> triangles)
 {
-    std::vector<Item> items(triangles.size() / 3);
+    std::vector<Item> items(triangles.size());
     for (std::size_t k = 0; k < items.size(); k++) {
         Item& item = items[k];
-        for (std::size_t i = 0; i < 3; i++) {
-            Grow(item.box, positions[static_cast<std::size_t>(triangles[(k * 3) + i])]);
+        for (const int corner : triangles[k].indexes) {
+            Grow(item.box, positions[static_cast<std::size_t>(corner)]);
         }
         for (std::size_t i = 0; i < 3; i++) {
             item.centre[i] = (item.box.lo[i] + item.box.hi[i]) * 0.5f;
         }
         item.triangle = static_cast<std::uint32_t>(k);
     }
-    return Builder(std::move(items)).Build();
+    Builder::Built built = Builder(std::move(items)).Build();
+    return {std::move(built.nodes), std::move(built.order)};
 }
 
 namespace {
 
-// lo and hi grown by x, a coordinate not a number left out (std::min and std::max keep their first argument when the
-// second is not a number): from an empty box (infinities), the same bits as from the first coordinate for coordinates
-// that are numbers
-void GrowBy(float& lo, float& hi, float x) noexcept
-{
-    lo = std::min(lo, x);
-    hi = std::max(hi, x);
-}
+// an empty box for the refits, grown by Grow with a coordinate not a number left out (std::min and std::max keep their
+// first argument when the second is not a number): from its infinities, the same bits as from the first coordinate for
+// coordinates that are numbers
+constexpr Bounds EMPTY_BOX{.lo = {std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity()},
+                           .hi = {-std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity()}};
 
 } // namespace
 
-SurfaceBounds BoundVertices(std::span<const float> vertices) noexcept
+SurfaceBounds BoundVertices(std::span<const SkinnedVertex> vertices) noexcept
 {
-    SurfaceBounds b;
-    b.min.fill(std::numeric_limits<float>::infinity());
-    b.max.fill(-std::numeric_limits<float>::infinity());
-    for (std::size_t v = 0; v + 3 <= vertices.size(); v += FLOATS_PER_VERTEX) {
-        for (std::size_t i = 0; i < 3; i++) {
-            GrowBy(b.min[i], b.max[i], vertices[v + i]);
-        }
+    Bounds grown = EMPTY_BOX;
+    for (const SkinnedVertex& v : vertices) {
+        Grow(grown, v.position);
     }
-    return b;
+    return {.min = grown.lo, .max = grown.hi};
 }
 
-void RefitTriangleTree(const TriangleTree& tree, std::span<const float> vertices, std::span<const int> triangles, std::span<TreeBoxes> boxes) noexcept
+void RefitTriangleTree(const TriangleTree& tree, std::span<const SkinnedVertex> vertices, std::span<const mdxmTriangle_t> triangles,
+                       std::span<TreeBoxes> boxes) noexcept
 {
+    assert(boxes.size() >= tree.Nodes().size());
     // the children after their node: from the last node up, each child's box is ready when its node is refitted
-    for (std::size_t n = tree.nodes.size(); n-- > 0;) {
-        const TreeNode& node = tree.nodes[n];
+    for (std::size_t n = tree.Nodes().size(); n-- > 0;) {
+        const TreeNode& node = tree.Nodes()[n];
         TreeBoxes& b = boxes[n];
         for (std::size_t c = 0; c < node.children; c++) {
             Point lo{};
             Point hi{};
-            if (node.count[c] == 0) {
+            if (!node.IsLeaf(c)) {
                 const TreeBoxes& child = boxes[node.first[c]];
-                const std::size_t lanes = tree.nodes[node.first[c]].children;
+                const std::size_t lanes = tree.Nodes()[node.first[c]].children;
                 for (std::size_t i = 0; i < 3; i++) {
                     lo[i] = child.min[i][0];
                     hi[i] = child.max[i][0];
@@ -295,17 +306,15 @@ void RefitTriangleTree(const TriangleTree& tree, std::span<const float> vertices
                 }
             }
             else {
-                lo.fill(std::numeric_limits<float>::infinity());
-                hi.fill(-std::numeric_limits<float>::infinity());
+                Bounds grown = EMPTY_BOX;
                 for (std::size_t j = node.first[c]; j < node.first[c] + node.count[c]; j++) {
-                    const std::size_t k = tree.order[j];
-                    for (std::size_t corner = 0; corner < 3; corner++) {
-                        const std::span<const float> v = vertices.subspan(static_cast<std::size_t>(triangles[(k * 3) + corner]) * FLOATS_PER_VERTEX, 3);
-                        for (std::size_t i = 0; i < 3; i++) {
-                            GrowBy(lo[i], hi[i], v[i]);
-                        }
+                    const std::size_t k = tree.Order()[j];
+                    for (const int corner : triangles[k].indexes) {
+                        Grow(grown, vertices[static_cast<std::size_t>(corner)].position);
                     }
                 }
+                lo = grown.lo;
+                hi = grown.hi;
             }
             for (std::size_t i = 0; i < 3; i++) {
                 b.min[i][c] = lo[i];

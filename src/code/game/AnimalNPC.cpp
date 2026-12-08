@@ -466,12 +466,12 @@ static void AnimalTailSwipe(Vehicle_t* pVeh, gentity_t *parent, gentity_t *pilot
     trap_G2API_GetBoltMatrix( parent->ghoul2, 0, iRootBone,
                 &boltMatrix, angles, parent->currentOrigin, level.time,
                 nullptr, parent->modelScale );
-    BG_GiveMeVectorFromMatrix( &boltMatrix, Eorientations::ORIGIN, vRoot );
+    BG_GiveMeVectorFromMatrix( &boltMatrix, orientations_t::ORIGIN, vRoot );
 
     trap_G2API_GetBoltMatrix( parent->ghoul2, 0, iRootTail,
                 &boltMatrix, angles, parent->currentOrigin, level.time,
                 nullptr, parent->modelScale );
-    BG_GiveMeVectorFromMatrix( &boltMatrix, Eorientations::ORIGIN, vTail );
+    BG_GiveMeVectorFromMatrix( &boltMatrix, orientations_t::ORIGIN, vTail );
 #else
     iRootBone = gi.G2API_GetBoneIndex( &parent->ghoul2[parent->playerModel], "tail_01", true );
     iRootTail = gi.G2API_GetBoneIndex( &parent->ghoul2[parent->playerModel], "tail_04", true );
@@ -480,12 +480,12 @@ static void AnimalTailSwipe(Vehicle_t* pVeh, gentity_t *parent, gentity_t *pilot
     gi.G2API_GetBoltMatrix( parent->ghoul2, parent->playerModel, iRootBone,
                 &boltMatrix, angles, parent->currentOrigin, (cg.time?cg.time:level.time),
                 nullptr, parent->s.modelScale );
-    gi.G2API_GiveMeVectorFromMatrix( boltMatrix, Eorientations::ORIGIN, vRoot );
+    gi.G2API_GiveMeVectorFromMatrix( boltMatrix, orientations_t::ORIGIN, vRoot );
 
     gi.G2API_GetBoltMatrix( parent->ghoul2, parent->playerModel, iRootTail,
                 &boltMatrix, angles, parent->currentOrigin, (cg.time?cg.time:level.time),
                 nullptr, parent->s.modelScale );
-    gi.G2API_GiveMeVectorFromMatrix( boltMatrix, Eorientations::ORIGIN, vTail );
+    gi.G2API_GiveMeVectorFromMatrix( boltMatrix, orientations_t::ORIGIN, vTail );
 #endif
 
     // Trace from the root of the tail to the very end.

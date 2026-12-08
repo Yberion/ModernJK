@@ -24,6 +24,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // framebuffer object. The pass is one triangle covering the window, its fragment shader reading the scene's pixel
 // under it (texelFetch, no filtering: the scene has the window's size), raising it to 1 / gamma and adding the dither.
 #include "stage.h"
+#include "gl.h"
+#include "samples.h"
 
 #include <fmt/format.h>
 
@@ -32,6 +34,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <cassert>
 #include <cstddef>
 #include <utility>
+#include <expected>
+#include <string>
 
 namespace render_output {
 

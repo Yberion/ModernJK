@@ -157,7 +157,7 @@ typedef struct refexport_s {
     int (*G2API_AddBolt)(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName);
     int (*G2API_AddBoltSurfNum)(CGhoul2Info* ghlInfo, const int surfIndex);
     int (*G2API_AddSurface)(CGhoul2Info* ghlInfo, int surfaceNumber, int polyNumber, float BarycentricI, float BarycentricJ, int lod);
-    void (*G2API_AnimateG2ModelsRag)(CGhoul2Info_v& ghoul2, int AcurrentTime, CRagDollUpdateParams* params);
+    void (*G2API_AnimateG2ModelsRag)(CGhoul2Info_v& ghoul2, int currentTime, CRagDollUpdateParams* params);
     bool (*G2API_AttachEnt)(int* boltInfo, CGhoul2Info_v& ghoul2, int modelIndex, int toBoltIndex, int entNum, int toModelNum);
     bool (*G2API_AttachG2Model)(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2Info_v& ghoul2To, int toBoltIndex, int toModel);
     void (*G2API_AbsurdSmoothing)(CGhoul2Info_v& ghoul2, bool status);
@@ -191,7 +191,7 @@ typedef struct refexport_s {
     std::optional<g2SurfaceFlags_t> (*G2API_GetSurfaceRenderStatus)(CGhoul2Info_v& ghoul2, int modelIndex, const char* surfaceName);
     int (*G2API_GetTime)(int argTime);
     int (*G2API_Ghoul2Size)(CGhoul2Info_v& ghoul2);
-    void (*G2API_GiveMeVectorFromMatrix)(mdxaBone_t* boltMatrix, Eorientations flags, vec3_t vec);
+    void (*G2API_GiveMeVectorFromMatrix)(mdxaBone_t* boltMatrix, orientations_t flags, vec3_t vec);
     bool (*G2API_HasGhoul2ModelOnIndex)(CGhoul2Info_v** ghlRemove, const int modelIndex);
     bool (*G2API_HaveWeGhoul2Models)(CGhoul2Info_v& ghoul2);
     bool (*G2API_IKMove)(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params);
@@ -219,10 +219,10 @@ typedef struct refexport_s {
     bool (*G2API_SaveGhoul2Models)(CGhoul2Info_v& ghoul2, char** buffer, int* size);
     void (*G2API_SetBoltInfo)(CGhoul2Info_v& ghoul2, int modelIndex, int boltInfo);
     bool (*G2API_SetBoneAngles)(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName, const vec3_t angles, const boneFlags_t flags,
-                                const Eorientations up, const Eorientations left, const Eorientations forward, qhandle_t* modelList, int blendTime,
+                                const orientations_t up, const orientations_t left, const orientations_t forward, qhandle_t* modelList, int blendTime,
                                 int currentTime);
-    bool (*G2API_SetBoneAnglesIndex)(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const Eorientations yaw,
-                                     const Eorientations pitch, const Eorientations roll, qhandle_t* modelList, int blendTime, int currentTime);
+    bool (*G2API_SetBoneAnglesIndex)(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const orientations_t yaw,
+                                     const orientations_t pitch, const orientations_t roll, qhandle_t* modelList, int blendTime, int currentTime);
     bool (*G2API_SetBoneAnglesMatrix)(CGhoul2Info* ghlInfo, const char* boneName, const mdxaBone_t& matrix, const boneFlags_t flags, qhandle_t* modelList,
                                       int blendTime, int currentTime);
     bool (*G2API_SetBoneAnglesMatrixIndex)(CGhoul2Info* ghlInfo, const int index, const mdxaBone_t& matrix, const boneFlags_t flags, qhandle_t* modelList,

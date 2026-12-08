@@ -267,14 +267,14 @@ void G_AttachToVehicle(gentity_t* pEnt, usercmd_t** ucmd)
     // Get the driver tag.
     trap_G2API_GetBoltMatrix(vehEnt->ghoul2, 0, crotchBolt, &boltMatrix, vehEnt->m_pVehicle->m_vOrientation, vehEnt->currentOrigin, level.time, nullptr,
                              vehEnt->modelScale);
-    BG_GiveMeVectorFromMatrix(&boltMatrix, Eorientations::ORIGIN, ent->client->ps.origin);
+    BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::ORIGIN, ent->client->ps.origin);
     G_SetOrigin(ent, ent->client->ps.origin);
     trap_LinkEntity(ent);
 #else
     // Get the driver tag.
     gi.G2API_GetBoltMatrix(vehEnt->ghoul2, vehEnt->playerModel, vehEnt->crotchBolt, &boltMatrix, vehEnt->m_pVehicle->m_vOrientation, vehEnt->currentOrigin,
                            (cg.time ? cg.time : level.time), nullptr, vehEnt->s.modelScale);
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, ent->client->ps.origin);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, ent->client->ps.origin);
     gi.linkentity(ent);
 #endif
 }
@@ -2249,7 +2249,7 @@ static void AttachRiders(Vehicle_t* pVeh)
             // Get the driver tag.
             trap_G2API_GetBoltMatrix(parent->ghoul2, 0, crotchBolt, &boltMatrix, yawOnlyAngles, parent->client->ps.origin, level.time, nullptr,
                                      parent->modelScale);
-            BG_GiveMeVectorFromMatrix(&boltMatrix, Eorientations::ORIGIN, pilot->client->ps.origin);
+            BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::ORIGIN, pilot->client->ps.origin);
 
             G_SetOrigin(pilot, pilot->client->ps.origin);
             trap_LinkEntity(pilot);
@@ -2274,8 +2274,8 @@ static void AttachRiders(Vehicle_t* pVeh)
             // Get the droid tag.
             trap_G2API_GetBoltMatrix(parent->ghoul2, 0, pVeh->m_iDroidUnitTag, &boltMatrix, yawOnlyAngles, parent->currentOrigin, level.time, nullptr,
                                      parent->modelScale);
-            BG_GiveMeVectorFromMatrix(&boltMatrix, Eorientations::ORIGIN, droid->client->ps.origin);
-            BG_GiveMeVectorFromMatrix(&boltMatrix, Eorientations::NEGATIVE_Y, fwd);
+            BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::ORIGIN, droid->client->ps.origin);
+            BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::NEGATIVE_Y, fwd);
             vectoangles(fwd, droid->client->ps.viewangles);
 
             G_SetOrigin(droid, droid->client->ps.origin);
@@ -2303,7 +2303,7 @@ static void AttachRiders(Vehicle_t* pVeh)
         // Get the driver tag.
         gi.G2API_GetBoltMatrix(parent->ghoul2, parent->playerModel, parent->crotchBolt, &boltMatrix, pVeh->m_vOrientation, parent->currentOrigin,
                                (cg.time ? cg.time : level.time), nullptr, parent->s.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, pilot->client->ps.origin);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, pilot->client->ps.origin);
         G_SetOrigin(pilot, pilot->client->ps.origin);
         gi.linkentity(pilot);
     }
@@ -2318,7 +2318,7 @@ static void AttachRiders(Vehicle_t* pVeh)
         // Get the driver tag.
         gi.G2API_GetBoltMatrix(parent->ghoul2, parent->playerModel, parent->crotchBolt, &boltMatrix, pVeh->m_vOrientation, parent->currentOrigin,
                                (cg.time ? cg.time : level.time), nullptr, parent->s.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, pilot->client->ps.origin);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, pilot->client->ps.origin);
         G_SetOrigin(pilot, pilot->client->ps.origin);
         gi.linkentity(pilot);
     }

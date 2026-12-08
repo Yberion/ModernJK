@@ -237,7 +237,7 @@ typedef struct {
 } mdrFrame_t;
 
 typedef struct {
-    unsigned char Comp[24]; // MC_COMP_BYTES is in MatComp.h, but don't want to couple
+    unsigned char Comp[24]; // MC_COMP_BYTES of q_fileformats.h
 } mdrCompBone_t;
 
 typedef struct {

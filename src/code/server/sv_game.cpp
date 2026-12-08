@@ -76,14 +76,6 @@ svEntity_t* SV_SvEntityForGentity(gentity_t* gEnt)
     return &sv.svEntities[gEnt->s.number];
 }
 
-gentity_t* SV_GEntityForSvEntity(svEntity_t* svEnt)
-{
-    int num;
-
-    num = svEnt - sv.svEntities;
-    return SV_GentityNum(num);
-}
-
 /*
 ===============
 SV_GameVSendServerCommand
@@ -152,7 +144,7 @@ void SV_SetBrushModel(gentity_t* ent, const char* name)
         VectorCopy(maxs, ent->maxs);
         ent->bmodel = true;
 
-        ent->contents = CM_ModelContents(h, -1);
+        ent->contents = CM_ModelContents(h);
     }
     else if (name[0] == '#') {
         ent->s.modelindex = CM_LoadSubBSP(Q_Format("maps/{}.bsp", name + 1).c_str(), false);
@@ -166,7 +158,7 @@ void SV_SetBrushModel(gentity_t* ent, const char* name)
         // Lots of stuff will explode if there's a brush with CONTENTS_LIGHTSABER that isn't attached to a client owner.
         // ent->contents = contentsFlags_t::CONTENTS_ALL;		// we don't know exactly what is in the brushes
         h = CM_InlineModel(ent->s.modelindex);
-        ent->contents = CM_ModelContents(h, CM_FindSubBSP(ent->s.modelindex));
+        ent->contents = CM_ModelContents(h);
         //	ent->contents = contentsFlags_t::CONTENTS_SOLID;
     }
     else {
@@ -236,7 +228,9 @@ bool SV_inPVS(const vec3_t p1, const vec3_t p2)
     }
 
     if (!CM_AreasConnected(area1, area2)) {
-        timeInPVSCheck += Sys_Milliseconds() - start;
+        if (com_speeds->integer) {
+            timeInPVSCheck += Sys_Milliseconds() - start;
+        }
         return false; // a door blocks sight
     }
 
@@ -430,9 +424,9 @@ static int SV_G2API_AddSurface(CGhoul2Info* ghlInfo, int surfaceNumber, int poly
     return re.G2API_AddSurface(ghlInfo, surfaceNumber, polyNumber, BarycentricI, BarycentricJ, lod);
 }
 
-static void SV_G2API_AnimateG2Models(CGhoul2Info_v& ghoul2, int AcurrentTime, CRagDollUpdateParams* params)
+static void SV_G2API_AnimateG2Models(CGhoul2Info_v& ghoul2, int currentTime, CRagDollUpdateParams* params)
 {
-    re.G2API_AnimateG2Models(ghoul2, AcurrentTime, params);
+    re.G2API_AnimateG2Models(ghoul2, currentTime, params);
 }
 
 static bool SV_G2API_AttachEnt(int* boltInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int entNum, int toModelNum)
@@ -494,16 +488,16 @@ static bool SV_G2API_GetAnimRangeIndex(CGhoul2Info* ghlInfo, const int boneIndex
     return re.G2API_GetAnimRangeIndex(ghlInfo, boneIndex, startFrame, endFrame);
 }
 
-static bool SV_G2API_GetBoneAnim(CGhoul2Info* ghlInfo, const char* boneName, const int AcurrentTime, float* currentFrame, int* startFrame, int* endFrame,
+static bool SV_G2API_GetBoneAnim(CGhoul2Info* ghlInfo, const char* boneName, const int currentTime, float* currentFrame, int* startFrame, int* endFrame,
                                  boneFlags_t* flags, float* animSpeed, int* modelList)
 {
-    return re.G2API_GetBoneAnim(ghlInfo, boneName, AcurrentTime, currentFrame, startFrame, endFrame, flags, animSpeed, modelList);
+    return re.G2API_GetBoneAnim(ghlInfo, boneName, currentTime, currentFrame, startFrame, endFrame, flags, animSpeed, modelList);
 }
 
-static bool SV_G2API_GetBoneAnimIndex(CGhoul2Info* ghlInfo, const int iBoneIndex, const int AcurrentTime, float* currentFrame, int* startFrame, int* endFrame,
+static bool SV_G2API_GetBoneAnimIndex(CGhoul2Info* ghlInfo, const int iBoneIndex, const int currentTime, float* currentFrame, int* startFrame, int* endFrame,
                                       boneFlags_t* flags, float* animSpeed, int* modelList)
 {
-    return re.G2API_GetBoneAnimIndex(ghlInfo, iBoneIndex, AcurrentTime, currentFrame, startFrame, endFrame, flags, animSpeed, modelList);
+    return re.G2API_GetBoneAnimIndex(ghlInfo, iBoneIndex, currentTime, currentFrame, startFrame, endFrame, flags, animSpeed, modelList);
 }
 
 static int SV_G2API_GetBoneIndex(CGhoul2Info* ghlInfo, const char* boneName, bool bAddIfNotFound)
@@ -512,9 +506,9 @@ static int SV_G2API_GetBoneIndex(CGhoul2Info* ghlInfo, const char* boneName, boo
 }
 
 static bool SV_G2API_GetBoltMatrix(CGhoul2Info_v& ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
-                                   const vec3_t position, const int AframeNum, qhandle_t* modelList, const vec3_t scale)
+                                   const vec3_t position, const int frameNum, qhandle_t* modelList, const vec3_t scale)
 {
-    return re.G2API_GetBoltMatrix(ghoul2, modelIndex, boltIndex, matrix, angles, position, AframeNum, modelList, scale);
+    return re.G2API_GetBoltMatrix(ghoul2, modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale);
 }
 
 static ghoul2Flags_t SV_G2API_GetGhoul2ModelFlags(CGhoul2Info* ghlInfo)
@@ -552,7 +546,7 @@ static std::optional<g2SurfaceFlags_t> SV_G2API_GetSurfaceRenderStatus(CGhoul2In
     return re.G2API_GetSurfaceRenderStatus(ghlInfo, surfaceName);
 }
 
-static void SV_G2API_GiveMeVectorFromMatrix(mdxaBone_t& boltMatrix, Eorientations flags, vec3_t& vec)
+static void SV_G2API_GiveMeVectorFromMatrix(mdxaBone_t& boltMatrix, orientations_t flags, vec3_t& vec)
 {
     re.G2API_GiveMeVectorFromMatrix(boltMatrix, flags, vec);
 }
@@ -598,14 +592,14 @@ static void SV_G2API_LoadSaveCodeDestructGhoul2Info(CGhoul2Info_v& ghoul2)
     return re.G2API_LoadSaveCodeDestructGhoul2Info(ghoul2);
 }
 
-static bool SV_G2API_PauseBoneAnim(CGhoul2Info* ghlInfo, const char* boneName, const int AcurrentTime)
+static bool SV_G2API_PauseBoneAnim(CGhoul2Info* ghlInfo, const char* boneName, const int currentTime)
 {
-    return re.G2API_PauseBoneAnim(ghlInfo, boneName, AcurrentTime);
+    return re.G2API_PauseBoneAnim(ghlInfo, boneName, currentTime);
 }
 
-static bool SV_G2API_PauseBoneAnimIndex(CGhoul2Info* ghlInfo, const int boneIndex, const int AcurrentTime)
+static bool SV_G2API_PauseBoneAnimIndex(CGhoul2Info* ghlInfo, const int boneIndex, const int currentTime)
 {
-    return re.G2API_PauseBoneAnimIndex(ghlInfo, boneIndex, AcurrentTime);
+    return re.G2API_PauseBoneAnimIndex(ghlInfo, boneIndex, currentTime);
 }
 
 static qhandle_t SV_G2API_PrecacheGhoul2Model(const char* fileName)
@@ -669,39 +663,39 @@ static bool SV_G2API_SetAnimIndex(CGhoul2Info* ghlInfo, const int index)
 }
 
 static bool SV_G2API_SetBoneAnim(CGhoul2Info* ghlInfo, const char* boneName, const int startFrame, const int endFrame, const boneFlags_t flags,
-                                 const float animSpeed, const int AcurrentTime, const float setFrame, const int blendTime)
+                                 const float animSpeed, const int currentTime, const float setFrame, const int blendTime)
 {
-    return re.G2API_SetBoneAnim(ghlInfo, boneName, startFrame, endFrame, flags, animSpeed, AcurrentTime, setFrame, blendTime);
+    return re.G2API_SetBoneAnim(ghlInfo, boneName, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime);
 }
 
 static bool SV_G2API_SetBoneAnimIndex(CGhoul2Info* ghlInfo, const int index, const int startFrame, const int endFrame, const boneFlags_t flags,
-                                      const float animSpeed, const int AcurrentTime, const float setFrame, const int blendTime)
+                                      const float animSpeed, const int currentTime, const float setFrame, const int blendTime)
 {
-    return re.G2API_SetBoneAnimIndex(ghlInfo, index, startFrame, endFrame, flags, animSpeed, AcurrentTime, setFrame, blendTime);
+    return re.G2API_SetBoneAnimIndex(ghlInfo, index, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime);
 }
 
-static bool SV_G2API_SetBoneAngles(CGhoul2Info* ghlInfo, const char* boneName, const vec3_t angles, const boneFlags_t flags, const Eorientations up,
-                                   const Eorientations left, const Eorientations forward, qhandle_t* modelList, int blendTime, int AcurrentTime)
+static bool SV_G2API_SetBoneAngles(CGhoul2Info* ghlInfo, const char* boneName, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
+                                   const orientations_t left, const orientations_t forward, qhandle_t* modelList, int blendTime, int currentTime)
 {
-    return re.G2API_SetBoneAngles(ghlInfo, boneName, angles, flags, up, left, forward, modelList, blendTime, AcurrentTime);
+    return re.G2API_SetBoneAngles(ghlInfo, boneName, angles, flags, up, left, forward, modelList, blendTime, currentTime);
 }
 
-static bool SV_G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const Eorientations yaw,
-                                        const Eorientations pitch, const Eorientations roll, qhandle_t* modelList, int blendTime, int AcurrentTime)
+static bool SV_G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const orientations_t yaw,
+                                        const orientations_t pitch, const orientations_t roll, qhandle_t* modelList, int blendTime, int currentTime)
 {
-    return re.G2API_SetBoneAnglesIndex(ghlInfo, index, angles, flags, yaw, pitch, roll, modelList, blendTime, AcurrentTime);
+    return re.G2API_SetBoneAnglesIndex(ghlInfo, index, angles, flags, yaw, pitch, roll, modelList, blendTime, currentTime);
 }
 
 static bool SV_G2API_SetBoneAnglesMatrix(CGhoul2Info* ghlInfo, const char* boneName, const mdxaBone_t& matrix, const boneFlags_t flags, qhandle_t* modelList,
-                                         int blendTime, int AcurrentTime)
+                                         int blendTime, int currentTime)
 {
-    return re.G2API_SetBoneAnglesMatrix(ghlInfo, boneName, matrix, flags, modelList, blendTime, AcurrentTime);
+    return re.G2API_SetBoneAnglesMatrix(ghlInfo, boneName, matrix, flags, modelList, blendTime, currentTime);
 }
 
 static bool SV_G2API_SetBoneAnglesMatrixIndex(CGhoul2Info* ghlInfo, const int index, const mdxaBone_t& matrix, const boneFlags_t flags, qhandle_t* modelList,
-                                              int blandeTime, int AcurrentTime)
+                                              int blendTime, int currentTime)
 {
-    return re.G2API_SetBoneAnglesMatrixIndex(ghlInfo, index, matrix, flags, modelList, blandeTime, AcurrentTime);
+    return re.G2API_SetBoneAnglesMatrixIndex(ghlInfo, index, matrix, flags, modelList, blendTime, currentTime);
 }
 
 static bool SV_G2API_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params)
@@ -1030,6 +1024,7 @@ void SV_InitGameProgs(void)
     ge = (game_export_t*)GetGameAPI(&import);
     if (!ge) {
         Sys_UnloadDll(gameLibrary);
+        gameLibrary = nullptr;
         Q_Error(errorParm_t::ERR_DROP, "Failed to load {} library", gamename);
     }
 

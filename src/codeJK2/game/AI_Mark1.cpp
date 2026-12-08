@@ -99,8 +99,8 @@ void NPC_Mark1_Part_Explode(gentity_t* self, int bolt)
         gi.G2API_GetBoltMatrix(self->ghoul2, self->playerModel, bolt, &boltMatrix, self->currentAngles, self->currentOrigin, (cg.time ? cg.time : level.time),
                                nullptr, self->s.modelScale);
 
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, dir);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, dir);
 
         G_PlayEffect("env/med_explode2", org, dir);
     }
@@ -137,8 +137,8 @@ void Mark1Dead_FireRocket(void)
     gi.G2API_GetBoltMatrix(NPC->ghoul2, NPC->playerModel, NPC->genericBolt5, &boltMatrix, NPC->currentAngles, NPC->currentOrigin,
                            (cg.time ? cg.time : level.time), nullptr, NPC->s.modelScale);
 
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, muzzle1);
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, muzzle_dir);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, muzzle1);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, muzzle_dir);
 
     G_PlayEffect("bryar/muzzle_flash", muzzle1, muzzle_dir);
 
@@ -181,8 +181,8 @@ void Mark1Dead_FireBlaster(void)
     gi.G2API_GetBoltMatrix(NPC->ghoul2, NPC->playerModel, bolt, &boltMatrix, NPC->currentAngles, NPC->currentOrigin, (cg.time ? cg.time : level.time), nullptr,
                            NPC->s.modelScale);
 
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, muzzle1);
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, muzzle_dir);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, muzzle1);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, muzzle_dir);
 
     G_PlayEffect("bryar/muzzle_flash", muzzle1, muzzle_dir);
 
@@ -430,7 +430,7 @@ void Mark1_FireBlaster(void)
     gi.G2API_GetBoltMatrix(NPC->ghoul2, NPC->playerModel, bolt, &boltMatrix, NPC->currentAngles, NPC->currentOrigin, (cg.time ? cg.time : level.time), nullptr,
                            NPC->s.modelScale);
 
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, muzzle1);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, muzzle1);
 
     if (NPC->health) {
         CalcEntitySpot(NPC->enemy, spot_t::SPOT_HEAD, enemy_org1);
@@ -529,7 +529,7 @@ void Mark1_FireRocket(void)
     gi.G2API_GetBoltMatrix(NPC->ghoul2, NPC->playerModel, NPC->genericBolt5, &boltMatrix, NPC->currentAngles, NPC->currentOrigin,
                            (cg.time ? cg.time : level.time), nullptr, NPC->s.modelScale);
 
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, muzzle1);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, muzzle1);
 
     //	G_PlayEffect( "blaster/muzzle_flash", muzzle1 );
 

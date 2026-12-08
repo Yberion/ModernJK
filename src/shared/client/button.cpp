@@ -27,6 +27,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "button.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 
 namespace client_input {
 

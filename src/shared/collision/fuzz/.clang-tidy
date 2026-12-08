@@ -1,0 +1,10 @@
+# clang-tidy checks of the fuzzers: the library's (InheritParentConfig), less what libFuzzer's interface asks for:
+#  - pro-bounds-pointer-arithmetic, pro-type-reinterpret-cast: the input comes as a pointer to bytes and their count;
+#  - avoid-non-const-global-variables, unchecked-optional-access: the state kept from one input to the next, loaded once
+#    by LLVMFuzzerInitialize, which the analysis of one function does not see.
+InheritParentConfig: true
+Checks: >
+  -cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  -cppcoreguidelines-pro-type-reinterpret-cast,
+  -cppcoreguidelines-avoid-non-const-global-variables,
+  -bugprone-unchecked-optional-access

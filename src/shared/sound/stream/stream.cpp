@@ -24,11 +24,16 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // frame; the stream plays them as they come.
 #include "stream.h"
 
+#include <shared/sound/decoder/decoder.h>
+
 #define AL_ALEXT_PROTOTYPES
 #include <AL/al.h>
 #include <AL/alext.h>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
 
 namespace sound {
 

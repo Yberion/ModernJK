@@ -132,6 +132,7 @@ inline void Store(ImageRef img, const FieldDesc& f, int64_t v) noexcept
 
 // the field differs between two images: raw words first, the codec value only when they differ, as before bools were
 // one byte; a bool's own byte last (its word holds its neighbours too), so that the other fields pay nothing for it
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the two images compared either way round
 [[nodiscard]] inline bool FieldDiffers(ImageView a, ImageView b, const FieldDesc& f) noexcept
 {
     const uint32_t wa = Load(a, f.offset), wb = Load(b, f.offset);

@@ -680,7 +680,7 @@ void CGCam_FollowUpdate(void)
 
                     gi.G2API_GetBoltMatrix(fromCent->gent->ghoul2, from->playerModel, newBolt, &boltMatrix, fromAngles, fromCent->lerpOrigin, cg.time,
                                            cgs.model_draw, fromCent->currentState.modelScale);
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, focus[num_subjects]);
+                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, focus[num_subjects]);
 
                     focused = true;
                 }

@@ -19,7 +19,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 // G2_bone_list.h -- a model's list of bone overrides and what an override keeps of its angles' matrix, the same in the
-// three games: each tree's ghoul2_shared.h includes it once its boneFlags_t and Eorientations are defined, before its
+// three games: each tree's ghoul2_shared.h includes it once its boneFlags_t and orientations_t are defined, before its
 // boneInfo_t
 #pragma once
 
@@ -36,9 +36,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 struct G2AnglesInputs {
     float angles[3] = {};
     boneFlags_t flags = boneFlags_t::BONE_NONE;
-    Eorientations up = {};
-    Eorientations left = {};
-    Eorientations forward = {};
+    orientations_t up = {};
+    orientations_t left = {};
+    orientations_t forward = {};
     int boneNumber = -1;
     const mdxaHeader_t* skeleton = nullptr;
     int generation = -1; // the models' cache's (R_ModelGeneration)
@@ -86,7 +86,7 @@ public:
             mIndex.Build(this->size(), [this](std::size_t i) { return (*this)[i].boneNumber; });
             mIndexVersion = mVersion;
         }
-        return mIndex.Find(bone);
+        return mIndex.Find(bone).value_or(-1);
     }
 
 private:

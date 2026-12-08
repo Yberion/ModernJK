@@ -37,6 +37,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/qcommon/q_surfaceflags.h>
 
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -111,6 +112,7 @@ public:
     constexpr FacetPlane(std::uint32_t plane, bool inward, std::uint32_t signbits) noexcept
         : bits_((plane << 4U) | (inward ? std::uint32_t{8} : std::uint32_t{0}) | (signbits & 7U))
     {
+        assert(plane < MAX_PLANES && signbits < 8);
     }
 
     [[nodiscard]] constexpr std::size_t Plane() const noexcept { return bits_ >> 4U; }
@@ -196,8 +198,8 @@ struct Model {
 }
 
 // what a child of a hierarchy's node is
-enum class ChildKind : std::uint8_t { // two bits of a child's reference
-    EMPTY,                            // a node with fewer children than its width
+enum class ChildKind { // two bits of a child's reference
+    EMPTY,             // a node with fewer children than its width
     NODE,
     LEAF,
 };
@@ -209,6 +211,7 @@ inline constexpr std::uint32_t MAX_CHILD_INDEX = (1U << 26U) - 1U;
 
 [[nodiscard]] constexpr std::uint32_t PackChild(ChildKind kind, int count, int index) noexcept
 {
+    assert(count >= 0 && count <= MAX_LEAF_PRIMITIVES && index >= 0 && static_cast<std::uint32_t>(index) <= MAX_CHILD_INDEX);
     return (static_cast<std::uint32_t>(std::to_underlying(kind)) << 30U) | (static_cast<std::uint32_t>(count) << 26U) | static_cast<std::uint32_t>(index);
 }
 
@@ -271,6 +274,7 @@ void BuildPlaneGroups(Geometry& g);
 // the index of the k-th element of a list that starts at first, both widened before they are added
 [[nodiscard]] constexpr std::size_t Index(int first, int k) noexcept
 {
+    assert(first >= 0 && k >= 0);
     return static_cast<std::size_t>(first) + static_cast<std::size_t>(k);
 }
 

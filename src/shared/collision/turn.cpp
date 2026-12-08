@@ -37,6 +37,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "hierarchy.h"
 #include "patch.h"
 #include "winding.h"
+#include "geometry.h"
+#include "vector.h"
+
+#include <shared/qcommon/q_collision.h>
+#include <shared/qcommon/q_plane.h>
+#include <shared/qcommon/q_surfaceflags.h>
 
 #include <fmt/format.h>
 
@@ -54,6 +60,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <string>
 #include <utility>
 #include <vector>
+#include <memory>
 
 namespace collision {
 
@@ -481,14 +488,6 @@ void ModelPrimitives(const Geometry& g, const Model& model, std::vector<int>& br
     std::ranges::sort(patches);
 }
 
-void Grow(Bounds& bounds, const Bounds& box) noexcept
-{
-    for (std::size_t i = 0; i < 3; i++) {
-        bounds.mins[i] = std::min(bounds.mins[i], box.mins[i]);
-        bounds.maxs[i] = std::max(bounds.maxs[i], box.maxs[i]);
-    }
-}
-
 // a model's shape, the part of its copies that does not depend on their angles
 [[nodiscard]] ModelShape ShapeOfModel(const Geometry& g, int model)
 {
@@ -517,14 +516,14 @@ detail::ModelShape TurnedModel::ShapeOf(const ClipMap& map, int model)
     return detail::ShapeOfModel(map.geometry_, model);
 }
 
-TurnedModel::TurnedModel(const ClipMap& map, int model, const Vec3& angles)
+TurnedModel::TurnedModel(const ClipMap& map, int model, const Vec3& angles) : TurnedModel(map, model, angles, ShapeOf(map, model)) {}
+
+TurnedModel::TurnedModel(const ClipMap& map, int model, const Vec3& angles, detail::ModelShape shape) : TurnedModel(Key{}, map, model, angles, shape)
 {
-    const detail::ModelShape shape = ShapeOf(map, model);
-    *this = TurnedModel(map, model, angles, shape);
-    messages_.insert(messages_.begin(), shape.messages.begin(), shape.messages.end());
+    messages_.insert(messages_.begin(), std::make_move_iterator(shape.messages.begin()), std::make_move_iterator(shape.messages.end()));
 }
 
-TurnedModel::TurnedModel(const ClipMap& map, int model, const Vec3& angles, const detail::ModelShape& shape) : angles_(angles)
+TurnedModel::TurnedModel([[maybe_unused]] Key key, const ClipMap& map, int model, const Vec3& angles, const detail::ModelShape& shape) : angles_(angles)
 {
     assert(model >= 0 && model < map.NumModels());
     const detail::Geometry& g = map.geometry_;
@@ -557,7 +556,7 @@ TurnedModel::TurnedModel(const ClipMap& map, int model, const Vec3& angles, cons
         std::expected<detail::PatchCollide<double>, std::string> turned = builder.Turn(pc, turnedPlanes);
         if (!turned) {
             messages_.push_back(
-                {.level = MessageLevel::ERROR, .text = fmt::format("model {}: patch {} turned keeps the bevels of its frame: {}", model, p, turned.error())});
+                {.level = MessageLevel::SEVERE, .text = fmt::format("model {}: patch {} turned keeps the bevels of its frame: {}", model, p, turned.error())});
             turned = detail::TurnedAsItIs(pc, turnedPlanes, turn);
         }
         out.patches.push_back(g.patches[static_cast<std::size_t>(p)]);
@@ -601,6 +600,16 @@ Primitive TurnedModel::Original(Primitive copied) const noexcept
     return {.kind = copied.kind, .index = copied.kind == Primitive::Kind::BRUSH ? brushes_[k] : patches_[k]};
 }
 
+TurnedModels::TurnedModels() noexcept = default;
+TurnedModels::~TurnedModels() = default;
+TurnedModels::TurnedModels(TurnedModels&&) noexcept = default;
+TurnedModels& TurnedModels::operator=(TurnedModels&&) noexcept = default;
+
+void TurnedModels::Clear() noexcept
+{
+    models_.clear();
+}
+
 const TurnedModel& TurnedModels::Get(const ClipMap& map, int model, const Vec3& angles)
 {
     clock_++;
@@ -632,10 +641,10 @@ const TurnedModel& TurnedModels::Get(const ClipMap& map, int model, const Vec3& 
     }
     // the model's shape built once, for all its copies
     if (!copies->shape) {
-        copies->shape = std::make_shared<const detail::ModelShape>(TurnedModel::ShapeOf(map, model));
+        copies->shape = std::make_unique<const detail::ModelShape>(TurnedModel::ShapeOf(map, model));
         messages_.insert(messages_.end(), copies->shape->messages.begin(), copies->shape->messages.end());
     }
-    replaced->model = std::unique_ptr<TurnedModel>(new TurnedModel(map, model, angles, *copies->shape));
+    replaced->model = std::make_unique<TurnedModel>(TurnedModel::Key{}, map, model, angles, *copies->shape);
     replaced->used = clock_;
     const std::vector<Message>& said = replaced->model->Messages();
     messages_.insert(messages_.end(), said.begin(), said.end());

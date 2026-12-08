@@ -22,6 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "rumble.h"
 
 #include <algorithm>
+#include <cstdint>
 
 namespace client_input {
 

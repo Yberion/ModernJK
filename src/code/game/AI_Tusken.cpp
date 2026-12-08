@@ -364,8 +364,8 @@ void Tusken_StaffTrace(void)
             trace_t trace;
 
             gi.G2API_GetBoltMatrix(NPC->ghoul2, NPC->weaponModel[0], boltIndex, &boltMatrix, angles, NPC->currentOrigin, time, nullptr, NPC->s.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, base);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, dir);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, base);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, dir);
             VectorMA(base, -20, dir, base);
             VectorMA(base, 78, dir, tip);
 #ifndef FINAL_BUILD

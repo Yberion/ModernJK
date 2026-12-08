@@ -1168,7 +1168,7 @@ void G_RunMissile(gentity_t* ent)
             gi.G2API_GetBoltMatrix(ent->activator->ghoul2, ent->activator->playerModel, ent->activator->gutBolt, &boltMatrix, scAngles,
                                    ent->activator->currentOrigin, (cg.time ? cg.time : level.time), nullptr, ent->activator->s.modelScale);
             // Storing ent position, bolt position, and bolt axis
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, ent->currentOrigin);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, ent->currentOrigin);
             G_SetOrigin(ent, ent->currentOrigin);
         }
         // check think function

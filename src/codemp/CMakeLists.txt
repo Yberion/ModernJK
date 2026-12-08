@@ -45,7 +45,6 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
-		qcommon/matcomp.cpp
 		qcommon/q_shared.cpp
 		rd-dedicated/G2_API.cpp
 		rd-dedicated/G2_bolts.cpp
@@ -100,7 +99,6 @@ target_sources(mp_engine_common INTERFACE
 	qcommon/cvar.cpp
 	qcommon/demo_record.cpp
 	qcommon/huffman.cpp
-	qcommon/matcomp.cpp
 	qcommon/md4.cpp
 	qcommon/md5.cpp
 	qcommon/msg.cpp

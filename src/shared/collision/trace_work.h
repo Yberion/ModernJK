@@ -54,13 +54,6 @@ template <typename Real> struct TraceWork {
     bool isPoint = false;
     BoundsT<Real> bounds; // the box swept from start to end
 
-    // the brush being tested
-    Real enterFrac{};         // where the box enters it
-    Real leaveFrac{};         // where it leaves it
-    std::size_t leadSide = 0; // the side it enters through, in Geometry::sides, once enterFrac is above -1
-    bool startout = false;    // the start is in front of a plane: outside the brush
-    bool getout = false;      // the end is in front of a plane
-
     // the corner of the box that meets a plane of these sign bits first: size[1] along a negative component of its
     // normal, size[0] along a positive one (the engine's offsets[signbits], computed when a plane asks for it)
     [[nodiscard]] Vec3T<Real> Corner(std::size_t signbits) const noexcept
@@ -75,9 +68,19 @@ template <typename Real> [[nodiscard]] bool SizeIsPoint(const TraceWork<Real>& t
     return tw.size[0][0] == 0 && tw.size[0][1] == 0 && tw.size[0][2] == 0;
 }
 
+// a sweep: the game's floats (Sweep) or one in Real (SweepT)
+template <typename S>
+concept SweepLike = requires(const S& s) {
+    s.start;
+    s.end;
+    s.mins;
+    s.maxs;
+    s.mask;
+};
+
 // what a trace computes once from its sweep (the game's floats, Sweep, or a SweepT in Real), each value converted to
 // Real where it is used: the box made symmetric around its centre, the box swept
-template <typename Real, typename S> [[nodiscard]] TraceWork<Real> MakeTraceWork(const S& sweep) noexcept
+template <typename Real, SweepLike S> [[nodiscard]] TraceWork<Real> MakeTraceWork(const S& sweep) noexcept
 {
     // each axis in scalars, the work built from them where it is returned: arrays filled here and copied into it would
     // be stored a value at a time and read back by wider loads (GCC), which the processor cannot forward from the stores

@@ -6403,12 +6403,12 @@ void PM_ResetAnkleAngles(void)
         return;
     }
     if (pm->gent->footLBone != -1) {
-        gi.G2API_SetBoneAnglesIndex(&pm->gent->ghoul2[0], pm->gent->footLBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Z,
-                                    Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+        gi.G2API_SetBoneAnglesIndex(&pm->gent->ghoul2[0], pm->gent->footLBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+                                    orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
     }
     if (pm->gent->footRBone != -1) {
-        gi.G2API_SetBoneAnglesIndex(&pm->gent->ghoul2[0], pm->gent->footRBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Z,
-                                    Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+        gi.G2API_SetBoneAnglesIndex(&pm->gent->ghoul2[0], pm->gent->footRBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+                                    orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
     }
 }
 
@@ -6481,11 +6481,11 @@ void PM_FootSlopeTrace(float* pDiff, float* pInterval)
     // get the feet
     gi.G2API_GetBoltMatrix(pm->gent->ghoul2, pm->gent->playerModel, pm->gent->footLBolt, &boltMatrix, G2Angles, pm->ps->origin,
                            (cg.time ? cg.time : level.time), nullptr, pm->gent->s.modelScale);
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, pm->gent->client->renderInfo.footLPoint);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, pm->gent->client->renderInfo.footLPoint);
 
     gi.G2API_GetBoltMatrix(pm->gent->ghoul2, pm->gent->playerModel, pm->gent->footRBolt, &boltMatrix, G2Angles, pm->ps->origin,
                            (cg.time ? cg.time : level.time), nullptr, pm->gent->s.modelScale);
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, pm->gent->client->renderInfo.footRPoint);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, pm->gent->client->renderInfo.footRPoint);
 #endif
     // NOTE: on AT-STs, rotating the foot moves this point, so it will wiggle...
     //		we have to do this extra work (more G2 transforms) to stop the wiggle... is it worth it?
@@ -6495,17 +6495,17 @@ void PM_FootSlopeTrace(float* pDiff, float* pInterval)
         mdxaBone_t	boltMatrix;
         vec3_t		G2Angles = {0, pm->gent->client->ps.legsYaw, 0};
         //get the feet
-        gi.G2API_SetBoneAnglesIndex( &pm->gent->ghoul2[0], pm->gent->footLBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Z,
-    Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_X, nullptr ); gi.G2API_GetBoltMatrix( pm->gent->ghoul2, pm->gent->playerModel, pm->gent->footLBolt,
+        gi.G2API_SetBoneAnglesIndex( &pm->gent->ghoul2[0], pm->gent->footLBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+    orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr ); gi.G2API_GetBoltMatrix( pm->gent->ghoul2, pm->gent->playerModel, pm->gent->footLBolt,
                 &boltMatrix, G2Angles, pm->ps->origin, (cg.time?cg.time:level.time),
                         nullptr, pm->gent->s.modelScale );
-        gi.G2API_GiveMeVectorFromMatrix( boltMatrix, Eorientations::ORIGIN, pm->gent->client->renderInfo.footLPoint );
+        gi.G2API_GiveMeVectorFromMatrix( boltMatrix, orientations_t::ORIGIN, pm->gent->client->renderInfo.footLPoint );
 
-        gi.G2API_SetBoneAnglesIndex( &pm->gent->ghoul2[0], pm->gent->footRBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Z,
-    Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_X, nullptr ); gi.G2API_GetBoltMatrix( pm->gent->ghoul2, pm->gent->playerModel, pm->gent->footRBolt,
+        gi.G2API_SetBoneAnglesIndex( &pm->gent->ghoul2[0], pm->gent->footRBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+    orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr ); gi.G2API_GetBoltMatrix( pm->gent->ghoul2, pm->gent->playerModel, pm->gent->footRBolt,
                         &boltMatrix, G2Angles, pm->ps->origin, (cg.time?cg.time:level.time),
                         nullptr, pm->gent->s.modelScale );
-        gi.G2API_GiveMeVectorFromMatrix( boltMatrix, Eorientations::ORIGIN, pm->gent->client->renderInfo.footRPoint );
+        gi.G2API_GiveMeVectorFromMatrix( boltMatrix, orientations_t::ORIGIN, pm->gent->client->renderInfo.footRPoint );
     }
     */
     // get these on the cgame and store it, save ourselves a ghoul2 construct skel call
@@ -6546,14 +6546,14 @@ void PM_FootSlopeTrace(float* pDiff, float* pInterval)
         if (!VectorCompare(footLSlope, vec3_origin)) { // rotate the ATST's left foot pad to match the slope
             PM_AnglesForSlope(pm->gent->client->renderInfo.legsYaw, footLSlope, footAngles);
             // Hmm... lerp this?
-            gi.G2API_SetBoneAnglesIndex(&pm->gent->ghoul2[0], pm->gent->footLBone, footAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Z,
-                                        Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+            gi.G2API_SetBoneAnglesIndex(&pm->gent->ghoul2[0], pm->gent->footLBone, footAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+                                        orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
         }
         if (!VectorCompare(footRSlope, vec3_origin)) { // rotate the ATST's right foot pad to match the slope
             PM_AnglesForSlope(pm->gent->client->renderInfo.legsYaw, footRSlope, footAngles);
             // Hmm... lerp this?
-            gi.G2API_SetBoneAnglesIndex(&pm->gent->ghoul2[0], pm->gent->footRBone, footAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Z,
-                                        Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+            gi.G2API_SetBoneAnglesIndex(&pm->gent->ghoul2[0], pm->gent->footRBone, footAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+                                        orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
         }
     }
 

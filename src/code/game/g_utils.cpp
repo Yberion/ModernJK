@@ -997,12 +997,7 @@ bool G_CheckInSolid(gentity_t* self, bool fix)
         return true;
     }
 
-#ifdef _DEBUG
-    if (trace.fraction < 0.99999713)
-#else
-    if (trace.fraction < 1.0)
-#endif
-    {
+    if (trace.fraction < TRACE_REACHED_END) {
         if (fix) { // Put them at end of trace and check again
             vec3_t neworg;
 

@@ -52,7 +52,6 @@ target_sources(sp_renderer_common INTERFACE
 	tr_surface.cpp
 	tr_surfacesprites.cpp
 	tr_world.cpp
-	../qcommon/matcomp.cpp
 	../qcommon/q_shared.cpp
 	../rd-common/tr_font.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp

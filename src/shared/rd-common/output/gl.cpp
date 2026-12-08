@@ -27,6 +27,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <charconv>
 #include <system_error>
+#include <cstddef>
+#include <expected>
+#include <optional>
+#include <string>
+#include <string_view>
 
 namespace render_output {
 

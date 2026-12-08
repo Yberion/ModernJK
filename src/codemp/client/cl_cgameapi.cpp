@@ -520,8 +520,8 @@ static bool CL_G2API_SetBoneAngles(void* ghoul2, int modelIndex, const char* bon
 {
     if (!ghoul2)
         return false;
-    return re->G2API_SetBoneAngles(*((CGhoul2Info_v*)ghoul2), modelIndex, boneName, angles, flags, (const Eorientations)up, (const Eorientations)right,
-                                   (const Eorientations)forward, modelList, blendTime, currentTime);
+    return re->G2API_SetBoneAngles(*((CGhoul2Info_v*)ghoul2), modelIndex, boneName, angles, flags, (const orientations_t)up, (const orientations_t)right,
+                                   (const orientations_t)forward, modelList, blendTime, currentTime);
 }
 
 static bool CL_G2API_SetBoneAnim(void* ghoul2, const int modelIndex, const char* boneName, const int startFrame, const int endFrame, const boneFlags_t flags,

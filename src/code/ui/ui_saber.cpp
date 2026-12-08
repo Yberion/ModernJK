@@ -512,11 +512,11 @@ void UI_SaberDrawBlade(itemDef_t* item, char* saberName, int saberModel, saberTy
     DC->g2_GetBoltMatrix(item->ghoul2, saberModel, bolt, &boltMatrix, angles, origin, uiInfo.uiDC.realTime, nullptr, vec3_origin); // nullptr was cgs.model_draw
 
     // work the matrix axis stuff into the original axis and origins used.
-    DC->g2_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, bladeOrigin);
-    DC->g2_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_X,
+    DC->g2_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, bladeOrigin);
+    DC->g2_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_X,
                                   axis[0]); // front (was NEGATIVE_Y, but the md3->glm exporter screws up this tag somethin' awful)
-    DC->g2_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, axis[1]); // right
-    DC->g2_GiveMeVectorFromMatrix(boltMatrix, Eorientations::POSITIVE_Z, axis[2]); // up
+    DC->g2_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, axis[1]); // right
+    DC->g2_GiveMeVectorFromMatrix(boltMatrix, orientations_t::POSITIVE_Z, axis[2]); // up
 
     float scale = DC->xscale;
 

@@ -21,14 +21,19 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // file.cpp -- a Ghoul2 model's files checked whole before the engines follow their numbers (file.h)
 
 #include "file.h"
+#include "skeleton.h"
 
 #include <shared/rd-common/mdx_format.h>
+#include <shared/qcommon/q_fileformats.h>
 
 #include <fmt/format.h>
+#include <fmt/base.h>
 
 #include <algorithm>
 #include <bit>
+#include <cassert>
 #include <climits>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -36,6 +41,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <type_traits>
 #include <utility>
 #include <vector>
+#include <expected>
+#include <span>
+#include <string>
 
 namespace ghoul2 {
 
@@ -44,14 +52,14 @@ namespace {
 static_assert(std::endian::native == std::endian::little, "the files' numbers are little-endian, read as they lie");
 
 // the bytes of a file's records, as the format lays them out
-constexpr std::int64_t INT_BYTES = 4;              // a number, and the alignment of the records after the frames
-constexpr std::int64_t INDEX_BYTES = 3;            // a frame's index of a bone into the compressed bones
-constexpr std::int64_t COMPRESSED_BONE_BYTES = 14; // mdxaCompQuatBone_t
-constexpr std::int64_t CORNERS = 3;                // a triangle's
-constexpr std::int64_t TRIANGLE_BYTES = 12;        // mdxmTriangle_t: three ints
-constexpr std::int64_t VERTEX_BYTES = 40;          // mdxmVertex_t, then its mdxmVertexTexCoord_t among the surface's
-constexpr std::int64_t BONE_BYTES = 172;           // mdxaSkel_t without its children
-constexpr std::int64_t SURFACE_INFO_BYTES = 144;   // mdxmSurfHierarchy_t without its children
+constexpr std::int64_t INT_BYTES = 4; // a number, and the alignment of the records after the frames
+constexpr auto INDEX_BYTES = static_cast<std::int64_t>(BONE_INDEX_BYTES);
+constexpr auto COMPRESSED_BYTES = static_cast<std::int64_t>(COMPRESSED_BONE_BYTES);
+constexpr std::int64_t CORNERS = 3;              // a triangle's
+constexpr std::int64_t TRIANGLE_BYTES = 12;      // mdxmTriangle_t: three ints
+constexpr std::int64_t VERTEX_BYTES = 40;        // mdxmVertex_t, then its mdxmVertexTexCoord_t among the surface's
+constexpr std::int64_t BONE_BYTES = 172;         // mdxaSkel_t without its children
+constexpr std::int64_t SURFACE_INFO_BYTES = 144; // mdxmSurfHierarchy_t without its children
 static_assert(sizeof(mdxmTriangle_t) == TRIANGLE_BYTES);
 static_assert(sizeof(mdxmVertex_t) + sizeof(mdxmVertexTexCoord_t) == VERTEX_BYTES);
 static_assert(offsetof(mdxaSkel_t, children) == BONE_BYTES);
@@ -59,9 +67,11 @@ static_assert(offsetof(mdxmSurfHierarchy_t, childIndexes) == SURFACE_INFO_BYTES)
 
 // a record of the file from a byte, its first bytes copied (a record ending in a list, a bone's or a surface's
 // children, without it); the caller has checked they lie within the file
-template <typename T> [[nodiscard]] T Read(std::span<const std::byte> file, std::int64_t at, std::int64_t bytes = sizeof(T)) noexcept
+template <typename T>
+    requires std::is_trivially_copyable_v<T>
+[[nodiscard]] T Read(std::span<const std::byte> file, std::int64_t at, std::int64_t bytes = sizeof(T)) noexcept
 {
-    static_assert(std::is_trivially_copyable_v<T>);
+    assert(at >= 0 && bytes >= 0 && static_cast<std::size_t>(at) + static_cast<std::size_t>(bytes) <= file.size());
     T record{};
     const std::span<const std::byte> from = file.subspan(static_cast<std::size_t>(at), static_cast<std::size_t>(bytes));
     std::memcpy(&record, from.data(), from.size());
@@ -181,7 +191,7 @@ struct Links {
 // a hierarchy's elements where place says, each found through its offset and lying after the one before it;
 // read(at, index) checks an element's own fields (its names) and gives its links, which must name other elements;
 // then the tree (CheckTree)
-template <typename ReadLinks>
+template <std::invocable<std::int64_t, std::int64_t> ReadLinks>
 [[nodiscard]] std::expected<Hierarchy, std::string> ListHierarchy(std::span<const std::byte> file, const HierarchyPlace& place, const ReadLinks& read)
 {
     const auto size = static_cast<std::int64_t>(file.size());
@@ -240,10 +250,10 @@ template <typename ReadLinks>
     if (header.ofsCompBonePool != pool) {
         return Refused("its compressed bones start at byte {}, not at {} after the frames", header.ofsCompBonePool, pool);
     }
-    if (pool > size || (size - pool) % COMPRESSED_BONE_BYTES != 0) {
-        return Refused("its compressed bones from byte {} to its end, byte {}, are not a whole number of {} bytes", pool, size, COMPRESSED_BONE_BYTES);
+    if (pool > size || (size - pool) % COMPRESSED_BYTES != 0) {
+        return Refused("its compressed bones from byte {} to its end, byte {}, are not a whole number of {} bytes", pool, size, COMPRESSED_BYTES);
     }
-    const std::int64_t compressed = (size - pool) / COMPRESSED_BONE_BYTES;
+    const std::int64_t compressed = (size - pool) / COMPRESSED_BYTES;
     for (std::int64_t k = 0; k < indices; k++) {
         const std::int64_t index = Index(file, framesAt + (k * INDEX_BYTES));
         if (index >= compressed) {

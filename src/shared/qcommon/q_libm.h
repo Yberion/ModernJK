@@ -144,6 +144,22 @@ static QINLINE double Q_round(double x)
 {
     return round(x);
 }
+static QINLINE long long Q_llround(double x)
+{
+    return llround(x);
+} // ties away from zero; a value beyond a long long's range has no defined result
+static QINLINE double Q_fmin(double x, double y)
+{
+    return fmin(x, y);
+}
+static QINLINE double Q_fmax(double x, double y)
+{
+    return fmax(x, y);
+}
+static QINLINE float Q_nextafterf(float x, float y)
+{
+    return nextafterf(x, y);
+}
 
 // a float argument converts exactly
 static QINLINE int Q_isnan(double x)

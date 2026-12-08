@@ -31,7 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // query tests four entities at once (SSE2 on x86-64, NEON on arm64) without reading the game's entities. For example:
 //
 //     collision::EntitySectors sectors;
-//     sectors.Clear(worldBounds, 4, MAX_GENTITIES);
+//     sectors.Clear(worldBounds, {.depth = 4, .entities = MAX_GENTITIES});
 //     sectors.Link(7, {.mins = {-15, -15, -24}, .maxs = {15, 15, 40}});
 //     std::array<int, MAX_GENTITIES> list;
 //     const collision::SectorQuery found = sectors.Query(moveBounds, list); // list[0 .. found.count): 7 if it meets
@@ -39,6 +39,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "vector.h"
 
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -56,7 +57,12 @@ class EntitySectors {
 public:
     // the tree over the world's box: depth levels of nodes below the root, each node split across x or y (the longer
     // side of its box) at its middle; no entity linked; entities numbered from 0 to entities - 1
-    void Clear(const Bounds& world, int depth, int entities);
+    // the tree's depth and the entities it can hold
+    struct Size {
+        int depth = 0;
+        int entities = 0;
+    };
+    void Clear(const Bounds& world, Size size);
     // the entity linked with its box, at the first node whose split the box crosses or else at the leaf that holds it,
     // after the entities linked there before; unlinked first if it was linked
     void Link(int entity, const Bounds& box);
@@ -69,7 +75,11 @@ public:
     [[nodiscard]] SectorQuery Query(const Bounds& box, std::span<int> list) const noexcept;
     // the nodes, the root first and then each child's nodes in the order above, and the entities linked at one
     [[nodiscard]] int NumNodes() const noexcept { return static_cast<int>(nodes_.size()); }
-    [[nodiscard]] int CountAt(int node) const noexcept { return static_cast<int>(nodes_[static_cast<std::size_t>(node)].count); }
+    [[nodiscard]] int CountAt(int node) const noexcept
+    {
+        assert(node >= 0 && static_cast<std::size_t>(node) < nodes_.size());
+        return static_cast<int>(nodes_[static_cast<std::size_t>(node)].count);
+    }
 
 private:
     // four entities' boxes: absmin's x, y and z then absmax's, each coordinate's four lanes together, and their numbers
@@ -88,7 +98,8 @@ private:
     struct QueryState;
 
     std::size_t Create(int depth, const Bounds& box);
-    [[nodiscard]] bool Walk(std::size_t at, QueryState& state) const noexcept;
+    // false when the list is full (state.full set): the walk stops
+    bool Walk(std::size_t at, QueryState& state) const noexcept;
 
     std::vector<Node> nodes_;
     std::vector<std::optional<std::size_t>> nodeOf_; // each linked entity's node

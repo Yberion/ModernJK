@@ -29,8 +29,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/collision/collision.h>
 #include <shared/collision/oracle.h>
+#include <shared/collision/vector.h>
+#include <shared/qcommon/q_surfaceflags.h>
+#include <shared/qcommon/q_trace.h>
 
-#include <fmt/format.h>
+#include <fmt/base.h>
 
 #include <array>
 #include <bit>
@@ -44,11 +47,13 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <span>
 #include <utility>
 #include <vector>
+#include <cstdio>
+#include <ios>
 
 namespace {
 
 std::optional<collision::ClipMap> world;
-collision::BoxModel box;
+std::optional<collision::BoxModel> box; // built at its first use: its construction allocates
 collision::TurnedModels copies;
 
 // the input read in order, zeros once it is used up
@@ -136,6 +141,7 @@ void CheckWorldTrace(const collision::Sweep& sweep)
     traceResult_t every{};
     world->Trace(hierarchy, 0, sweep);
     collision::Oracle::TraceEveryPrimitive(*world, every, sweep);
+    // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison): the same trace to the bit, -0 and the NaNs' payloads included
     if (std::memcmp(&hierarchy, &every, sizeof(traceResult_t)) != 0) {
         fmt::println(stderr, "the hierarchy's trace differs from every primitive tested, from ({} {} {}) to ({} {} {}), box ({} {} {}) ({} {} {}), mask {:#x}",
                      sweep.start[0], sweep.start[1], sweep.start[2], sweep.end[0], sweep.end[1], sweep.end[2], sweep.mins[0], sweep.mins[1], sweep.mins[2],
@@ -199,6 +205,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             if (placement.angles != collision::Vec3{}) {
                 traceResult_t fresh{};
                 collision::TurnedModel(*world, model, placement.angles).Trace(fresh, sweep, placement.origin);
+                // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison): the same trace to the bit, -0 and the NaNs' payloads included
                 if (std::memcmp(&trace, &fresh, sizeof(traceResult_t)) != 0) {
                     fmt::println(stderr, "a turned model's kept copy differs from the one its angles build");
                     Print("kept ", trace);
@@ -217,10 +224,13 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         }
         case 4: {
             const collision::Sweep sweep = MakeSweep(in, b, false);
-            box.SetBounds(sweep.mins, sweep.maxs);
-            box.Trace(trace, MakeSweep(in, b, false));
-            box.TransformedTrace(trace, MakeSweep(in, b, false), {.origin = Point(in, b, in.Byte()), .angles = {0, in.Within(0, 360, false), 0}});
-            static_cast<void>(box.PointContents(Point(in, b, in.Byte())));
+            if (!box) {
+                box.emplace();
+            }
+            box->SetBounds(sweep.mins, sweep.maxs);
+            box->Trace(trace, MakeSweep(in, b, false));
+            box->TransformedTrace(trace, MakeSweep(in, b, false), {.origin = Point(in, b, in.Byte()), .angles = {0, in.Within(0, 360, false), 0}});
+            static_cast<void>(box->PointContents(Point(in, b, in.Byte())));
             break;
         }
         default: {

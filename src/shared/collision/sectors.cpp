@@ -27,10 +27,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // two boxes kept, each node's boxes copied four to a block in place of a list through the game's entities.
 
 #include "sectors.h"
+#include "vector.h"
 
 #include <bit>
 #include <cassert>
-#include <cstdint>
+#include <array>
+#include <cstddef>
+#include <optional>
+#include <span>
 
 #if defined(__x86_64__) || defined(_M_X64)
 #include <emmintrin.h>
@@ -132,8 +136,10 @@ std::size_t EntitySectors::Create(int depth, const Bounds& box)
     return index;
 }
 
-void EntitySectors::Clear(const Bounds& world, int depth, int entities)
+void EntitySectors::Clear(const Bounds& world, Size size)
 {
+    const int depth = size.depth;
+    const int entities = size.entities;
     assert(depth >= 0 && entities >= 0);
     nodes_.clear();
     Create(depth, world);
@@ -250,7 +256,7 @@ SectorQuery EntitySectors::Query(const Bounds& box, std::span<int> list) const n
         state.maxs[i] = Broadcast(box.maxs[i]);
     }
     if (!nodes_.empty()) {
-        static_cast<void>(Walk(0, state));
+        Walk(0, state);
     }
     return {.count = static_cast<int>(state.count), .full = state.full};
 }

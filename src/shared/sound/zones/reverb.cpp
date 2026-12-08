@@ -25,10 +25,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // filter). Example: under water, every sound in the world goes through the filter that keeps its low frequencies and
 // takes 30 dB off its high ones, and to the "underwater" reverb alone.
 #include "reverb.h"
+#include "zones.h"
 
 #define AL_ALEXT_PROTOTYPES
 #include <AL/al.h>
-#include <AL/alext.h>
 #include <AL/efx-presets.h>
 #include <AL/efx.h>
 
@@ -41,6 +41,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/math/powf.h>
 #include <shared/math/sinf.h>
 #include <src/__support/FPUtil/sqrt.h>
+#include <shared/sound/sound.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -48,6 +49,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <numbers>
 #include <string>
 #include <utility>
+#include <array>
+#include <cstdint>
+#include <optional>
 
 namespace sound {
 namespace {
@@ -378,16 +382,18 @@ void ZoneReverb::Frame(int now)
     const int environment = zones.zoneEnvironment[static_cast<std::size_t>(*listenerZone_)];
 
     if (zones.apertures.empty()) {
-        OneReverb(zones, environment, now);
+        OneReverb(zones, {.environment = environment, .now = now});
     }
     else {
-        Neighbours(zones, environment, now);
+        Neighbours(zones, {.environment = environment, .now = now});
     }
 }
 
 // the listener's environment in the first slot: at once the first time, faded from the reverb set now otherwise
-void ZoneReverb::OneReverb(const ZoneFile& zones, int environment, int now)
+void ZoneReverb::OneReverb(const ZoneFile& zones, ListenerAt at)
 {
+    const int environment = at.environment;
+    const int now = at.now;
     Slot& slot = slots_[0];
     const Reverb& target = zones.environments[static_cast<std::size_t>(environment)].reverb;
 
@@ -430,8 +436,10 @@ void ZoneReverb::OneReverb(const ZoneFile& zones, int environment, int now)
 // enters another environment (so that the one it leaves, a neighbour now, keeps its slot rather than being emptied and
 // loaded again with its reverb cut); the listener's environment and theirs kept in the slots, the others emptied;
 // every slot panned from the listener's axes
-void ZoneReverb::Neighbours(const ZoneFile& zones, int environment, int now)
+void ZoneReverb::Neighbours(const ZoneFile& zones, ListenerAt at)
 {
+    const int environment = at.environment;
+    const int now = at.now;
     if (!lastChoice_ || now - *lastChoice_ >= kChoiceInterval || choiceEnvironment_ != environment) {
         lastChoice_ = now;
         choiceEnvironment_ = environment;

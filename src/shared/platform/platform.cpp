@@ -23,11 +23,20 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // compare without a conversion.
 #include "platform.h"
 
-#include <SDL3/SDL.h>
-
 #include <fmt/format.h>
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_hints.h>
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_messagebox.h>
+#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_timer.h>
+#include <SDL3/SDL_version.h>
+#include <SDL3/SDL_video.h>
 
 #include <memory>
+#include <expected>
+#include <string>
 
 namespace platform {
 

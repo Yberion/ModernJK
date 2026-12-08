@@ -22,10 +22,17 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // dropped; the extensions tried in order. Example: "Music\Yavin1\Intro.MP3" is "music/yavin1/intro", read from
 // intro.flac, intro.wav, intro.ogg or intro.mp3, the first that exists.
 #include "names.h"
+#include "host.h"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstddef>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace sound {
 

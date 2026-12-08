@@ -464,25 +464,6 @@ typedef struct shader_s {
     struct shader_s* next;
 } shader_t;
 
-/*
-Ghoul2 Insert Start
-*/
-// bogus little registration system for hit and location based damage files in hunk memory
-typedef struct hitMatReg_s {
-    byte* loc;
-    int width;
-    int height;
-    char name[MAX_QPATH];
-} hitMatReg_t;
-
-inline constexpr int MAX_HITMAT_ENTRIES = 1000;
-
-extern hitMatReg_t hitMatReg[MAX_HITMAT_ENTRIES];
-
-/*
-Ghoul2 Insert End
-*/
-
 // trRefdef_t holds everything that comes in refdef_t,
 // as well as the locally generated scene information
 typedef struct trRefdef_s {

@@ -26,6 +26,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "engine.h"
 
 #include <rd-vanilla/tr_local.h>
+#include <qcommon/q_shared.h>
+#include <rd-common/tr_common.h>
+#include <shared/qcommon/q_fmt.h>
+#include <shared/rd-common/output/gl.h>
+#include <shared/rd-common/output/samples.h>
+#include <shared/rd-common/output/stage.h>
 
 #include <expected>
 #include <memory>

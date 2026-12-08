@@ -34,14 +34,23 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <AL/alext.h>
 #include <AL/efx.h>
 
-#include <fmt/format.h>
-
 // LLVM libc's square root, as netcodec takes the library's math, independent of the engines' q_libm.h
 #include <shared/libc_common.h>
 #include <src/__support/FPUtil/sqrt.h>
+#include <shared/sound/bank/bank.h>
+#include <shared/sound/bank/lipsync.h>
+#include <shared/sound/sound.h>
+#include <shared/sound/zones/reverb.h>
 
 #include <algorithm>
 #include <limits>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
 
 namespace sound {
 

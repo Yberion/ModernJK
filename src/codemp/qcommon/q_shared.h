@@ -1730,18 +1730,6 @@ inline constexpr int MAX_SERVERSTATUSREQUESTS = 16;
 // the mode of a chat message
 enum class sayMode_t { SAY_ALL, SAY_TEAM, SAY_TELL };
 
-/*
-Ghoul2 Insert Start
-*/
-
-// For ghoul2 axis use
-
-enum class orientations_t { ORIGIN = 0, POSITIVE_X, POSITIVE_Z, POSITIVE_Y, NEGATIVE_X, NEGATIVE_Z, NEGATIVE_Y };
-typedef orientations_t Eorientations;
-/*
-Ghoul2 Insert End
-*/
-
 // define the new memory tags for the zone, used by all modules now
 //
 #define TAGDEF(blah) TAG_##blah

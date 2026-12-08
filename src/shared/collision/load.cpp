@@ -32,8 +32,15 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "collision.h"
 #include "hierarchy.h"
 #include "patch.h"
+#include "geometry.h"
+#include "grid.h"
+#include "vector.h"
 
 #include <shared/qcommon/q_limits.h>
+#include <shared/qcommon/q_enum.h>
+#include <shared/qcommon/q_fileformats.h>
+#include <shared/qcommon/q_plane.h>
+#include <shared/qcommon/q_surfaceflags.h>
 
 #include <fmt/format.h>
 
@@ -41,9 +48,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <optional>
 #include <string_view>
 #include <utility>
+#include <expected>
+#include <span>
+#include <string>
+#include <vector>
 
 namespace collision {
 
@@ -78,7 +88,52 @@ using detail::bsp::ReadRecords;
 } // namespace
 
 // reads the lumps into a ClipMap, whose members it reaches as a friend
-struct Loader {
+class Loader {
+public:
+    Loader(std::span<const std::byte> file_, const LoadOptions& options_, std::vector<Message>& messages_) : file(file_), options(options_), messages(messages_)
+    {
+    }
+    Loader(const Loader&) = delete;
+    Loader(Loader&&) = delete;
+    Loader& operator=(const Loader&) = delete;
+    Loader& operator=(Loader&&) = delete;
+    ~Loader() = default;
+
+    // the map the file holds, or why it is refused
+    [[nodiscard]] std::expected<ClipMap, std::string> Load()
+    {
+        if (file.size() < sizeof(header)) {
+            return std::unexpected(std::string("too short for a header"));
+        }
+        std::memcpy(&header, file.data(), sizeof(header));
+        if (header.version != BSP_VERSION) {
+            return std::unexpected(fmt::format("has wrong version number ({} should be {})", header.version, BSP_VERSION));
+        }
+
+        // each lump after those its indices name: the leaves before the visibility, which can replace their number of
+        // clusters; the surfaces before the models, which list them
+        for (const auto step :
+             {&Loader::LoadShaders, &Loader::LoadLeafs, &Loader::LoadLeafBrushes, &Loader::LoadLeafSurfaces, &Loader::LoadPlanes, &Loader::LoadBrushSides,
+              &Loader::LoadBrushes, &Loader::LoadPatches, &Loader::LoadSubmodels, &Loader::LoadNodes, &Loader::LoadEntityString, &Loader::LoadVisibility}) {
+            auto loaded = (this->*step)();
+            if (!loaded) {
+                return std::unexpected(std::move(loaded.error()));
+            }
+        }
+        // a hierarchy's child numbers its primitives in 26 bits
+        detail::Geometry& g = map.geometry_;
+        if (g.brushes.size() + g.patches.size() > detail::MAX_CHILD_INDEX) {
+            return std::unexpected(
+                fmt::format("{} brushes and {} patches, more than the {} a hierarchy numbers", g.brushes.size(), g.patches.size(), detail::MAX_CHILD_INDEX));
+        }
+        LinkPatches();
+        detail::BuildPlaneGroups(g);
+        map.FloodAreaConnections();
+        g.hierarchy = detail::BuildHierarchy(g, g.models[0], options.hierarchy);
+        return std::move(map);
+    }
+
+private:
     struct ShaderInfo {
         surfaceFlags_t surfaceFlags = surfaceFlags_t::SURF_NONE;
         contentsFlags_t contents = contentsFlags_t::CONTENTS_NONE;
@@ -94,7 +149,7 @@ struct Loader {
     std::span<const std::byte> file;
     detail::bsp::Header header;
     LoadOptions options;
-    std::vector<Message>* messages; // not null
+    std::vector<Message>& messages;
     ClipMap map;
     std::vector<ShaderInfo> shaders;
     std::vector<int> leafSurfaces;            // the file's: surfaces, of which the patches are kept
@@ -104,11 +159,6 @@ struct Loader {
     std::vector<cplane_t> planes;  // copied into the sides and the nodes
     std::vector<int> surfacePatch; // per surface of the file: its patch, or none
     std::vector<bool> surfaceIsPatch;
-
-    Loader(std::span<const std::byte> file_, const LoadOptions& options_, std::vector<Message>& messages_)
-        : file(file_), options(options_), messages(&messages_)
-    {
-    }
 
     [[nodiscard]] const detail::bsp::Lump& LumpOf(bspLump_t lump) const noexcept { return header.lumps[static_cast<std::size_t>(std::to_underlying(lump))]; }
 
@@ -311,7 +361,20 @@ struct Loader {
                 out.contents &= ~contentsFlags_t::CONTENTS_SOLID;
             }
 
-            // the sides -x, +x, -y, +y, -z, +z
+            // the sides -x, +x, -y, +y, -z, +z, which the map's compiler writes first
+            for (int k = 0; k < 6; k++) {
+                const cplane_t& plane = g.sides[detail::Index(brush.firstSide, k)].plane;
+                const auto axis = static_cast<std::size_t>(k / 2);
+                const float sign = k % 2 == 0 ? -1.0f : 1.0f;
+                for (std::size_t a = 0; a < 3; a++) {
+                    const float expected = a == axis ? sign : 0.0f;
+                    if (plane.normal[a] != expected) {
+                        return std::unexpected(fmt::format("brush {} side {} lies on the plane ({} {} {}): its first six sides, which its bounds are "
+                                                           "read from, are the axial ones, -x, +x, -y, +y, -z, +z",
+                                                           i, k, plane.normal[0], plane.normal[1], plane.normal[2]));
+                    }
+                }
+            }
             const auto side = [&](int k) { return g.sides[detail::Index(brush.firstSide, k)].plane.dist; };
             out.bounds.mins[0] = -side(0);
             out.bounds.maxs[0] = side(1);
@@ -579,7 +642,7 @@ struct Loader {
         detail::StitchGrids(stitched);
 
         // their facets, the renderer's triangles
-        detail::PatchBuilder<double> builder(*messages);
+        detail::PatchBuilder<double> builder(messages);
         for (std::size_t k = 0; k < grids.size(); k++) {
             const std::size_t i = gridSurfaces[k];
             auto collide = builder.Generate(grids[k]);
@@ -624,39 +687,6 @@ struct Loader {
             }
         }
     }
-
-    [[nodiscard]] std::expected<void, std::string> Load()
-    {
-        if (file.size() < sizeof(header)) {
-            return std::unexpected(std::string("too short for a header"));
-        }
-        std::memcpy(&header, file.data(), sizeof(header));
-        if (header.version != BSP_VERSION) {
-            return std::unexpected(fmt::format("has wrong version number ({} should be {})", header.version, BSP_VERSION));
-        }
-
-        // each lump after those its indices name: the leaves before the visibility, which can replace their number of
-        // clusters; the surfaces before the models, which list them
-        for (const auto step :
-             {&Loader::LoadShaders, &Loader::LoadLeafs, &Loader::LoadLeafBrushes, &Loader::LoadLeafSurfaces, &Loader::LoadPlanes, &Loader::LoadBrushSides,
-              &Loader::LoadBrushes, &Loader::LoadPatches, &Loader::LoadSubmodels, &Loader::LoadNodes, &Loader::LoadEntityString, &Loader::LoadVisibility}) {
-            auto loaded = (this->*step)();
-            if (!loaded) {
-                return loaded;
-            }
-        }
-        // a hierarchy's child numbers its primitives in 26 bits
-        detail::Geometry& g = map.geometry_;
-        if (g.brushes.size() + g.patches.size() > detail::MAX_CHILD_INDEX) {
-            return std::unexpected(
-                fmt::format("{} brushes and {} patches, more than the {} a hierarchy numbers", g.brushes.size(), g.patches.size(), detail::MAX_CHILD_INDEX));
-        }
-        LinkPatches();
-        detail::BuildPlaneGroups(g);
-        map.FloodAreaConnections();
-        g.hierarchy = detail::BuildHierarchy(g, g.models[0], options.hierarchy);
-        return {};
-    }
 };
 
 namespace detail {
@@ -688,13 +718,7 @@ Loaded ClipMap::Load(std::span<const std::byte> file, const LoadOptions& options
 {
     Loaded loaded{.map = std::unexpected(std::string()), .messages = {}};
     Loader loader(file, options, loaded.messages);
-    auto result = loader.Load();
-    if (!result) {
-        loaded.map = std::unexpected(std::move(result.error()));
-    }
-    else {
-        loaded.map = std::move(loader.map);
-    }
+    loaded.map = loader.Load();
     return loaded;
 }
 

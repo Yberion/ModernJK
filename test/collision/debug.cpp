@@ -29,6 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/collision/debug.h>
 
 #include <algorithm>
+#include <optional>
 #include <vector>
 
 namespace {
@@ -80,8 +81,8 @@ void TestMesh(const collision::ClipMap& map, const std::vector<std::byte>& file)
     // without the file, the same faces and no names
     const collision::DebugMesh unnamed = collision::DebugMesh::Build(map, {});
     CHECK_EQUAL(unnamed.NumFaces(), mesh.NumFaces());
-    CHECK_EQUAL(unnamed.Faces(FLOOR).front().shader, -1);
-    CHECK(unnamed.ShaderName(-1).empty());
+    CHECK(!unnamed.Faces(FLOOR).front().shader);
+    CHECK(unnamed.ShaderName(std::nullopt).empty());
 }
 
 bool Holds(const std::vector<Primitive>& list, Primitive p)

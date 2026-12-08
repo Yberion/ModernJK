@@ -71,7 +71,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const std::string text(input.begin(), input.end());
 
     for (const char* level : {"lvl", "yavin1", "yavin1b", "hoth2", ""}) {
-        const auto read = sound::ParseDynamicMusic(text, level);
+        const auto read = sound::ParseDynamicMusic({.text = text, .level = level});
 
         if (read && *read) {
             const sound::DynamicMusic& music = **read;

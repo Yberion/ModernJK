@@ -85,11 +85,11 @@ public:
     void Raw(uint64_t v, uint32_t n) noexcept
     {
         while (n > 30) {
-            e_->PutRaw(static_cast<uint32_t>(v & 0x3FFFFFFFU), 30);
+            e_->PutRaw({.value = static_cast<uint32_t>(v & 0x3FFFFFFFU), .count = 30});
             v >>= 30U;
             n -= 30;
         }
-        e_->PutRaw(static_cast<uint32_t>(v), n);
+        e_->PutRaw({.value = static_cast<uint32_t>(v), .count = n});
     }
 
 private:

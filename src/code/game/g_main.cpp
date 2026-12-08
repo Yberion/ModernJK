@@ -1236,7 +1236,7 @@ static animNumber_t G_RagAnimForPositioning(gentity_t* ent)
 
     gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->crotchBolt, &matrix, G2Angles, ent->client->ps.origin, (cg.time ? cg.time : level.time), nullptr,
                            ent->s.modelScale);
-    gi.G2API_GiveMeVectorFromMatrix(matrix, Eorientations::NEGATIVE_Z, dir);
+    gi.G2API_GiveMeVectorFromMatrix(matrix, orientations_t::NEGATIVE_Z, dir);
 
     if (dir[2] > 0.1f) { // facing up
         return animNumber_t::BOTH_DEADFLOP2;
@@ -1351,13 +1351,13 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
             // Do the head first, because the hands reference it anyway.
             gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, boltChecks[2], &boltMatrix, tAng, ent->client->ps.origin, (cg.time ? cg.time : level.time),
                                    nullptr, ent->s.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, boltPoints[2]);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, boltPoints[2]);
 
             while (i < 5) {
                 if (i < 2) { // when doing hands, trace to the head instead of origin
                     gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, boltChecks[i], &boltMatrix, tAng, ent->client->ps.origin,
                                            (cg.time ? cg.time : level.time), nullptr, ent->s.modelScale);
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, boltPoints[i]);
+                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, boltPoints[i]);
                     VectorCopy(boltPoints[i], trStart);
                     VectorCopy(boltPoints[2], trEnd);
                 }
@@ -1365,7 +1365,7 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
                     if (i > 2) { // 2 is the head, which already has the bolt point.
                         gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, boltChecks[i], &boltMatrix, tAng, ent->client->ps.origin,
                                                (cg.time ? cg.time : level.time), nullptr, ent->s.modelScale);
-                        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, boltPoints[i]);
+                        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, boltPoints[i]);
                     }
                     VectorCopy(boltPoints[i], trStart);
                     VectorCopy(ent->client->ps.origin, trEnd);
@@ -1450,14 +1450,14 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
         }
 #endif
 
-        gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "upper_lumbar", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                               Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, nullptr, 100, (cg.time ? cg.time : level.time));
-        gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "lower_lumbar", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                               Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, nullptr, 100, (cg.time ? cg.time : level.time));
-        gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "thoracic", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                               Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, nullptr, 100, (cg.time ? cg.time : level.time));
-        gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "cervical", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                               Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, nullptr, 100, (cg.time ? cg.time : level.time));
+        gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "upper_lumbar", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                               orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 100, (cg.time ? cg.time : level.time));
+        gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "lower_lumbar", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                               orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 100, (cg.time ? cg.time : level.time));
+        gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "thoracic", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                               orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 100, (cg.time ? cg.time : level.time));
+        gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "cervical", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                               orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 100, (cg.time ? cg.time : level.time));
 
         VectorCopy(G2Angles, tParms.angles);
         VectorCopy(usedOrg, tParms.position);
@@ -1507,20 +1507,20 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
                 // Get the person who is holding our hand's hand location
                 // gi.G2API_GetBoltMatrix(grabEnt->ghoul2, 0, grabEnt->gent->client->renderInfo.handRPoint, &matrix, grabEnt->turAngles, grabEnt->lerpOrigin,
                 //	cg.time, cgs.gameModels, grabEnt->modelScale);
-                // BG_GiveMeVectorFromMatrix(&matrix, Eorientations::ORIGIN, bOrg);
+                // BG_GiveMeVectorFromMatrix(&matrix, orientations_t::ORIGIN, bOrg);
                 VectorCopy(grabEnt->client->renderInfo.handRPoint, bOrg);
 
                 // Get our hand's location
                 // trap_G2API_GetBoltMatrix(cent->ghoul2, 0, 0, &matrix, cent->turAngles, cent->lerpOrigin,
                 //	cg.time, cgs.gameModels, cent->modelScale);
-                // BG_GiveMeVectorFromMatrix(&matrix, Eorientations::ORIGIN, thisHand);
+                // BG_GiveMeVectorFromMatrix(&matrix, orientations_t::ORIGIN, thisHand);
                 VectorCopy(ent->client->renderInfo.handRPoint, thisHand);
 
                 // Get the position of the thoracic bone for hinting its velocity later on
                 // thorBolt = trap_G2API_AddBolt(cent->ghoul2, 0, "thoracic");
                 // trap_G2API_GetBoltMatrix(cent->ghoul2, 0, thorBolt, &matrix, cent->turAngles, cent->lerpOrigin,
                 //	cg.time, cgs.gameModels, cent->modelScale);
-                // BG_GiveMeVectorFromMatrix(&matrix, Eorientations::ORIGIN, thorPoint);
+                // BG_GiveMeVectorFromMatrix(&matrix, orientations_t::ORIGIN, thorPoint);
                 VectorCopy(ent->client->renderInfo.torsoPoint, thorPoint);
 
                 VectorSubtract(bOrg, thisHand, hands);

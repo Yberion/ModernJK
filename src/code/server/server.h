@@ -221,7 +221,6 @@ void SV_SendClientSnapshot(client_t* client);
 //
 gentity_t* SV_GentityNum(int num);
 svEntity_t* SV_SvEntityForGentity(gentity_t* gEnt);
-gentity_t* SV_GEntityForSvEntity(svEntity_t* svEnt);
 void SV_InitGameProgs(void);
 void SV_ShutdownGameProgs(bool shutdownCin);
 bool SV_inPVS(const vec3_t p1, const vec3_t p2);
@@ -293,8 +292,6 @@ bool SV_TryLoadTransition(const char* mapname);
 bool SG_WriteSavegame(const char* psPathlessBaseName, bool qbAutosave);
 bool SG_ReadSavegame(const char* psPathlessBaseName);
 void SG_WipeSavegame(const char* psPathlessBaseName);
-bool SG_Append(unsigned int chid, const void* data, int length);
-int SG_Read(unsigned int chid, void* pvAddress, int iLength, void** ppvAddressPtr = nullptr);
 int SG_ReadOptional(unsigned int chid, void* pvAddress, int iLength, void** ppvAddressPtr = nullptr);
 void SG_Shutdown();
 void SG_TestSave(void);

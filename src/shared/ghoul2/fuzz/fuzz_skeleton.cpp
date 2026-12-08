@@ -30,6 +30,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "reader.h"
 
 #include <shared/ghoul2/skeleton.h>
+#include <shared/qcommon/q_bone.h>
+#include <shared/qcommon/q_enum.h>
 
 #include <array>
 #include <cstddef>
@@ -59,8 +61,9 @@ int Time(Reader& in, int time, int before, int after, bool far)
 
 // an override with any animation, blend and angles: its frames and times near the animation's and the evaluations' or
 // far from them, its speed and blend frame any float
-ghoul2::BoneOverride AnyOverride(Reader& in, int numFrames, int time, const mdxaBone_t* angles)
+ghoul2::BoneOverride AnyOverride(Reader& in, const ghoul2::Animation& animation, int time, const mdxaBone_t* angles)
 {
+    const int numFrames = animation.numFrames;
     const std::uint8_t mode = in.Byte();
     const bool farFrames = (mode & 1U) != 0;
     const bool farTimes = (mode & 2U) != 0;
@@ -68,8 +71,12 @@ ghoul2::BoneOverride AnyOverride(Reader& in, int numFrames, int time, const mdxa
     o.flags = static_cast<OverrideFlags>(in.Word()) & ANY_FLAGS;
     o.startFrame = Frame(in, numFrames, farFrames);
     o.endFrame = Frame(in, numFrames, farFrames);
+    ghoul2::BoundFrames(o.startFrame, o.endFrame); // as the engines bound a call's frames
     o.startTime = Time(in, time, 3000, 200, farTimes);
-    o.pauseTime = (mode & 4U) != 0 ? Time(in, time, 2000, 100, farTimes) : 0;
+    if ((mode & 4U) != 0) {
+        o.pauseTime = Time(in, time, 2000, 100, farTimes);
+        o.flags = o.flags | OverrideFlags::AnimPaused;
+    }
     o.animSpeed = in.Within(-3.0f, 3.0f, (mode & 8U) != 0);
     o.blendFrame = in.Within(-2.0f, static_cast<float>(numFrames) + 2.0f, (mode & 16U) != 0);
     o.blendLerpFrame = Frame(in, numFrames, farFrames);
@@ -101,7 +108,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     std::vector<std::uint8_t> indices;
     for (int i = 0; i < numFrames * numBones; i++) {
         const int index = in.Byte() % poolSize;
-        indices.push_back(static_cast<std::uint8_t>(index & 0xff));
+        indices.push_back(static_cast<std::uint8_t>(static_cast<unsigned>(index) & 0xFFU));
         indices.push_back(0);
         indices.push_back(0);
     }
@@ -126,7 +133,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     for (std::size_t b = 0; b < bones; b++) {
         angles[b] = in.Matrix(1.0f, anyMatrices);
         overridden[b] = static_cast<char>(in.Byte() & 1U);
-        overrides[b] = AnyOverride(in, numFrames, time, &angles[b]);
+        overrides[b] = AnyOverride(in, animation, time, &angles[b]);
     }
 
     // the evaluations, as a model's cache makes them
@@ -135,7 +142,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const int evaluations = 1 + (in.Byte() % 8);
     for (int e = 0; e < evaluations; e++) {
         std::vector<ghoul2::BoneFrames> frames(bones);
-        std::vector<mdxaBone_t> final(bones);
+        std::vector<mdxaBone_t> evaluated(bones);
         for (int b = 0; b < numBones; b++) {
             const auto ub = static_cast<std::size_t>(b);
             const int parent = parents[ub];
@@ -147,13 +154,13 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
                                             .root = &root,
                                             .basePose = &basePose[ub],
                                             .basePoseInverse = &basePoseInverse[ub],
-                                            .parent = parent >= 0 ? &final[static_cast<std::size_t>(parent)] : nullptr,
+                                            .parent = parent >= 0 ? &evaluated[static_cast<std::size_t>(parent)] : nullptr,
                                             .override = overridden[ub] != 0 ? &overrides[ub] : nullptr,
                                             .blend = &blends[ub],
                                             .parentBlend = parent >= 0 ? &blends[static_cast<std::size_t>(parent)] : nullptr,
                                             .previous = &shown[ub]};
             const ghoul2::BoneResult result = ghoul2::EvaluateBone(inputs, animation, frames[ub]);
-            final[ub] = result.matrix;
+            evaluated[ub] = result.matrix;
             shown[ub] = result.matrix;
             if (result.animationEnded && overridden[ub] != 0) {
                 overrides[ub].flags = overrides[ub].flags & OverrideFlags::AnglesTotal; // the engine clears BONE_ANIM_TOTAL
@@ -164,7 +171,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         if ((in.Byte() & 1U) != 0) {
             const auto b = static_cast<std::size_t>(in.Byte() % numBones);
             overridden[b] = 1;
-            overrides[b] = AnyOverride(in, numFrames, time, &angles[b]);
+            overrides[b] = AnyOverride(in, animation, time, &angles[b]);
             overrides[b].blendStart = time;
             overrides[b].flags = overrides[b].flags | OverrideFlags::AnimBlend;
         }
@@ -175,7 +182,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     while (!in.Done()) {
         const mdxaBone_t now = in.Matrix(8.0f, (in.Byte() & 1U) != 0);
         const mdxaBone_t before = in.Matrix(8.0f, (in.Byte() & 1U) != 0);
-        static_cast<void>(ghoul2::BlendJoints(in.Within(0.0f, 1.0f, (in.Byte() & 1U) != 0), now, before, turn, (in.Byte() & 1U) != 0));
+        // the bytes read in clang's order of the arguments before: the weight's kind, the weight, a new blend
+        const bool anyWeight = (in.Byte() & 1U) != 0;
+        const float w = in.Within(0.0f, 1.0f, anyWeight);
+        const bool newBlend = (in.Byte() & 1U) != 0;
+        static_cast<void>(ghoul2::BlendJoints(w, now, before, turn, newBlend));
     }
     return 0;
 }

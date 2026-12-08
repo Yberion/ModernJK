@@ -52,10 +52,10 @@ public:
     struct Face {
         std::uint32_t firstPoint = 0;
         std::uint32_t numPoints = 0;
-        Vec3 normal{};     // out of the brush, or the side of the facet the patch is hit from
-        float dist = 0.0f; // the plane's distance from the origin
-        int number = 0;    // the side's in its brush, the facet's in its patch
-        int shader = -1;   // ShaderName's index; -1 when the file does not say
+        Vec3 normal{};             // out of the brush, or the side of the facet the patch is hit from
+        float dist = 0.0f;         // the plane's distance from the origin
+        int number = 0;            // the side's in its brush, the facet's in its patch
+        std::optional<int> shader; // ShaderName's index; none when the file does not say
     };
 
     // what a trace hit: its brush or patch, and the face on the trace's plane when one is
@@ -73,7 +73,7 @@ public:
 
     [[nodiscard]] std::span<const Face> Faces(Primitive primitive) const noexcept;
     [[nodiscard]] std::span<const Vec3> Points(const Face& face) const noexcept;
-    [[nodiscard]] std::string_view ShaderName(int shader) const noexcept;
+    [[nodiscard]] std::string_view ShaderName(std::optional<int> shader) const noexcept;
     [[nodiscard]] std::size_t NumFaces() const noexcept { return faces_.size(); }
     // the memory the polygons take
     [[nodiscard]] std::size_t Bytes() const noexcept;
@@ -84,8 +84,8 @@ public:
     [[nodiscard]] std::optional<Hit> FindHit(const ClipMap& map, int model, const traceResult_t& trace, contentsFlags_t mask) const;
 
 private:
-    void AddBrush(const detail::Geometry& g, const detail::Brush& brush, std::span<const int> sideShaders);
-    void AddPatch(const detail::PatchCollide<double>& pc, int shader);
+    void AddBrush(const detail::Geometry& g, const detail::Brush& brush, std::span<const std::optional<int>> sideShaders);
+    void AddPatch(const detail::PatchCollide<double>& pc, std::optional<int> shader);
 
     std::vector<Vec3> points_;
     std::vector<Face> faces_;

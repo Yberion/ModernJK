@@ -266,7 +266,7 @@ void ImperialProbe_FireBlaster(void)
     gi.G2API_GetBoltMatrix(NPC->ghoul2, NPC->playerModel, NPC->genericBolt1, &boltMatrix, NPC->currentAngles, NPC->currentOrigin,
                            (cg.time ? cg.time : level.time), nullptr, NPC->s.modelScale);
 
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, muzzle1);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, muzzle1);
 
     G_PlayEffect("bryar/muzzle_flash", muzzle1);
 

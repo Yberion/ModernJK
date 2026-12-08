@@ -1713,7 +1713,7 @@ bool G_CheckInSolid(gentity_t* self, bool fix)
         return true;
     }
 
-    if (trace.fraction < 1.0) {
+    if (trace.fraction < TRACE_REACHED_END) {
         if (fix) { // Put them at end of trace and check again
             vec3_t neworg;
 

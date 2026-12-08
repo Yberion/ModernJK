@@ -25,9 +25,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #pragma once
 
 #include <shared/qcommon/q_bone.h>
+#include <shared/qcommon/q_enum.h>
 
 #include <algorithm>
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -37,12 +39,16 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 namespace ghoul2 {
 
+// a GLA's compressed bone (mdxaCompQuatBone_t), and a frame's index of a bone into the compressed bones, in bytes
+inline constexpr std::size_t COMPRESSED_BONE_BYTES = 14;
+inline constexpr std::size_t BONE_INDEX_BYTES = 3;
+
 // a bone's 3 by 4 matrix, its last row (0 0 0 1) implied: the engines' own type, so that a matrix is read where it lies
 using Bone = mdxaBone_t;
 
 // a bone's matrix from its compressed quaternion and translation (mdxaCompQuatBone_t: seven 16-bit values), as
 // MC_UnCompressQuat computed it
-[[nodiscard]] Bone DecompressBone(std::span<const std::uint8_t, 14> compressed) noexcept;
+[[nodiscard]] Bone DecompressBone(std::span<const std::uint8_t, COMPRESSED_BONE_BYTES> compressed) noexcept;
 
 // wa * a + wb * b, element by element, as the engines' loops over the matrices' twelve floats
 [[nodiscard]] Bone BlendBones(float wa, const Bone& a, float wb, const Bone& b) noexcept;
@@ -81,22 +87,14 @@ enum class OverrideFlags : std::uint32_t {
     AnimOverrideLoop = 0x0010,
     AnimOverrideFreeze = 0x0048, // its own bit with AnimOverride's
     AnimBlend = 0x0080,
+    AnimPaused = 0x0100, // the library's own: the animation held at pauseTime
 };
 
-[[nodiscard]] constexpr OverrideFlags operator&(OverrideFlags a, OverrideFlags b) noexcept
-{
-    return static_cast<OverrideFlags>(std::to_underlying(a) & std::to_underlying(b));
-}
+} // namespace ghoul2
 
-[[nodiscard]] constexpr OverrideFlags operator|(OverrideFlags a, OverrideFlags b) noexcept
-{
-    return static_cast<OverrideFlags>(std::to_underlying(a) | std::to_underlying(b));
-}
+template <> inline constexpr bool enableEnumFlags<ghoul2::OverrideFlags> = true;
 
-[[nodiscard]] constexpr bool Any(OverrideFlags f) noexcept
-{
-    return f != OverrideFlags::None;
-}
+namespace ghoul2 {
 
 // a bone's override as the evaluation reads it (the engines' boneInfo_t), filled when the bone is evaluated
 struct BoneOverride {
@@ -105,32 +103,54 @@ struct BoneOverride {
     int startFrame = 0;
     int endFrame = 0; // the animation ends on endFrame + 1
     int startTime = 0;
-    int pauseTime = 0; // 0 when it runs
+    int pauseTime = 0; // with AnimPaused
     float animSpeed = 0.0f;
     // the blend from the animation before
     float blendFrame = 0.0f; // its frame and fraction
     int blendLerpFrame = 0;  // the frame it lerps with
     int blendTime = 0;
     int blendStart = 0;
-    // its angles: the matrix (the override's own, or the one the client draws with; never null), and their blend with
-    // the animation
+    // its angles: the matrix (the override's own, or the one the client draws with; never null with an angles flag), and
+    // their blend with the animation
     const Bone* angles = nullptr;
     int anglesBlendTime = 0;
     int anglesBlendStart = 0;
 };
+
+// an override's frames lie below this, as the engines bound any int a call gives (BoundFrames)
+inline constexpr int FRAMES_LIMIT = 100000;
+
+// the lowest end an animation's frames may have: the end is not shown, so that an animation played backwards (its start
+// above its end) ends at -1 to show its frame 0
+[[nodiscard]] constexpr int LowestEndFrame(int startFrame, int endFrame) noexcept
+{
+    return startFrame > endFrame ? -1 : 1;
+}
+
+// an animation's frames as an override holds them, any int a call gives (the game's, the ragdoll's, the inverse
+// kinematics'): a start out of [0, FRAMES_LIMIT) is 0, then an end out of [LowestEndFrame, FRAMES_LIMIT) is 1
+constexpr void BoundFrames(int& startFrame, int& endFrame) noexcept
+{
+    if (startFrame < 0 || startFrame >= FRAMES_LIMIT) {
+        startFrame = 0;
+    }
+    if (endFrame < LowestEndFrame(startFrame, endFrame) || endFrame >= FRAMES_LIMIT) {
+        endFrame = 1;
+    }
+}
 
 // each bone's override: the place of its first entry in the engines' list of overrides, as a search from the list's start
 // found it, in place of that search; built again when the list changes
 class OverrideIndex {
 public:
     // entries: the list's size; boneOf(i): the bone of entry i (-1 for a free entry)
-    template <typename BoneOf> void Build(std::size_t entries, const BoneOf& boneOf)
+    template <std::invocable<std::size_t> BoneOf> void Build(std::size_t entries, const BoneOf& boneOf)
     {
         int bones = 0;
         for (std::size_t i = 0; i < entries; i++) {
             bones = std::max(bones, boneOf(i) + 1);
         }
-        places_.assign(static_cast<std::size_t>(bones), -1);
+        places_.assign(static_cast<std::size_t>(bones), std::nullopt);
         // from the end, so that a bone's first entry is the one kept
         for (std::size_t i = entries; i-- > 0;) {
             const int bone = boneOf(i);
@@ -140,14 +160,14 @@ public:
         }
     }
 
-    // the place of bone's override, -1 for none
-    [[nodiscard]] int Find(int bone) const noexcept
+    // the place of bone's override, none for no override
+    [[nodiscard]] std::optional<int> Find(int bone) const noexcept
     {
-        return bone >= 0 && static_cast<std::size_t>(bone) < places_.size() ? places_[static_cast<std::size_t>(bone)] : -1;
+        return bone >= 0 && static_cast<std::size_t>(bone) < places_.size() ? places_[static_cast<std::size_t>(bone)] : std::nullopt;
     }
 
 private:
-    std::vector<int> places_;
+    std::vector<std::optional<int>> places_;
 };
 
 // a bone's frames of animation and blend (the engines' SBoneCalc): its parent's, changed by its own override
@@ -169,8 +189,8 @@ struct AnimationFrames {
     float lerp = 0.0f;
 };
 
-// an override's animation at a time, as G2_TimingModel computed it; none when the animation has ended, neither looping
-// nor frozen: the engine then clears the bone's animation flags, and the bone keeps its parent's frames
+// an override's animation at a time, as G2_TimingModel computed it, its frames as BoundFrames leaves them; none when the
+// animation has ended, neither looping nor frozen: the engine then clears the bone's animation flags, and the bone keeps its parent's frames
 [[nodiscard]] std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int currentTime) noexcept;
 
 // a bone during its override's blend from the animation before to the new one: its matrix with each animation, composed
@@ -184,15 +204,16 @@ struct BlendPoses {
     std::array<float, 4> turn{}; // the rotation from the new joint to the joint before, as last chosen (w, x, y, z)
     // a blend started while the bone's last one was in progress starts from the pose shown then: the bone's matrix from
     // its parent's at its last evaluation, its angles taken off, in place of the animation before's frame (the engine's
-    // blend keeps only the frame of the animation it interrupts, so that the pose jumped back to that animation's frame)
-    bool fromShown = false;
-    Bone shownLocal{};
+    // blend keeps only the frame of the animation it interrupts, so that the pose jumped back to that animation's frame);
+    // none: the animation before's frame
+    std::optional<Bone> shownLocal;
     // whether the bone's last evaluation was in a blend, and then its parent's matrix (the root matrix for the root) and
     // its time
     bool shownInBlend = false;
     Bone shownParent{};
     int shownTime = 0;
 };
+static_assert(sizeof(BlendPoses) == 228);
 
 // what a bone's evaluation reads besides its frames
 struct BoneInputs {

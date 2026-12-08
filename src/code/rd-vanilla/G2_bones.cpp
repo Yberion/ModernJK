@@ -34,8 +34,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/qcommon.h>
 #endif
 
-#include <qcommon/matcomp.h>
-
 #if !defined(G2_H_INC)
 #include <ghoul2/G2.h>
 #endif
@@ -204,8 +202,8 @@ bool G2_Stop_Bone_Index(boneInfo_v& blist, int index, boneFlags_t flags)
 }
 
 // generate a matrix for a given bone given some new angles for it.
-void G2_Generate_Matrix(const model_t* mod, boneInfo_v& blist, int index, const float* angles, boneFlags_t flags, const Eorientations up,
-                        const Eorientations left, const Eorientations forward)
+void G2_Generate_Matrix(const model_t* mod, boneInfo_v& blist, int index, const float* angles, boneFlags_t flags, const orientations_t up,
+                        const orientations_t left, const orientations_t forward)
 {
     mdxaSkel_t* skel;
     mdxaSkelOffsets_t* offsets;
@@ -220,22 +218,22 @@ void G2_Generate_Matrix(const model_t* mod, boneInfo_v& blist, int index, const 
 
         // determine what axis newAngles Yaw should revolve around
         switch (up) {
-        case Eorientations::NEGATIVE_X:
+        case orientations_t::NEGATIVE_X:
             newAngles[1] = angles[2] + 180;
             break;
-        case Eorientations::POSITIVE_X:
+        case orientations_t::POSITIVE_X:
             newAngles[1] = angles[2];
             break;
-        case Eorientations::NEGATIVE_Y:
+        case orientations_t::NEGATIVE_Y:
             newAngles[1] = angles[0];
             break;
-        case Eorientations::POSITIVE_Y:
+        case orientations_t::POSITIVE_Y:
             newAngles[1] = angles[0];
             break;
-        case Eorientations::NEGATIVE_Z:
+        case orientations_t::NEGATIVE_Z:
             newAngles[1] = angles[1] + 180;
             break;
-        case Eorientations::POSITIVE_Z:
+        case orientations_t::POSITIVE_Z:
             newAngles[1] = angles[1];
             break;
         default:
@@ -244,22 +242,22 @@ void G2_Generate_Matrix(const model_t* mod, boneInfo_v& blist, int index, const 
 
         // determine what axis newAngles pitch should revolve around
         switch (left) {
-        case Eorientations::NEGATIVE_X:
+        case orientations_t::NEGATIVE_X:
             newAngles[0] = angles[2];
             break;
-        case Eorientations::POSITIVE_X:
+        case orientations_t::POSITIVE_X:
             newAngles[0] = angles[2] + 180;
             break;
-        case Eorientations::NEGATIVE_Y:
+        case orientations_t::NEGATIVE_Y:
             newAngles[0] = angles[0];
             break;
-        case Eorientations::POSITIVE_Y:
+        case orientations_t::POSITIVE_Y:
             newAngles[0] = angles[0] + 180;
             break;
-        case Eorientations::NEGATIVE_Z:
+        case orientations_t::NEGATIVE_Z:
             newAngles[0] = angles[1];
             break;
-        case Eorientations::POSITIVE_Z:
+        case orientations_t::POSITIVE_Z:
             newAngles[0] = angles[1];
             break;
         default:
@@ -268,22 +266,22 @@ void G2_Generate_Matrix(const model_t* mod, boneInfo_v& blist, int index, const 
 
         // determine what axis newAngles Roll should revolve around
         switch (forward) {
-        case Eorientations::NEGATIVE_X:
+        case orientations_t::NEGATIVE_X:
             newAngles[2] = angles[2];
             break;
-        case Eorientations::POSITIVE_X:
+        case orientations_t::POSITIVE_X:
             newAngles[2] = angles[2];
             break;
-        case Eorientations::NEGATIVE_Y:
+        case orientations_t::NEGATIVE_Y:
             newAngles[2] = angles[0];
             break;
-        case Eorientations::POSITIVE_Y:
+        case orientations_t::POSITIVE_Y:
             newAngles[2] = angles[0] + 180;
             break;
-        case Eorientations::NEGATIVE_Z:
+        case orientations_t::NEGATIVE_Z:
             newAngles[2] = angles[1];
             break;
-        case Eorientations::POSITIVE_Z:
+        case orientations_t::POSITIVE_Z:
             newAngles[2] = angles[1] + 180;
             break;
         default:
@@ -303,7 +301,7 @@ void G2_Generate_Matrix(const model_t* mod, boneInfo_v& blist, int index, const 
         VectorCopy(angles, newAngles);
 
         // why I should need do this Fuck alone knows. But I do.
-        if (left == Eorientations::POSITIVE_Y) {
+        if (left == orientations_t::POSITIVE_Y) {
             newAngles[0] += 180;
         }
 
@@ -315,22 +313,22 @@ void G2_Generate_Matrix(const model_t* mod, boneInfo_v& blist, int index, const 
 
         // determine what axis newAngles Yaw should revolve around
         switch (forward) {
-        case Eorientations::NEGATIVE_X:
+        case orientations_t::NEGATIVE_X:
             permutation.matrix[0][0] = -1; // works
             break;
-        case Eorientations::POSITIVE_X:
+        case orientations_t::POSITIVE_X:
             permutation.matrix[0][0] = 1; // works
             break;
-        case Eorientations::NEGATIVE_Y:
+        case orientations_t::NEGATIVE_Y:
             permutation.matrix[1][0] = -1;
             break;
-        case Eorientations::POSITIVE_Y:
+        case orientations_t::POSITIVE_Y:
             permutation.matrix[1][0] = 1;
             break;
-        case Eorientations::NEGATIVE_Z:
+        case orientations_t::NEGATIVE_Z:
             permutation.matrix[2][0] = -1;
             break;
-        case Eorientations::POSITIVE_Z:
+        case orientations_t::POSITIVE_Z:
             permutation.matrix[2][0] = 1;
             break;
         default:
@@ -339,22 +337,22 @@ void G2_Generate_Matrix(const model_t* mod, boneInfo_v& blist, int index, const 
 
         // determine what axis newAngles pitch should revolve around
         switch (left) {
-        case Eorientations::NEGATIVE_X:
+        case orientations_t::NEGATIVE_X:
             permutation.matrix[0][1] = -1;
             break;
-        case Eorientations::POSITIVE_X:
+        case orientations_t::POSITIVE_X:
             permutation.matrix[0][1] = 1;
             break;
-        case Eorientations::NEGATIVE_Y:
+        case orientations_t::NEGATIVE_Y:
             permutation.matrix[1][1] = -1; // works
             break;
-        case Eorientations::POSITIVE_Y:
+        case orientations_t::POSITIVE_Y:
             permutation.matrix[1][1] = 1; // works
             break;
-        case Eorientations::NEGATIVE_Z:
+        case orientations_t::NEGATIVE_Z:
             permutation.matrix[2][1] = -1;
             break;
-        case Eorientations::POSITIVE_Z:
+        case orientations_t::POSITIVE_Z:
             permutation.matrix[2][1] = 1;
             break;
         default:
@@ -363,22 +361,22 @@ void G2_Generate_Matrix(const model_t* mod, boneInfo_v& blist, int index, const 
 
         // determine what axis newAngles Roll should revolve around
         switch (up) {
-        case Eorientations::NEGATIVE_X:
+        case orientations_t::NEGATIVE_X:
             permutation.matrix[0][2] = -1;
             break;
-        case Eorientations::POSITIVE_X:
+        case orientations_t::POSITIVE_X:
             permutation.matrix[0][2] = 1;
             break;
-        case Eorientations::NEGATIVE_Y:
+        case orientations_t::NEGATIVE_Y:
             permutation.matrix[1][2] = -1;
             break;
-        case Eorientations::POSITIVE_Y:
+        case orientations_t::POSITIVE_Y:
             permutation.matrix[1][2] = 1;
             break;
-        case Eorientations::NEGATIVE_Z:
+        case orientations_t::NEGATIVE_Z:
             permutation.matrix[2][2] = -1; // works
             break;
-        case Eorientations::POSITIVE_Z:
+        case orientations_t::POSITIVE_Z:
             permutation.matrix[2][2] = 1; // works
             break;
         default:
@@ -409,8 +407,8 @@ bool G2_Remove_Bone(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneNam
 #define DEBUG_PCJ (0)
 
 // Given a model handle, and a bone name, we want to set angles specifically for overriding
-bool G2_Set_Bone_Angles_Index(CGhoul2Info* ghlInfo, boneInfo_v& blist, const int index, const float* angles, const boneFlags_t flags, const Eorientations yaw,
-                              const Eorientations pitch, const Eorientations roll, const int blendTime, const int currentTime)
+bool G2_Set_Bone_Angles_Index(CGhoul2Info* ghlInfo, boneInfo_v& blist, const int index, const float* angles, const boneFlags_t flags, const orientations_t yaw,
+                              const orientations_t pitch, const orientations_t roll, const int blendTime, const int currentTime)
 {
 
     if (index < 0 || (index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
@@ -432,8 +430,8 @@ bool G2_Set_Bone_Angles_Index(CGhoul2Info* ghlInfo, boneInfo_v& blist, const int
 }
 
 // Given a model handle, and a bone name, we want to set angles specifically for overriding
-bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const float* angles, const boneFlags_t flags, const Eorientations up,
-                        const Eorientations left, const Eorientations forward, const int blendTime, const int currentTime)
+bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const float* angles, const boneFlags_t flags, const orientations_t up,
+                        const orientations_t left, const orientations_t forward, const int blendTime, const int currentTime)
 {
     int index = G2_Find_Bone(ghlInfo, blist, boneName);
     if (index == -1) {
@@ -734,7 +732,7 @@ bool G2_Get_Bone_Anim_Range(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char*
     }
     if (G2_Get_Bone_Anim_Range_Index(blist, index, startFrame, endFrame)) {
         assert(*startFrame >= 0 && *startFrame < ghlInfo->aHeader->numFrames);
-        assert(*endFrame > 0 && *endFrame <= ghlInfo->aHeader->numFrames);
+        assert(*endFrame >= ghoul2::LowestEndFrame(*startFrame, *endFrame) && *endFrame <= ghlInfo->aHeader->numFrames);
         return true;
     }
     return false;
@@ -806,7 +804,7 @@ bool G2_Get_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneN
     assert(ghlInfo->aHeader);
     if (G2_Get_Bone_Anim_Index(blist, index, currentTime, currentFrame, startFrame, endFrame, flags, retAnimSpeed, ghlInfo->aHeader->numFrames)) {
         assert(*startFrame >= 0 && *startFrame < ghlInfo->aHeader->numFrames);
-        assert(*endFrame > 0 && *endFrame <= ghlInfo->aHeader->numFrames);
+        assert(*endFrame >= ghoul2::LowestEndFrame(*startFrame, *endFrame) && *endFrame <= ghlInfo->aHeader->numFrames);
         assert(*currentFrame >= 0.0f && ((int)(*currentFrame)) < ghlInfo->aHeader->numFrames);
         return true;
     }
@@ -1237,7 +1235,7 @@ bool G2_Set_Bone_Anim_No_BS(CGhoul2Info& ghoul2, const mdxaHeader_t* mod, boneIn
 
     int startFrame = argStartFrame;
     int endFrame = argEndFrame;
-    G2_BoundAnimFrames(startFrame, endFrame); // the ragdoll's frames, which the game gives, bounded as the API bounds them
+    ghoul2::BoundFrames(startFrame, endFrame); // the ragdoll's frames, which the game gives, bounded as the API bounds them
 
     if (index != -1) {
         blist[index].blendFrame = blist[index].blendLerpFrame = 0;
@@ -1530,6 +1528,8 @@ if (index>=0)
 #endif
     // int startFrame = 3665, endFrame = 3665+1;
     int startFrame = parms->startFrame, endFrame = parms->endFrame;
+    ghoul2::BoundFrames(startFrame,
+                        endFrame); // the frames the game gives, bounded as the API bounds them before endFrame - 1 (an end of INT_MIN would overflow)
     assert(startFrame < mod_a->numFrames);
     assert(endFrame < mod_a->numFrames);
 
@@ -1819,109 +1819,6 @@ if (index>=0)
         G2_RagDollCurrentPosition(ghoul2V, model, curTime, parms->angles, dPos, parms->scale);
         G2_RagDollMatchPosition();
         G2_RagDollSolve(ghoul2V, model, 1.0f * (1.0f - k / 40.0f), curTime, dPos, false);
-    }
-}
-
-void G2_SetRagDollBullet(CGhoul2Info& ghoul2, const vec3_t rayStart, const vec3_t hit, int currentTime)
-{
-    if (!broadsword || !broadsword->integer) {
-        return;
-    }
-    vec3_t shotDir;
-    VectorSubtract(hit, rayStart, shotDir);
-    float len = VectorLength(shotDir);
-    if (len < 1.0f) {
-        return;
-    }
-    float lenr = 1.0f / len;
-    shotDir[0] *= lenr;
-    shotDir[1] *= lenr;
-    shotDir[2] *= lenr;
-
-    bool firstOne = false;
-    if (broadsword_kickbones && broadsword_kickbones->integer) {
-        int i;
-        int magicFactor13 = 150.0f; // squared radius multiplier for shot effects
-        boneInfo_v& blist = ghoul2.mBlist;
-        for (i = blist.size() - 1; i >= 0; i--) {
-            boneInfo_t& bone = blist[i];
-            if (Any(bone.flags & boneFlags_t::BONE_ANGLES_TOTAL)) {
-                if (Any(bone.flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
-                    if (!firstOne) {
-                        firstOne = true;
-#if 0
-						int curTime=currentTime;
-						const mdxaHeader_t *mod_a=G2_GetModA(ghoul2);
-						int startFrame = 0, endFrame = 0;
-#if 1
-						TheGhoul2Wraith()->GetAnimFrames(ghoul2.mID, "unconsciousdeadflop01", startFrame, endFrame);
-						if (startFrame == -1 && endFrame == -1)
-						{ //A bad thing happened! Just use the hardcoded numbers even though they could be wrong.
-							startFrame = 3573;
-							endFrame = 3583;
-							assert(0);
-						}
-						G2_Set_Bone_Anim_No_BS(mod_a,blist,"upper_lumbar",startFrame,endFrame-1,
-							boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE|boneFlags_t::BONE_ANIM_BLEND,
-							1.0f,curTime,float(startFrame),75,0,true);
-						G2_Set_Bone_Anim_No_BS(mod_a,blist,"lfemurYZ",startFrame,endFrame-1,
-							boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE|boneFlags_t::BONE_ANIM_BLEND,
-							1.0f,curTime,float(startFrame),75,0,true);
-						G2_Set_Bone_Anim_No_BS(mod_a,blist,"rfemurYZ",startFrame,endFrame-1,
-							boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE|boneFlags_t::BONE_ANIM_BLEND,
-							1.0f,curTime,float(startFrame),75,0,true);
-#else
-						TheGhoul2Wraith()->GetAnimFrames(ghoul2.mID, "backdeadflop01", startFrame, endFrame);
-						if (startFrame == -1 && endFrame == -1)
-						{ //A bad thing happened! Just use the hardcoded numbers even though they could be wrong.
-							startFrame = 3581;
-							endFrame = 3592;
-							assert(0);
-						}
-						G2_Set_Bone_Anim_No_BS(mod_a,blist,"upper_lumbar",endFrame,startFrame+1,
-							boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
-							-1.0f,curTime,float(endFrame-1),50,0,true);
-						G2_Set_Bone_Anim_No_BS(mod_a,blist,"lfemurYZ",endFrame,startFrame+1,
-							boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
-							-1.0f,curTime,float(endFrame-1),50,0,true);
-						G2_Set_Bone_Anim_No_BS(mod_a,blist,"rfemurYZ",endFrame,startFrame+1,
-							boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
-							-1.0f,curTime,float(endFrame-1),50,0,true);
-#endif
-#endif
-                    }
-
-                    VectorCopy(shotDir, bone.lastShotDir);
-                    vec3_t dir;
-                    VectorSubtract(bone.lastPosition, hit, dir);
-                    len = VectorLength(dir);
-                    if (len < 1.0f) {
-                        len = 1.0f;
-                    }
-                    lenr = 1.0f / len;
-                    float effect = lenr;
-                    effect *= magicFactor13 * effect; // this is cubed, one of them is absorbed by the next calc
-                    bone.velocityEffector[0] = shotDir[0] * (effect + flrand(0.0f, 0.05f));
-                    bone.velocityEffector[1] = shotDir[1] * (effect + flrand(0.0f, 0.05f));
-                    bone.velocityEffector[2] = Q_fabsf(shotDir[2]) * (effect + flrand(0.0f, 0.05f));
-                    //					bone.velocityEffector[0]=shotDir[0]*(effect+flrand(0.0f,0.05f))*flrand(-0.1f,3.0f);
-                    //					bone.velocityEffector[1]=shotDir[1]*(effect+flrand(0.0f,0.05f))*flrand(-0.1f,3.0f);
-                    //					bone.velocityEffector[2]=Q_fabsf(shotDir[2])*(effect+flrand(0.0f,0.05f))*flrand(-0.1f,3.0f);
-                    assert(!Q_isnan(shotDir[2]));
-                    //				bone.currentAngles[0]+=flrand(-10.0f*lenr,10.0f*lenr);
-                    //				bone.currentAngles[1]+=flrand(-10.0f*lenr,10.0f*lenr);
-                    //				bone.currentAngles[2]+=flrand(-10.0f*lenr,10.0f*lenr);
-                    //				bone.lastAngles[0]+=flrand(-10.0f*lenr,10.0f*lenr);
-                    //				bone.lastAngles[1]+=flrand(-10.0f*lenr,10.0f*lenr);
-                    //				bone.lastAngles[2]+=flrand(-10.0f*lenr,10.0f*lenr);
-
-                    // go dynamic
-                    bone.firstCollisionTime = currentTime;
-                    //					bone.firstCollisionTime=0;
-                    bone.restTime = 0;
-                }
-            }
-        }
     }
 }
 
@@ -2955,15 +2852,15 @@ static inline void G2_RagGetPelvisLumbarOffsets(CGhoul2Info& ghoul2, CRagDollUpd
     }
 
     G2_RagGetWorldAnimMatrix(ghoul2, ghoul2.mBlist[boneIndex], params, final);
-    G2API_GiveMeVectorFromMatrix(final, Eorientations::ORIGIN, animPos);
-    G2API_GiveMeVectorFromMatrix(final, Eorientations::POSITIVE_X, animDir);
+    G2API_GiveMeVectorFromMatrix(final, orientations_t::ORIGIN, animPos);
+    G2API_GiveMeVectorFromMatrix(final, orientations_t::POSITIVE_X, animDir);
 
     // We have the anim matrix pelvis pos now, so get the normal one as well
     int bolt = G2API_AddBolt(&ghoul2, "pelvis");
     G2_GetBoltMatrixLow(ghoul2, bolt, params->scale, x);
     Multiply_3x4Matrix(&final, &worldMatrix, &x);
-    G2API_GiveMeVectorFromMatrix(final, Eorientations::ORIGIN, pos);
-    G2API_GiveMeVectorFromMatrix(final, Eorientations::POSITIVE_X, dir);
+    G2API_GiveMeVectorFromMatrix(final, orientations_t::ORIGIN, pos);
+    G2API_GiveMeVectorFromMatrix(final, orientations_t::POSITIVE_X, dir);
 
     /*
     //now get lumbar
@@ -2971,14 +2868,14 @@ static inline void G2_RagGetPelvisLumbarOffsets(CGhoul2Info& ghoul2, CRagDollUpd
     assert(boneIndex != -1);
 
     G2_RagGetWorldAnimMatrix(ghoul2, ghoul2.mBlist[boneIndex], params, final);
-    G2API_GiveMeVectorFromMatrix(&final, Eorientations::ORIGIN, lumbarPos);
+    G2API_GiveMeVectorFromMatrix(&final, orientations_t::ORIGIN, lumbarPos);
 
     VectorSubtract(animPos, lumbarPos, animDir);
     VectorNormalize(animDir);
 
     //We have the anim matrix lumbar dir now, so get the normal one as well
     G2_GetBoneMatrixLow(ghoul2, boneIndex, params->scale, final, unused1, unused2);
-    G2API_GiveMeVectorFromMatrix(&final, Eorientations::ORIGIN, lumbarPos);
+    G2API_GiveMeVectorFromMatrix(&final, orientations_t::ORIGIN, lumbarPos);
 
     VectorSubtract(pos, lumbarPos, dir);
     VectorNormalize(dir);
@@ -3143,7 +3040,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
             float f;
 
             G2_RagGetWorldAnimMatrix(ghoul2V[0], bone, params, worldBaseMatrix);
-            G2API_GiveMeVectorFromMatrix(worldBaseMatrix, Eorientations::ORIGIN, basePos);
+            G2API_GiveMeVectorFromMatrix(worldBaseMatrix, orientations_t::ORIGIN, basePos);
 
             if (broadsword_ragtobase->integer > 1) {
                 float fa = AngleNormalize180(animPelvisDir[YAW] - pelvisDir[YAW]);
@@ -4206,6 +4103,8 @@ bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sh
     G2_Set_Bone_Rag(rmod_a, blist, boneName, g2, params->scale, params->origin);
 
     int startFrame = params->startFrame, endFrame = params->endFrame;
+    ghoul2::BoundFrames(startFrame,
+                        endFrame); // the frames the game gives, bounded as the API bounds them before endFrame - 1 (an end of INT_MIN would overflow)
 
     G2_Set_Bone_Anim_No_BS(g2, rmod_a, blist, boneName, startFrame, endFrame - 1, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, 1.0f,
                            curTime, float(startFrame), 150, 0, true);
@@ -4294,7 +4193,10 @@ void G2_Init_Bone_List(boneInfo_v& blist, int numBones)
 int G2_Get_Bone_Index(CGhoul2Info* ghoul2, const char* boneName, bool bAddIfNotFound)
 {
     if (bAddIfNotFound) {
-        return G2_Add_Bone(ghoul2->animModel, ghoul2->mBlist, boneName);
+        // searched first, as every other caller of G2_Add_Bone does: it takes the list's first free entry before it looks
+        // further, so that a bone listed after a freed entry would get a second one
+        const int index = G2_Find_Bone(ghoul2, ghoul2->mBlist, boneName);
+        return index != -1 ? index : G2_Add_Bone(ghoul2->animModel, ghoul2->mBlist, boneName);
     }
     else {
         return G2_Find_Bone(ghoul2, ghoul2->mBlist, boneName);

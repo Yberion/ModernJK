@@ -37,6 +37,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <span>
 #include <type_traits>
 #include <utility>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace sound {
 
@@ -254,8 +259,10 @@ const MusicPiece* PieceOf(const DynamicMusic& music, Track piece) noexcept
 } // namespace
 
 // the level's entry in levelmusic, followed through its "uses" (ten at most), then its pieces read
-std::expected<std::optional<DynamicMusic>, std::string> ParseDynamicMusic(std::string_view text, std::string_view level)
+std::expected<std::optional<DynamicMusic>, std::string> ParseDynamicMusic(DynamicMusicQuery query)
 {
+    const std::string_view text = query.text;
+    const std::string_view level = query.level;
     const std::vector<Token> tokens = Tokenize(text);
     Group root;
     std::size_t i = 0;

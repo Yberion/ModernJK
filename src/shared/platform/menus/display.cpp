@@ -24,6 +24,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // 1050 does not fit.
 #include "display.h"
 
+#include <shared/platform/window/window.h>
+
 #include <fmt/format.h>
 
 #include <algorithm>
@@ -33,6 +35,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <functional>
 #include <iterator>
 #include <system_error>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace platform {
 

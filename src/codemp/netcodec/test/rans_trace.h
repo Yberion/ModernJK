@@ -91,7 +91,7 @@ inline bool LoadRansTrace(const char* path, RansTrace& t)
         ok = ok && cum[K] == rans::kProbScale;
         std::vector<rans::EncSymbol> enc(K);
         for (uint32_t s = 0; ok && s < K; s++)
-            enc[s] = rans::MakeEncSymbol(cum[s], freq[s]);
+            enc[s] = rans::MakeEncSymbol({.start = cum[s], .freq = freq[s]});
         std::vector<rans::CoarseEntry> coarse(rans::kCoarseSize);
         if (ok)
             rans::BuildCoarse(cum, std::span<rans::CoarseEntry, rans::kCoarseSize>(coarse.data(), rans::kCoarseSize));

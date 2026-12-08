@@ -24,14 +24,22 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // then. Example: Yavin's jungle (one-shots every 10 to 50 s) plays a creature's call, draws 37 s, and plays the next one 37 s
 // later, whatever the frame rate.
 #include "ambient.h"
+#include "sets.h"
 
 #include <shared/sound/names.h>
 
 #include <shared/libc_common.h>
 #include <src/__support/FPUtil/sqrt.h>
+#include <shared/sound/host.h>
+#include <shared/sound/sound.h>
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace sound {
 

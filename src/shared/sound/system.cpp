@@ -24,6 +24,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // an engine calls Frame(now) once per frame after its game modules, and SetFocus when its window gains or loses the
 // focus.
 #include "system.h"
+#include "device/device.h"
+#include "host.h"
+#include "sound.h"
+#include "voices/classes.h"
+#include "voices/voices.h"
+#include "zones/zones.h"
 
 #include <shared/sound/decoder/decoder.h>
 #include <shared/sound/names.h>
@@ -32,6 +38,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <utility>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <vector>
 
 namespace sound {
 

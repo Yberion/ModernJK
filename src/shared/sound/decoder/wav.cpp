@@ -20,11 +20,17 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // The WAV decoder, over dr_wav: PCM of every width, IEEE floats, ADPCM, A-law and µ-law, in RIFF, RF64 and Wave64.
 #include "formats.h"
+#include "decoder.h"
 
 #define DR_WAV_IMPLEMENTATION
 #define DR_WAV_NO_STDIO
 #define DR_WAV_NO_WCHAR
 #include <dr_wav.h>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
 
 namespace sound {
 

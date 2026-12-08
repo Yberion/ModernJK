@@ -1217,8 +1217,8 @@ void Rancor_FireBreathAttack(void)
     gi.G2API_GetBoltMatrix(NPC->ghoul2, NPC->playerModel, NPC->gutBolt, &boltMatrix, rancAngles, NPC->currentOrigin, (cg.time ? cg.time : level.time), nullptr,
                            NPC->s.modelScale);
 
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, start);
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Z, dir);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, start);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Z, dir);
     VectorMA(start, 512, dir, end);
 
     gi.trace(&tr, start, traceMins, traceMaxs, end, NPC->s.number, MASK_SHOT, EG2_Collision::G2_NOCOLLIDE);

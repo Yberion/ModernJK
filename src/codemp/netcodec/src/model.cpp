@@ -24,6 +24,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <limits>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
 
 namespace netcodec {
 
@@ -52,6 +56,9 @@ namespace detail {
 namespace {
 #include "generated/jka_tables.inc"
 #include "generated/jka_client_tables.inc"
+#include "schema.h"
+
+#include <netcodec/rans.h>
 
 constexpr uint32_t kNoTable = std::numeric_limits<uint32_t>::max();
 static_assert(kTrainedCount == kTrainedContext.size() && kTrainedStart.size() == kTrainedCount + 1, "trained tables");
@@ -101,7 +108,7 @@ Model::Model()
         cum[0] = 0;
         for (size_t s = 0; s < f.size(); s++) {
             cum[s + 1] = static_cast<uint16_t>(cum[s] + f[s]);
-            enc_[first + s] = rans::MakeEncSymbol(cum[s], f[s]);
+            enc_[first + s] = rans::MakeEncSymbol({.start = cum[s], .freq = f[s]});
         }
         rans::BuildCoarse(cum, coarse_[t]);
         shared.push_back(rans::Table{.cum = cum, .enc = std::span<const rans::EncSymbol>(&enc_[first], f.size()), .coarse = coarse_[t]});

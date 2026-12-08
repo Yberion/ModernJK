@@ -203,16 +203,16 @@ void BG_IK_MoveLimb(CGhoul2Info_v& ghoul2, int boltIndex, const char* animBone, 
         gi.G2API_SetBoneIKState(ghoul2, time, firstBone, sharedEIKMoveState::IKS_NONE, nullptr);
 
         // then reset the angles/anims on these PCJs
-        gi.G2API_SetBoneAngles(&ghoul2[0], "lower_lumbar", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X, Eorientations::NEGATIVE_Y,
-                               Eorientations::NEGATIVE_Z, nullptr, 0, time);
-        gi.G2API_SetBoneAngles(&ghoul2[0], "upper_lumbar", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X, Eorientations::NEGATIVE_Y,
-                               Eorientations::NEGATIVE_Z, nullptr, 0, time);
-        gi.G2API_SetBoneAngles(&ghoul2[0], "thoracic", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X, Eorientations::NEGATIVE_Y,
-                               Eorientations::NEGATIVE_Z, nullptr, 0, time);
-        gi.G2API_SetBoneAngles(&ghoul2[0], secondBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X, Eorientations::NEGATIVE_Y,
-                               Eorientations::NEGATIVE_Z, nullptr, 0, time);
-        gi.G2API_SetBoneAngles(&ghoul2[0], firstBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X, Eorientations::NEGATIVE_Y,
-                               Eorientations::NEGATIVE_Z, nullptr, 0, time);
+        gi.G2API_SetBoneAngles(&ghoul2[0], "lower_lumbar", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                               orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0, time);
+        gi.G2API_SetBoneAngles(&ghoul2[0], "upper_lumbar", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                               orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0, time);
+        gi.G2API_SetBoneAngles(&ghoul2[0], "thoracic", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y,
+                               orientations_t::NEGATIVE_Z, nullptr, 0, time);
+        gi.G2API_SetBoneAngles(&ghoul2[0], secondBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y,
+                               orientations_t::NEGATIVE_Z, nullptr, 0, time);
+        gi.G2API_SetBoneAngles(&ghoul2[0], firstBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y,
+                               orientations_t::NEGATIVE_Z, nullptr, 0, time);
 
         // Get the anim/frames that the pelvis is on exactly, and match the left arm back up with them again.
         gi.G2API_GetBoneAnim(&ghoul2[0], animBone, (const int)time, &cFrame, &sFrame, &eFrame, &flags, &animSpeed, nullptr);
@@ -263,7 +263,7 @@ void PM_IKUpdate(gentity_t* ent)
 
             gi.G2API_GetBoltMatrix(holder->ghoul2, 0, ent->client->ps.heldByBolt, &boltMatrix, tAngles, holder->client->ps.origin,
                                    (cg.time ? cg.time : level.time), nullptr, holder->s.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, boltOrg);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, boltOrg);
 
             int grabbedByBolt = gi.G2API_AddBolt(&ent->ghoul2[0], firstBone);
             if (grabbedByBolt) {
@@ -280,7 +280,7 @@ void PM_IKUpdate(gentity_t* ent)
 
                 gi.G2API_GetBoltMatrix(ent->ghoul2, 0, grabbedByBolt, &boltMatrix, tAngles, ent->client->ps.origin, (cg.time ? cg.time : level.time), nullptr,
                                        ent->s.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, grabbedByOrg);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, grabbedByOrg);
 
                 // check for turn
                 vec3_t org2Targ, org2Bolt;
@@ -338,8 +338,8 @@ void PM_IKUpdate(gentity_t* ent)
     }
 }
 
-void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const vec3_t angles, const boneFlags_t flags, const Eorientations up,
-                        const Eorientations right, const Eorientations forward, qhandle_t* modelList)
+void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
+                        const orientations_t right, const orientations_t forward, qhandle_t* modelList)
 {
     if (boneIndex != -1) {
         gi.G2API_SetBoneAnglesIndex(&cent->gent->ghoul2[0], boneIndex, angles, flags, up, right, forward, modelList, 0, (cg.time ? cg.time : level.time));

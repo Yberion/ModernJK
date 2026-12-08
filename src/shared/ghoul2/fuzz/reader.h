@@ -25,9 +25,13 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_bone.h>
 
+#include <fmt/format.h>
+
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <span>
 
 namespace ghoul2::fuzz {
@@ -86,5 +90,12 @@ private:
     std::span<const std::uint8_t> input_;
     std::size_t next_ = 0;
 };
+
+// a property a fuzzer checks broken: told, then the run stopped, so that libFuzzer keeps the input
+[[noreturn]] inline void Fail(const char* what)
+{
+    fmt::println(stderr, "{}", what);
+    std::abort();
+}
 
 } // namespace ghoul2::fuzz

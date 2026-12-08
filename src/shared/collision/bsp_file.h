@@ -121,9 +121,9 @@ static_assert(sizeof(Model) == 40);
 struct DrawVert {
     std::array<float, 3> xyz{};
     std::array<float, 2> st{};
-    std::array<float, MAXLIGHTMAPS * 2> lightmap{};
+    std::array<float, static_cast<std::size_t>(MAXLIGHTMAPS) * 2> lightmap{};
     std::array<float, 3> normal{};
-    std::array<std::uint8_t, MAXLIGHTMAPS * 4> color{};
+    std::array<std::uint8_t, static_cast<std::size_t>(MAXLIGHTMAPS) * 4> color{};
 };
 static_assert(sizeof(DrawVert) == 80);
 

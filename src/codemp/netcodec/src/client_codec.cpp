@@ -33,9 +33,19 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //    command's (the first given the base's weapon, forcePowerSelected and holdable item, or zeros).
 #include "coder.h"
 #include "numeric.h"
+#include "contexts.h"
+#include "model.h"
+
+#include <netcodec/codec.h>
+#include <netcodec/rans.h>
 
 #include <bit>
 #include <cstring>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
 
 namespace netcodec {
 

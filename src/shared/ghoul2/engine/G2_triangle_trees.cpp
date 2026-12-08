@@ -62,9 +62,9 @@ void G2_BuildTriangleTrees(const mdxmHeader_t* mdxm)
         for (int v = 0; v < surface->numVerts; v++) {
             rest.push_back({vertices[v].vertCoords[0], vertices[v].vertCoords[1], vertices[v].vertCoords[2]});
         }
-        const auto* triangles = reinterpret_cast<const int*>(reinterpret_cast<const byte*>(surface) + surface->ofsTriangles);
+        const auto* triangles = reinterpret_cast<const mdxmTriangle_t*>(reinterpret_cast<const byte*>(surface) + surface->ofsTriangles);
         trees[static_cast<std::size_t>(surface->thisSurfaceIndex)] =
-            ghoul2::BuildTriangleTree(rest, {triangles, static_cast<std::size_t>(surface->numTriangles) * 3});
+            ghoul2::BuildTriangleTree(rest, {triangles, static_cast<std::size_t>(surface->numTriangles)});
     }
 }
 

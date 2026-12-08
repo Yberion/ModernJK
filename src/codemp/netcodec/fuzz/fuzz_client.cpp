@@ -29,6 +29,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // fuzz from them, then -merge=1 into an emptied fuzz/corpus_client).
 // Run: netcodec_fuzz_client -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=<s> <work dir> fuzz/corpus_client
 // (new inputs go to the first directory, so keep the committed corpus second)
+#include "synthetic.h"
+
+#include <netcodec/codec.h>
+
 #include <client_synthetic.h>
 #include <fmt/base.h>
 
@@ -38,6 +42,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <span>
 #include <string>
 #include <vector>
+#include <cstdint>
+#include <fstream>
+#include <ios>
 
 using namespace netcodec;
 
@@ -49,7 +56,7 @@ constexpr int64_t kLatest = 1000;
 struct AnyBase final : ClientBaseLookup {
     ClientBase base;
     mutable bool used = false;
-    [[nodiscard]] bool Find(int64_t, ClientBase& b) const override
+    [[nodiscard]] bool Find(int64_t /*sequence*/, ClientBase& b) const override
     {
         b = base;
         used = true;
@@ -71,15 +78,14 @@ void WriteSeeds(const char* dir)
         test::SyntheticPacket(r, p, h, ps);
         p.ack = kLatest - static_cast<int64_t>(r.Below(256));
         std::vector<uint8_t> out;
-        if (!enc.Encode(p, r.Below(4) != 0 ? &g_lookup->base : nullptr, 1 << 16, out))
+        if (!enc.Encode(p, r.Below(4) != 0 ? &g_lookup->base : nullptr, size_t{1} << 16U, out))
             continue;
         const std::string path = std::string(dir) + "/seed_" + std::to_string(k);
-        FILE* f = std::fopen(path.c_str(), "wb");
-        if (f == nullptr || std::fwrite(out.data(), 1, out.size(), f) != out.size()) {
+        std::ofstream file(path, std::ios::binary);
+        if (!file.write(reinterpret_cast<const char*>(out.data()), static_cast<std::streamsize>(out.size()))) {
             fmt::println(stderr, "cannot write {}", path);
             std::exit(1);
         }
-        std::fclose(f);
         written++;
     }
     fmt::println("{} seeds written to {}", written, dir);
@@ -87,7 +93,7 @@ void WriteSeeds(const char* dir)
 
 } // namespace
 
-extern "C" int LLVMFuzzerInitialize(int* argc, char*** argv)
+extern "C" int LLVMFuzzerInitialize(int* argc, char*** argv) // NOLINT(readability-non-const-parameter,misc-const-correctness): libFuzzer's signature
 {
     static AnyBase lookup;
     g_lookup = &lookup;
@@ -114,7 +120,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     if (!DecodeClientPacket(std::span<const uint8_t>(data, size), kLatest, *g_lookup, d1))
         return 0;
     const bool used = g_lookup->used;
-    if (!enc.Encode(d1, used ? &g_lookup->base : nullptr, 1 << 16, again)) {
+    if (!enc.Encode(d1, used ? &g_lookup->base : nullptr, size_t{1} << 16U, again)) {
         fmt::println(stderr, "the encoder refuses a decoded client packet");
         std::abort();
     }

@@ -265,10 +265,10 @@ typedef struct game_import_s {
     bool (*G2API_SetSkin)(CGhoul2Info* ghlInfo, qhandle_t customSkin, qhandle_t renderSkin);
     bool (*G2API_SetBoneAnim)(CGhoul2Info* ghlInfo, const char* boneName, const int startFrame, const int endFrame, const boneFlags_t flags,
                               const float animSpeed, const int currentTime, const float setFrame, const int blendTime);
-    bool (*G2API_SetBoneAngles)(CGhoul2Info* ghlInfo, const char* boneName, const vec3_t angles, const boneFlags_t flags, const Eorientations up,
-                                const Eorientations right, const Eorientations forward, qhandle_t* modelList, int blendTime, int blendStart);
-    bool (*G2API_SetBoneAnglesIndex)(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const Eorientations yaw,
-                                     const Eorientations pitch, const Eorientations roll, qhandle_t* modelList, int blendTime, int currentTime);
+    bool (*G2API_SetBoneAngles)(CGhoul2Info* ghlInfo, const char* boneName, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
+                                const orientations_t right, const orientations_t forward, qhandle_t* modelList, int blendTime, int blendStart);
+    bool (*G2API_SetBoneAnglesIndex)(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const orientations_t yaw,
+                                     const orientations_t pitch, const orientations_t roll, qhandle_t* modelList, int blendTime, int currentTime);
     bool (*G2API_SetBoneAnglesMatrix)(CGhoul2Info* ghlInfo, const char* boneName, const mdxaBone_t& matrix, const boneFlags_t flags, qhandle_t* modelList,
                                       int blendTime, int currentTime);
     void (*G2API_CopyGhoul2Instance)(CGhoul2Info_v& ghoul2From, CGhoul2Info_v& ghoul2To, int modelIndex);
@@ -313,7 +313,7 @@ typedef struct game_import_s {
     ghoul2Flags_t (*G2API_GetGhoul2ModelFlags)(CGhoul2Info* ghlInfo);
 
     bool (*G2API_GetAnimFileName)(CGhoul2Info* ghlInfo, char** filename);
-    void (*G2API_GiveMeVectorFromMatrix)(mdxaBone_t& boltMatrix, Eorientations flags, vec3_t& vec);
+    void (*G2API_GiveMeVectorFromMatrix)(mdxaBone_t& boltMatrix, orientations_t flags, vec3_t& vec);
     void (*G2API_CleanGhoul2Models)(CGhoul2Info_v& ghoul2);
     IGhoul2InfoArray& (*TheGhoul2InfoArray)();
     int (*G2API_GetParentSurface)(CGhoul2Info* ghlInfo, const int index);
@@ -337,7 +337,7 @@ typedef struct game_import_s {
 
     // rww - RAGDOLL_BEGIN
     void (*G2API_SetRagDoll)(CGhoul2Info_v& ghoul2, void* parms, int currentTime);
-    void (*G2API_AnimateG2Models)(CGhoul2Info_v& ghoul2, int AcurrentTime, void* params);
+    void (*G2API_AnimateG2Models)(CGhoul2Info_v& ghoul2, int currentTime, void* params);
 
     bool (*G2API_RagPCJConstraint)(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t min, vec3_t max);
     bool (*G2API_RagPCJGradientSpeed)(CGhoul2Info_v& ghoul2, const char* boneName, const float speed);

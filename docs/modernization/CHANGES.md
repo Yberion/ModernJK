@@ -1,6 +1,6 @@
 # What this branch changes compared with OpenJK
 
-Last update: 30 November 2026. ModernJK compared with OpenJK `master` at `260c59c29`. Multiplayer only (`src/codemp/` and the shared code it uses), but for the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer (section 40) and the main loop's wait (section 45), which concern the single-player games of Jedi Academy and Jedi Outcast too.
+Last update: 7 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 66).
 
 This page lists every change of the branch, with its reason and what it gives. The work follows the goals stated in the [README](README.md): no loss of precision, no compatibility constraint, as few network settings as possible, a netcode other JKA forks can reuse, Windows and Linux. The measurements in full, and the history of each change, are in the step documents of [progress/](progress/README.md).
 
@@ -49,7 +49,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 32. **The limbs keep their length between two frames, in the three games**: an arm or a leg that turns fast between two frames of its animation shrank in the multiplayer (the strong attack's hand to 59 % of its length half way) and was stretched back in the single player along a path off its turn; now it turns along its arc at its length, so that the blade on the hand and the body a blow meets are where the animation puts them; the single player's legs no longer jump into a new animation (its game cut their blend after 10 to 20 ms) and its torso no longer jerks when the legs join its animation (the spine's largest turn in one frame 61.9° before, 11.5° now); in the three games, an animation played backwards (the sabers' bounces, the transitions such as the one between the back-left attack and the left attack) no longer starts with a frame of another animation (section [64](#64-the-limbs-at-their-length-between-two-frames-the-single-players-skeleton-shared)).
 33. **The single player's blows land on the bodies as drawn**: a saber blow, a shot or a missile meets the character's body as the game draws it, exactly, as in the multiplayer; the blade of the player, of its allies and of the bosses no longer counts lengths thousands of units beyond it (a special attack dealt up to 30,883 points of health in one blow), the part hit is the one the blade touches first, and a shot stops on the body rather than on its box (section [65](#65-the-single-players-blows-on-the-bodies-as-drawn)).
 34. **The single player's models checked**: a model's file a pk3 brings to Jedi Academy's or Jedi Outcast's single player is checked whole before the game reads it, as in the multiplayer: a broken one no longer crashes the game or corrupts its memory, the character appears with the game's fallback model; the game's calls to the models were given millions of random sequences, and eleven defects they found are fixed, among them a ragdoll that could write into freed memory (section [66](#66-the-single-players-models-files-and-calls-checked)).
-35. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+35. **The collision and Ghoul2 audited**: the two libraries the traces and the models' hits use were read again against the C++ Core Guidelines; ten old defects fixed, among them a map's brush a player could pass through when its sides were in another order, a place the games took as blocked a rounding before it, and an animation played backwards that stopped two frames short; the games play the same (section [67](#67-the-collision-and-ghoul2-audited)).
+36. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -2739,5 +2740,44 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | The fuzzer | `ghoul2_fuzz_calls`, the dedicated server's renderer, a bone's name never null | the same with a null bone's name (the inverse kinematics' start), and `ghoul2_fuzz_calls_sp`, `ghoul2_fuzz_calls_jo` (`src/code/ghoul2/fuzz/fuzz_calls_sp.cpp`, the `windows-clang-fuzz` preset), the models from `build/ghoul2/models` and `build/ghoul2/jo/models` |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 15.7, decisions 146 to 148 and 165 to 171.
+
+</details>
+
+## Q. The audit
+
+### 67. The collision and Ghoul2 audited
+
+**Before.** The collision's library (section 48 onwards) and Ghoul2's (sections 53 to 66) had been written step by step, each part checked by its own measures. Read again whole against the C++ Core Guidelines' text and the project's rules, they kept a few defects of the engines before them and forms the rules refuse: a sub-BSP asked by an index that names none read outside the memory; a brush of a map whose first six sides are not the axial ones had wrong bounds, and a player passed through it; the games' test of a free place counted a trace stopped a rounding before its end as stuck, in Jedi Outcast and the multiplayer and Jedi Academy's release builds alike, but not in Jedi Academy's debug build; an animation played backwards to its first frame stopped two frames short (the X-wing's and the Z-95's gears closing); the single player's visibility test through a closed door added the program's time to an `int` that overflowed; a bone the single player's game asks by name could be listed twice, what was set on the second no longer applying; the values that meant two things (-1 for "every area" or "no plane", 0 for "running", a count of 0 for "a node") were magic numbers.
+
+**Now.** The defects fixed (table below), every behaviour the same otherwise: the multiplayer's scenarios give the same statistics (golden: SAME), the single player's sessions end as before, the replay's oracle finds no unexplained difference. The values that meant two things are explicit states (an optional, a flag, a mask), without growing the structures the traces read; the libraries' interfaces return their results where no copy follows (a pose's matrix an optional; a trace is still written where the game holds it), take records in place of numbers in a row (a vertex, a triangle, a surface in a pose), and take no two parameters of the same type side by side where one could be given for the other; clang-tidy checks the guidelines' rules it can on the eight modules that follow them, their fuzzers and their headers included (it had read no module's header on Windows), the C library's math functions refused there.
+
+**Why.** The audit of plan step 24's part 9: each library read against the guidelines' published text section by section, each finding verified in the code before it was decided (decisions 172 to 206 of [progress/step-24-collision.md](progress/step-24-collision.md)); a change of a hot interface kept only if measured no slower.
+
+**Gain.** The defects of the table gone. **Cost**: none measured in a game. Against the build before the audit, the virtual machines off: the server's tick with 16 bots the same (106.1 µs against 106.1 on `mp/ctf5`, 103.2 against 102.9 on `mp/ffa3`, 102.9 against 102.5 on `mp/ffa2`, the lowest of three rounds of each of three seeds, the same games), the collision's calls of the four recorded games replayed in 0.9975 to 1.0029 of their time, netcodec's benchmarks the same (within 0.3 %); a map's load 0.5 to 0.9 % longer where it has patches (its patches' grid kept in 16 bits: at 8 bytes a plane, 67.6 KB, the heap gave its pages back to the system at each load), the check of the brushes' sides about 20 µs a load. The interfaces of the last decision (decision 197) measured on their own in [progress/step-24-collision.md](progress/step-24-collision.md) section 16.3.
+
+| fix | before | now |
+|---|---|---|
+| a sub-BSP's entities asked by an index naming none (a faulty game module) | read outside the memory, in OpenJK too | refused (`ERR_DROP`) |
+| a brush whose first six sides are not -x, +x, -y, +y, -z, +z | bounds read from the wrong sides: traces passed through the brush | the map refused with why; the 102 maps' 427,531 brushes all have them |
+| the games' test of a free place (`G_CheckInSolid`), a trace stopped within 0.99999713 of its move | stuck in Jedi Outcast, the multiplayer and Jedi Academy's release builds (`t1_surprise`'s waypoint refused at the load), free in Jedi Academy's debug build | free in the three games, the debug build's tolerance |
+| a navigation point whose NPC's box starts free under a low ceiling (`kor1`'s `t195`) | refused since the drawn curved ceiling (section 61) | kept, as in the original game |
+| an animation played backwards down to its frame 0 (the X-wing's and Z-95's gears closing) | stopped at frame 2, the gears' joints 2 units out | ends at frame 0, retracted |
+| the single player's visibility test through a closed door (`SV_inPVS`) | the program's time added to an `int` at each test, an overflow after a few thousand | timed only with `com_speeds`, as its other branches |
+| a bone asked by name with the flag to add, already listed after a freed entry (the single player) | listed twice: what was set on the second no longer applied | found, added only when missing |
+| the areas' doors closed more often than opened | the counts left below 0 before the error | refused before the count changes |
+| a patch with more planes than it may hold | its bevels took plane 0 and the generation went on until its end | the generation stops at the first plane refused (the patch refused either way) |
+| a ragdoll or an inverse kinematics move given an end frame of `INT_MIN` (a faulty game module; the four renderers) | `endFrame - 1` computed first: a signed overflow, undefined | the frames bounded as the API bounds every call's |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| The explicit states | -1, `INT_MIN`, 0 meaning "none" in the patches' generation, the areas' bits, the debug drawing, Ghoul2's contacts, trees, pauses and overrides' index | `std::optional` (a plane, a face's shader, a trace's time, an override's place), `KeptFacet` once a facet's planes are all found, `WriteAllAreaBits`, `Contact::held`, `TreeNode::leaves`, `OverrideFlags::AnimPaused`; `Contact` (48 bytes), `TreeNode` (24), `BoneOverride` (56) and `BlendPoses` (228) kept, `static_assert`; the grid's planes in 16 bits (33.8 KB, a map's load) |
+| The interfaces | the brush's state in the trace's work; Ghoul2's vertices and triangles as floats and ints, a tree's sweep six parameters | `BrushCrossing`, the trace's work const; `SkinnedVertex`, `mdxmTriangle_t`, `SurfacePose`; `ShownLocal` returning `std::optional<Bone>`; the traces returned measured 1.7 to 1.9 % of the tick (a copy into the game's trace at each) and left written into the caller's |
+| clang-tidy | the modules' headers unread on Windows (`/` alone in their filters); the fuzzers unchecked | `[/\\]`; the fuzzers under their library's checks (`fuzz/.clang-tidy`); `misc-include-cleaner` (1,091 fixes), `bugprone-easily-swappable-parameters` without implicit conversions, `bugprone-unsafe-functions` given the math functions, in the eight modules |
+| The rule forms | `ClipMap` default-constructible, `new`, `shared_ptr`, a constructor assigning `*this`, `Grow` twice, magic numbers, long functions | `ClipMap` made by `Load` alone (`Loader` a class), `make_unique` through a key, `unique_ptr`, a delegating constructor, one `Grow`, named constants, `AddTriangleFacet`, `TimeAnimation` and `EvaluateBone` split, concepts on the templates, asserts on the preconditions |
+
+The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 16, decisions 172 to 206.
 
 </details>

@@ -21,6 +21,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "skin_cache.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <span>
 
 namespace ghoul2 {
 
@@ -32,9 +35,14 @@ bool SkinCache::Holds(std::span<const std::byte> key) const noexcept
 std::span<std::byte> SkinCache::Keep(std::span<const std::byte> key, std::size_t bytes)
 {
     key_.assign(key.begin(), key.end());
-    storage_.assign(bytes, std::byte{0});
+    if (bytes > capacity_) {
+        // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays): storage allocated without being cleared
+        storage_ = std::make_unique_for_overwrite<std::byte[]>(bytes);
+        capacity_ = bytes;
+    }
+    size_ = bytes;
     valid_ = true;
-    return storage_;
+    return {storage_.get(), size_};
 }
 
 void SkinCache::Forget() noexcept

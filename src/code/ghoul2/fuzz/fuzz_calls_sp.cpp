@@ -304,7 +304,6 @@ cvar_t* r_noGhoul2 = CvarGet("r_noghoul2", "0", cvarFlags_t::CVAR_NONE);
 cvar_t* r_shadows = CvarGet("cg_shadows", "1", cvarFlags_t::CVAR_NONE);
 cvar_t* r_shadowRange = CvarGet("r_shadowRange", "1000", cvarFlags_t::CVAR_NONE);
 cvar_t* r_Ghoul2AnimSmooth = CvarGet("r_ghoul2animsmooth", "0.25", cvarFlags_t::CVAR_NONE);
-cvar_t* r_Ghoul2UnSqashAfterSmooth = CvarGet("r_ghoul2unsquashaftersmooth", "1", cvarFlags_t::CVAR_NONE);
 cvar_t* sv_mapname = CvarGet("mapname", "nomap", cvarFlags_t::CVAR_NONE);
 cvar_t* r_modelpoolmegs = CvarGet("r_modelpoolmegs", "20", cvarFlags_t::CVAR_NONE);
 cvar_t* r_verbose = CvarGet("r_verbose", "0", cvarFlags_t::CVAR_NONE);
@@ -407,9 +406,9 @@ void Vector(Reader& in, float range, vec3_t out)
     }
 }
 
-Eorientations Orientation(Reader& in)
+orientations_t Orientation(Reader& in)
 {
-    return static_cast<Eorientations>(in.IntWithin(0, 6, (in.Byte() & 15U) == 0));
+    return static_cast<orientations_t>(in.IntWithin(0, 6, (in.Byte() & 15U) == 0));
 }
 
 // one input: the calls, then every instance freed as the game's entities free theirs
@@ -483,9 +482,9 @@ void Session::Call(Reader& in)
         vec3_t angles;
         Vector(in, 360.0f, angles);
         const auto flags = static_cast<boneFlags_t>(in.Word());
-        const Eorientations up = Orientation(in);
-        const Eorientations left = Orientation(in);
-        const Eorientations forward = Orientation(in);
+        const orientations_t up = Orientation(in);
+        const orientations_t left = Orientation(in);
+        const orientations_t forward = Orientation(in);
         const int blend = in.IntWithin(-100, 1000, (in.Byte() & 7U) == 0);
         const bool byIndex = (in.Byte() & 1U) != 0;
         if (model != nullptr) {
@@ -598,7 +597,7 @@ void Session::Call(Reader& in)
         Vector(in, 360.0f, angles);
         Vector(in, 8192.0f, position);
         Vector(in, 2.0f, scale);
-        const Eorientations orientation = Orientation(in);
+        const orientations_t orientation = Orientation(in);
         mdxaBone_t matrix{};
         if (G2API_GetBoltMatrix(instances[slot], modelIndex, bolt, &matrix, angles, position, time, nullptr, scale)) {
             vec3_t v;

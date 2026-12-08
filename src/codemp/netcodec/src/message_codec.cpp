@@ -20,12 +20,26 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // netcodec: coding of whole messages: player states, entities, server commands, gamestate, download blocks.
 #include "field_codec.h"
+#include "coder.h"
+#include "contexts.h"
+#include "model.h"
+#include "numeric.h"
+#include "schema.h"
+
+#include <netcodec/codec.h>
+#include <netcodec/rans.h>
 
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <string_view>
 #include <utility>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <optional>
+#include <span>
+#include <vector>
 
 namespace netcodec {
 
@@ -348,8 +362,16 @@ uint32_t Changes(ImageView a, ImageView b, ChangeList& list) noexcept
     return n;
 }
 
-template <class O> void PutEntity(O& io, const PredCtx& c, ImageView nw, ImageView basest, std::span<const uint8_t> changes, const Model& m) noexcept
+// an entity's image and the one it is coded against
+struct EntityImages {
+    ImageView nw;
+    ImageView basest;
+};
+
+template <class O> void PutEntity(O& io, const PredCtx& c, EntityImages images, std::span<const uint8_t> changes, const Model& m) noexcept
 {
+    const ImageView nw = images.nw;
+    const ImageView basest = images.basest;
     if (c.escaped) [[unlikely]] { // every field, the type included
         PutFieldsRaw(io, kEntityFields, nw, basest);
         return;
@@ -429,7 +451,7 @@ template <class O, class R> void PutEntities(O& io, PredCtx& c, R& nw, SnapshotR
         c.pred = op == 0;
         const ImageView older = op == 0 ? olderList.Find(num) : ImageView{};
         c.older = older.empty() ? nullptr : older.data();
-        PutEntity(io, c, ne, basest, std::span<const uint8_t>(list.data(), nch), m);
+        PutEntity(io, c, {.nw = ne, .basest = basest}, std::span<const uint8_t>(list.data(), nch), m);
     }
     io.Symbol(Of(ctx::Scalar::kEntGap), kEntityListEnd);
 }

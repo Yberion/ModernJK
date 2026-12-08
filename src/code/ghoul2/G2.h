@@ -57,8 +57,8 @@ int G2_GetSurfaceIndex(CGhoul2Info* ghlInfo, const char* surfaceName);
 std::optional<g2SurfaceFlags_t> G2_IsSurfaceRendered(CGhoul2Info* ghlInfo, const char* surfaceName, surfaceInfo_v& slist);
 
 // internal bone calls - G2_Bones.cpp
-bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const float* angles, const boneFlags_t flags, const Eorientations up,
-                        const Eorientations left, const Eorientations forward, const int blendTime, const int currentTime);
+bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const float* angles, const boneFlags_t flags, const orientations_t up,
+                        const orientations_t left, const orientations_t forward, const int blendTime, const int currentTime);
 bool G2_Remove_Bone(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName);
 bool G2_Remove_Bone_Index(boneInfo_v& blist, int index);
 bool G2_Set_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const int startFrame, const int endFrame, const boneFlags_t flags,
@@ -81,8 +81,8 @@ int G2_Find_Bone_In_List(boneInfo_v& blist, const int boneNum);
 bool G2_Set_Bone_Angles_Matrix(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const mdxaBone_t& matrix, const boneFlags_t flags,
                                const int blendTime, const int currentTime);
 int G2_Get_Bone_Index(CGhoul2Info* ghoul2, const char* boneName, bool bAddIfNotFound);
-bool G2_Set_Bone_Angles_Index(CGhoul2Info* ghlInfo, boneInfo_v& blist, const int index, const float* angles, const boneFlags_t flags, const Eorientations yaw,
-                              const Eorientations pitch, const Eorientations roll, const int blendTime, const int currentTime);
+bool G2_Set_Bone_Angles_Index(CGhoul2Info* ghlInfo, boneInfo_v& blist, const int index, const float* angles, const boneFlags_t flags, const orientations_t yaw,
+                              const orientations_t pitch, const orientations_t roll, const int blendTime, const int currentTime);
 bool G2_Set_Bone_Angles_Matrix_Index(boneInfo_v& blist, const int index, const mdxaBone_t& matrix, const boneFlags_t flags, const int blendTime,
                                      const int currentTime);
 bool G2_Stop_Bone_Anim_Index(boneInfo_v& blist, const int index);
@@ -154,8 +154,8 @@ bool G2API_PauseBoneAnim(CGhoul2Info* ghlInfo, const char* boneName, const int c
 bool G2API_PauseBoneAnimIndex(CGhoul2Info* ghlInfo, const int boneIndex, const int currentTime);
 bool G2API_IsPaused(CGhoul2Info* ghlInfo, const char* boneName);
 bool G2API_StopBoneAnim(CGhoul2Info* ghlInfo, const char* boneName);
-bool G2API_SetBoneAngles(CGhoul2Info* ghlInfo, const char* boneName, const vec3_t angles, const boneFlags_t flags, const Eorientations up,
-                         const Eorientations right, const Eorientations forward, qhandle_t* modelList, int blendTime = 0, int currentTime = 0);
+bool G2API_SetBoneAngles(CGhoul2Info* ghlInfo, const char* boneName, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
+                         const orientations_t right, const orientations_t forward, qhandle_t* modelList, int blendTime = 0, int currentTime = 0);
 bool G2API_StopBoneAngles(CGhoul2Info* ghlInfo, const char* boneName);
 bool G2API_RemoveBone(CGhoul2Info* ghlInfo, const char* boneName);
 bool G2API_RemoveBolt(CGhoul2Info* ghlInfo, const int index);
@@ -179,7 +179,7 @@ ghoul2Flags_t G2API_GetGhoul2ModelFlags(CGhoul2Info* ghlInfo);
 bool G2API_GetAnimFileName(CGhoul2Info* ghlInfo, char** filename);
 void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
                            vec3_t rayStart, vec3_t rayEnd, vec3_t scale, CMiniHeap* G2VertSpace, EG2_Collision eG2TraceType, float fRadius);
-void G2API_GiveMeVectorFromMatrix(mdxaBone_t& boltMatrix, Eorientations flags, vec3_t& vec);
+void G2API_GiveMeVectorFromMatrix(mdxaBone_t& boltMatrix, orientations_t flags, vec3_t& vec);
 void G2API_CopyGhoul2Instance(CGhoul2Info_v& Ghoul2From, CGhoul2Info_v& Ghoul2To, int modelIndex = -1);
 void G2API_CleanGhoul2Models(CGhoul2Info_v& ghoul2);
 int G2API_GetParentSurface(CGhoul2Info* ghlInfo, const int index);
@@ -192,8 +192,8 @@ bool G2API_SetNewOrigin(CGhoul2Info* ghlInfo, const int boltIndex);
 int G2API_GetBoneIndex(CGhoul2Info* ghlInfo, const char* boneName, bool bAddIfNotFound);
 bool G2API_StopBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index);
 bool G2API_StopBoneAnimIndex(CGhoul2Info* ghlInfo, const int index);
-bool G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const Eorientations yaw,
-                              const Eorientations pitch, const Eorientations roll, qhandle_t* modelList, int blendTime, int currentTime);
+bool G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const orientations_t yaw,
+                              const orientations_t pitch, const orientations_t roll, qhandle_t* modelList, int blendTime, int currentTime);
 bool G2API_SetBoneAnglesMatrixIndex(CGhoul2Info* ghlInfo, const int index, const mdxaBone_t& matrix, const boneFlags_t flags, qhandle_t* modelList,
                                     int blendTime, int currentTime);
 bool G2API_SetBoneAnimIndex(CGhoul2Info* ghlInfo, const int index, const int startFrame, const int endFrame, const boneFlags_t flags, const float animSpeed,

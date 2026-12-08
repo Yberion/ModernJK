@@ -28,6 +28,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <string_view>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <span>
 
 namespace sound {
 

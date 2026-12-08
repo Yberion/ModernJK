@@ -30,7 +30,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/ghoul2/skeleton.h>
 #include <shared/rd-common/mdx_format.h>
 #include <rd-common/tr_types.h>
-#include <qcommon/matcomp.h>
 #include "G2_gore.h"
 #include "G2.h"
 

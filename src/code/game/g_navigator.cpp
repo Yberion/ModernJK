@@ -1994,7 +1994,9 @@ void NAV::SpawnedPoint(gentity_t* ent, NAV::EPointType type)
     if (CHECK_START_SOLID) {
         // Try It
         //--------
-        if (!MoveTrace(Start, Stop, Mins, Maxs, 0, true, false)) {
+        // refused when the box starts in solid; one stopped while it rises its 5 units still stands there (a curved
+        // ceiling a little lower than the box's rise)
+        if (!MoveTrace(Start, Stop, Mins, Maxs, 0, true, false) && (mMoveTrace.startsolid || mMoveTrace.allsolid)) {
             assert("ERROR: Nav in solid!" == 0);
             Q_PrintlnError("Nav({}) in solid: {}@{}", type, pointName, mLocStringA);
             delayedShutDown = level.time + 100;

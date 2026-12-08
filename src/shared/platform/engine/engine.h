@@ -70,7 +70,7 @@ void Platform_Frame();
 // The image of the menus' pointer, the system's own over the window: four bytes per pixel (red, green, blue, alpha),
 // width times height of them, shown at shownWidth by shownHeight pixels, its top left corner the pixel that points.
 // False when the system refused or before the window is open: the pointer stays the system's arrow.
-[[nodiscard]] bool Platform_SetPointerImage(std::span<const std::uint8_t> rgba, int width, int height, int shownWidth, int shownHeight);
+[[nodiscard]] bool Platform_SetPointerImage(const platform::Image& image, platform::PixelSize shown);
 
 // The screens, the system's primary one first, with their modes, for the menus' display rows
 // (src/shared/platform/menus/display.h): the modes are read at the first call, which waits for the system to enumerate

@@ -963,8 +963,10 @@ static void CL_SetPointerImage(void)
         return;
     }
 
-    if (!Platform_SetPointerImage({pic, static_cast<size_t>(width) * height * 4}, width, height, POINTER_SIZE * cls.glconfig.vidWidth / SCREEN_WIDTH,
-                                  POINTER_SIZE * cls.glconfig.vidHeight / SCREEN_HEIGHT)) {
+    const platform::Image image{.rgba = {pic, static_cast<size_t>(width) * height * 4}, .size = {.width = width, .height = height}};
+    const platform::PixelSize shown{.width = POINTER_SIZE * cls.glconfig.vidWidth / SCREEN_WIDTH,
+                                    .height = POINTER_SIZE * cls.glconfig.vidHeight / SCREEN_HEIGHT};
+    if (!Platform_SetPointerImage(image, shown)) {
         Q_PrintlnWarning("the menus' pointer image could not be given to the system");
     }
     Z_Free(pic);

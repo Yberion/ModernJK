@@ -361,9 +361,9 @@ void Session::Call(Reader& in)
         vec3_t angles;
         Vector(in, 360.0f, angles);
         const auto flags = static_cast<boneFlags_t>(in.Word());
-        const auto up = static_cast<Eorientations>(in.IntWithin(0, 6, (in.Byte() & 15U) == 0));
-        const auto right = static_cast<Eorientations>(in.IntWithin(0, 6, (in.Byte() & 15U) == 0));
-        const auto forward = static_cast<Eorientations>(in.IntWithin(0, 6, (in.Byte() & 15U) == 0));
+        const auto up = static_cast<orientations_t>(in.IntWithin(0, 6, (in.Byte() & 15U) == 0));
+        const auto right = static_cast<orientations_t>(in.IntWithin(0, 6, (in.Byte() & 15U) == 0));
+        const auto forward = static_cast<orientations_t>(in.IntWithin(0, 6, (in.Byte() & 15U) == 0));
         const int blend = in.IntWithin(-100, 1000, (in.Byte() & 7U) == 0);
         if (g2 != nullptr) {
             G2API_SetBoneAngles(*g2, modelIndex, bone, angles, flags, up, right, forward, nullptr, blend, time);

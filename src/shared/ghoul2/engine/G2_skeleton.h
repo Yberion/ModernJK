@@ -70,8 +70,6 @@ class CBoneCache;
 void G2_TransformBone(int index, CBoneCache& CB);
 
 class CBoneCache {
-    void SetRenderMatrix(CTransformBone* bone) {}
-
     void EvalLow(int index)
     {
         assert(index >= 0 && index < (int)mBones.size());
@@ -212,7 +210,6 @@ public:
 
     // for render smoothing
     bool mSmoothingActive;
-    bool mUnsquash;
     float mSmoothFactor;
 
     CBoneCache(const model_s* amod, const mdxaHeader_t* aheader) : header(aheader), mod(amod)
@@ -220,7 +217,6 @@ public:
         assert(amod);
         assert(aheader);
         mSmoothingActive = false;
-        mUnsquash = false;
         mSmoothFactor = 0.0f;
 
         int numBones = header->numBones;
@@ -290,21 +286,6 @@ public:
                     {
                         *oldM=f*(*oldM-*newM)+*newM;
                     }
-                    if (mUnsquash)
-                    {
-                        mdxaBone_t tempMatrix;
-                        Multiply_3x4Matrix(&tempMatrix,&mSmoothBones[index].boneMatrix, &mSkels[index]->BasePoseMat);
-                        float maxl;
-                        maxl=VectorLength(&mSkels[index]->BasePoseMat.matrix[0][0]);
-                        VectorNormalize(&tempMatrix.matrix[0][0]);
-                        VectorNormalize(&tempMatrix.matrix[1][0]);
-                        VectorNormalize(&tempMatrix.matrix[2][0]);
-
-                        VectorScale(&tempMatrix.matrix[0][0],maxl,&tempMatrix.matrix[0][0]);
-                        VectorScale(&tempMatrix.matrix[1][0],maxl,&tempMatrix.matrix[1][0]);
-                        VectorScale(&tempMatrix.matrix[2][0],maxl,&tempMatrix.matrix[2][0]);
-                        Multiply_3x4Matrix(&mSmoothBones[index].boneMatrix,&tempMatrix,&mSkels[index]->BasePoseMatInv);
-                    }
                 }
                 else
                 {
@@ -371,7 +352,7 @@ void G2_TransformGhoulBones(boneInfo_v& rootBoneList, mdxaBone_t& rootMatrix, CG
 // an override's angles' matrix (G2_Generate_Matrix), computed again only when its inputs, or the matrix itself, have
 // changed since it was last computed: the same inputs give the same bits
 void G2_Generate_Matrix_If_Changed(const model_s* mod, const mdxaHeader_t* skeleton, boneInfo_v& blist, int index, const float* angles, boneFlags_t flags,
-                                   Eorientations up, Eorientations left, Eorientations forward);
+                                   orientations_t up, orientations_t left, orientations_t forward);
 
 // each renderer's own: the client's smoothing of a skeleton drawn, set at its construction (tr_ghoul2.cpp)
 void G2_BoneSmoothing(CBoneCache& cache, const CGhoul2Info& ghoul2, const boneInfo_v& rootBoneList, int time, bool smooth);
@@ -384,5 +365,5 @@ inline bool G2_BoneCacheSmoothing(const CGhoul2Info& ghoul2)
 }
 
 // each tree's own (G2_bones.cpp)
-void G2_Generate_Matrix(const model_s* mod, boneInfo_v& blist, int index, const float* angles, boneFlags_t flags, const Eorientations up,
-                        const Eorientations left, const Eorientations forward);
+void G2_Generate_Matrix(const model_s* mod, boneInfo_v& blist, int index, const float* angles, boneFlags_t flags, const orientations_t up,
+                        const orientations_t left, const orientations_t forward);

@@ -29,7 +29,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <rd-common/tr_common.h>
 #include "tr_local.h"
-#include <qcommon/matcomp.h>
 #include <qcommon/sstring.h>
 
 #include <shared/ghoul2/engine/G2_file.h>
@@ -927,9 +926,6 @@ static bool R_LoadMD3(model_t* mod, int lod, void* buffer, const char* mod_name,
 }
 
 //=============================================================================
-
-void CM_LoadShaderText(bool forceReload);
-void CM_SetupShaderProperties(void);
 
 /*
 ** RE_BeginRegistration

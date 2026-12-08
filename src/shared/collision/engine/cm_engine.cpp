@@ -29,15 +29,31 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // against its own headers. On a listen server the client and the server share the world: the client's load of the map
 // the server loaded is skipped.
 
-#include <qcommon/cm_public.h>
+#include "cm_public.h"
+
+#include <game/surfaceflags.h>
 #include <qcommon/qcommon.h>
 #include <shared/collision/collision.h>
 #include <shared/collision/debug.h>
+#include <qcommon/q_shared.h>
+#include <shared/collision/geometry.h>
+#include <shared/collision/vector.h>
+#include <shared/qcommon/files.h>
+#include <shared/qcommon/q_enum.h>
+#include <shared/qcommon/q_fmt.h>
+#include <shared/qcommon/q_libm.h>
+#include <shared/qcommon/q_limits.h>
+#include <shared/qcommon/q_math.h>
+#include <shared/qcommon/q_plane.h>
+#include <shared/qcommon/q_platform.h>
+#include <shared/qcommon/q_string.h>
+#include <shared/qcommon/q_surfaceflags.h>
+#include <shared/qcommon/q_trace.h>
+#include <shared/sys/sys_public.h>
 
 #include <fmt/format.h>
 
 #include <array>
-#include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -46,6 +62,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <string>
 #include <string_view>
 #include <vector>
+#include <utility>
 
 // the map's file kept for the renderer, which frees it once it has read it (the client's and the server's
 // CM_GetCachedMapDiskImage); a load that fails frees it
@@ -88,7 +105,10 @@ constexpr float DEBUG_TARGET_NORMAL_LENGTH = 16;
 // the traces kept, the oldest replaced: 16 bots make about 200 a tick on the server, the cgame's a few hundred a frame
 constexpr std::size_t DEBUG_MAX_TRACES = 16384;
 
-using Rgb = std::array<float, 3>;
+// a colour, red, green and blue from 0 to 1, a type of its own so that a direction cannot stand for it
+struct Rgb {
+    std::array<float, 3> value{};
+};
 
 struct RecordedTrace {
     collision::Vec3 start{};
@@ -98,15 +118,15 @@ struct RecordedTrace {
     collision::Vec3 normal{};
     bool hit = false;
     bool startSolid = false;
-    int time = INT_MIN; // com_frameTime when it was made; INT_MIN: none yet
+    std::optional<int> time; // com_frameTime when it was made; none yet
 };
 
 // what the debug drawing's target is, to tell it in the console when it changes
 struct DebugTarget {
-    int model = -1; // -1: nothing hit
-    int subBsp = 0; // 0: the world's file; k: the k-th map misc_bsp placed
+    std::optional<int> model; // none: nothing hit
+    int subBsp = 0;           // 0: the world's file; k: the k-th map misc_bsp placed
     collision::Primitive primitive;
-    int face = -1; // -1: no face on the plane hit (a bevel)
+    std::optional<int> face; // none: no face on the plane hit (a bevel)
 
     [[nodiscard]] friend bool operator==(const DebugTarget&, const DebugTarget&) noexcept = default;
 };
@@ -201,7 +221,7 @@ void PrintMessages(const std::vector<collision::Message>& messages)
         case collision::MessageLevel::WARNING:
             Q_PrintlnWarning("{}", message.text);
             break;
-        case collision::MessageLevel::ERROR:
+        case collision::MessageLevel::SEVERE:
             Q_PrintlnError("{}", message.text);
             break;
         }
@@ -271,7 +291,7 @@ void PrintMessages(const std::vector<collision::Message>& messages)
 [[nodiscard]] Rgb ContentsColor(contentsFlags_t contents) noexcept
 {
     struct Entry {
-        contentsFlags_t contents;
+        contentsFlags_t contents{};
         Rgb color;
     };
     static constexpr std::array<Entry, 10> COLORS{{
@@ -379,7 +399,7 @@ template <FlagEnum Flags, std::size_t N> [[nodiscard]] std::string FlagNames(Fla
     constexpr collision::Vec3 LIGHT{0.36f, 0.48f, 0.8f}; // of length 1
     const float d = (normal[0] * LIGHT[0]) + (normal[1] * LIGHT[1]) + (normal[2] * LIGHT[2]);
     const float light = 0.55f + (0.45f * (d < 0 ? -d : d));
-    return {color[0] * light, color[1] * light, color[2] * light};
+    return {.value = {color.value[0] * light, color.value[1] * light, color.value[2] * light}};
 }
 
 [[nodiscard]] collision::Vec3 Plus(const collision::Vec3& a, const collision::Vec3& b) noexcept
@@ -463,7 +483,7 @@ void DrawFace(const debugDrawView_t& view, DebugDrawing& debug, const collision:
         debug.points.insert(debug.points.end(), q.begin(), q.end());
     }
     const Rgb shaded = Shaded(color, model != nullptr ? DirectionToWorld(*model, face.normal) : face.normal);
-    view.face(shaded.data(), static_cast<int>(face.numPoints), debug.points.data());
+    view.face(shaded.value.data(), static_cast<int>(face.numPoints), debug.points.data());
 }
 
 void DrawPrimitives(const debugDrawView_t& view, DebugDrawing& debug, const collision::DebugMesh& mesh, const collision::ClipMap& map,
@@ -479,7 +499,7 @@ void DrawPrimitives(const debugDrawView_t& view, DebugDrawing& debug, const coll
 
 void DrawLine(const debugDrawView_t& view, const Rgb& color, const collision::Vec3& from, const collision::Vec3& to, bool depthTest)
 {
-    view.line(color.data(), from.data(), to.data(), depthTest);
+    view.line(color.value.data(), from.data(), to.data(), depthTest);
 }
 
 // the twelve edges of a box, moved where the renderer draws its model when it has one
@@ -527,7 +547,7 @@ void DrawTraces(const debugDrawView_t& view, const DebugDrawing& debug, const co
     constexpr Rgb NORMAL{1.0f, 1.0f, 0.2f};
 
     for (const RecordedTrace& trace : debug.traces) {
-        if (trace.time < com_frameTime - DEBUG_TRACE_MSEC || (!Inside(zone, trace.start) && !Inside(zone, trace.end))) {
+        if (!trace.time || *trace.time < com_frameTime - DEBUG_TRACE_MSEC || (!Inside(zone, trace.start) && !Inside(zone, trace.end))) {
             continue;
         }
         Rgb color = MISSED;
@@ -572,7 +592,7 @@ struct DrawnModel {
 
 // what the view's centre hits: the trace in its model's frame, the model, where the renderer draws it (none: the world)
 struct TargetTrace {
-    trace_t trace{};
+    trace_t trace{}; // NOLINT(readability-redundant-member-init): {} zeroes the trivial trace_t
     DrawnModel drawn;
     int subBsp = 0;
     const debugDrawModel_t* placement = nullptr;
@@ -806,6 +826,9 @@ void CM_ClearMap()
 
 int CM_LoadSubBSP(const char* name, bool clientload)
 {
+    if (name == nullptr || *name == '\0') {
+        Q_Error(errorParm_t::ERR_DROP, "CM_LoadMap: NULL name");
+    }
     Maps& maps = State();
     int count = maps.world ? maps.world->NumModels() : 0;
     for (const SubBsp& sub : maps.subBsps) {
@@ -817,10 +840,6 @@ int CM_LoadSubBSP(const char* name, bool clientload)
 
     if (maps.subBsps.size() == MAX_SUB_BSP) {
         Q_Error(errorParm_t::ERR_DROP, "CM_LoadSubBSP: too many unique sub BSPs");
-    }
-
-    if (name == nullptr || *name == '\0') {
-        Q_Error(errorParm_t::ERR_DROP, "CM_LoadMap: NULL name");
     }
     Q_DPrintln("CM_LoadMap( {}, {:d} )", name, clientload);
 
@@ -857,7 +876,11 @@ int CM_FindSubBSP(int modelIndex)
 
 char* CM_SubBSPEntityString(int index)
 {
-    return State().subBsps[static_cast<std::size_t>(index)].entityString.data();
+    Maps& maps = State();
+    if (index < 0 || std::cmp_greater_equal(index, maps.subBsps.size())) {
+        Q_Error(errorParm_t::ERR_DROP, "CM_SubBSPEntityString: no sub-BSP {}, of the {} loaded (a model of the world names none)", index, maps.subBsps.size());
+    }
+    return maps.subBsps[static_cast<std::size_t>(index)].entityString.data();
 }
 
 clipHandle_t CM_InlineModel(int index)
@@ -932,9 +955,9 @@ void CM_ModelBounds(clipHandle_t model, vec3_t mins, vec3_t maxs)
     CopyVec3(bounds.maxs, maxs);
 }
 
-contentsFlags_t CM_ModelContents(clipHandle_t model, [[maybe_unused]] int subBSPIndex)
+contentsFlags_t CM_ModelContents(clipHandle_t model)
 {
-    // the handle tells its map: the sub-BSP's index was never needed
+    // the handle tells its map
     const Target target = Resolve(model);
     return target.map != nullptr ? target.map->ModelContents(target.model) : State().box.Contents();
 }
@@ -1133,6 +1156,10 @@ int CM_WriteAreaBits(byte* buffer, int area)
         return 0;
     }
     const auto bytes = static_cast<std::size_t>((maps.world->NumAreas() + 7) / 8);
+    if (area == -1) {
+        // CM_LeafArea's point in no area (a solid leaf): for debugging, send everything
+        return maps.world->WriteAllAreaBits(std::span<byte>(buffer, bytes));
+    }
     return maps.world->WriteAreaBits(std::span<byte>(buffer, bytes), area);
 }
 

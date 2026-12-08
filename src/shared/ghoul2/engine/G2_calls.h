@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_libm.h>
 #include <shared/qcommon/q_renderer.h>
+#include <shared/ghoul2/skeleton.h>
 
 #include <optional>
 
@@ -47,17 +48,6 @@ inline std::optional<G2BoltLink> G2_BoltLinkOf(int link, int modelIndex, int mod
         return std::nullopt;
     }
     return G2BoltLink{.model = model, .bolt = (link >> BOLT_SHIFT) & BOLT_AND};
-}
-// an animation's frames as an override holds them, any int a call gives (the game's, the ragdoll's, the inverse
-// kinematics'): a start out of [0, 100000) is 0, an end out of [1, 100000) is 1, as G2API_SetBoneAnim always took them
-inline void G2_BoundAnimFrames(int& startFrame, int& endFrame)
-{
-    if (endFrame <= 0 || endFrame >= 100000) {
-        endFrame = 1;
-    }
-    if (startFrame < 0 || startFrame >= 100000) {
-        startFrame = 0;
-    }
 }
 // a double's whole part toward zero, as its conversion to an int gives it, or fallback beyond an int's range or for a
 // NaN, whose conversion C++ leaves undefined (a game's call with a speed of 0 or a frame far beyond its animation)

@@ -101,7 +101,7 @@ void SV_ClearWorld(void)
     // get world map bounds
     h = CM_InlineModel(0);
     CM_ModelBounds(h, bounds.mins.data(), bounds.maxs.data());
-    s_sectors.Clear(bounds, AREA_DEPTH, MAX_GENTITIES);
+    s_sectors.Clear(bounds, {.depth = AREA_DEPTH, .entities = MAX_GENTITIES});
 }
 
 /*

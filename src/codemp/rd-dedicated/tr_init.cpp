@@ -184,7 +184,6 @@ cvar_t* r_noPrecacheGLA;
 
 cvar_t* r_noServerGhoul2;
 cvar_t* r_Ghoul2AnimSmooth = nullptr;
-cvar_t* r_Ghoul2UnSqashAfterSmooth = nullptr;
 // cvar_t	*r_Ghoul2UnSqash;
 // cvar_t	*r_Ghoul2TimeBase=0; from single player
 // cvar_t	*r_Ghoul2NoLerp;
@@ -438,7 +437,6 @@ Ghoul2 Insert Start
 #endif
     r_noServerGhoul2 = ri.Cvar_Get("r_noserverghoul2", "0", cvarFlags_t::CVAR_CHEAT, "");
     r_Ghoul2AnimSmooth = ri.Cvar_Get("r_ghoul2animsmooth", "0.3", cvarFlags_t::CVAR_NONE, "");
-    r_Ghoul2UnSqashAfterSmooth = ri.Cvar_Get("r_ghoul2unsqashaftersmooth", "1", cvarFlags_t::CVAR_NONE, "");
     broadsword = ri.Cvar_Get("broadsword", "0", cvarFlags_t::CVAR_NONE, "");
     broadsword_kickbones = ri.Cvar_Get("broadsword_kickbones", "1", cvarFlags_t::CVAR_NONE, "");
     broadsword_kickorigin = ri.Cvar_Get("broadsword_kickorigin", "1", cvarFlags_t::CVAR_NONE, "");

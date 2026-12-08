@@ -25,6 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <cstddef>
 #include <span>
 #include <vector>
+#include <memory>
 
 namespace ghoul2 {
 
@@ -35,17 +36,19 @@ class SkinCache {
 public:
     // whether key is the pose kept
     [[nodiscard]] bool Holds(std::span<const std::byte> key) const noexcept;
-    // a new pose kept: its key, and bytes of storage for its surfaces, which stays where it is until the next Keep or
-    // Forget
-    std::span<std::byte> Keep(std::span<const std::byte> key, std::size_t bytes);
+    // a new pose kept: its key, and bytes of storage for its surfaces, not cleared (the caller writes what it reads), which
+    // stays where it is until a Keep asks for more
+    [[nodiscard]] std::span<std::byte> Keep(std::span<const std::byte> key, std::size_t bytes);
     // no pose kept
     void Forget() noexcept;
     // the storage of the pose kept
-    [[nodiscard]] std::span<std::byte> Storage() noexcept { return storage_; }
+    [[nodiscard]] std::span<std::byte> Storage() noexcept { return {storage_.get(), size_}; }
 
 private:
     std::vector<std::byte> key_;
-    std::vector<std::byte> storage_;
+    std::unique_ptr<std::byte[]> storage_; // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays): storage allocated without being cleared
+    std::size_t capacity_ = 0;
+    std::size_t size_ = 0;
     bool valid_ = false;
 };
 

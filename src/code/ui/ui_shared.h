@@ -83,7 +83,7 @@ struct displayContextGame_t {
     int (*g2_AddBolt)(CGhoul2Info* ghlInfo, const char* boneName);
     bool (*g2_GetBoltMatrix)(CGhoul2Info_v& ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
                              const int frameNum, qhandle_t* modelList, const vec3_t scale);
-    void (*g2_GiveMeVectorFromMatrix)(mdxaBone_t& boltMatrix, Eorientations flags, vec3_t& vec);
+    void (*g2_GiveMeVectorFromMatrix)(mdxaBone_t& boltMatrix, orientations_t flags, vec3_t& vec);
 
     // Utility functions that don't immediately redirect to ghoul2 functions
     int (*g2hilev_SetAnim)(CGhoul2Info* ghlInfo, const char* boneName, animNumber_t animNum, const bool freeze);

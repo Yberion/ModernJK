@@ -84,13 +84,14 @@ void TestVisibilityAndAreas(collision::ClipMap& map)
     CHECK_EQUAL(map.WriteAreaBits(bits, 0), 1);
     CHECK_EQUAL(bits[0], 1);
     bits = {};
-    CHECK_EQUAL(map.WriteAreaBits(bits, -1), 1);
+    CHECK_EQUAL(map.WriteAllAreaBits(bits), 1);
     CHECK_EQUAL(bits[0], 255);
 
     // a door opened then closed twice: closed more often than opened
     CHECK(map.AdjustAreaPortalState(0, 0, true));
     CHECK(map.AdjustAreaPortalState(0, 0, false));
     CHECK(!map.AdjustAreaPortalState(0, 0, false));
+    CHECK(map.AreaPortals()[0] == 0);
 }
 
 } // namespace

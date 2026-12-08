@@ -22,6 +22,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
+#pragma once
+
 #include <shared/qcommon/q_surfaceflags.h>
 
 inline constexpr int MATERIAL_BITS = 5;

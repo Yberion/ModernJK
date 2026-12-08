@@ -758,7 +758,7 @@ taskResult_t CTaskManager::Go(void)
             Sound(task);
             break;
 
-        case icarusToken_t::ID_MOVE: // move ( Eorientations::ORIGIN, ANGLES, DURATION )
+        case icarusToken_t::ID_MOVE: // move ( orientations_t::ORIGIN, ANGLES, DURATION )
             Move(task);
             break;
 

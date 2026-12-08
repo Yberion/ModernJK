@@ -32,8 +32,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_plane.h>
 
+#include <algorithm>
 #include <array>
 #include <bit>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -69,6 +71,24 @@ template <typename Real> struct BoundsT {
     Vec3T<Real> maxs{};
 };
 
+// b grown to hold with
+inline void Grow(Bounds& b, const Bounds& with) noexcept
+{
+    for (std::size_t i = 0; i < 3; i++) {
+        b.mins[i] = std::min(b.mins[i], with.mins[i]);
+        b.maxs[i] = std::max(b.maxs[i], with.maxs[i]);
+    }
+}
+
+// b grown to hold point
+inline void Grow(Bounds& b, const Vec3& point) noexcept
+{
+    for (std::size_t i = 0; i < 3; i++) {
+        b.mins[i] = std::min(b.mins[i], point[i]);
+        b.maxs[i] = std::max(b.maxs[i], point[i]);
+    }
+}
+
 // the operations a Real needs beyond + - * / and the comparisons: double's here, a wider type's given by the code that
 // uses it
 template <typename Real> struct RealMath;
@@ -80,8 +100,16 @@ template <> struct RealMath<double> {
     [[nodiscard]] static double Abs(double x) noexcept { return std::bit_cast<double>(std::bit_cast<std::uint64_t>(x) & ~(std::uint64_t{1} << 63U)); }
 };
 
+// three numbers read by index: the game's floats (vec3_t, a std::array) or a Vec3T
+template <typename V>
+concept Vec3Like = requires(const V& v) {
+    v[0];
+    v[1];
+    v[2];
+};
+
 // the three floats of v, or any three numbers, converted to Real
-template <typename Real, typename V> [[nodiscard]] constexpr Vec3T<Real> ToReal(const V& v) noexcept
+template <typename Real, Vec3Like V> [[nodiscard]] constexpr Vec3T<Real> ToReal(const V& v) noexcept
 {
     return {static_cast<Real>(v[0]), static_cast<Real>(v[1]), static_cast<Real>(v[2])};
 }
@@ -92,7 +120,7 @@ template <typename Real> [[nodiscard]] constexpr Vec3T<Real> Normal(const Plane4
 }
 
 // (a[0] * b[0] + a[1] * b[1]) + a[2] * b[2] in Real, as DotProduct, each component converted to Real first
-template <typename Real, typename A, typename B> [[nodiscard]] constexpr Real Dot(const A& a, const B& b) noexcept
+template <typename Real, Vec3Like A, Vec3Like B> [[nodiscard]] constexpr Real Dot(const A& a, const B& b) noexcept
 {
     return ((static_cast<Real>(a[0]) * static_cast<Real>(b[0])) + (static_cast<Real>(a[1]) * static_cast<Real>(b[1]))) +
            (static_cast<Real>(a[2]) * static_cast<Real>(b[2]));
@@ -159,7 +187,7 @@ template <typename Real> [[nodiscard]] Vec3T<Real> Normalized(const Vec3T<Real>&
 }
 
 // the signs of the normal's components, as SetPlaneSignbits
-template <typename V> [[nodiscard]] constexpr std::uint8_t SignbitsForNormal(const V& normal) noexcept
+template <Vec3Like V> [[nodiscard]] constexpr std::uint8_t SignbitsForNormal(const V& normal) noexcept
 {
     unsigned bits = 0;
     for (std::size_t j = 0; j < 3; j++) {

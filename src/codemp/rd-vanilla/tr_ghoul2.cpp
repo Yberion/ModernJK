@@ -23,7 +23,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <client/client.h> //FIXME!! EVIL - just include the definitions needed
 #include "tr_local.h"
-#include <qcommon/matcomp.h>
 #include <qcommon/qcommon.h>
 #include <ghoul2/G2.h>
 #include <shared/ghoul2/skeleton.h>
@@ -48,7 +47,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 timing_c G2PerformanceTimer_RenderSurfaces;
 timing_c G2PerformanceTimer_R_AddGHOULSurfaces;
-timing_c G2PerformanceTimer_G2_TransformGhoulBones;
 timing_c G2PerformanceTimer_G2_ProcessGeneratedSurfaceBolts;
 timing_c G2PerformanceTimer_ProcessModelBoltSurfaces;
 timing_c G2PerformanceTimer_G2_ConstructGhoulSkeleton;
@@ -56,11 +54,8 @@ timing_c G2PerformanceTimer_RB_SurfaceGhoul;
 timing_c G2PerformanceTimer_G2_SetupModelPointers;
 timing_c G2PerformanceTimer_PreciseFrame;
 
-int G2PerformanceCounter_G2_TransformGhoulBones = 0;
-
 int G2Time_RenderSurfaces = 0;
 int G2Time_R_AddGHOULSurfaces = 0;
-int G2Time_G2_TransformGhoulBones = 0;
 int G2Time_G2_ProcessGeneratedSurfaceBolts = 0;
 int G2Time_ProcessModelBoltSurfaces = 0;
 int G2Time_G2_ConstructGhoulSkeleton = 0;
@@ -72,24 +67,21 @@ void G2Time_ResetTimers(void)
 {
     G2Time_RenderSurfaces = 0;
     G2Time_R_AddGHOULSurfaces = 0;
-    G2Time_G2_TransformGhoulBones = 0;
     G2Time_G2_ProcessGeneratedSurfaceBolts = 0;
     G2Time_ProcessModelBoltSurfaces = 0;
     G2Time_G2_ConstructGhoulSkeleton = 0;
     G2Time_RB_SurfaceGhoul = 0;
     G2Time_G2_SetupModelPointers = 0;
     G2Time_PreciseFrame = 0;
-    G2PerformanceCounter_G2_TransformGhoulBones = 0;
 }
 
 void G2Time_ReportTimers(void)
 {
-    Q_Println("\n---------------------------------\nRenderSurfaces: {}\nR_AddGhoulSurfaces: {}\nG2_TransformGhoulBones: {}\nG2_ProcessGeneratedSurfaceBolts: "
+    Q_Println("\n---------------------------------\nRenderSurfaces: {}\nR_AddGhoulSurfaces: {}\nG2_ProcessGeneratedSurfaceBolts: "
               "{}\nProcessModelBoltSurfaces: {}\nG2_ConstructGhoulSkeleton: {}\nRB_SurfaceGhoul: {}\nG2_SetupModelPointers: {}\n\nPrecise frame time: "
-              "{}\nTransformGhoulBones calls: {}\n---------------------------------\n",
-              G2Time_RenderSurfaces, G2Time_R_AddGHOULSurfaces, G2Time_G2_TransformGhoulBones, G2Time_G2_ProcessGeneratedSurfaceBolts,
-              G2Time_ProcessModelBoltSurfaces, G2Time_G2_ConstructGhoulSkeleton, G2Time_RB_SurfaceGhoul, G2Time_G2_SetupModelPointers, G2Time_PreciseFrame,
-              G2PerformanceCounter_G2_TransformGhoulBones);
+              "{}\n---------------------------------\n",
+              G2Time_RenderSurfaces, G2Time_R_AddGHOULSurfaces, G2Time_G2_ProcessGeneratedSurfaceBolts, G2Time_ProcessModelBoltSurfaces,
+              G2Time_G2_ConstructGhoulSkeleton, G2Time_RB_SurfaceGhoul, G2Time_G2_SetupModelPointers, G2Time_PreciseFrame);
 }
 #endif
 
@@ -108,7 +100,6 @@ bool G2_SetupModelPointers(CGhoul2Info* ghlInfo);
 bool G2_SetupModelPointers(CGhoul2Info_v& ghoul2);
 
 extern cvar_t* r_Ghoul2AnimSmooth;
-extern cvar_t* r_Ghoul2UnSqashAfterSmooth;
 
 #if 0
 static inline int G2_Find_Bone_ByNum(const model_t *mod, boneInfo_v &blist, const int boneNum)
@@ -645,9 +636,6 @@ void G2_CreateMatrixFromQuaterion(mdxaBone_t* mat, vec4_t quat)
     mat->matrix[0][3] = mat->matrix[1][3] = mat->matrix[2][3] = 0;
 }
 
-#define DEBUG_G2_TIMING (0)
-#define DEBUG_G2_TIMING_RENDER_ONLY (1)
-
 #ifdef _RAG_PRINT_TEST
 void G2_RagPrintMatrix(mdxaBone_t* mat);
 #endif
@@ -798,10 +786,6 @@ void G2_BoneSmoothing(CBoneCache& cache, const CGhoul2Info& ghoul2, const boneIn
 
             cache.mSmoothFactor=val;
             cache.mSmoothingActive=true;
-            if (r_Ghoul2UnSqashAfterSmooth->integer)
-            {
-                cache.mUnsquash=true;
-            }
         }
         else
         {
@@ -839,10 +823,6 @@ void G2_BoneSmoothing(CBoneCache& cache, const CGhoul2Info& ghoul2, const boneIn
             //			cache.mSmoothFactor=(val + 1.0f-Q_powf(1.0f-val,50.0f/dif))/2.0f;  // meaningless formula
             cache.mSmoothFactor = val; // meaningless formula
             cache.mSmoothingActive = true;
-
-            if (r_Ghoul2UnSqashAfterSmooth->integer) {
-                cache.mUnsquash = true;
-            }
         }
     }
     else {

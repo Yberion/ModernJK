@@ -1505,7 +1505,7 @@ void G_UpdateEmplacedWeaponData(gentity_t* ent)
         gi.G2API_GetBoltMatrix(chair->ghoul2, chair->playerModel, chair->headBolt, &boltMatrix, chairAng, chair->currentOrigin,
                                (cg.time ? cg.time : level.time), nullptr, chair->s.modelScale);
         // Storing ent position, bolt position, and bolt axis
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, ent->client->ps.origin);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, ent->client->ps.origin);
         gi.linkentity(ent);
     }
 }

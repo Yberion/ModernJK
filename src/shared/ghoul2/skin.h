@@ -27,6 +27,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/rd-common/mdx_format.h>
 
 #include <array>
+#include <cassert>
+#include <concepts>
 #include <cstddef>
 #include <span>
 
@@ -39,13 +41,14 @@ struct SurfaceData {
     std::span<const int> boneReferences;             // the model's bones the vertices' weights name, by their place here
 };
 
-// the surface's vertices skinned and scaled, FLOATS_PER_VERTEX floats each into out (at least that many per vertex);
+// the surface's vertices skinned and scaled into out (at least one per vertex);
 // bone(b) gives the matrix of the model's bone b, which the caller may evaluate when it is first asked
-template <typename Bone> void SkinSurface(const SurfaceData& surface, const std::array<float, 3>& scale, const Bone& bone, std::span<float> out) noexcept
+template <std::invocable<int> BoneOf>
+void SkinSurface(const SurfaceData& surface, std::array<float, 3> scale, const BoneOf& bone, std::span<SkinnedVertex> out) noexcept
 {
+    assert(out.size() >= surface.vertices.size() && surface.texCoords.size() >= surface.vertices.size());
     // a scale of 1 multiplies nothing, as the engine skipped it
     const bool scaled = scale[0] != 1.0f || scale[1] != 1.0f || scale[2] != 1.0f;
-    std::size_t pos = 0;
     for (std::size_t j = 0; j < surface.vertices.size(); j++) {
         const mdxmVertex_t& v = surface.vertices[j];
         std::array<float, 3> position{};
@@ -53,6 +56,7 @@ template <typename Bone> void SkinSurface(const SurfaceData& surface, const std:
         float total = 0.0f;
         for (int k = 0; k < weights; k++) {
             const auto reference = static_cast<std::size_t>(G2_GetVertBoneIndex(&v, k));
+            assert(reference < surface.boneReferences.size());
             const float weight = G2_GetVertBoneWeight(&v, k, total, weights);
             const mdxaBone_t& m = bone(surface.boneReferences[reference]);
             for (std::size_t c = 0; c < 3; c++) {
@@ -60,12 +64,12 @@ template <typename Bone> void SkinSurface(const SurfaceData& surface, const std:
                     weight * ((m.matrix[c][0] * v.vertCoords[0]) + (m.matrix[c][1] * v.vertCoords[1]) + (m.matrix[c][2] * v.vertCoords[2]) + m.matrix[c][3]);
             }
         }
+        SkinnedVertex& skinned = out[j];
         for (std::size_t c = 0; c < 3; c++) {
-            out[pos++] = scaled ? position[c] * scale[c] : position[c];
+            skinned.position[c] = scaled ? position[c] * scale[c] : position[c];
         }
         // the texture coordinates, for the hit's location
-        out[pos++] = surface.texCoords[j].texCoords[0];
-        out[pos++] = surface.texCoords[j].texCoords[1];
+        skinned.texCoords = {surface.texCoords[j].texCoords[0], surface.texCoords[j].texCoords[1]};
     }
 }
 

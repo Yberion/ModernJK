@@ -507,7 +507,7 @@ void CalcMuzzlePoint(gentity_t* const ent, vec3_t forwardVec, vec3_t right, vec3
                                    nullptr, ent->s.modelScale);
         }
 
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org);
 
         VectorCopy(org, muzzlePoint);
 
@@ -1138,8 +1138,8 @@ void FireWeapon(gentity_t* ent, bool alt_fire)
                                    nullptr, ent->s.modelScale);
 
             // work the matrix axis stuff into the original axis and origins used.
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, ent->client->renderInfo.muzzlePoint);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, ent->client->renderInfo.muzzleDir);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, ent->client->renderInfo.muzzlePoint);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, ent->client->renderInfo.muzzleDir);
             ent->client->renderInfo.mPCalcTime = level.time;
 
             AngleVectors(ent->client->ps.viewangles, forwardVec, vrightVec, up);

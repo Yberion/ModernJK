@@ -38,7 +38,7 @@ void CM_LoadMap(const char* name, bool clientload, int* checksum);
 // whether the map the server loaded last is this one (maps/<server>.bsp): the server keeps it when it loads it again
 bool CM_SameMap(const char* server);
 
-void CM_ClearMap(void);
+void CM_ClearMap();
 clipHandle_t CM_InlineModel(int index); // 0 = world, 1 + are bmodels
 clipHandle_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs);
 // the same with the contents of the entity it stands for (the box above: CONTENTS_BODY, as Quake 3 gave every box)
@@ -46,8 +46,8 @@ clipHandle_t CM_TempBoxModel(const vec3_t mins, const vec3_t maxs, contentsFlags
 
 void CM_ModelBounds(clipHandle_t model, vec3_t mins, vec3_t maxs);
 
-int CM_NumInlineModels(void);
-char* CM_EntityString(void);
+int CM_NumInlineModels();
+char* CM_EntityString();
 // the contents of every brush and patch of the world's file and of the maps misc_bsp placed, and CONTENTS_BODY
 contentsFlags_t CM_TotalMapContents();
 
@@ -130,12 +130,14 @@ void CM_DebugRecordTrace(const trace_t* trace, const vec3_t start, const vec3_t 
 int CM_LoadSubBSP(const char* name, bool clientload);
 int CM_FindSubBSP(int modelIndex);
 char* CM_SubBSPEntityString(int index);
-contentsFlags_t CM_ModelContents(clipHandle_t model, int subBSPIndex);
+contentsFlags_t CM_ModelContents(clipHandle_t model);
 
 // the map's file kept for the renderer after the load, which frees it once read (CM_GetCachedMapDiskImage), freed when
 // the memory runs short; true when something was freed
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables): the engines' client and server reach them as they did
 extern void* gpvCachedMapDiskImage;
 extern bool gbUsingCachedMapDataRightNow;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 bool CM_DeleteCachedMap(bool bGuaranteedOkToDelete);
 
 // each tree's own (its qcommon/cm_engine.cpp), which the engine part calls:

@@ -30,12 +30,16 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // double rounded to float once.
 
 #include "grid.h"
+#include "vector.h"
+
+#include <shared/qcommon/q_libm.h>
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <utility>
+#include <span>
+#include <vector>
 
 namespace collision::detail {
 
@@ -44,6 +48,8 @@ namespace {
 constexpr int N = MAX_DRAWN_GRID_SIZE;
 // r_subdivisions' default: the curve within this distance of the lines between its points
 constexpr float SUBDIVISIONS = 4.0f;
+// a pair of columns whose middle points all lie this close to their lines is removed (the renderer's 0.1)
+constexpr float ON_LINES = 0.1f;
 // a stitch joins points this close on each axis, and never two points of an edge this close
 constexpr double STITCH_NEAR = 0.1;
 constexpr double STITCH_SAME = 0.01;
@@ -105,10 +111,18 @@ private:
     std::vector<Vec3> points_;
 };
 
-// how far the curve's middle point is from the line between the ends of the column pair j, j + 2 at its farthest row,
-// as the renderer measures it
-[[nodiscard]] float ColumnError(Ctrl& ctrl, int j, int height) noexcept
+// a pair of columns, first and first + 2, over the grid's rows
+struct ColumnPair {
+    int first = 0;
+    int rows = 0;
+};
+
+// how far the curve's middle point is from the line between the ends of the column pair at its farthest row, as the
+// renderer measures it
+[[nodiscard]] float ColumnError(Ctrl& ctrl, ColumnPair pair) noexcept
 {
+    const int j = pair.first;
+    const int height = pair.rows;
     float maxLen = 0;
     for (int i = 0; i < height; i++) {
         const Vec3& a = ctrl.At(i, j);
@@ -128,7 +142,7 @@ private:
             dir[l] = c[l] - a[l];
         }
         // VectorNormalize: the length in double, each component divided by it and rounded to float once
-        const double length = std::sqrt(LengthSquared(dir));
+        const double length = Q_sqrt(LengthSquared(dir));
         if (length != 0) {
             for (std::size_t l = 0; l < 3; l++) {
                 dir[l] = static_cast<float>(static_cast<double>(dir[l]) / length);
@@ -142,14 +156,14 @@ private:
         const auto len = static_cast<float>(LengthSquared(mid));
         maxLen = std::max(maxLen, len); // replaced when len > maxLen
     }
-    return static_cast<float>(std::sqrt(static_cast<double>(maxLen)));
+    return static_cast<float>(Q_sqrt(static_cast<double>(maxLen)));
 }
 
 [[nodiscard]] bool Near(const Vec3& a, const Vec3& b) noexcept
 {
     // each difference in float, compared in double as the renderer's Q_fabs(v1[i] - v2[i]) > .1
     for (std::size_t i = 0; i < 3; i++) {
-        if (static_cast<double>(std::abs(a[i] - b[i])) > STITCH_NEAR) {
+        if (static_cast<double>(Q_fabsf(a[i] - b[i])) > STITCH_NEAR) {
             return false;
         }
     }
@@ -159,7 +173,7 @@ private:
 [[nodiscard]] bool Same(const Vec3& a, const Vec3& b) noexcept
 {
     for (std::size_t i = 0; i < 3; i++) {
-        if (!(static_cast<double>(std::abs(a[i] - b[i])) < STITCH_SAME)) {
+        if (!(static_cast<double>(Q_fabsf(a[i] - b[i])) < STITCH_SAME)) {
             return false;
         }
     }
@@ -191,9 +205,17 @@ private:
     return false;
 }
 
-// a column inserted before column, each point the middle of its neighbours but the point given at row
-void InsertColumn(PatchGrid& grid, int column, int row, const Vec3& point)
+// a point of a grid
+struct GridCell {
+    int row = 0;
+    int column = 0;
+};
+
+// a column inserted before at.column, each point the middle of its neighbours but the point given at at.row
+void InsertColumn(PatchGrid& grid, GridCell at, const Vec3& point)
 {
+    const int column = at.column;
+    const int row = at.row;
     PatchGrid out = grid;
     out.width = grid.width + 1;
     out.points.assign(static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height), Vec3{});
@@ -211,8 +233,11 @@ void InsertColumn(PatchGrid& grid, int column, int row, const Vec3& point)
     grid = std::move(out);
 }
 
-void InsertRow(PatchGrid& grid, int row, int column, const Vec3& point)
+// a row inserted before at.row, each point the middle of its neighbours but the point given at at.column
+void InsertRow(PatchGrid& grid, GridCell at, const Vec3& point)
 {
+    const int row = at.row;
+    const int column = at.column;
     PatchGrid out = grid;
     out.height = grid.height + 1;
     out.points.assign(static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height), Vec3{});
@@ -248,10 +273,20 @@ struct Edge {
     return grid.At(k, n == 0 ? 0 : grid.width - 1);
 }
 
-// one stitch of the second grid on the first grid's points a, b, two apart on its edge, mid between them: a column into
-// a row edge of the second grid, or a row into a column edge, where its edge has a and b next to each other
-[[nodiscard]] bool StitchSegment(PatchGrid& g2, const Vec3& a, const Vec3& b, const Vec3& mid)
+// the first grid's points a, b, two apart on its edge, and the point between them
+struct StitchPoints {
+    Vec3 a{};
+    Vec3 b{};
+    Vec3 mid{};
+};
+
+// one stitch of the second grid on the first grid's points: a column into a row edge of the second grid, or a row into
+// a column edge, where its edge has a and b next to each other
+[[nodiscard]] bool StitchSegment(PatchGrid& g2, const StitchPoints& points)
 {
+    const Vec3& a = points.a;
+    const Vec3& b = points.b;
+    const Vec3& mid = points.mid;
     for (int m = 0; m < 2; m++) {
         if (g2.width >= N) {
             break;
@@ -262,7 +297,7 @@ struct Edge {
                 continue;
             }
             // found highest LoD crack between two patches: insert a column right after column l
-            InsertColumn(g2, l + 1, row, mid);
+            InsertColumn(g2, {.row = row, .column = l + 1}, mid);
             return true;
         }
     }
@@ -276,7 +311,7 @@ struct Edge {
                 continue;
             }
             // insert a row right after row l
-            InsertRow(g2, l + 1, column, mid);
+            InsertRow(g2, {.row = l + 1, .column = column}, mid);
             return true;
         }
     }
@@ -302,7 +337,7 @@ struct Edge {
                 const Vec3 a = EdgePoint(g1, edge, n, k);
                 const Vec3 b = EdgePoint(g1, edge, n, k + (2 * step));
                 const Vec3 mid = EdgePoint(g1, edge, n, k + step);
-                if (StitchSegment(g2, a, b, mid)) {
+                if (StitchSegment(g2, {.a = a, .b = b, .mid = mid})) {
                     return true;
                 }
             }
@@ -325,15 +360,17 @@ PatchGrid SubdivideToGrid(int width, int height, std::span<const Vec3> points)
     // each way, the renderer's error table, read only for its mark of a pair of columns on lines (999)
     std::array<std::array<bool, N>, 2> onLines{};
     for (std::size_t dir = 0; dir < 2; dir++) {
-        // horizontal subdivisions
-        for (int j = 0; j + 2 < width; j += 2) {
+        // horizontal subdivisions; a pair given two columns is checked again, as it may need more
+        int j = 0;
+        while (j + 2 < width) {
             // check subdivided midpoints against control points
-            const float maxLen = ColumnError(ctrl, j, height);
+            const float maxLen = ColumnError(ctrl, {.first = j, .rows = height});
             const auto next = static_cast<std::size_t>(j) + 1;
             // if all the points are on the lines, remove the entire columns
-            onLines[dir][next] = maxLen < 0.1f;
+            onLines[dir][next] = maxLen < ON_LINES;
             // see if we want to insert subdivided columns: not past the largest grid, not when the curve is close enough
-            if (maxLen < 0.1f || width + 2 > N || maxLen <= SUBDIVISIONS) {
+            if (maxLen < ON_LINES || width + 2 > N || maxLen <= SUBDIVISIONS) {
+                j += 2;
                 continue;
             }
             onLines[dir][next + 1] = false;
@@ -351,9 +388,6 @@ PatchGrid SubdivideToGrid(int width, int height, std::span<const Vec3> points)
                 ctrl.At(i, j + 2) = mid;
                 ctrl.At(i, j + 3) = after;
             }
-
-            // back up and recheck this set again, it may need more subdivision
-            j -= 2;
         }
         ctrl.Transpose(width, height);
         std::swap(width, height);
@@ -433,7 +467,7 @@ void SetDetailGroup(PatchGrid& grid, const Vec3& low, const Vec3& high) noexcept
         grid.lodOrigin[i] = (low[i] + high[i]) * 0.5f;
         tmp[i] = low[i] - grid.lodOrigin[i];
     }
-    grid.lodRadius = static_cast<float>(std::sqrt(LengthSquared(tmp)));
+    grid.lodRadius = static_cast<float>(Q_sqrt(LengthSquared(tmp)));
 }
 
 void StitchGrids(std::span<PatchGrid* const> grids)

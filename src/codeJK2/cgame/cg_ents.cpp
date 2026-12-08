@@ -477,8 +477,8 @@ static void CG_General(centity_t* cent)
                                    cent->currentState.modelScale);
 
             // store the muzzle point and direction so that we can fire in the right direction
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, cc->gent->client->renderInfo.muzzlePoint);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::POSITIVE_Y, cc->gent->client->renderInfo.muzzleDir);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cc->gent->client->renderInfo.muzzlePoint);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::POSITIVE_Y, cc->gent->client->renderInfo.muzzleDir);
             cc->gent->client->renderInfo.mPCalcTime = cg.time;
 
             // HACK: adding in muzzle flashes

@@ -1405,7 +1405,7 @@ void G_GetBoltPosition(gentity_t* self, int boltIndex, vec3_t pos, int modelInde
     gi.G2API_GetBoltMatrix(self->ghoul2, modelIndex, boltIndex, &boltMatrix, angles, self->currentOrigin, (cg.time ? cg.time : level.time), nullptr,
                            self->s.modelScale);
     if (pos) {
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, result);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, result);
         VectorCopy(result, pos);
     }
 }

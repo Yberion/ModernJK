@@ -33,8 +33,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "tr_local.h"
 #endif
 
-#include <qcommon/matcomp.h>
-
 #if !defined(G2_H_INC)
 #include <ghoul2/G2.h>
 #endif
@@ -367,7 +365,7 @@ void R_TransformEachSurface(const mdxmSurface_t* surface, vec3_t scale, IHeapAll
     // alloc some space for the transformed verts to get put in, and the triangles' tree's boxes after them
     const auto numVerts = static_cast<std::size_t>(surface->numVerts);
     const std::size_t vertsBytes = G2_SkinnedVerticesBytes(surface->numVerts);
-    const std::size_t boxesBytes = tree ? G2_SURFACE_BOUNDS_BYTES + (tree->nodes.size() * sizeof(ghoul2::TreeBoxes)) : 0;
+    const std::size_t boxesBytes = tree ? G2_SURFACE_BOUNDS_BYTES + (tree->Nodes().size() * sizeof(ghoul2::TreeBoxes)) : 0;
     char* space = G2VertSpace->MiniHeapAlloc(static_cast<int>(vertsBytes + boxesBytes));
     auto* TransformedVerts = (float*)space;
     TransformedVertsArray[surface->thisSurfaceIndex] = (intptr_t)TransformedVerts;
@@ -383,11 +381,11 @@ void R_TransformEachSurface(const mdxmSurface_t* surface, vec3_t scale, IHeapAll
         .texCoords = {(const mdxmVertexTexCoord_t*)&v[numVerts], numVerts},
         .boneReferences = {(const int*)((const byte*)surface + surface->ofsBoneReferences), static_cast<std::size_t>(surface->numBoneReferences)}};
     ghoul2::SkinSurface(data, {scale[0], scale[1], scale[2]}, [boneCache](int bone) -> const mdxaBone_t& { return EvalBoneCache(bone, boneCache); },
-                        {TransformedVerts, numVerts * ghoul2::FLOATS_PER_VERTEX});
+                        {(ghoul2::SkinnedVertex*)TransformedVerts, numVerts});
 
     // its box in the pose; its tree is refitted at the first test that may reach it (G2_SweepSurface)
-    if (tree && !tree->nodes.empty()) {
-        new (space + vertsBytes) ghoul2::SurfaceBounds(ghoul2::BoundVertices({TransformedVerts, numVerts * ghoul2::FLOATS_PER_VERTEX}));
+    if (tree && !tree->Nodes().empty()) {
+        new (space + vertsBytes) ghoul2::SurfaceBounds(ghoul2::BoundVertices({(ghoul2::SkinnedVertex*)TransformedVerts, numVerts}));
     }
 }
 

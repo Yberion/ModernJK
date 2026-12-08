@@ -62,7 +62,7 @@ int main(int argc, char** argv)
         rans::Encoder e(ops);
         for (const trace::Unit& u : m.units) {
             if (u.table == trace::kRaw)
-                e.PutRaw(u.value, u.bits);
+                e.PutRaw({.value = u.value, .count = u.bits});
             else
                 rans::Put(e, t.tables[u.table], u.value);
         }
@@ -115,7 +115,7 @@ int main(int argc, char** argv)
         rans::Encoder e(ops);
         for (const trace::Unit& u : m.units) {
             if (u.table == trace::kRaw)
-                e.PutRaw(u.value, u.bits);
+                e.PutRaw({.value = u.value, .count = u.bits});
             else
                 rans::Put(e, t.tables[u.table], u.value);
         }

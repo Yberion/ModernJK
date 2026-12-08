@@ -178,7 +178,7 @@ void Sentry_Fire(void)
     gi.G2API_GetBoltMatrix(NPC->ghoul2, NPC->playerModel, bolt, &boltMatrix, NPC->currentAngles, NPC->currentOrigin, (cg.time ? cg.time : level.time), nullptr,
                            NPC->s.modelScale);
 
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, muzzle);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, muzzle);
 
     AngleVectors(NPC->currentAngles, forward, vright, up);
     //	G_Sound(NPC, sound::SoundClass::World, G_SoundIndex("sound/chars/sentry/misc/shoot.wav"));

@@ -21,11 +21,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // A skinned vertex as Ghoul2's traces read it
 #pragma once
 
-#include <cstddef>
+#include <array>
 
 namespace ghoul2 {
 
 // its position in the model's frame, then its texture coordinates
-inline constexpr std::size_t FLOATS_PER_VERTEX = 5;
+struct SkinnedVertex {
+    std::array<float, 3> position{};
+    std::array<float, 2> texCoords{};
+};
 
 } // namespace ghoul2

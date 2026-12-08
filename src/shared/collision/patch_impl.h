@@ -38,14 +38,18 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "winding.h"
 
+#include <shared/qcommon/q_libm.h>
+
 #include <fmt/format.h>
 
 #include <algorithm>
 #include <bit>
 #include <cassert>
-#include <cmath>
+#include <concepts>
 #include <cstdint>
 #include <cstddef>
+#include <limits>
+#include <ranges>
 #include <unordered_map>
 #include <utility>
 
@@ -76,6 +80,11 @@ inline constexpr double WRAP_EPSILON = 0.01;
 inline constexpr double EDGE_EPSILON = 1e-6;
 // an edge's direction this close to an axis is taken for the axis: the compiler's rule for a facet's bevels
 inline constexpr double AXIS_EPSILON = 0.0001;
+// an edge's plane through its two ends and a third point this far up the triangle's normal from the first
+inline constexpr double EDGE_PLANE_RISE = 4;
+// a facet's edge shorter than this makes no bevel, nor an edge whose cross product with an axis is shorter (within
+// 30 degrees of it)
+inline constexpr double BEVEL_MIN_LENGTH = 0.5;
 inline constexpr double NO_INTERSECTION = 99999;
 
 // a patch's hierarchy of facets: leaves of this many facets at most, none for a patch of no more than FACETS_ALONE; a
@@ -95,8 +104,9 @@ enum class PlaneSide {
 };
 
 // the triangle's plane, none when it is degenerate; the normal points out of the clock for clockwise ordered points
-template <typename Real> [[nodiscard]] std::optional<Plane4T<Real>> PlaneFromPoints(const Vec3T<Real>& a, const Vec3T<Real>& b, const Vec3T<Real>& c) noexcept
+template <typename Real> [[nodiscard]] std::optional<Plane4T<Real>> PlaneFromPoints(const std::array<Vec3T<Real>, 3>& points) noexcept
 {
+    const auto& [a, b, c] = points;
     const Vec3T<Real> d1 = Subtract(b, a);
     const Vec3T<Real> d2 = Subtract(c, a);
     Vec3T<Real> normal = Cross(d2, d1);
@@ -164,42 +174,66 @@ template <typename Real> [[nodiscard]] Plane4T<Real> Flipped(const Plane4T<Real>
     return {0 - plane[0], 0 - plane[1], 0 - plane[2], -plane[3]};
 }
 
-// a facet as the generation builds it, its planes numbered in the patch's list (-1: a border not found yet), then packed
-// into a Facet and its row of PatchCollide::borders
-struct FacetDraft {
-    int surfacePlane = 0;
-    int numBorders = 0;
-    int firstBevel = 0; // the grid's borders before it: 3 or 4
-    std::array<int, MAX_FACET_BORDERS> borderPlanes{};
-    std::array<bool, MAX_FACET_BORDERS> borderInward{}; // the plane's normal points into the facet: tested flipped
+// a quad of the grid, between its points (i, j) and (i + 1, j + 1), cut into two triangles by the diagonal between them
+struct Quad {
+    int i = 0;
+    int j = 0;
 };
 
-// a border as FacetPolygon reads it: its plane's number (-1: missing), and whether its normal points into the facet
+// an edge of a quad: its four sides, and its diagonal as the border of either triangle
+enum class QuadEdge {
+    TOP,
+    RIGHT,
+    BOTTOM,
+    LEFT,
+    DIAGONAL_0, // the diagonal out of triangle 0
+    DIAGONAL_1, // out of triangle 1
+};
+
+// what of a quad a facet covers
+enum class FacetShape {
+    QUAD,            // the whole quad, its two triangles in one plane
+    FIRST_TRIANGLE,  // triangle 0: (i, j), (i + 1, j), (i + 1, j + 1)
+    SECOND_TRIANGLE, // triangle 1: (i + 1, j + 1), (i, j + 1), (i, j)
+};
+
+// a facet's planes, numbered in the patch's list: as the generation builds it (FacetDraft: a border flat or not found
+// yet, or the surface of a degenerate triangle, is none), then kept (KeptFacet: its polygon cut by each, every one
+// found), packed at the end into a Facet and its row of PatchCollide::borders
+template <typename PlaneNum> struct FacetPlanes {
+    PlaneNum surfacePlane{};
+    int numBorders = 0;
+    int firstBevel = 0; // the grid's borders before it: 3 or 4
+    std::array<PlaneNum, MAX_FACET_BORDERS> borderPlanes{};
+    std::array<bool, MAX_FACET_BORDERS> borderInward{}; // the plane's normal points into the facet: tested flipped
+};
+using FacetDraft = FacetPlanes<std::optional<int>>;
+using KeptFacet = FacetPlanes<int>;
+
+// a border as FacetPolygon reads it: its plane's number (none: missing), and whether its normal points into the facet
 struct BorderOf {
-    int plane = -1;
+    std::optional<int> plane;
     bool inward = false;
 };
 
-// FacetPolygon of a facet whose surface plane is surface and whose count borders border(j) gives
-template <typename Real, typename Border>
-[[nodiscard]] std::expected<Winding<Real>, FacetPolygonError> CutFacetPolygon(std::span<const Plane4T<Real>> planes, int surface, int count,
-                                                                              Border&& border) noexcept
+// FacetPolygon of a facet whose surface plane is surface and whose borders are borders' BorderOf values, in order
+template <typename Real, std::ranges::input_range Borders>
+[[nodiscard]] std::expected<Winding<Real>, FacetPolygonError> CutFacetPolygon(std::span<const Plane4T<Real>> planes, int surface, Borders borders) noexcept
 {
     const Plane4T<Real>& surfacePlane = planes[static_cast<std::size_t>(surface)];
     std::optional<Winding<Real>> w = BaseWindingForPlane(Normal(surfacePlane), surfacePlane[3]);
     if (!w) {
         return std::unexpected(FacetPolygonError::NO_AXIS);
     }
-    for (int j = 0; j < count; j++) {
-        const BorderOf b = border(j);
-        if (b.plane == -1) {
+    for (const BorderOf b : borders) {
+        if (!b.plane) {
             return std::unexpected(FacetPolygonError::OPEN);
         }
         if (b.plane == surface) {
             continue;
         }
         // a border's normal points out of the facet unless it is marked inward
-        Plane4T<Real> plane = planes[static_cast<std::size_t>(b.plane)];
+        Plane4T<Real> plane = planes[static_cast<std::size_t>(*b.plane)];
         if (!b.inward) {
             plane = Flipped(plane);
         }
@@ -220,10 +254,9 @@ template <typename Real, typename Border>
 template <typename Real> std::expected<Winding<Real>, FacetPolygonError> FacetPolygon(const PatchCollide<Real>& pc, const Facet& facet) noexcept
 {
     const std::span<const FacetPlane> borders = pc.Borders(facet);
-    return patching::CutFacetPolygon<Real>(pc.planes, static_cast<int>(facet.surface.Plane()), facet.numBorders, [&borders](int j) {
-        const FacetPlane b = borders[static_cast<std::size_t>(j)];
-        return patching::BorderOf{.plane = static_cast<int>(b.Plane()), .inward = b.Inward()};
-    });
+    return patching::CutFacetPolygon<Real>(
+        pc.planes, static_cast<int>(facet.surface.Plane()),
+        borders | std::views::transform([](FacetPlane b) { return patching::BorderOf{.plane = static_cast<int>(b.Plane()), .inward = b.Inward()}; }));
 }
 
 // the patch's hierarchy over its facets' boxes (each facet's polygon's), split at the median of their centres along their
@@ -299,7 +332,12 @@ template <typename Real> struct PatchBuilder<Real>::Work {
     using Point = Vec3T<Real>;
     static constexpr int MAX_GRID_SIZE = MAX_DRAWN_GRID_SIZE;
 
-    explicit Work(std::vector<Message>& messages_) : messages(&messages_) {}
+    explicit Work(std::vector<Message>& messages_) : messages(messages_) {}
+    Work(const Work&) = delete;
+    Work(Work&&) = delete;
+    Work& operator=(const Work&) = delete;
+    Work& operator=(Work&&) = delete;
+    ~Work() = default;
 
     // the grid's points, [column][row], a column every MAX_GRID_SIZE points
     struct Grid {
@@ -312,12 +350,15 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         [[nodiscard]] Point& At(int i, int j) noexcept { return points[(static_cast<std::size_t>(i) * MAX_GRID_SIZE) + static_cast<std::size_t>(j)]; }
     };
 
-    std::vector<Message>* messages; // not null
+    std::vector<Message>& messages;
     Grid grid;
-    // the planes of the grid's two triangles of each quad, [column][row][triangle]: -1 for a degenerate triangle
-    std::vector<int> gridPlanes; // MAX_GRID_SIZE * MAX_GRID_SIZE * 2 once a patch is generated
+    // the planes of the grid's two triangles of each quad, [column][row][triangle]: none for a degenerate triangle. In 16
+    // bits, the triangles' planes being found first (two a quad at most), so that they take 4 bytes each: twice that,
+    // 67.6 KB, made the load's heap give pages back to the system, the next load slower (1 to 2 %)
+    std::vector<std::optional<std::uint16_t>> gridPlanes; // MAX_GRID_SIZE * MAX_GRID_SIZE * 2 once a patch is generated
+    static_assert(2 * (MAX_GRID_SIZE - 1) * (MAX_GRID_SIZE - 1) <= std::numeric_limits<std::uint16_t>::max() + 1);
     std::vector<Plane4T<Real>> planes;
-    std::vector<patching::FacetDraft> facets;
+    std::vector<patching::KeptFacet> facets;
     std::vector<Bounds> facetBounds; // each facet's polygon's box, rounded outward to floats: its hierarchy's
     std::string error;               // set by the first failure; the generation then ends and the patch is refused
 
@@ -362,9 +403,9 @@ template <typename Real> struct PatchBuilder<Real>::Work {
     {
         PlaneKey k{};
         for (std::size_t i = 0; i < 3; i++) {
-            k[i] = std::llround(static_cast<double>(plane[i]) / patching::NORMAL_EPSILON);
+            k[i] = Q_llround(static_cast<double>(plane[i]) / patching::NORMAL_EPSILON);
         }
-        k[3] = std::llround(static_cast<double>(plane[3]) / patching::DIST_EPSILON);
+        k[3] = Q_llround(static_cast<double>(plane[3]) / patching::DIST_EPSILON);
         return k;
     }
 
@@ -375,12 +416,12 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         nearPlanes.clear();
     }
 
-    // the plane added, found again by both lookups; false when the patch has as many as it can hold
-    [[nodiscard]] int AddPlane(const Plane4T<Real>& plane, const char* who)
+    // the plane added, found again by both lookups; none when the patch has as many as it can hold
+    [[nodiscard]] std::optional<int> AddPlane(const Plane4T<Real>& plane, const char* who)
     {
         if (planes.size() == patching::MAX_PATCH_PLANE_COUNT) {
             Fail(fmt::format("{}: more than {} planes", who, patching::MAX_PATCH_PLANE_COUNT));
-            return -1;
+            return std::nullopt;
         }
         const auto index = static_cast<int>(planes.size());
         planes.push_back(plane);
@@ -389,9 +430,17 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         return index;
     }
 
-    [[nodiscard]] int& GridPlane(int i, int j, int tri) noexcept
+    [[nodiscard]] static std::size_t GridPlaneIndex(int i, int j, int tri) noexcept
     {
-        return gridPlanes[((((static_cast<std::size_t>(i) * MAX_GRID_SIZE) + static_cast<std::size_t>(j)) * 2) + static_cast<std::size_t>(tri))];
+        return (((static_cast<std::size_t>(i) * MAX_GRID_SIZE) + static_cast<std::size_t>(j)) * 2) + static_cast<std::size_t>(tri);
+    }
+
+    [[nodiscard]] std::optional<int> GridPlane(int i, int j, int tri) const noexcept { return gridPlanes[GridPlaneIndex(i, j, tri)]; }
+
+    void SetGridPlane(int i, int j, int tri, std::optional<int> plane) noexcept
+    {
+        assert(!plane || (*plane >= 0 && *plane <= std::numeric_limits<std::uint16_t>::max()));
+        gridPlanes[GridPlaneIndex(i, j, tri)] = plane ? std::optional(static_cast<std::uint16_t>(*plane)) : std::nullopt;
     }
 
     void Fail(std::string text)
@@ -402,7 +451,7 @@ template <typename Real> struct PatchBuilder<Real>::Work {
     }
 
     // the message goes into the load's list, which the work does not own
-    void Say(MessageLevel level, std::string text) const { messages->push_back({.level = level, .text = std::move(text)}); }
+    void Say(MessageLevel level, std::string text) const { messages.push_back({.level = level, .text = std::move(text)}); }
 
     // wrapWidth set when the first and last columns are equal, wrapHeight when the first and last rows are
     void SetGridWraps() noexcept
@@ -427,23 +476,27 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         }
     }
 
-    [[nodiscard]] patching::FoundPlane FindPlane2(const Plane4T<Real>& plane)
+    // none when the plane is new and the patch holds as many as it can
+    [[nodiscard]] std::optional<patching::FoundPlane> FindPlane2(const Plane4T<Real>& plane)
     {
         // the same plane found before, or the same facing the other way: the one in the plane's cell of the tolerance (a
         // plane close to the cell's border may be found in the next cell and added again, which costs a copy, no result)
         if (const auto it = nearPlanes.find(NearKey(plane));
             it != nearPlanes.end() && patching::PlaneEqual(planes[static_cast<std::size_t>(it->second)], plane) == patching::PlaneMatch::SAME) {
-            return {.plane = it->second, .flipped = false};
+            return patching::FoundPlane{.plane = it->second, .flipped = false};
         }
         const Plane4T<Real> inverse{-plane[0], -plane[1], -plane[2], -plane[3]};
         if (const auto it = nearPlanes.find(NearKey(inverse));
             it != nearPlanes.end() && patching::PlaneEqual(planes[static_cast<std::size_t>(it->second)], plane) == patching::PlaneMatch::FLIPPED) {
-            return {.plane = it->second, .flipped = true};
+            return patching::FoundPlane{.plane = it->second, .flipped = true};
         }
 
         // add a new plane
-        const int added = AddPlane(plane, "CM_FindPlane2");
-        return {.plane = added < 0 ? 0 : added, .flipped = false};
+        const std::optional<int> added = AddPlane(plane, "CM_FindPlane2");
+        if (!added) {
+            return std::nullopt;
+        }
+        return patching::FoundPlane{.plane = *added, .flipped = false};
     }
 
     // whether the point is within PLANE_EPSILON of the plane
@@ -456,12 +509,12 @@ template <typename Real> struct PatchBuilder<Real>::Work {
 
     // a triangle's plane, or an edge's: its own, found again only when computed to the same values (Quake 3 took the
     // first plane holding the three points within its epsilon, whatever the triangle it came from, which then met its
-    // neighbours' planes away from their edges)
-    [[nodiscard]] int FindPlane(const Point& p1, const Point& p2, const Point& p3)
+    // neighbours' planes away from their edges); none for a degenerate triangle
+    [[nodiscard]] std::optional<int> FindPlane(const Point& p1, const Point& p2, const Point& p3)
     {
-        const std::optional<Plane4T<Real>> found = patching::PlaneFromPoints(p1, p2, p3);
+        const std::optional<Plane4T<Real>> found = patching::PlaneFromPoints(std::array{p1, p2, p3});
         if (!found) {
-            return -1;
+            return std::nullopt;
         }
         const Plane4T<Real>& plane = *found;
 
@@ -471,12 +524,12 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         return AddPlane(plane, "CM_FindPlane");
     }
 
-    [[nodiscard]] patching::PlaneSide PointOnPlaneSide(const Point& p, int planeNum) const noexcept
+    [[nodiscard]] patching::PlaneSide PointOnPlaneSide(const Point& p, std::optional<int> planeNum) const noexcept
     {
-        if (planeNum == -1) {
+        if (!planeNum) {
             return patching::PlaneSide::ON;
         }
-        const Plane4T<Real>& plane = planes[static_cast<std::size_t>(planeNum)];
+        const Plane4T<Real>& plane = planes[static_cast<std::size_t>(*planeNum)];
 
         const Real d = Dot<Real>(p, plane) - plane[3];
 
@@ -491,67 +544,60 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         return patching::PlaneSide::ON;
     }
 
-    // a triangle's plane, the other triangle's when it is degenerate: -1 when both are (should never happen)
-    [[nodiscard]] int ResolvedGridPlane(int i, int j, int tri) noexcept
+    // a triangle's plane, the other triangle's when it is degenerate: none when both are (should never happen)
+    [[nodiscard]] std::optional<int> ResolvedGridPlane(int i, int j, int tri) const noexcept
     {
-        int p = GridPlane(i, j, tri);
-        if (p != -1) {
-            return p;
-        }
-        p = GridPlane(i, j, tri == 0 ? 1 : 0);
-        if (p != -1) {
-            return p;
-        }
-        return -1;
+        const std::optional<int> p = GridPlane(i, j, tri);
+        return p ? p : GridPlane(i, j, tri == 0 ? 1 : 0);
     }
 
-    // the plane through an edge of the quad i, j, perpendicular to the triangle beside it (k: 0 top, 1 right, 2 bottom,
-    // 3 left, 4 the diagonal out of triangle 0, 5 out of triangle 1)
-    // the ends of an edge of the quad i, j (EdgePlaneNum's k), the triangle beside it and the way its plane faces
+    // the ends of an edge of a quad, the triangle beside it and the way its plane faces
     struct Edge {
         Point p1{};
         Point p2{};
-        int plane = -1;      // the triangle's, the other's when it is degenerate
-        bool forward = true; // the plane through p1, p2, up; else p2, p1, up
+        std::optional<int> plane; // the triangle's, the other's when it is degenerate
+        bool forward = true;      // the plane through p1, p2, up; else p2, p1, up
     };
 
-    [[nodiscard]] Edge EdgeOf(int i, int j, int k) noexcept
+    [[nodiscard]] Edge EdgeOf(patching::Quad quad, patching::QuadEdge k) noexcept
     {
+        using enum patching::QuadEdge;
+        const auto [i, j] = quad;
         Point p1{};
         Point p2{};
-        int p = -1;
+        std::optional<int> p;
         bool forward = true;
 
         switch (k) {
-        case 0: // top border
+        case TOP:
             p1 = grid.At(i, j);
             p2 = grid.At(i + 1, j);
             p = ResolvedGridPlane(i, j, 0);
             break;
-        case 2: // bottom border
+        case BOTTOM:
             p1 = grid.At(i, j + 1);
             p2 = grid.At(i + 1, j + 1);
             p = ResolvedGridPlane(i, j, 1);
             forward = false;
             break;
-        case 3: // left border
+        case LEFT:
             p1 = grid.At(i, j);
             p2 = grid.At(i, j + 1);
             p = ResolvedGridPlane(i, j, 1);
             forward = false;
             break;
-        case 1: // right border
+        case RIGHT:
             p1 = grid.At(i + 1, j);
             p2 = grid.At(i + 1, j + 1);
             p = ResolvedGridPlane(i, j, 0);
             break;
-        case 4: // diagonal out of triangle 0
+        case DIAGONAL_0:
             p1 = grid.At(i + 1, j + 1);
             p2 = grid.At(i, j);
             p = ResolvedGridPlane(i, j, 0);
             break;
-        default: // 5: diagonal out of triangle 1
-            assert(k == 5);
+        default:
+            assert(k == DIAGONAL_1);
             p1 = grid.At(i, j);
             p2 = grid.At(i + 1, j + 1);
             p = ResolvedGridPlane(i, j, 1);
@@ -560,22 +606,23 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         return {.p1 = p1, .p2 = p2, .plane = p, .forward = forward};
     }
 
-    [[nodiscard]] int EdgePlaneNum(int i, int j, int k)
+    // the plane through an edge of a quad, perpendicular to the triangle beside it
+    [[nodiscard]] std::optional<int> EdgePlaneNum(patching::Quad quad, patching::QuadEdge k)
     {
-        const Edge e = EdgeOf(i, j, k);
-        if (e.plane == -1) {
-            return -1;
+        const Edge e = EdgeOf(quad, k);
+        if (!e.plane) {
+            return std::nullopt;
         }
-        const Point up = MultiplyAdd(e.p1, static_cast<Real>(4), Normal(planes[static_cast<std::size_t>(e.plane)]));
+        const Point up = MultiplyAdd(e.p1, static_cast<Real>(patching::EDGE_PLANE_RISE), Normal(planes[static_cast<std::size_t>(*e.plane)]));
         return e.forward ? FindPlane(e.p1, e.p2, up) : FindPlane(e.p2, e.p1, up);
     }
 
     // whether the plane holds the edge's two ends exactly (to the rounding of a plane computed from them): a triangle's own
     // plane, not one found for another triangle within PLANE_EPSILON, which meets the facet's plane away from the edge as
     // the two come close to parallel
-    [[nodiscard]] bool HoldsEdge(int plane, int i, int j, int k) noexcept
+    [[nodiscard]] bool HoldsEdge(int plane, patching::Quad quad, patching::QuadEdge k) noexcept
     {
-        const Edge e = EdgeOf(i, j, k);
+        const Edge e = EdgeOf(quad, k);
         const Plane4T<Real>& p = planes[static_cast<std::size_t>(plane)];
         const auto epsilon = static_cast<Real>(patching::EDGE_EPSILON);
         const Real d1 = Dot<Real>(e.p1, p) - p[3];
@@ -583,28 +630,30 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         return !(d1 < -epsilon || d1 > epsilon || d2 < -epsilon || d2 > epsilon);
     }
 
-    // which: -1 the quad's facet, 0 its first triangle, 1 its second
-    void SetBorderInward(patching::FacetDraft& facet, int i, int j, int which)
+    // each border's side from the facet's corners in the quad: inward when they lie in front of it, removed (none) when they
+    // all lie on it
+    void SetBorderInward(patching::FacetDraft& facet, patching::Quad quad, patching::FacetShape shape)
     {
+        const auto [i, j] = quad;
         std::array<Point, 4> points{};
         int numPoints = 0;
 
-        switch (which) {
-        case -1:
+        switch (shape) {
+        case patching::FacetShape::QUAD:
             points[0] = grid.At(i, j);
             points[1] = grid.At(i + 1, j);
             points[2] = grid.At(i + 1, j + 1);
             points[3] = grid.At(i, j + 1);
             numPoints = 4;
             break;
-        case 0:
+        case patching::FacetShape::FIRST_TRIANGLE:
             points[0] = grid.At(i, j);
             points[1] = grid.At(i + 1, j);
             points[2] = grid.At(i + 1, j + 1);
             numPoints = 3;
             break;
         default:
-            assert(which == 1);
+            assert(shape == patching::FacetShape::SECOND_TRIANGLE);
             points[0] = grid.At(i + 1, j + 1);
             points[1] = grid.At(i, j + 1);
             points[2] = grid.At(i, j);
@@ -634,7 +683,7 @@ template <typename Real> struct PatchBuilder<Real>::Work {
             }
             else if (front == 0 && back == 0) {
                 // flat side border
-                facet.borderPlanes[static_cast<std::size_t>(k)] = -1;
+                facet.borderPlanes[static_cast<std::size_t>(k)] = std::nullopt;
             }
             else {
                 // bisecting side border
@@ -647,27 +696,33 @@ template <typename Real> struct PatchBuilder<Real>::Work {
     // a border the facet lies on (its points within PLANE_EPSILON of a neighbouring triangle's plane that is not its own,
     // as two triangles nearly in one plane give) replaced by the plane of its edge, as a neighbour of the same plane gives:
     // Quake 3 left such a border out (-1), which dropped the facet; edges, each border's edge for EdgePlaneNum
-    void ReplaceFlatBorders(patching::FacetDraft& facet, int i, int j, int which, std::span<const int> edges)
+    void ReplaceFlatBorders(patching::FacetDraft& facet, patching::Quad quad, patching::FacetShape shape, std::span<const patching::QuadEdge> edges)
     {
         bool replaced = false;
         for (std::size_t k = 0; k < edges.size(); k++) {
-            if (facet.borderPlanes[k] == -1) {
-                facet.borderPlanes[k] = EdgePlaneNum(i, j, edges[k]);
+            if (!facet.borderPlanes[k]) {
+                facet.borderPlanes[k] = EdgePlaneNum(quad, edges[k]);
                 replaced = true;
             }
         }
         if (replaced) {
-            SetBorderInward(facet, i, j, which);
+            SetBorderInward(facet, quad, shape);
         }
     }
 
-    // FacetPolygon of a facet being built
-    [[nodiscard]] std::expected<Winding<Real>, FacetPolygonError> DraftPolygon(const patching::FacetDraft& facet) const noexcept
+    // FacetPolygon of a facet being built or kept: open without its surface's plane
+    template <typename PlaneNum>
+    [[nodiscard]] std::expected<Winding<Real>, FacetPolygonError> DraftPolygon(const patching::FacetPlanes<PlaneNum>& facet) const noexcept
     {
-        return patching::CutFacetPolygon<Real>(planes, facet.surfacePlane, facet.numBorders, [&facet](int j) {
-            const auto k = static_cast<std::size_t>(j);
-            return patching::BorderOf{.plane = facet.borderPlanes[k], .inward = facet.borderInward[k]};
-        });
+        const std::optional<int> surface = facet.surfacePlane;
+        if (!surface) {
+            return std::unexpected(FacetPolygonError::OPEN);
+        }
+        const auto borders = std::views::iota(0, facet.numBorders) | std::views::transform([&facet](int j) {
+                                 const auto k = static_cast<std::size_t>(j);
+                                 return patching::BorderOf{.plane = facet.borderPlanes[k], .inward = facet.borderInward[k]};
+                             });
+        return patching::CutFacetPolygon<Real>(planes, *surface, borders);
     }
 
     // the patch's planes and facets packed (geometry.h's Facet and FacetPlane), each plane's sign bits with the facets
@@ -679,7 +734,7 @@ template <typename Real> struct PatchBuilder<Real>::Work {
             return FacetPlane(static_cast<std::uint32_t>(plane), inward, SignbitsForNormal(planes[static_cast<std::size_t>(plane)]));
         };
         std::size_t borders = 0;
-        for (const patching::FacetDraft& d : facets) {
+        for (const patching::KeptFacet& d : facets) {
             borders += static_cast<std::size_t>(d.numBorders);
         }
         pc.planes = planes;
@@ -687,14 +742,13 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         pc.facets.reserve(facets.size());
         pc.borders.clear();
         pc.borders.reserve(borders);
-        for (const patching::FacetDraft& d : facets) {
+        for (const patching::KeptFacet& d : facets) {
             pc.facets.push_back({.surface = ref(d.surfacePlane, false),
                                  .firstBorder = static_cast<std::uint32_t>(pc.borders.size()),
                                  .numBorders = static_cast<std::uint8_t>(d.numBorders),
                                  .firstBevel = static_cast<std::uint8_t>(d.firstBevel)});
             for (int j = 0; j < d.numBorders; j++) {
                 const auto k = static_cast<std::size_t>(j);
-                assert(d.borderPlanes[k] >= 0); // a kept facet has its polygon: no border missing
                 pc.borders.push_back(ref(d.borderPlanes[k], d.borderInward[k]));
             }
         }
@@ -702,7 +756,7 @@ template <typename Real> struct PatchBuilder<Real>::Work {
     }
 
     // the facet's polygon (FacetPolygon); none when it was cut away, or a failure of the generation
-    [[nodiscard]] std::optional<Winding<Real>> FacetWinding(const patching::FacetDraft& facet)
+    template <typename PlaneNum> [[nodiscard]] std::optional<Winding<Real>> FacetWinding(const patching::FacetPlanes<PlaneNum>& facet)
     {
         std::expected<Winding<Real>, FacetPolygonError> w = DraftPolygon(facet);
         if (w) {
@@ -720,7 +774,7 @@ template <typename Real> struct PatchBuilder<Real>::Work {
     // false when the facet isn't bounded by its borders
     [[nodiscard]] bool ValidateFacet(const patching::FacetDraft& facet)
     {
-        if (facet.surfacePlane == -1) {
+        if (!facet.surfacePlane) {
             return false;
         }
 
@@ -746,19 +800,37 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         return true; // winding is fine
     }
 
+    // the facet's planes once ValidateFacet has cut its polygon by each: none missing then
+    [[nodiscard]] static std::optional<patching::KeptFacet> Kept(const patching::FacetDraft& draft) noexcept
+    {
+        if (!draft.surfacePlane) {
+            return std::nullopt;
+        }
+        patching::KeptFacet kept{
+            .surfacePlane = *draft.surfacePlane, .numBorders = draft.numBorders, .firstBevel = draft.firstBevel, .borderInward = draft.borderInward};
+        for (std::size_t k = 0; std::cmp_less(k, draft.numBorders); k++) {
+            const std::optional<int> plane = draft.borderPlanes[k];
+            if (!plane) {
+                return std::nullopt;
+            }
+            kept.borderPlanes[k] = *plane;
+        }
+        return kept;
+    }
+
     // a border plane added after the facet's, or a message when the facet has as many as it can hold (ioquake3 refuses
     // the plane there; the engine wrote past the facet's arrays)
-    [[nodiscard]] bool RoomForBorder(const patching::FacetDraft& facet) const
+    [[nodiscard]] bool RoomForBorder(const patching::KeptFacet& facet) const
     {
         if (facet.numBorders >= MAX_FACET_BORDERS) {
-            Say(MessageLevel::ERROR, "too many bevels");
+            Say(MessageLevel::SEVERE, "too many bevels");
             return false;
         }
         return true;
     }
 
     // whether the plane is the facet's surface or already one of its borders
-    [[nodiscard]] bool HasPlane(const patching::FacetDraft& facet, const Plane4T<Real>& plane) const noexcept
+    [[nodiscard]] bool HasPlane(const patching::KeptFacet& facet, const Plane4T<Real>& plane) const noexcept
     {
         if (patching::PlaneEqual(planes[static_cast<std::size_t>(facet.surfacePlane)], plane) != patching::PlaneMatch::DIFFERENT) {
             return true;
@@ -772,7 +844,7 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         return false;
     }
 
-    void AddFacetBevels(patching::FacetDraft& facet)
+    void AddFacetBevels(patching::KeptFacet& facet)
     {
         const std::optional<Winding<Real>> found = FacetWinding(facet);
         if (found) {
@@ -795,7 +867,7 @@ template <typename Real> struct PatchBuilder<Real>::Work {
     }
 
     // the facet's bevels from its polygon w (FacetWinding)
-    void AddFacetBevels(patching::FacetDraft& facet, const Winding<Real>& w)
+    void AddFacetBevels(patching::KeptFacet& facet, const Winding<Real>& w)
     {
         const BoundsT<Real> bounds = WindingBounds(w);
 
@@ -818,9 +890,12 @@ template <typename Real> struct PatchBuilder<Real>::Work {
                     continue;
                 }
                 const auto n = static_cast<std::size_t>(facet.numBorders);
-                const patching::FoundPlane bevel = FindPlane2(plane);
-                facet.borderPlanes[n] = bevel.plane;
-                facet.borderInward[n] = bevel.flipped;
+                const std::optional<patching::FoundPlane> bevel = FindPlane2(plane);
+                if (!bevel) {
+                    return; // the patch holds as many planes as it can: its generation fails
+                }
+                facet.borderPlanes[n] = bevel->plane;
+                facet.borderInward[n] = bevel->flipped;
                 facet.numBorders++;
             }
         }
@@ -830,7 +905,7 @@ template <typename Real> struct PatchBuilder<Real>::Work {
             const std::size_t next = (j + 1) % w.numPoints;
             Point vec = Subtract(w.points[j], w.points[next]);
             // if it's a degenerate edge
-            if (Normalize(vec) < static_cast<Real>(0.5)) {
+            if (Normalize(vec) < static_cast<Real>(patching::BEVEL_MIN_LENGTH)) {
                 continue;
             }
             patching::SnapVector(vec);
@@ -851,7 +926,7 @@ template <typename Real> struct PatchBuilder<Real>::Work {
                     Point vec2{};
                     vec2[axis] = static_cast<Real>(dir);
                     Point normal = Cross(vec, vec2);
-                    if (Normalize(normal) < static_cast<Real>(0.5)) {
+                    if (Normalize(normal) < static_cast<Real>(patching::BEVEL_MIN_LENGTH)) {
                         continue;
                     }
                     const Plane4T<Real> plane{normal[0], normal[1], normal[2], Dot<Real>(w.points[j], normal)};
@@ -876,8 +951,11 @@ template <typename Real> struct PatchBuilder<Real>::Work {
                         continue;
                     }
                     const auto n = static_cast<std::size_t>(facet.numBorders);
-                    const patching::FoundPlane bevel = FindPlane2(plane);
-                    facet.borderPlanes[n] = bevel.plane;
+                    const std::optional<patching::FoundPlane> bevel = FindPlane2(plane);
+                    if (!bevel) {
+                        return; // the patch holds as many planes as it can: its generation fails
+                    }
+                    facet.borderPlanes[n] = bevel->plane;
 
                     for (std::size_t m = 0; m < n; m++) {
                         if (facet.borderPlanes[n] == facet.borderPlanes[m]) {
@@ -885,7 +963,7 @@ template <typename Real> struct PatchBuilder<Real>::Work {
                         }
                     }
 
-                    facet.borderInward[n] = bevel.flipped;
+                    facet.borderInward[n] = bevel->flipped;
 
                     Winding<Real> w2 = w;
                     Plane4T<Real> newplane = planes[static_cast<std::size_t>(facet.borderPlanes[n])];
@@ -918,15 +996,16 @@ template <typename Real> struct PatchBuilder<Real>::Work {
     }
 
     // a facet checked and closed by its bevels, kept when it is valid; false when the patch has as many as it can hold
-    [[nodiscard]] bool AddFacet(patching::FacetDraft& facet)
+    [[nodiscard]] bool AddFacet(const patching::FacetDraft& draft)
     {
-        if (ValidateFacet(facet)) {
-            facet.firstBevel = facet.numBorders;
-            const std::optional<Winding<Real>> w = FacetWinding(facet);
-            if (w) { // ValidateFacet made it
-                AddFacetBevels(facet, *w);
+        if (ValidateFacet(draft)) {
+            const std::optional<Winding<Real>> w = FacetWinding(draft);
+            std::optional<patching::KeptFacet> facet = Kept(draft);
+            if (w && facet) { // ValidateFacet made the polygon, cut by every plane
+                facet->firstBevel = facet->numBorders;
+                AddFacetBevels(*facet, *w);
                 AddBounds(*w);
-                facets.push_back(facet);
+                facets.push_back(*facet);
             }
         }
         return error.empty();
@@ -935,18 +1014,59 @@ template <typename Real> struct PatchBuilder<Real>::Work {
     // a border: the plane of the neighbouring triangle, when it and the facet's own plane both hold their edge exactly
     // (HoldsEdge), so that the two meet on the edge; else the edge's own plane: no neighbour, the same plane, or one of
     // the two found for another triangle within PLANE_EPSILON, which would meet the other away from the edge
-    [[nodiscard]] int Border(int neighbour, int own, int i, int j, int edgeK)
+    [[nodiscard]] std::optional<int> Border(std::optional<int> neighbour, std::optional<int> own, patching::Quad quad, patching::QuadEdge edge)
     {
-        if (neighbour == -1 || neighbour == own || !HoldsEdge(neighbour, i, j, edgeK) || own == -1 || !HoldsEdge(own, i, j, edgeK)) {
-            return EdgePlaneNum(i, j, edgeK);
+        if (!neighbour || neighbour == own || !HoldsEdge(*neighbour, quad, edge) || !own || !HoldsEdge(*own, quad, edge)) {
+            return EdgePlaneNum(quad, edge);
         }
         return neighbour;
     }
 
-    // whether the quad i, j, its two triangles in one plane, is convex in it: a facet bounded by its four edges holds it
-    // whole only then (a patch whose grid folds in its plane gives concave quads, which Quake 3 left empty)
-    [[nodiscard]] bool QuadIsConvex(int i, int j, int plane) noexcept
+    // a border of a facet and the edge of the quad it lies on
+    struct Side {
+        std::optional<int> plane;
+        patching::QuadEdge edge = patching::QuadEdge::TOP;
+    };
+
+    // a triangle of a quad: its plane and the other's, its two sides, its diagonal, and the side opposite the diagonal
+    struct TriangleBorders {
+        std::optional<int> own;
+        std::optional<int> other;
+        std::array<Side, 2> sides;
+        patching::QuadEdge diagonal = patching::QuadEdge::DIAGONAL_0;
+        Side opposite;
+    };
+
+    // a triangle's facet: its plane, its two sides, and the diagonal's border (the other triangle's plane, the opposite
+    // side in place of a degenerate other triangle, or the diagonal's own plane); false when the patch holds as many
+    // facets as it can
+    [[nodiscard]] bool AddTriangleFacet(patching::Quad quad, patching::FacetShape shape, const TriangleBorders& t)
     {
+        patching::FacetDraft facet;
+        facet.surfacePlane = t.own;
+        facet.numBorders = 3;
+        facet.borderPlanes[0] = t.sides[0].plane;
+        facet.borderPlanes[1] = t.sides[1].plane;
+        facet.borderPlanes[2] = t.other ? Border(t.other, t.own, quad, t.diagonal) : std::nullopt;
+        patching::QuadEdge third = t.diagonal;
+        if (!facet.borderPlanes[2]) {
+            facet.borderPlanes[2] = t.opposite.plane;
+            third = t.opposite.edge;
+            if (!facet.borderPlanes[2]) {
+                facet.borderPlanes[2] = EdgePlaneNum(quad, t.diagonal);
+                third = t.diagonal;
+            }
+        }
+        SetBorderInward(facet, quad, shape);
+        ReplaceFlatBorders(facet, quad, shape, std::array{t.sides[0].edge, t.sides[1].edge, third});
+        return AddFacet(facet);
+    }
+
+    // whether the quad, its two triangles in one plane, is convex in it: a facet bounded by its four edges holds it whole
+    // only then (a patch whose grid folds in its plane gives concave quads, which Quake 3 left empty)
+    [[nodiscard]] bool QuadIsConvex(patching::Quad quad, int plane) noexcept
+    {
+        const auto [i, j] = quad;
         const Point normal = Normal(planes[static_cast<std::size_t>(plane)]);
         const std::array<Point, 4> p{grid.At(i, j), grid.At(i + 1, j), grid.At(i + 1, j + 1), grid.At(i, j + 1)};
         int positive = 0;
@@ -961,6 +1081,8 @@ template <typename Real> struct PatchBuilder<Real>::Work {
 
     void PatchCollideFromGrid(PatchCollide<Real>& pf)
     {
+        using enum patching::QuadEdge;
+        using enum patching::FacetShape;
         ClearPlanes();
         facets.clear();
         facetBounds.clear();
@@ -969,16 +1091,16 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         // the same way, taken on it: a quad in one plane, one facet when it is convex
         for (int i = 0; i < grid.width - 1; i++) {
             for (int j = 0; j < grid.height - 1; j++) {
-                const int first = FindPlane(grid.At(i, j), grid.At(i + 1, j), grid.At(i + 1, j + 1));
-                int second = FindPlane(grid.At(i + 1, j + 1), grid.At(i, j + 1), grid.At(i, j));
-                if (first != -1 && second != -1 && first != second) {
-                    const Plane4T<Real>& p0 = planes[static_cast<std::size_t>(first)];
-                    if (Dot<Real>(Normal(p0), Normal(planes[static_cast<std::size_t>(second)])) > 0 && OnPlane(grid.At(i, j + 1), p0)) {
+                const std::optional<int> first = FindPlane(grid.At(i, j), grid.At(i + 1, j), grid.At(i + 1, j + 1));
+                std::optional<int> second = FindPlane(grid.At(i + 1, j + 1), grid.At(i, j + 1), grid.At(i, j));
+                if (first && second && first != second) {
+                    const Plane4T<Real>& p0 = planes[static_cast<std::size_t>(*first)];
+                    if (Dot<Real>(Normal(p0), Normal(planes[static_cast<std::size_t>(*second)])) > 0 && OnPlane(grid.At(i, j + 1), p0)) {
                         second = first;
                     }
                 }
-                GridPlane(i, j, 0) = first;
-                GridPlane(i, j, 1) = second;
+                SetGridPlane(i, j, 0, first);
+                SetGridPlane(i, j, 1, second);
             }
         }
         if (!error.empty()) {
@@ -988,44 +1110,45 @@ template <typename Real> struct PatchBuilder<Real>::Work {
         // create the borders for each facet
         for (int i = 0; i < grid.width - 1; i++) {
             for (int j = 0; j < grid.height - 1; j++) {
-                const int plane0 = GridPlane(i, j, 0);
-                const int plane1 = GridPlane(i, j, 1);
+                const patching::Quad quad{.i = i, .j = j};
+                const std::optional<int> plane0 = GridPlane(i, j, 0);
+                const std::optional<int> plane1 = GridPlane(i, j, 1);
 
-                int top = -1;
+                std::optional<int> top;
                 if (j > 0) {
                     top = GridPlane(i, j - 1, 1);
                 }
                 else if (grid.wrapHeight) {
                     top = GridPlane(i, grid.height - 2, 1);
                 }
-                top = Border(top, plane0, i, j, 0);
+                top = Border(top, plane0, quad, TOP);
 
-                int bottom = -1;
+                std::optional<int> bottom;
                 if (j < grid.height - 2) {
                     bottom = GridPlane(i, j + 1, 0);
                 }
                 else if (grid.wrapHeight) {
                     bottom = GridPlane(i, 0, 0);
                 }
-                bottom = Border(bottom, plane1, i, j, 2);
+                bottom = Border(bottom, plane1, quad, BOTTOM);
 
-                int left = -1;
+                std::optional<int> left;
                 if (i > 0) {
                     left = GridPlane(i - 1, j, 0);
                 }
                 else if (grid.wrapWidth) {
                     left = GridPlane(grid.width - 2, j, 0);
                 }
-                left = Border(left, plane1, i, j, 3);
+                left = Border(left, plane1, quad, LEFT);
 
-                int right = -1;
+                std::optional<int> right;
                 if (i < grid.width - 2) {
                     right = GridPlane(i + 1, j, 1);
                 }
                 else if (grid.wrapWidth) {
                     right = GridPlane(0, j, 1);
                 }
-                right = Border(right, plane0, i, j, 1);
+                right = Border(right, plane0, quad, RIGHT);
 
                 if (!error.empty()) {
                     return;
@@ -1036,67 +1159,42 @@ template <typename Real> struct PatchBuilder<Real>::Work {
                 }
 
                 patching::FacetDraft facet;
-                if (plane0 == -1 && plane1 == -1) {
+                if (!plane0 && !plane1) {
                     continue; // degenerate
                 }
-                if (plane0 == plane1 && QuadIsConvex(i, j, plane0)) {
+                if (plane0 && plane0 == plane1 && QuadIsConvex(quad, *plane0)) {
                     facet.surfacePlane = plane0;
                     facet.numBorders = 4;
                     facet.borderPlanes[0] = top;
                     facet.borderPlanes[1] = right;
                     facet.borderPlanes[2] = bottom;
                     facet.borderPlanes[3] = left;
-                    SetBorderInward(facet, i, j, -1);
-                    ReplaceFlatBorders(facet, i, j, -1, std::array{0, 1, 2, 3});
+                    SetBorderInward(facet, quad, QUAD);
+                    ReplaceFlatBorders(facet, quad, QUAD, std::array{TOP, RIGHT, BOTTOM, LEFT});
                     if (!AddFacet(facet)) {
                         return;
                     }
                 }
                 else {
                     // two separate triangles
-                    facet.surfacePlane = plane0;
-                    facet.numBorders = 3;
-                    facet.borderPlanes[0] = top;
-                    facet.borderPlanes[1] = right;
-                    facet.borderPlanes[2] = plane1 == -1 ? -1 : Border(plane1, plane0, i, j, 4);
-                    int third = 4; // the diagonal out of triangle 0, or the bottom border in place of a degenerate triangle 1
-                    if (facet.borderPlanes[2] == -1) {
-                        facet.borderPlanes[2] = bottom;
-                        third = 2;
-                        if (facet.borderPlanes[2] == -1) {
-                            facet.borderPlanes[2] = EdgePlaneNum(i, j, 4);
-                            third = 4;
-                        }
-                    }
-                    SetBorderInward(facet, i, j, 0);
-                    ReplaceFlatBorders(facet, i, j, 0, std::array{0, 1, third});
-                    if (!AddFacet(facet)) {
+                    if (!AddTriangleFacet(quad, FIRST_TRIANGLE,
+                                          {.own = plane0,
+                                           .other = plane1,
+                                           .sides = {{{.plane = top, .edge = TOP}, {.plane = right, .edge = RIGHT}}},
+                                           .diagonal = DIAGONAL_0,
+                                           .opposite = {.plane = bottom, .edge = BOTTOM}})) {
                         return;
                     }
-
                     if (facets.size() == patching::MAX_PATCH_FACETS) {
                         Fail("more facets than a grid holds");
                         return;
                     }
-                    facet = patching::FacetDraft{};
-
-                    facet.surfacePlane = plane1;
-                    facet.numBorders = 3;
-                    facet.borderPlanes[0] = bottom;
-                    facet.borderPlanes[1] = left;
-                    facet.borderPlanes[2] = plane0 == -1 ? -1 : Border(plane0, plane1, i, j, 5);
-                    third = 5; // the diagonal out of triangle 1, or the top border in place of a degenerate triangle 0
-                    if (facet.borderPlanes[2] == -1) {
-                        facet.borderPlanes[2] = top;
-                        third = 0;
-                        if (facet.borderPlanes[2] == -1) {
-                            facet.borderPlanes[2] = EdgePlaneNum(i, j, 5);
-                            third = 5;
-                        }
-                    }
-                    SetBorderInward(facet, i, j, 1);
-                    ReplaceFlatBorders(facet, i, j, 1, std::array{2, 3, third});
-                    if (!AddFacet(facet)) {
+                    if (!AddTriangleFacet(quad, SECOND_TRIANGLE,
+                                          {.own = plane1,
+                                           .other = plane0,
+                                           .sides = {{{.plane = bottom, .edge = BOTTOM}, {.plane = left, .edge = LEFT}}},
+                                           .diagonal = DIAGONAL_1,
+                                           .opposite = {.plane = top, .edge = TOP}})) {
                         return;
                     }
                 }
@@ -1138,9 +1236,8 @@ template <typename Real> std::expected<PatchCollide<Real>, std::string> PatchBui
     work.SetGridWraps();
 
     // the approximate surface defined by these points will be collided against
-    BoundsT<Real> bounds;
-    bounds.mins = {100000, 100000, 100000};
-    bounds.maxs = {-100000, -100000, -100000};
+    const auto limit = static_cast<Real>(MAX_MAP_BOUNDS);
+    BoundsT<Real> bounds{.mins = {limit, limit, limit}, .maxs = {-limit, -limit, -limit}};
     for (int i = 0; i < grid.width; i++) {
         for (int j = 0; j < grid.height; j++) {
             const Vec3T<Real>& v = grid.At(i, j);
@@ -1178,10 +1275,10 @@ std::expected<PatchCollide<Real>, std::string> PatchBuilder<Real>::Turn(const Pa
 
     // the planes the facets keep, in the order they are first met: each surface and grid border, turned; the old bevels
     // are left out
-    std::vector<int> kept(pc.planes.size(), -1);
+    std::vector<std::optional<int>> kept(pc.planes.size());
     const auto keep = [&](int plane) {
-        int& k = kept[static_cast<std::size_t>(plane)];
-        if (k == -1) {
+        std::optional<int>& k = kept[static_cast<std::size_t>(plane)];
+        if (!k) {
             k = work.AddPlane(turnedPlanes[static_cast<std::size_t>(plane)], "a turned patch");
         }
         return k;
@@ -1191,14 +1288,21 @@ std::expected<PatchCollide<Real>, std::string> PatchBuilder<Real>::Turn(const Pa
     const auto limit = static_cast<Real>(MAX_MAP_BOUNDS);
     BoundsT<Real> bounds{.mins = {limit, limit, limit}, .maxs = {-limit, -limit, -limit}};
     for (const Facet& original : pc.facets) {
-        patching::FacetDraft facet;
-        facet.surfacePlane = keep(static_cast<int>(original.surface.Plane()));
+        patching::KeptFacet facet;
+        const std::optional<int> surface = keep(static_cast<int>(original.surface.Plane()));
+        if (!surface) {
+            return std::unexpected(work.error);
+        }
+        facet.surfacePlane = *surface;
         facet.numBorders = original.firstBevel;
         facet.firstBevel = original.firstBevel;
         const std::span<const FacetPlane> borders = pc.Borders(original);
-        for (int j = 0; j < original.firstBevel; j++) {
-            const auto n = static_cast<std::size_t>(j);
-            facet.borderPlanes[n] = keep(static_cast<int>(borders[n].Plane()));
+        for (std::size_t n = 0; n < original.firstBevel; n++) {
+            const std::optional<int> border = keep(static_cast<int>(borders[n].Plane()));
+            if (!border) {
+                return std::unexpected(work.error);
+            }
+            facet.borderPlanes[n] = *border;
             facet.borderInward[n] = borders[n].Inward();
         }
 
@@ -1266,7 +1370,8 @@ template <typename Real> [[nodiscard]] bool SegmentMeetsBox(const Vec3T<Real>& s
 // hierarchy whose boxes, widened by pad, meet the swept box (and the segment, for a point); every facet for a patch
 // without a hierarchy or when more facets meet it than the list holds. A facet left out cannot be touched, and the
 // others come in the order of a test of them all, so that the result is that test's
-template <typename Real, typename Body> void ForFacetsMet(const TraceWork<Real>& tw, const PatchCollide<Real>& pc, Real pad, Body&& body) noexcept
+template <typename Real, std::predicate<std::size_t> Body>
+void ForFacetsMet(const TraceWork<Real>& tw, const PatchCollide<Real>& pc, Real pad, Body body) noexcept
 {
     if (!pc.nodes.empty()) {
         // both written before they are read: left uninitialised, for speed
@@ -1382,15 +1487,9 @@ template <typename Real>
         std::size_t j = 0;
         for (; j < borders.size(); j++) {
             const Crossing border = cross(borders[j]);
-            if (border.frontFacing != borders[j].Inward()) {
-                if (border.intersection > intersect) {
-                    break;
-                }
-            }
-            else {
-                if (border.intersection < intersect) {
-                    break;
-                }
+            // the surface crossed outside the border: after the border for a start in front of it, before it for one behind
+            if (border.frontFacing != borders[j].Inward() ? border.intersection > intersect : border.intersection < intersect) {
+                break;
             }
         }
         if (j == borders.size()) {
@@ -1412,13 +1511,20 @@ template <typename Real>
     return contact;
 }
 
+// a facet's planes the move was tested against: the fractions it is behind them all between, and whether the last one
+// tested is entered later than every one before it
+template <typename Real> struct FacetCrossing {
+    Real enterFrac = -1;
+    Real leaveFrac = 1;
+    bool hit = false;
+};
+
 // false when the segment is in front of the plane: it misses the whole facet
 template <typename Real>
-[[nodiscard]] bool CheckFacetPlane(const Plane4T<Real>& plane, const Vec3T<Real>& start, const Vec3T<Real>& end, Real& enterFrac, Real& leaveFrac,
-                                   bool& hit) noexcept
+[[nodiscard]] bool CheckFacetPlane(const Plane4T<Real>& plane, const Vec3T<Real>& start, const Vec3T<Real>& end, FacetCrossing<Real>& crossing) noexcept
 {
     const auto epsilon = static_cast<Real>(SURFACE_CLIP_EPSILON);
-    hit = false;
+    crossing.hit = false;
 
     const Real d1 = Dot<Real>(start, plane) - plane[3];
     const Real d2 = Dot<Real>(end, plane) - plane[3];
@@ -1437,14 +1543,14 @@ template <typename Real>
     if (d1 > d2) { // enter
         const Real f = std::max((d1 - epsilon) / (d1 - d2), static_cast<Real>(0));
         // always favor previous plane hits and thus also the surface plane hit
-        if (f > enterFrac) {
-            enterFrac = f;
-            hit = true;
+        if (f > crossing.enterFrac) {
+            crossing.enterFrac = f;
+            crossing.hit = true;
         }
     }
     else { // leave
         const Real f = std::min((d1 + epsilon) / (d1 - d2), static_cast<Real>(1));
-        leaveFrac = std::min(leaveFrac, f);
+        crossing.leaveFrac = std::min(crossing.leaveFrac, f);
     }
     return true;
 }
@@ -1486,36 +1592,34 @@ template <typename Real> std::optional<PatchContact<Real>> TraceThroughPatchColl
     const auto pad = static_cast<Real>(SURFACE_CLIP_EPSILON + patching::FACET_PAD);
     patching::ForFacetsMet(tw, pc, pad, [&](std::size_t f) {
         const Facet& facet = pc.facets[f];
-        Real enterFrac = -1;
-        Real leaveFrac = 1;
+        patching::FacetCrossing<Real> crossing;
         int hitnum = -1;
-        bool hit = false;
 
         Plane4T<Real> plane = pc.planes[facet.surface.Plane()];
         const Real offset = Dot<Real>(tw.Corner(facet.surface.Signbits()), plane);
         plane[3] -= offset;
 
-        if (!patching::CheckFacetPlane(plane, tw.start, tw.end, enterFrac, leaveFrac, hit)) {
+        if (!patching::CheckFacetPlane(plane, tw.start, tw.end, crossing)) {
             return false;
         }
-        if (hit) {
+        if (crossing.hit) {
             bestplane = plane;
         }
 
         const std::span<const FacetPlane> borders = pc.Borders(facet);
         int j = 0;
-        for (; j < facet.numBorders; j++) {
+        for (; std::cmp_less(j, facet.numBorders); j++) {
             plane = patching::BorderPlane(tw, pc, borders[static_cast<std::size_t>(j)]);
 
-            if (!patching::CheckFacetPlane(plane, tw.start, tw.end, enterFrac, leaveFrac, hit)) {
+            if (!patching::CheckFacetPlane(plane, tw.start, tw.end, crossing)) {
                 break;
             }
-            if (hit) {
+            if (crossing.hit) {
                 hitnum = j;
                 bestplane = plane;
             }
         }
-        if (j < facet.numBorders) {
+        if (std::cmp_less(j, facet.numBorders)) {
             return false;
         }
         // never clip against the back side
@@ -1523,9 +1627,9 @@ template <typename Real> std::optional<PatchContact<Real>> TraceThroughPatchColl
             return false;
         }
 
-        if (enterFrac < leaveFrac && enterFrac >= 0 && enterFrac < fraction) {
-            fraction = enterFrac;
-            contact = PatchContact<Real>{.fraction = enterFrac, .plane = bestplane, .facet = f};
+        if (crossing.enterFrac < crossing.leaveFrac && crossing.enterFrac >= 0 && crossing.enterFrac < fraction) {
+            fraction = crossing.enterFrac;
+            contact = PatchContact<Real>{.fraction = crossing.enterFrac, .plane = bestplane, .facet = f};
         }
         return false;
     });
@@ -1549,19 +1653,13 @@ template <typename Real> bool PositionTestInPatchCollide(const TraceWork<Real>& 
             return false;
         }
 
-        const std::span<const FacetPlane> borders = pc.Borders(facet);
-        std::size_t j = 0;
-        for (; j < borders.size(); j++) {
-            plane = patching::BorderPlane(tw, pc, borders[j]);
-
-            if (Dot<Real>(plane, tw.start) - plane[3] > 0) {
-                break;
-            }
-        }
-        if (j < borders.size()) {
+        // inside this patch facet when the start is behind each of its borders too
+        if (std::ranges::any_of(pc.Borders(facet), [&tw, &pc](FacetPlane border) {
+                const Plane4T<Real> b = patching::BorderPlane(tw, pc, border);
+                return Dot<Real>(b, tw.start) - b[3] > 0;
+            })) {
             return false;
         }
-        // inside this patch facet
         inside = true;
         return true;
     });

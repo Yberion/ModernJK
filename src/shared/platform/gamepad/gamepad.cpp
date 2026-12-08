@@ -25,12 +25,21 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // not to make it at every poll of its events): at every poll while a gamepad is open, once a second otherwise.
 #include "gamepad.h"
 
-#include <SDL3/SDL.h>
+#include <shared/platform/platform.h>
+
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_gamepad.h>
+#include <SDL3/SDL_hints.h>
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cassert>
 #include <chrono>
 #include <utility>
+#include <optional>
+#include <string>
+#include <vector>
 
 namespace platform {
 

@@ -28,15 +28,28 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "bsp_file.h"
 #include "patch.h"
 #include "winding.h"
+#include "collision.h"
+#include "geometry.h"
+#include "vector.h"
 
 #include <shared/qcommon/q_enum.h>
+#include <shared/qcommon/q_fileformats.h>
+#include <shared/qcommon/q_plane.h>
+#include <shared/qcommon/q_surfaceflags.h>
+#include <shared/qcommon/q_trace.h>
 
 #include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <expected>
-#include <iterator>
 #include <limits>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace collision {
 
@@ -88,12 +101,14 @@ void AppendPoints(std::vector<Vec3>& points, const detail::Winding<double>& w)
 // not match the clip map (another file, or none)
 struct ShaderTable {
     std::vector<std::string> names;
-    std::vector<int> sideShaders;
-    std::vector<int> patchShaders;
+    std::vector<std::optional<int>> sideShaders;
+    std::vector<std::optional<int>> patchShaders;
 };
 
-[[nodiscard]] ShaderTable ReadShaders(std::span<const std::byte> file, std::size_t numSides, std::size_t numPatches)
+[[nodiscard]] ShaderTable ReadShaders(std::span<const std::byte> file, const detail::Geometry& g)
 {
+    const std::size_t numSides = g.sides.size();
+    const std::size_t numPatches = g.patches.size();
     namespace bsp = detail::bsp;
     ShaderTable table;
     bsp::Header header;
@@ -110,7 +125,12 @@ struct ShaderTable {
         return table;
     }
 
-    const auto valid = [&](int shader) { return shader >= 0 && static_cast<std::size_t>(shader) < shaders->size() ? shader : -1; };
+    const auto valid = [&](int shader) -> std::optional<int> {
+        if (shader >= 0 && static_cast<std::size_t>(shader) < shaders->size()) {
+            return shader;
+        }
+        return std::nullopt;
+    };
     for (const bsp::BrushSide& side : *sides) {
         table.sideShaders.push_back(valid(side.shaderNum));
     }
@@ -227,7 +247,7 @@ contentsFlags_t ClipMap::PrimitiveContents(Primitive primitive) const noexcept
     return primitive.kind == Primitive::Kind::BRUSH ? geometry_.brushes[i].contents : geometry_.patches[i].contents;
 }
 
-void DebugMesh::AddBrush(const detail::Geometry& g, const detail::Brush& brush, std::span<const int> sideShaders)
+void DebugMesh::AddBrush(const detail::Geometry& g, const detail::Brush& brush, std::span<const std::optional<int>> sideShaders)
 {
     for (int i = 0; i < brush.numSides; i++) {
         const std::size_t sideIndex = detail::Index(brush.firstSide, i);
@@ -255,12 +275,12 @@ void DebugMesh::AddBrush(const detail::Geometry& g, const detail::Brush& brush, 
                           .normal = {plane.normal[0], plane.normal[1], plane.normal[2]},
                           .dist = plane.dist,
                           .number = i,
-                          .shader = sideShaders.empty() ? -1 : sideShaders[sideIndex]});
+                          .shader = sideShaders.empty() ? std::nullopt : sideShaders[sideIndex]});
         AppendPoints(points_, *w);
     }
 }
 
-void DebugMesh::AddPatch(const detail::PatchCollide<double>& pc, int shader)
+void DebugMesh::AddPatch(const detail::PatchCollide<double>& pc, std::optional<int> shader)
 {
     for (std::size_t f = 0; f < pc.facets.size(); f++) {
         const detail::Facet& facet = pc.facets[f];
@@ -283,7 +303,7 @@ void DebugMesh::AddPatch(const detail::PatchCollide<double>& pc, int shader)
 DebugMesh DebugMesh::Build(const ClipMap& map, std::span<const std::byte> file)
 {
     const detail::Geometry& g = map.geometry_;
-    const ShaderTable shaders = ReadShaders(file, g.sides.size(), g.patches.size());
+    const ShaderTable shaders = ReadShaders(file, g);
 
     DebugMesh mesh;
     mesh.shaders_ = shaders.names;
@@ -297,7 +317,7 @@ DebugMesh DebugMesh::Build(const ClipMap& map, std::span<const std::byte> file)
     mesh.patchFirstFace_.reserve(g.patches.size() + 1);
     for (std::size_t p = 0; p < g.patches.size(); p++) {
         mesh.patchFirstFace_.push_back(static_cast<std::uint32_t>(mesh.faces_.size()));
-        mesh.AddPatch(g.patchCollides[p], shaders.patchShaders.empty() ? -1 : shaders.patchShaders[p]);
+        mesh.AddPatch(g.patchCollides[p], shaders.patchShaders.empty() ? std::nullopt : shaders.patchShaders[p]);
     }
     mesh.patchFirstFace_.push_back(static_cast<std::uint32_t>(mesh.faces_.size()));
 
@@ -321,12 +341,12 @@ std::span<const Vec3> DebugMesh::Points(const Face& face) const noexcept
     return std::span(points_).subspan(face.firstPoint, face.numPoints);
 }
 
-std::string_view DebugMesh::ShaderName(int shader) const noexcept
+std::string_view DebugMesh::ShaderName(std::optional<int> shader) const noexcept
 {
-    if (shader < 0 || static_cast<std::size_t>(shader) >= shaders_.size()) {
+    if (!shader || *shader < 0 || static_cast<std::size_t>(*shader) >= shaders_.size()) {
         return {};
     }
-    return shaders_[static_cast<std::size_t>(shader)];
+    return shaders_[static_cast<std::size_t>(*shader)];
 }
 
 std::size_t DebugMesh::Bytes() const noexcept

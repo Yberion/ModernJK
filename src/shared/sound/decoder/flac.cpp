@@ -22,11 +22,20 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // format from its STREAMINFO block, each block of samples brought to 16 bits (the widths above 16 lose their lowest
 // bits, those below gain zeros) and kept until Read takes it.
 #include "formats.h"
+#include "decoder.h"
 
 #include <FLAC/stream_decoder.h>
+#include <FLAC/format.h>
+#include <FLAC/ordinals.h>
 
 #include <algorithm>
 #include <cstring>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <vector>
 
 namespace sound {
 

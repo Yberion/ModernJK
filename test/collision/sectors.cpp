@@ -150,7 +150,7 @@ private:
 void TestOrder()
 {
     collision::EntitySectors sectors;
-    sectors.Clear(WORLD, 2, 16);
+    sectors.Clear(WORLD, {.depth = 2, .entities = 16});
     CHECK(sectors.NumNodes() == 7);
     sectors.Link(1, Cube(-500, -200, 0, 8)); // below x = 0, below y = 0: the last leaf
     sectors.Link(2, Cube(500, 200, 0, 8));   // above both: the first leaf
@@ -181,7 +181,7 @@ void TestOrder()
 void TestMeets()
 {
     collision::EntitySectors sectors;
-    sectors.Clear(WORLD, 4, 4);
+    sectors.Clear(WORLD, {.depth = 4, .entities = 4});
     sectors.Link(0, {.mins = {10, 10, 10}, .maxs = {20, 20, 20}});
     CHECK(Query(sectors, {.mins = {20, 0, 0}, .maxs = {30, 30, 30}}) == std::vector<int>({0}));
     const float past = std::nextafter(20.0F, 30.0F);
@@ -195,7 +195,7 @@ void TestMeets()
 void TestFull()
 {
     collision::EntitySectors sectors;
-    sectors.Clear(WORLD, 4, 8);
+    sectors.Clear(WORLD, {.depth = 4, .entities = 8});
     for (int i = 0; i < 6; i++) {
         sectors.Link(i, Cube(100, 100, 0, 8)); // the same leaf, more than a block of four
     }
@@ -217,7 +217,7 @@ void TestAgainstReference()
     constexpr int ENTITIES = 256;
     constexpr int DEPTH = 4;
     collision::EntitySectors sectors;
-    sectors.Clear(WORLD, DEPTH, ENTITIES);
+    sectors.Clear(WORLD, {.depth = DEPTH, .entities = ENTITIES});
     Reference reference(WORLD, DEPTH, ENTITIES);
     qrand_t rng{};
     Q_RandSeed(&rng, 58);

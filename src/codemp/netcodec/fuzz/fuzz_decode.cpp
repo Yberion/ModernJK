@@ -28,6 +28,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // against the state, then exits; fuzz from them, then -merge=1 into an emptied fuzz/corpus).
 // Run: netcodec_fuzz_decode -max_len=65536 -timeout=10 -rss_limit_mb=2048 -max_total_time=<s> <work dir> fuzz/corpus
 // (new inputs go to the first directory, so keep the committed corpus second)
+#include "message_compare.h"
+
+#include <netcodec/codec.h>
+
 #include <fmt/base.h>
 #include <synthetic.h>
 
@@ -37,6 +41,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <span>
 #include <string>
 #include <vector>
+#include <cstdint>
+#include <fstream>
+#include <ios>
 
 using namespace netcodec;
 
@@ -56,12 +63,11 @@ void WriteSeeds(const char* dir)
         if (!g_stream->Encode(c, out, rec))
             continue;
         const std::string path = std::string(dir) + "/seed_" + std::to_string(k);
-        FILE* f = std::fopen(path.c_str(), "wb");
-        if (f == nullptr || std::fwrite(out.data(), 1, out.size(), f) != out.size()) {
+        std::ofstream file(path, std::ios::binary);
+        if (!file.write(reinterpret_cast<const char*>(out.data()), static_cast<std::streamsize>(out.size()))) {
             fmt::println(stderr, "cannot write {}", path);
             std::exit(1);
         }
-        std::fclose(f);
         written++;
     }
     fmt::println("{} seeds written to {}", written, dir);
@@ -69,7 +75,7 @@ void WriteSeeds(const char* dir)
 
 } // namespace
 
-extern "C" int LLVMFuzzerInitialize(int* argc, char*** argv)
+extern "C" int LLVMFuzzerInitialize(int* argc, char*** argv) // NOLINT(readability-non-const-parameter,misc-const-correctness): libFuzzer's signature
 {
     static synth::Stream stream(1);
     g_stream = &stream;

@@ -22,12 +22,18 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // frame of a Xing or LAME header with the encoder's delay and padding where that header gives them, so that a sound
 // starts with its first sample.
 #include "formats.h"
+#include "decoder.h"
 
 #define DR_MP3_IMPLEMENTATION
 #define DR_MP3_NO_STDIO
 #include <dr_mp3.h>
 
 #include <vector>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
 
 namespace sound {
 

@@ -91,7 +91,7 @@ struct LoadOptions {
 enum class MessageLevel {
     DEVELOPER, // printed with developer only
     WARNING,
-    ERROR, // an error that stops nothing
+    SEVERE, // an error that stops nothing (not ERROR, which <wingdi.h> defines as a macro)
 };
 
 struct Message {
@@ -190,8 +190,10 @@ public:
     void CloseAreaPortals() noexcept;
     // the contents of every brush and patch of the file, the brush models' included
     [[nodiscard]] contentsFlags_t AllContents() const noexcept;
-    // a bit for each area connected to area (-1: every area) ORed into buffer; returns the bytes the bits take
-    int WriteAreaBits(std::span<std::uint8_t> buffer, int area) const noexcept;
+    // a bit for each area connected to area ORed into buffer; returns the bytes the bits take
+    [[nodiscard]] int WriteAreaBits(std::span<std::uint8_t> buffer, int area) const noexcept;
+    // a bit for every area, for a point in none (a solid leaf); returns the bytes the bits take
+    [[nodiscard]] int WriteAllAreaBits(std::span<std::uint8_t> buffer) const noexcept;
 
     // for the debug drawing: the brushes and patches of a model whose bounds touch the box and whose contents are in
     // mask, each once (the world's through its BSP tree, the others from their own list), appended to out
@@ -207,7 +209,12 @@ private:
         int floodvalid = 0;
     };
 
-    void FloodArea(int areaNum, int floodnum) noexcept;
+    // an area flooded into, and the number its region's areas take
+    struct AreaFlood {
+        int area = 0;
+        int number = 0;
+    };
+    void FloodArea(AreaFlood flood) noexcept;
     void FloodAreaConnections() noexcept;
 
     detail::Geometry geometry_;
@@ -222,7 +229,9 @@ private:
     // the surface flags of noshader, the shader the map's compiler gives its bevels; none in a map without it
     surfaceFlags_t bevelSurfaceFlags_ = surfaceFlags_t::SURF_NONE;
 
-    friend struct Loader;
+    ClipMap() = default; // made by Load alone: a clip map is a map loaded
+
+    friend class Loader;
     friend class DebugMesh;
     friend struct Oracle;
     friend class TurnedModel;
@@ -240,7 +249,16 @@ private:
 //     map.TransformedTrace(trace, door, sweep, {.origin = doorOrigin, .angles = {0, 45, 0}}, turned);
 class TurnedModel {
 public:
+    // the key of the constructor that takes a model's shape built already, which TurnedModels alone makes
+    class Key {
+        Key() = default;
+        friend class TurnedModel;
+        friend class TurnedModels;
+    };
+
     TurnedModel(const ClipMap& map, int model, const Vec3& angles);
+    // the copy of a model whose shape, the part that does not depend on the angles, is built already
+    TurnedModel(Key key, const ClipMap& map, int model, const Vec3& angles, const detail::ModelShape& shape);
 
     [[nodiscard]] const Vec3& Angles() const noexcept { return angles_; }
     // what the copy's build said (a patch whose facets could not be turned keeps its old bevels)
@@ -251,8 +269,8 @@ public:
     [[nodiscard]] contentsFlags_t PointContents(const Vec3& point, const Vec3& origin) const noexcept;
 
 private:
-    // the copy of a model whose shape, the part that does not depend on the angles, is built already
-    TurnedModel(const ClipMap& map, int model, const Vec3& angles, const detail::ModelShape& shape);
+    // the copy with a shape built for it alone, whose messages come first
+    TurnedModel(const ClipMap& map, int model, const Vec3& angles, detail::ModelShape shape);
     // the part of a model's copies that does not depend on their angles
     [[nodiscard]] static detail::ModelShape ShapeOf(const ClipMap& map, int model);
     // a primitive of the copy by its number in the map
@@ -274,8 +292,16 @@ private:
 // for; the clip maps stay const. Cleared when a map it was given is freed or moved
 class TurnedModels {
 public:
+    // defined where a model's shape is a complete type, which its unique_ptr deletes
+    TurnedModels() noexcept;
+    ~TurnedModels();
+    TurnedModels(TurnedModels&&) noexcept;
+    TurnedModels& operator=(TurnedModels&&) noexcept;
+    TurnedModels(const TurnedModels&) = delete;
+    TurnedModels& operator=(const TurnedModels&) = delete;
+
     [[nodiscard]] const TurnedModel& Get(const ClipMap& map, int model, const Vec3& angles);
-    void Clear() noexcept { models_.clear(); }
+    void Clear() noexcept;
     // what the copies built since the last call said
     [[nodiscard]] std::vector<Message> TakeMessages() noexcept { return std::exchange(messages_, {}); }
 
@@ -289,7 +315,7 @@ private:
     struct Copies {
         const ClipMap* map = nullptr;
         int model = 0;
-        std::shared_ptr<const detail::ModelShape> shape; // built with its first copy
+        std::unique_ptr<const detail::ModelShape> shape; // built with its first copy
         std::array<Copy, COPIES> copies;
     };
 

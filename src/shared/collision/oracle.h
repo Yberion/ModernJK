@@ -26,8 +26,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // engine's before the hierarchy (a tie, a start in solid, a nearer hit the BSP walk missed). For example:
 //
 //     traceResult_t everything;
+//     collision::TurnedModels turned;
 //     collision::Oracle::TraceEveryPrimitive(world, everything, sweep); // the same bytes as world.Trace(trace, 0, sweep)
-//     for (const collision::PrimitiveTrace& one : collision::Oracle::EachPrimitive(world, 0, sweep, std::nullopt)) {
+//     for (const collision::PrimitiveTrace& one : collision::Oracle::EachPrimitive(world, 0, sweep, std::nullopt, turned)) {
 //         // one.trace.fraction: where one.primitive alone stops the sweep
 //     }
 

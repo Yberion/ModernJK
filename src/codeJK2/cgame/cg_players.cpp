@@ -46,8 +46,8 @@ bool CG_RegisterClientModelname(clientInfo_t* ci, const char* headModelName, con
                                 const char* legsModelName, const char* legsSkinName);
 
 void CG_PlayerAnimSounds(int animFileIndex, bool torso, int oldFrame, int frame, int entNum);
-extern void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const vec3_t angles, const boneFlags_t flags, const Eorientations up,
-                               const Eorientations left, const Eorientations forward, qhandle_t* modelList);
+extern void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
+                               const orientations_t left, const orientations_t forward, qhandle_t* modelList);
 extern void FX_BorgDeathSparkParticles(vec3_t origin, vec3_t angles, vec3_t vel, vec3_t user);
 extern std::optional<animNumber_t> PM_GetTurnAnim(gentity_t* gent, animNumber_t anim);
 extern int PM_AnimLength(int index, animNumber_t anim);
@@ -1599,11 +1599,11 @@ void CG_G2ClientSpineAngles(centity_t* cent, vec3_t viewAngles, const vec3_t ang
 
         gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->motionBolt, &boltMatrix, vec3_origin, cent->lerpOrigin, cg.time,
                                cgs.model_draw, cent->currentState.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, motionFwd);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, motionFwd);
         vectoangles(motionFwd, motionAngles);
         if (cg_motionBoneComp.integer > 1) { // do roll, too
             vec3_t motionRt, tempAng;
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_X, motionRt);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_X, motionRt);
             vectoangles(motionRt, tempAng);
             motionAngles[ROLL] = -tempAng[PITCH];
         }
@@ -1627,10 +1627,10 @@ void CG_G2ClientSpineAngles(centity_t* cent, vec3_t viewAngles, const vec3_t ang
     llAngles[ROLL] = viewAngles[ROLL] * 0.45f;
 
     // thoracic is added modified again by neckAngle calculations, so don't set it until then
-    BG_G2SetBoneAngles(cent, cent->gent, cent->gent->upperLumbarBone, ulAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                       Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
-    BG_G2SetBoneAngles(cent, cent->gent, cent->gent->lowerLumbarBone, llAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                       Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
+    BG_G2SetBoneAngles(cent, cent->gent, cent->gent->upperLumbarBone, ulAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                       orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
+    BG_G2SetBoneAngles(cent, cent->gent, cent->gent->lowerLumbarBone, llAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                       orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
 }
 
 void CG_G2ClientNeckAngles(centity_t* cent, const vec3_t lookAngles, vec3_t headAngles, vec3_t neckAngles, vec3_t thoracicAngles, vec3_t headClampMinAngles,
@@ -1688,12 +1688,12 @@ void CG_G2ClientNeckAngles(centity_t* cent, const vec3_t lookAngles, vec3_t head
     headAngles[YAW] = lA[YAW] * 0.6;
     headAngles[ROLL] = lA[ROLL] * 0.6;
 
-    BG_G2SetBoneAngles(cent, cent->gent, cent->gent->craniumBone, headAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                       Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
-    BG_G2SetBoneAngles(cent, cent->gent, cent->gent->cervicalBone, neckAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                       Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
-    BG_G2SetBoneAngles(cent, cent->gent, cent->gent->thoracicBone, thoracicAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                       Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
+    BG_G2SetBoneAngles(cent, cent->gent, cent->gent->craniumBone, headAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                       orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
+    BG_G2SetBoneAngles(cent, cent->gent, cent->gent->cervicalBone, neckAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                       orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
+    BG_G2SetBoneAngles(cent, cent->gent, cent->gent->thoracicBone, thoracicAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                       orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
 }
 
 void CG_UpdateLookAngles(centity_t* cent, vec3_t lookAngles, float lookSpeed, float minPitch, float maxPitch, float minYaw, float maxYaw, float minRoll,
@@ -1791,19 +1791,19 @@ void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
 
         VectorCopy(cent->lerpAngles, angles);
 
-        BG_G2SetBoneAngles(cent, cent->gent, cent->gent->craniumBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                           Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
-        BG_G2SetBoneAngles(cent, cent->gent, cent->gent->cervicalBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                           Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
-        BG_G2SetBoneAngles(cent, cent->gent, cent->gent->thoracicBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                           Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
+        BG_G2SetBoneAngles(cent, cent->gent, cent->gent->craniumBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                           orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
+        BG_G2SetBoneAngles(cent, cent->gent, cent->gent->cervicalBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                           orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
+        BG_G2SetBoneAngles(cent, cent->gent, cent->gent->thoracicBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                           orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
 
         cent->pe.torso.pitchAngle = 0;
         cent->pe.torso.yawAngle = 0;
-        BG_G2SetBoneAngles(cent, cent->gent, cent->gent->upperLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                           Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
-        BG_G2SetBoneAngles(cent, cent->gent, cent->gent->lowerLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                           Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
+        BG_G2SetBoneAngles(cent, cent->gent, cent->gent->upperLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                           orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
+        BG_G2SetBoneAngles(cent, cent->gent, cent->gent->lowerLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                           orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
 
         cent->pe.legs.pitchAngle = angles[0];
         cent->pe.legs.yawAngle = angles[1];
@@ -1849,8 +1849,8 @@ void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
         //	if ( cent->gent && !Q_stricmp( "atst", cent->gent->NPC_type ) )
         if (cent->gent && cent->gent->client && cent->gent->client->NPC_class == class_t::CLASS_ATST) {
             lookAngles[YAW] = 0;
-            BG_G2SetBoneAngles(cent, cent->gent, cent->gent->craniumBone, lookAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                               Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
+            BG_G2SetBoneAngles(cent, cent->gent, cent->gent->craniumBone, lookAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                               orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
             VectorCopy(viewAngles, lookAngles);
         }
         else {
@@ -1984,8 +1984,8 @@ void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
             VectorCopy(cent->lerpAngles, lookAngles);
             lookAngles[0] = lookAngles[2] = 0;
             lookAngles[YAW] -= trailingLegsAngles[YAW];
-            BG_G2SetBoneAngles(cent, cent->gent, cent->gent->thoracicBone, lookAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                               Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
+            BG_G2SetBoneAngles(cent, cent->gent, cent->gent->thoracicBone, lookAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                               orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
         }
         else {
             vec3_t headClampMinAngles = {-25, -55, -10}, headClampMaxAngles = {50, 50, 10};
@@ -2016,8 +2016,8 @@ void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
             lookAngles[1] = 0;
 
             if (cent->gent->client->NPC_class == class_t::CLASS_ATST) { // body pitch
-                BG_G2SetBoneAngles(cent, cent->gent, cent->gent->thoracicBone, lookAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                                   Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
+                BG_G2SetBoneAngles(cent, cent->gent, cent->gent->thoracicBone, lookAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                                   orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
             }
 
             VectorCopy(viewAngles, lookAngles);
@@ -2089,8 +2089,8 @@ void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
                 lookAngles[PITCH] = lookAngles[ROLL] = 0;
                 lookAngles[YAW] -= cent->pe.legs.yawAngle;
             }
-            BG_G2SetBoneAngles(cent, cent->gent, cent->gent->craniumBone, lookAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_X,
-                               Eorientations::NEGATIVE_Y, Eorientations::NEGATIVE_Z, cgs.model_draw);
+            BG_G2SetBoneAngles(cent, cent->gent, cent->gent->craniumBone, lookAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                               orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, cgs.model_draw);
             // return;
         }
         else // if ( (cent->gent->client->NPC_class == class_t::CLASS_GONK ) || (cent->gent->client->NPC_class == class_t::CLASS_INTERROGATOR) ||
@@ -2544,13 +2544,13 @@ static bool CG_PlayerShadow(centity_t* const cent, float* const shadowPlane)
 
         gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->footLBolt, &boltMatrix, tempAngles, cent->lerpOrigin, cg.time,
                                cgs.model_draw, cent->currentState.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, sideOrigin);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, sideOrigin);
         sideOrigin[2] += 30; // fudge up a bit for coplaner
         bShadowed = _PlayerShadow(sideOrigin, 0, shadowPlane, 28);
 
         gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->footRBolt, &boltMatrix, tempAngles, cent->lerpOrigin, cg.time,
                                cgs.model_draw, cent->currentState.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, sideOrigin);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, sideOrigin);
         sideOrigin[2] += 30; // fudge up a bit for coplaner
         bShadowed = (_PlayerShadow(sideOrigin, 0, shadowPlane, 28) || bShadowed);
 
@@ -2650,13 +2650,13 @@ void CG_PlayerSplash(centity_t* cent)
 
                 gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->footLBolt, &boltMatrix, tempAngles, cent->lerpOrigin, cg.time,
                                        cgs.model_draw, cent->currentState.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, sideOrigin);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, sideOrigin);
                 sideOrigin[2] += 22; // fudge up a bit for coplaner
                 _PlayerSplash(sideOrigin, cl->ps.velocity, 42, cent->gent->maxs[2]);
 
                 gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->footRBolt, &boltMatrix, tempAngles, cent->lerpOrigin, cg.time,
                                        cgs.model_draw, cent->currentState.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, sideOrigin);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, sideOrigin);
                 sideOrigin[2] += 22; // fudge up a bit for coplaner
 
                 _PlayerSplash(sideOrigin, cl->ps.velocity, 42, cent->gent->maxs[2]);
@@ -2800,7 +2800,7 @@ static void CG_ForcePushBodyBlur(centity_t* cent, const vec3_t origin, vec3_t te
     if (cent->gent->torsoBolt >= 0) {
         gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->torsoBolt, &boltMatrix, tempAngles, origin, cg.time, cgs.model_draw,
                                cent->currentState.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, fxOrg);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, fxOrg);
         CG_ForcePushBlur(fxOrg);
     }
 
@@ -2808,7 +2808,7 @@ static void CG_ForcePushBodyBlur(centity_t* cent, const vec3_t origin, vec3_t te
         // Do a right-hand based blur
         gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->handRBolt, &boltMatrix, tempAngles, origin, cg.time, cgs.model_draw,
                                cent->currentState.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, fxOrg);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, fxOrg);
         CG_ForcePushBlur(fxOrg);
     }
 
@@ -2816,7 +2816,7 @@ static void CG_ForcePushBodyBlur(centity_t* cent, const vec3_t origin, vec3_t te
         // Do a left-hand based blur
         gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->handLBolt, &boltMatrix, tempAngles, origin, cg.time, cgs.model_draw,
                                cent->currentState.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, fxOrg);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, fxOrg);
         CG_ForcePushBlur(fxOrg);
     }
 
@@ -2824,14 +2824,14 @@ static void CG_ForcePushBodyBlur(centity_t* cent, const vec3_t origin, vec3_t te
     if (cent->gent->kneeLBolt >= 0) {
         gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->kneeLBolt, &boltMatrix, tempAngles, origin, cg.time, cgs.model_draw,
                                cent->currentState.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, fxOrg);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, fxOrg);
         CG_ForcePushBlur(fxOrg);
     }
 
     if (cent->gent->kneeRBolt >= 0) {
         gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->kneeRBolt, &boltMatrix, tempAngles, origin, cg.time, cgs.model_draw,
                                cent->currentState.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, fxOrg);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, fxOrg);
         CG_ForcePushBlur(fxOrg);
     }
 
@@ -2839,13 +2839,13 @@ static void CG_ForcePushBodyBlur(centity_t* cent, const vec3_t origin, vec3_t te
         // Do the elbows
         gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->elbowLBolt, &boltMatrix, tempAngles, origin, cg.time, cgs.model_draw,
                                cent->currentState.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, fxOrg);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, fxOrg);
         CG_ForcePushBlur(fxOrg);
     }
     if (cent->gent->elbowRBolt >= 0) {
         gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->elbowRBolt, &boltMatrix, tempAngles, origin, cg.time, cgs.model_draw,
                                cent->currentState.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, fxOrg);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, fxOrg);
         CG_ForcePushBlur(fxOrg);
     }
 }
@@ -2909,12 +2909,12 @@ static void CG_ForceElectrocution(centity_t* cent, const vec3_t origin, vec3_t t
     }
     // Make sure that it's safe to even try and get these values out of the Matrix, otherwise the values could be garbage
     if (found) {
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, fxOrg);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, fxOrg);
         if (Q_flrand(0.0f, 1.0f) > 0.5f) {
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_X, dir);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_X, dir);
         }
         else {
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, dir);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, dir);
         }
 
         // Add some fudge, makes us not normalized, but that isn't really important
@@ -3022,7 +3022,7 @@ void CG_AddRefEntityWithPowerups(refEntity_t* ent, int powerups, centity_t* cent
 
             gi.G2API_GetBoltMatrix(cent->gent->ghoul2, gent->playerModel, gent->torsoBolt, &boltMatrix, gent->currentAngles, ent->origin, cg.time,
                                    cgs.model_draw, gent->s.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, fxOrg);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, fxOrg);
 
             VectorMA(fxOrg, -18, cg.refdef.viewaxis[0], fxOrg);
             fxOrg[2] += Q_flrand(-1.0f, 1.0f) * 20;
@@ -3166,7 +3166,7 @@ void CG_AddRefEntityWithPowerups(refEntity_t* ent, int powerups, centity_t* cent
 
         gi.G2API_GetBoltMatrix(cent->gent->ghoul2, gent->playerModel, gent->genericBolt1, &boltMatrix, angles, cent->lerpOrigin, cg.time, cgs.model_draw,
                                cent->currentState.modelScale);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, tent.origin); // pass in the emitter origin here
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, tent.origin); // pass in the emitter origin here
 
         tent.endTime =
             gent->fx_time + 1000; // if you want the shell to build around the guy, pass in a time that is 1000ms after the start of the turn-on-effect
@@ -3227,16 +3227,16 @@ static void CG_G2SetHeadBlink(centity_t* cent, bool bStart)
             blendTime /= 3;
         }
     }
-    gi.G2API_SetBoneAnglesIndex(&gent->ghoul2[gent->playerModel], hLeye, desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                                Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, blendTime, cg.time);
+    gi.G2API_SetBoneAnglesIndex(&gent->ghoul2[gent->playerModel], hLeye, desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                                orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, blendTime, cg.time);
     const int hReye = gi.G2API_GetBoneIndex(&gent->ghoul2[0], "reye", true);
     if (hReye == -1) {
         return;
     }
 
     if (!bWink)
-        gi.G2API_SetBoneAnglesIndex(&gent->ghoul2[gent->playerModel], hReye, desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                                    Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, blendTime, cg.time);
+        gi.G2API_SetBoneAnglesIndex(&gent->ghoul2[gent->playerModel], hReye, desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                                    orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, blendTime, cg.time);
 }
 
 /*
@@ -3862,7 +3862,7 @@ void CG_CheckSaberInWater(centity_t* cent, centity_t* scent, int modelIndex, vec
     // figure out where the actual model muzzle is
     gi.G2API_GetBoltMatrix(scent->gent->ghoul2, modelIndex, 0, &boltMatrix, angles, origin, cg.time, cgs.model_draw, scent->currentState.modelScale);
     // work the matrix axis stuff into the original axis and origins used.
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, saberOrg);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, saberOrg);
 
     contentsFlags_t contents = gi.pointcontents(saberOrg, cent->currentState.clientNum);
     if (Any(contents & contentsFlags_t::CONTENTS_WATER) || Any(contents & contentsFlags_t::CONTENTS_SLIME)) { // still in water
@@ -3900,8 +3900,8 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
         // figure out where the actual model muzzle is
         gi.G2API_GetBoltMatrix(scent->gent->ghoul2, modelIndex, 0, &boltMatrix, angles, origin, cg.time, cgs.model_draw, scent->currentState.modelScale);
         // work the matrix axis stuff into the original axis and origins used.
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org_);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_X,
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org_);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_X,
                                         axis_[0]); // was NEGATIVE_Y, but the md3->glm exporter screws up this tag somethin' awful
 
         // Now figure out where this info will be next frame
@@ -3932,8 +3932,8 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
             gi.G2API_GetBoltMatrix(scent->gent->ghoul2, modelIndex, 0, &boltMatrix, futureAngles, futureOrigin, futuretime, cgs.model_draw,
         scent->currentState.modelScale);
             // work the matrix axis stuff into the original axis and origins used.
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org_future);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_X, axis_future[0]);//was NEGATIVE_Y, but the md3->glm exporter screws up this
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org_future);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_X, axis_future[0]);//was NEGATIVE_Y, but the md3->glm exporter screws up this
         tag somethin' awful
         }
         */
@@ -4348,14 +4348,14 @@ void CG_Player(centity_t* cent)
         /*
         if ghoul model
         {
-            gi.G2API_GiveMeVectorFromMatrix( boltMatrix, Eorientations::ORIGIN, cent->gent->client->renderInfo.muzzlePoint );
-            gi.G2API_GiveMeVectorFromMatrix( boltMatrix, Eorientations::NEGATIVE_Y, cent->gent->client->renderInfo.muzzleDir );
+            gi.G2API_GiveMeVectorFromMatrix( boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.muzzlePoint );
+            gi.G2API_GiveMeVectorFromMatrix( boltMatrix, orientations_t::NEGATIVE_Y, cent->gent->client->renderInfo.muzzleDir );
             cent->gent->client->renderInfo.mPCalcTime = cg.time;
             gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->headBolt, &boltMatrix, tempAngles, ent.origin, cg.time,
         cgs.model_draw, cent->currentState.modelScale);
             // update where we think the head is, and where the eyes point
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, cent->gent->client->renderInfo.eyePoint);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix,	Eorientations::NEGATIVE_Y, tempAxis);//was POSITIVE_X
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.eyePoint);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix,	orientations_t::NEGATIVE_Y, tempAxis);//was POSITIVE_X
             vectoangles( tempAxis, cent->gent->client->renderInfo.eyeAngles );
         }
         else
@@ -4451,10 +4451,10 @@ void CG_Player(centity_t* cent)
                 cent->lerpAngles[ROLL] = 0;
 
                 // NOTE: call this so it updates on the server and client
-                BG_G2SetBoneAngles(chair, chair->gent, chair->gent->lowerLumbarBone, temp, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                                   Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, cgs.model_draw);
-                // gi.G2API_SetBoneAngles( &chair->gent->ghoul2[0], "swivel_bone", temp, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                // Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, cgs.model_draw );
+                BG_G2SetBoneAngles(chair, chair->gent, chair->gent->lowerLumbarBone, temp, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                                   orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, cgs.model_draw);
+                // gi.G2API_SetBoneAngles( &chair->gent->ghoul2[0], "swivel_bone", temp, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                // orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, cgs.model_draw );
                 VectorCopy(temp, chair->gent->lastAngles);
 
                 gi.G2API_StopBoneAnimIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->hipsBone);
@@ -4463,10 +4463,10 @@ void CG_Player(centity_t* cent)
                 gi.G2API_GetBoltMatrix(chair->gent->ghoul2, chair->gent->playerModel, chair->gent->headBolt, &boltMatrix, chair->gent->s.apos.trBase,
                                        chair->gent->currentOrigin, cg.time, cgs.model_draw, chair->currentState.modelScale);
                 // Storing ent position, bolt position, and bolt axis
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, ent.origin);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, ent.origin);
                 VectorCopy(ent.origin, chair->gent->pos2);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::POSITIVE_Y, chair->gent->pos3);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Z, chair->gent->pos4);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::POSITIVE_Y, chair->gent->pos3);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Z, chair->gent->pos4);
 
                 VectorCopy(ent.origin, ent.oldorigin);
                 VectorCopy(ent.origin, ent.lightingOrigin);
@@ -4566,25 +4566,25 @@ void CG_Player(centity_t* cent)
             // Get handRPoint
             gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->handRBolt, &boltMatrix, G2Angles, ent.origin, cg.time,
                                    cgs.model_draw, cent->currentState.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, cent->gent->client->renderInfo.handRPoint);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.handRPoint);
         }
         if (cent->gent->handLBolt != -1) {
             // always get handLPoint too...?
             gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->handLBolt, &boltMatrix, G2Angles, ent.origin, cg.time,
                                    cgs.model_draw, cent->currentState.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, cent->gent->client->renderInfo.handLPoint);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.handLPoint);
         }
         if (cent->gent->footLBolt != -1) {
             // get the feet
             gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->footLBolt, &boltMatrix, G2Angles, ent.origin, cg.time,
                                    cgs.model_draw, cent->currentState.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, cent->gent->client->renderInfo.footLPoint);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.footLPoint);
         }
 
         if (cent->gent->footRBolt != -1) {
             gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->footRBolt, &boltMatrix, G2Angles, ent.origin, cg.time,
                                    cgs.model_draw, cent->currentState.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, cent->gent->client->renderInfo.footRPoint);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.footRPoint);
         }
 
         // Handle saber
@@ -4687,19 +4687,19 @@ void CG_Player(centity_t* cent)
                 // FIXME: if head is missing, we should let the dismembered head set our eyePoint...
                 gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->headBolt, &boltMatrix, tempAngles, ent.origin, cg.time,
                                        cgs.model_draw, cent->currentState.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, cent->gent->client->renderInfo.eyePoint);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, tempAxis);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.eyePoint);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, tempAxis);
                 vectoangles(tempAxis, cent->gent->client->renderInfo.eyeAngles);
                 // estimate where the neck would be...
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Z, tempAxis); // go down to find neck
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Z, tempAxis); // go down to find neck
                 VectorMA(cent->gent->client->renderInfo.eyePoint, 8, tempAxis, cent->gent->client->renderInfo.headPoint);
             }
             // Get torsoPoint & torsoAngles
             if (cent->gent->chestBolt >= 0) {
                 gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->chestBolt, &boltMatrix, tempAngles, ent.origin, cg.time,
                                        cgs.model_draw, cent->currentState.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, cent->gent->client->renderInfo.torsoPoint);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Z, tempAxis);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.torsoPoint);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Z, tempAxis);
                 vectoangles(tempAxis, cent->gent->client->renderInfo.torsoAngles);
             }
             else {
@@ -4710,7 +4710,7 @@ void CG_Player(centity_t* cent)
             if (cent->gent->crotchBolt >= 0) {
                 gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->crotchBolt, &boltMatrix, tempAngles, ent.origin, cg.time,
                                        cgs.model_draw, cent->currentState.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, cent->gent->client->renderInfo.crotchPoint);
+                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.crotchPoint);
             }
             else {
                 VectorCopy(ent.origin, cent->gent->client->renderInfo.crotchPoint);
@@ -4758,8 +4758,8 @@ void CG_Player(centity_t* cent)
                                            cent->currentState.modelScale);
 
                     // work the matrix axis stuff into the original axis and origins used.
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, cent->gent->client->renderInfo.muzzlePoint);
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, cent->gent->client->renderInfo.muzzleDir);
+                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.muzzlePoint);
+                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, cent->gent->client->renderInfo.muzzleDir);
                 }
                 else if (cent->gent && cent->gent->client && cent->gent->client->NPC_class == class_t::CLASS_GALAKMECH) {
                     int bolt = -1;
@@ -4785,8 +4785,8 @@ void CG_Player(centity_t* cent)
                                                cent->currentState.modelScale);
 
                         // work the matrix axis stuff into the original axis and origins used.
-                        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, cent->gent->client->renderInfo.muzzlePoint);
-                        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, cent->gent->client->renderInfo.muzzleDir);
+                        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.muzzlePoint);
+                        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, cent->gent->client->renderInfo.muzzleDir);
                     }
                 }
                 else if ((cent->gent->weaponModel != -1) && (cent->gent->ghoul2.size() > cent->gent->weaponModel) &&
@@ -4796,8 +4796,8 @@ void CG_Player(centity_t* cent)
                     gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->weaponModel, 0, &boltMatrix, tempAngles, ent.origin, cg.time, cgs.model_draw,
                                            cent->currentState.modelScale);
                     // work the matrix axis stuff into the original axis and origins used.
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, cent->gent->client->renderInfo.muzzlePoint);
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, cent->gent->client->renderInfo.muzzleDir);
+                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.muzzlePoint);
+                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, cent->gent->client->renderInfo.muzzleDir);
                 }
                 else {
                     VectorCopy(cent->gent->client->renderInfo.eyePoint, cent->gent->client->renderInfo.muzzlePoint);

@@ -59,8 +59,8 @@ void EWebPositionUser(gentity_t* owner, gentity_t* eweb)
     // trace over
     gi.G2API_GetBoltMatrix(eweb->ghoul2, 0, eweb->headBolt, &boltMatrix, eweb->s.apos.trBase, eweb->currentOrigin, (cg.time ? cg.time : level.time), nullptr,
                            eweb->s.modelScale);
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, p);
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, d);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, p);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, d);
     d[2] = 0;
     VectorNormalize(d);
     VectorMA(p, -44.0f, d, p);
@@ -434,12 +434,14 @@ void SP_emplaced_eweb(gentity_t* ent)
     ent->rootBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "model_root", true);
     ent->lowerLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cannon_Yrot", true);
     ent->upperLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cannon_Xrot", true);
-    gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->lowerLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Z,
-                                Eorientations::NEGATIVE_X, Eorientations::NEGATIVE_Y, nullptr, 0, (cg.time ? cg.time : level.time));
-    gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->upperLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Z,
-                                Eorientations::NEGATIVE_X, Eorientations::NEGATIVE_Y, nullptr, 0, (cg.time ? cg.time : level.time));
-    // gi.G2API_SetBoneAngles( &ent->ghoul2[0], "cannon_Yrot", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-    // Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr); set the constraints for this guy as an emplaced weapon, and his constraint angles
+    gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->lowerLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT,
+                                orientations_t::POSITIVE_Z, orientations_t::NEGATIVE_X, orientations_t::NEGATIVE_Y, nullptr, 0,
+                                (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->upperLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT,
+                                orientations_t::POSITIVE_Z, orientations_t::NEGATIVE_X, orientations_t::NEGATIVE_Y, nullptr, 0,
+                                (cg.time ? cg.time : level.time));
+    // gi.G2API_SetBoneAngles( &ent->ghoul2[0], "cannon_Yrot", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    // orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr); set the constraints for this guy as an emplaced weapon, and his constraint angles
     // ent->s.origin2[0] = 60.0f; //60 degrees in either direction
 
     RegisterItem(FindItemForWeapon(weapon_t::WP_EMPLACED_GUN));
@@ -690,8 +692,8 @@ void emplaced_gun_die(gentity_t* self, gentity_t* inflictor, gentity_t* attacker
     ugly[YAW] = 4;
     ugly[PITCH] = self->lastAngles[PITCH] * 0.8f + Q_flrand(-1.0f, 1.0f) * 6;
     ugly[ROLL] = Q_flrand(-1.0f, 1.0f) * 7;
-    gi.G2API_SetBoneAnglesIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, ugly, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                                Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAnglesIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, ugly, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                                orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     VectorCopy(self->currentOrigin, org);
     org[2] += 20;
@@ -781,8 +783,9 @@ void SP_emplaced_gun(gentity_t* ent)
     ent->handRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash02");
     ent->rootBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "base_bone", true);
     ent->lowerLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "swivel_bone", true);
-    gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->lowerLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                                Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->lowerLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT,
+                                orientations_t::POSITIVE_Y, orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0,
+                                (cg.time ? cg.time : level.time));
 
     RegisterItem(FindItemForWeapon(weapon_t::WP_EMPLACED_GUN));
     ent->s.weapon = weapon_t::WP_EMPLACED_GUN;
@@ -821,7 +824,7 @@ void G_UpdateEmplacedWeaponData(gentity_t* ent)
             gi.G2API_GetBoltMatrix(chair->ghoul2, chair->playerModel, chair->headBolt, &boltMatrix, chairAng, chair->currentOrigin,
                                    (cg.time ? cg.time : level.time), nullptr, chair->s.modelScale);
             // Storing ent position, bolt position, and bolt axis
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, ent->client->ps.origin);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, ent->client->ps.origin);
             gi.linkentity(ent);
         }
         else if (chair->e_UseFunc == useFunc_t::useF_eweb_use) // yeah, crappy way to check this, but...

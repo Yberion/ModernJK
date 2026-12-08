@@ -28,6 +28,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/collision/collision.h>
 #include <shared/collision/debug.h>
+#include <shared/collision/geometry.h>
+#include <shared/collision/vector.h>
+#include <shared/qcommon/q_surfaceflags.h>
+#include <shared/qcommon/q_trace.h>
 
 #include <array>
 #include <cstddef>

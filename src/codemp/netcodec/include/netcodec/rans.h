@@ -80,9 +80,23 @@ struct EncSymbol {
 };
 static_assert(sizeof(EncSymbol) == 8, "encoder symbols are 8 bytes");
 
+// a raw value written in count bits
+struct RawBits {
+    uint32_t value = 0;
+    uint32_t count = 0;
+};
+
+// a symbol's range of the probability scale: its start and its frequency
+struct SymbolRange {
+    uint32_t start = 0;
+    uint32_t freq = 0;
+};
+
 // start + freq <= kProbScale, freq >= 1
-[[nodiscard]] constexpr EncSymbol MakeEncSymbol(uint32_t start, uint32_t freq) noexcept
+[[nodiscard]] constexpr EncSymbol MakeEncSymbol(SymbolRange range) noexcept
 {
+    const uint32_t start = range.start;
+    const uint32_t freq = range.freq;
     EncSymbol s{};
     s.cmplFreq = static_cast<uint16_t>(kProbScale - freq);
     if (freq < 2) { // freq 1: q = x - 1 (state is never 0), see rans_byte.h
@@ -120,9 +134,11 @@ public:
         ops_[n_++] = Op{.sym = &s, .value = 0, .bits = 0};
     }
 
-    // value < 2^bits, bits 0 to 32; chunks of kRawChunk bits, lowest first
-    void PutRaw(uint32_t value, uint32_t bits) noexcept
+    // raw.value < 2^raw.count, raw.count 0 to 32; chunks of kRawChunk bits, lowest first
+    void PutRaw(RawBits raw) noexcept
     {
+        uint32_t value = raw.value;
+        uint32_t bits = raw.count;
         assert(bits <= 32 && (bits == 32 || value >> bits == 0));
         while (bits > 0) {
             const uint32_t b = bits < kRawChunk ? bits : kRawChunk;

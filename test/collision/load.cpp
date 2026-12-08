@@ -120,7 +120,7 @@ void TestRefusesMalformedMaps()
         std::vector<std::byte> file;
         std::string_view why;
     };
-    const std::array<Case, 29> cases{{
+    const std::array<Case, 30> cases{{
         {TestMapWithValue(bspLump_t::LUMP_LEAFS, leaf(1, offsetof(Leaf, numLeafBrushes)), 2), "leaf 1 lists 2 leaf brushes from 0, out of the map's 1"},
         {TestMapWithValue(bspLump_t::LUMP_LEAFS, leaf(0, offsetof(Leaf, firstLeafSurface)), 1), "leaf 0 lists 1 leaf surfaces from 1, out of the map's 1"},
         {TestMapWithValue(bspLump_t::LUMP_LEAFBRUSHES, 0, 2), "leaf brush 0 names brush 2, out of the map's 2"},
@@ -154,6 +154,8 @@ void TestRefusesMalformedMaps()
         {TestMapWithValue(bspLump_t::LUMP_BRUSHES, offsetof(Brush, shaderNum), -1), "brush 0 names shader -1, out of the map's 2"},
         {TestMapWithValue(bspLump_t::LUMP_BRUSHES, sizeof(Brush) + offsetof(Brush, numSides), 7), "brush 1 lists 7 sides from 6, out of the map's 12"},
         {TestMapWithValue(bspLump_t::LUMP_BRUSHES, offsetof(Brush, numSides), 5), "brush 0 has 5 sides: the six axial ones come first"},
+        {TestMapWithValue(bspLump_t::LUMP_BRUSHSIDES, offsetof(BrushSide, planeNum), 1),
+         "brush 0 side 0 lies on the plane (1 0 0): its first six sides, which its bounds are read from, are the axial ones, -x, +x, -y, +y, -z, +z"},
     }};
     for (const Case& c : cases) {
         for (const collision::MapKind kind : {collision::MapKind::WORLD, collision::MapKind::SUB_BSP}) {

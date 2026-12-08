@@ -45,7 +45,7 @@ void Multiply_3x4Matrix(mdxaBone_t* out, const mdxaBone_t* in2, const mdxaBone_t
 static ghoul2::Animation G2_Animation(const mdxaHeader_t* header)
 {
     const std::uint8_t* const file = (const std::uint8_t*)header;
-    return {.indices = std::span<const std::uint8_t>(file + header->ofsFrames, (size_t)header->numFrames * (size_t)header->numBones * 3),
+    return {.indices = std::span<const std::uint8_t>(file + header->ofsFrames, (size_t)header->numFrames * (size_t)header->numBones * ghoul2::BONE_INDEX_BYTES),
             .pool = std::span<const std::uint8_t>(file + header->ofsCompBonePool, (size_t)(header->ofsEnd - header->ofsCompBonePool)),
             .numBones = header->numBones,
             .numFrames = header->numFrames};
@@ -69,6 +69,9 @@ static ghoul2::BoneOverride G2_OverrideView(const boneInfo_t& bone)
     view.endFrame = bone.endFrame;
     view.startTime = bone.startTime;
     view.pauseTime = bone.pauseTime;
+    if (bone.pauseTime != 0) { // the engines' 0: running
+        view.flags = view.flags | ghoul2::OverrideFlags::AnimPaused;
+    }
     view.animSpeed = bone.animSpeed;
     view.blendFrame = bone.blendFrame;
     view.blendLerpFrame = bone.blendLerpFrame;
@@ -81,7 +84,6 @@ static ghoul2::BoneOverride G2_OverrideView(const boneInfo_t& bone)
     return view;
 }
 
-// the frames of a bone's own animation at a time; an animation that has ended, neither looping nor frozen, loses its flags
 // whether the bone's animation still runs, its frames given; an animation neither looping nor frozen that has ended
 // animates the bone no more (its flags cleared), its frames not given
 bool G2_TimingModel(boneInfo_t& bone, int currentTime, int /*numFramesInFile*/, int& currentFrame, int& newFrame, float& lerp)
@@ -261,7 +263,6 @@ void G2_TransformGhoulBones(boneInfo_v& rootBoneList, mdxaBone_t& rootMatrix, CG
     assert(ghoul2.mBoneCache->mBones.size() == (unsigned)aHeader->numBones);
 
     ghoul2.mBoneCache->mSmoothingActive = false;
-    ghoul2.mBoneCache->mUnsquash = false;
     G2_BoneSmoothing(*ghoul2.mBoneCache, ghoul2, rootBoneList, time, smooth);
 
     // a construction with the last one's inputs keeps the bones evaluated since: evaluated again, they would give the same
@@ -302,7 +303,7 @@ void G2_TransformGhoulBones(boneInfo_v& rootBoneList, mdxaBone_t& rootMatrix, CG
 }
 
 void G2_Generate_Matrix_If_Changed(const model_s* mod, const mdxaHeader_t* skeleton, boneInfo_v& blist, int index, const float* angles, boneFlags_t flags,
-                                   Eorientations up, Eorientations left, Eorientations forward)
+                                   orientations_t up, orientations_t left, orientations_t forward)
 {
     boneInfo_t& bone = blist[index];
     G2AnglesInputs& last = bone.anglesInputs;

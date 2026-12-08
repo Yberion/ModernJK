@@ -25,14 +25,26 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // out; when it ends, swamp_action plays on to one of its exit times, then its transition piece, then swamp_explore from
 // the marker the transition leads to.
 #include "music.h"
+#include "dms.h"
 
 #include <shared/sound/names.h>
+#include <shared/sound/decoder/decoder.h>
+#include <shared/sound/host.h>
+#include <shared/sound/sound.h>
 
 #include <fmt/format.h>
 
 #include <algorithm>
 #include <array>
 #include <utility>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <vector>
 
 namespace sound {
 
@@ -134,12 +146,12 @@ void Music::Start(std::string_view intro, std::string_view loop)
         const std::string explore = LowerSoundName(TrackFile(*dynamic_, Track::Explore));
         dynamic_.reset();
         tracks_.clear();
-        StartPlain(explore, explore);
+        StartPlain({.intro = explore, .loop = explore});
         return;
     }
 
     if (introName.contains('/') && MusicExists(introName)) {
-        StartPlain(introName, MusicExists(loopName) ? loopName : introName);
+        StartPlain({.intro = introName, .loop = MusicExists(loopName) ? loopName : introName});
         return;
     }
 
@@ -334,7 +346,7 @@ bool Music::LoadDynamic(std::string_view level)
         return false;
     }
 
-    std::expected<std::optional<DynamicMusic>, std::string> read = ParseDynamicMusic(ToText(*text), level);
+    std::expected<std::optional<DynamicMusic>, std::string> read = ParseDynamicMusic({.text = ToText(*text), .level = level});
 
     if (!read) {
         host_.print(Message::Warning, fmt::format("{}: {}", kDynamicMusicFile, read.error()));
@@ -418,8 +430,10 @@ DynamicState Music::Actual() const noexcept
 }
 
 // a music that is not dynamic: its intro from its start, its loop after it
-void Music::StartPlain(std::string_view intro, std::string_view loop)
+void Music::StartPlain(PlainPiece piece)
 {
+    const std::string_view intro = piece.intro;
+    const std::string_view loop = piece.loop;
     loop_ = loop;
     current_ = Open(ReadMusic(intro), intro, 0.0f);
 }

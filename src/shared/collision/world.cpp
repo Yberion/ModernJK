@@ -29,9 +29,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "collision.h"
 #include "exact.h"
 #include "hierarchy.h"
-#include "trace_work.h"
+#include "geometry.h"
+#include "vector.h"
 
 #include <shared/qcommon/q_enum.h>
+#include <shared/qcommon/q_plane.h>
+#include <shared/qcommon/q_surfaceflags.h>
 
 #include <algorithm>
 #include <array>
@@ -40,6 +43,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 
 namespace collision {
 
@@ -123,7 +127,7 @@ struct PointLanes {
     return true;
 }
 
-// the contents of the brushes listed in the world's hierarchy from k that hold the point
+// the contents of the brushes that hold the point among the count primitives of the world's hierarchy from first
 [[nodiscard]] COLLISION_ALWAYS_INLINE contentsFlags_t LeafContents(const Geometry& g, const PointLanes& p, std::size_t first, std::size_t count) noexcept
 {
     const Hierarchy& h = g.hierarchy;
@@ -368,8 +372,10 @@ std::span<const std::uint8_t> ClipMap::ClusterVisibility(int cluster) const noex
     return std::span(visibility_).subspan(std::min(offset, visibility_.size()));
 }
 
-void ClipMap::FloodArea(int areaNum, int floodnum) noexcept
+void ClipMap::FloodArea(AreaFlood flood) noexcept
 {
+    const int areaNum = flood.area;
+    const int floodnum = flood.number;
     Area& area = areas_[static_cast<std::size_t>(areaNum)];
 
     if (area.floodvalid == floodvalid_) {
@@ -383,7 +389,7 @@ void ClipMap::FloodArea(int areaNum, int floodnum) noexcept
     const int numAreas = NumAreas();
     for (int i = 0; i < numAreas; i++) {
         if (areaPortals_[(static_cast<std::size_t>(areaNum) * static_cast<std::size_t>(numAreas)) + static_cast<std::size_t>(i)] > 0) {
-            FloodArea(i, floodnum);
+            FloodArea({.area = i, .number = floodnum});
         }
     }
 }
@@ -400,7 +406,7 @@ void ClipMap::FloodAreaConnections() noexcept
             continue; // already flooded into
         }
         floodnum++;
-        FloodArea(i, floodnum);
+        FloodArea({.area = i, .number = floodnum});
     }
 }
 
@@ -416,11 +422,11 @@ bool ClipMap::AdjustAreaPortalState(int area1, int area2, bool open) noexcept
         backward++;
     }
     else {
+        if (backward <= 0) {
+            return false; // closed more often than opened: the counts left as they are
+        }
         forward--;
         backward--;
-        if (backward < 0) {
-            return false;
-        }
     }
 
     FloodAreaConnections();
@@ -463,20 +469,22 @@ int ClipMap::WriteAreaBits(std::span<std::uint8_t> buffer, int area) const noexc
     const int numAreas = NumAreas();
     const int bytes = (numAreas + 7) / 8;
     assert(buffer.size() >= static_cast<std::size_t>(bytes));
+    assert(area >= 0 && area < numAreas);
 
-    if (area == -1) {
-        // for debugging, send everything
-        std::fill_n(buffer.begin(), bytes, std::uint8_t{255});
-    }
-    else {
-        const int floodnum = areas_[static_cast<std::size_t>(area)].floodnum;
-        for (int i = 0; i < numAreas; i++) {
-            if (areas_[static_cast<std::size_t>(i)].floodnum == floodnum) {
-                buffer[static_cast<std::size_t>(i / 8)] |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(i % 8));
-            }
+    const int floodnum = areas_[static_cast<std::size_t>(area)].floodnum;
+    for (int i = 0; i < numAreas; i++) {
+        if (areas_[static_cast<std::size_t>(i)].floodnum == floodnum) {
+            buffer[static_cast<std::size_t>(i / 8)] |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(i % 8));
         }
     }
+    return bytes;
+}
 
+int ClipMap::WriteAllAreaBits(std::span<std::uint8_t> buffer) const noexcept
+{
+    const int bytes = (NumAreas() + 7) / 8;
+    assert(buffer.size() >= static_cast<std::size_t>(bytes));
+    std::fill_n(buffer.begin(), bytes, std::uint8_t{255});
     return bytes;
 }
 

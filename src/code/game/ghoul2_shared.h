@@ -97,7 +97,6 @@ typedef struct {
 
 #include <shared/qcommon/q_ghoul2flags.h>
 
-enum class Eorientations; // q_shared.h's, which includes this file before it defines it
 #include <shared/ghoul2/engine/G2_bone_list.h>
 
 // we save the whole structure here.

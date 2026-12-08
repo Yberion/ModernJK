@@ -132,7 +132,7 @@ std::size_t StorageSize(CGhoul2Info_v& ghoul2)
             const auto* surface = static_cast<const mdxmSurface_t*>(G2_FindSurface(const_cast<model_s*>(g.currentModel), s, lod));
             size += G2_SkinnedVerticesBytes(surface->numVerts) + ALIGN;
             if (trees) {
-                size += G2_SURFACE_BOUNDS_BYTES + ((*trees)[static_cast<std::size_t>(surface->thisSurfaceIndex)].nodes.size() * sizeof(ghoul2::TreeBoxes));
+                size += G2_SURFACE_BOUNDS_BYTES + ((*trees)[static_cast<std::size_t>(surface->thisSurfaceIndex)].Nodes().size() * sizeof(ghoul2::TreeBoxes));
             }
         }
     }

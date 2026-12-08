@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "zones.h"
 
 #include <fmt/format.h>
+#include <fmt/base.h>
 
 // LLVM libc's square root, as netcodec takes the library's math, independent of the engines' q_libm.h
 #include <shared/libc_common.h>
@@ -43,6 +44,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <limits>
 #include <system_error>
 #include <utility>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <vector>
 
 namespace sound {
 namespace {
@@ -562,20 +567,28 @@ constexpr unsigned kBelowX = 32U;
 
 unsigned Beyond(const DiffractionBox& box, const ZonePoint& point) noexcept
 {
+    struct Span {
+        float min;
+        float max;
+    };
+    struct Sides {
+        unsigned above;
+        unsigned below;
+    };
     unsigned bits = 0;
-    const auto axis = [&bits](float value, float min, float max, unsigned above, unsigned below) {
-        if (min <= value) {
-            if (max < value) {
-                bits |= above;
+    const auto axis = [&bits](float value, Span span, Sides sides) {
+        if (span.min <= value) {
+            if (span.max < value) {
+                bits |= sides.above;
             }
         }
         else {
-            bits |= below;
+            bits |= sides.below;
         }
     };
-    axis(point.x, box.min.x, box.max.x, kAboveX, kBelowX);
-    axis(point.y, box.min.y, box.max.y, kAboveY, kBelowY);
-    axis(point.z, box.min.z, box.max.z, kAboveZ, kBelowZ);
+    axis(point.x, {.min = box.min.x, .max = box.max.x}, {.above = kAboveX, .below = kBelowX});
+    axis(point.y, {.min = box.min.y, .max = box.max.y}, {.above = kAboveY, .below = kBelowY});
+    axis(point.z, {.min = box.min.z, .max = box.max.z}, {.above = kAboveZ, .below = kBelowZ});
     return bits;
 }
 

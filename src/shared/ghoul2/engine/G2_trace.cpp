@@ -24,16 +24,15 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2_trace.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <span>
 
 void G2_SweepSurface(const ghoul2::Sweep& sweep, const mdxmSurface_t* surface, float* verts, const std::vector<ghoul2::TriangleTree>* trees, int model,
                      G2TraceContacts& contacts)
 {
-    const auto* tris = (const int*)((const byte*)surface + surface->ofsTriangles);
-    const std::span<const float> vertices{verts, static_cast<std::size_t>(surface->numVerts) * ghoul2::FLOATS_PER_VERTEX};
-    const std::span<const int> triangles{tris, static_cast<std::size_t>(surface->numTriangles) * 3};
+    const auto* tris = (const mdxmTriangle_t*)((const byte*)surface + surface->ofsTriangles);
+    const std::span<const ghoul2::SkinnedVertex> vertices{(const ghoul2::SkinnedVertex*)verts, static_cast<std::size_t>(surface->numVerts)};
+    const std::span<const mdxmTriangle_t> triangles{tris, static_cast<std::size_t>(surface->numTriangles)};
     bool nearer = false;
     bool farther = false;
     if (trees) {
@@ -42,15 +41,15 @@ void G2_SweepSurface(const ghoul2::Sweep& sweep, const mdxmSurface_t* surface, f
         const ghoul2::TriangleTree& tree = (*trees)[static_cast<std::size_t>(surface->thisSurfaceIndex)];
         char* after = (char*)verts + G2_SkinnedVerticesBytes(surface->numVerts);
         auto* bounds = (ghoul2::SurfaceBounds*)after;
-        const std::span<ghoul2::TreeBoxes> boxes{(ghoul2::TreeBoxes*)(after + G2_SURFACE_BOUNDS_BYTES), tree.nodes.size()};
-        const ghoul2::Contact anywhere;
-        if (!tree.nodes.empty() && ghoul2::SweepMayReach(sweep, *bounds, contacts.wantFarthest ? anywhere : contacts.nearest.contact)) {
+        const std::span<ghoul2::TreeBoxes> boxes{(ghoul2::TreeBoxes*)(after + G2_SURFACE_BOUNDS_BYTES), tree.Nodes().size()};
+        if (!tree.Nodes().empty() && ghoul2::SweepMayReach(sweep, *bounds, contacts.wantFarthest ? 1.0 : contacts.nearest.contact.fraction)) {
             if (!bounds->refitted) {
                 ghoul2::RefitTriangleTree(tree, vertices, triangles, boxes);
                 bounds->refitted = true;
             }
-            nearer = ghoul2::SweepTree(sweep, tree, boxes, vertices, triangles, contacts.nearest.contact);
-            farther = contacts.wantFarthest && ghoul2::SweepTreeFarthest(sweep, tree, boxes, vertices, triangles, contacts.farthest.contact);
+            const ghoul2::SurfacePose pose{.nodes = tree.Nodes(), .order = tree.Order(), .boxes = boxes, .vertices = vertices, .triangles = triangles};
+            nearer = ghoul2::SweepTree(sweep, pose, contacts.nearest.contact);
+            farther = contacts.wantFarthest && ghoul2::SweepTreeFarthest(sweep, pose, contacts.farthest.contact);
         }
     }
     else {
@@ -101,7 +100,7 @@ void G2_WriteTraceRecords(CollisionRecord_t* collRecMap, const G2TraceContacts& 
         // a contact before the end is never written as the end
         newCol.mFraction = static_cast<float>(c.fraction);
         if (newCol.mFraction == 1.0f && c.fraction < 1.0) {
-            newCol.mFraction = std::nextafter(1.0f, 0.0f);
+            newCol.mFraction = Q_nextafterf(1.0f, 0.0f);
         }
     };
     write(contacts.nearest);

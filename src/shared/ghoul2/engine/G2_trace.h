@@ -47,12 +47,12 @@ void G2_BuildTriangleTrees(const mdxmHeader_t* mdxm);
 const std::vector<ghoul2::TriangleTree>* G2_TriangleTrees(const mdxmHeader_t* mdxm);
 void G2_ForgetTriangleTrees(const void* data);
 
-// a surface skinned for the traces: its vertices (FLOATS_PER_VERTEX floats each), then, for a surface with a tree, from
+// a surface skinned for the traces: its vertices (ghoul2::SkinnedVertex), then, for a surface with a tree, from
 // this many bytes on, its box in that pose (ghoul2::SurfaceBounds, G2_SURFACE_BOUNDS_BYTES) and the tree's boxes
 // (ghoul2::TreeBoxes, one per node), refitted at the first test that reaches the surface's box
 inline std::size_t G2_SkinnedVerticesBytes(int numVerts)
 {
-    return ((static_cast<std::size_t>(numVerts) * ghoul2::FLOATS_PER_VERTEX * sizeof(float)) + 15) & ~std::size_t{15};
+    return ((static_cast<std::size_t>(numVerts) * sizeof(ghoul2::SkinnedVertex)) + 15) & ~std::size_t{15};
 }
 inline constexpr std::size_t G2_SURFACE_BOUNDS_BYTES = (sizeof(ghoul2::SurfaceBounds) + 15) & ~std::size_t{15};
 

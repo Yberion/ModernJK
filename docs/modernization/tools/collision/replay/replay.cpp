@@ -64,6 +64,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <variant>
@@ -836,11 +837,11 @@ constexpr std::array<const char*, static_cast<std::size_t>(SpDiff::COUNT)> SP_DI
 // against it as for the multiplayer's recordings. Jedi Outcast's swamp water told by the library loaded with its option
 void CompareSinglePlayer(std::vector<Record>& records, bool jediOutcast, const std::vector<char>& file, const Library& library)
 {
-    collision::Loaded slick;
+    std::optional<collision::Loaded> slick;
     Library slickLibrary;
     if (jediOutcast) {
         slick = collision::ClipMap::Load(std::as_bytes(std::span(file)), {.kind = collision::MapKind::WORLD, .hierarchy = {}, .slickBrushesNotSolid = true});
-        slickLibrary.world = &*slick.map;
+        slickLibrary.world = &*slick->map;
     }
     Library plain;
     plain.world = library.world;

@@ -234,13 +234,13 @@ void turret_head_think(gentity_t* self)
             self->alt_fire = !self->alt_fire;
         }
 
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org);
 
         if ((self->spawnflags & SPF_TURRETG2_TURBO)) {
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::NEGATIVE_Y, fwd);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, fwd);
         }
         else {
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::POSITIVE_Y, fwd);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::POSITIVE_Y, fwd);
         }
 
         VectorMA(org, START_DIS, fwd, org);
@@ -289,7 +289,7 @@ static void turret_aim(gentity_t* self)
                                    : gi.G2API_AddBolt(&self->ghoul2[0], "*flash03"),
                                &boltMatrix, self->currentAngles, self->s.origin, (cg.time ? cg.time : level.time), nullptr, self->modelScale);
 
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org2);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org2);
 
         VectorSubtract(org, org2, enemyDir);
         vectoangles(enemyDir, desiredAngles);
@@ -345,8 +345,8 @@ static void turret_aim(gentity_t* self)
             else {
                 VectorSet(desiredAngles, -self->speed, 0.0f, 0.0f);
             }
-            gi.G2API_SetBoneAngles(&self->ghoul2[0], "Bone_body", desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                                   Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
+            gi.G2API_SetBoneAngles(&self->ghoul2[0], "Bone_body", desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                                   orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
         }
     }
 
@@ -586,7 +586,7 @@ void turret_SetBoneAngles(gentity_t* ent, const char* bone, const vec3_t angles)
     int i = 0;
     int boneIndex = G_BoneIndex(bone);
     int flags;
-    Eorientations up, right, forward;
+    orientations_t up, right, forward;
     vec3_t *boneVector = &ent->s.boneAngles1;
     vec3_t *freeBoneVec = nullptr;
 
@@ -655,10 +655,10 @@ void turret_SetBoneAngles(gentity_t* ent, const char* bone, const vec3_t angles)
     }
 
     boneFlags_t flags = boneFlags_t::BONE_ANGLES_POSTMULT;
-    Eorientations up, right, forward;
-    up = Eorientations::POSITIVE_Y;
-    right = Eorientations::NEGATIVE_Z;
-    forward = Eorientations::NEGATIVE_X;
+    orientations_t up, right, forward;
+    up = orientations_t::POSITIVE_Y;
+    right = orientations_t::NEGATIVE_Z;
+    forward = orientations_t::NEGATIVE_X;
 
     // first 3 bits is forward, second 3 bits is right, third 3 bits is up
     // ent->s.boneOrient = ((forward)|(right<<3)|(up<<6));
@@ -770,8 +770,8 @@ void SP_misc_turret(gentity_t* base)
     base->s.radius = 80.0f;*/
     turret_set_models(base, false);
 
-    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "Bone_body", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "Bone_body", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                           orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
     base->torsoBolt = gi.G2API_AddBolt(&base->ghoul2[base->playerModel], "*flash03");
 
     finish_spawning_turret(base);
@@ -998,8 +998,8 @@ void SP_misc_ns_turret(gentity_t* base)
         gi.G2API_InitGhoul2Model(base->ghoul2, "models/map_objects/nar_shaddar/turret/turret.glm", base->s.modelindex, NULL_HANDLE, NULL_HANDLE, 0, 0);
     base->s.radius = 80.0f;
 
-    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "Bone_body", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "Bone_body", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                           orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
     base->torsoBolt = gi.G2API_AddBolt(&base->ghoul2[base->playerModel], "*flash02");
 
     finish_spawning_turret(base);
@@ -1279,8 +1279,8 @@ void pas_fire(gentity_t* ent)
     gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->torsoBolt, &boltMatrix, ent->currentAngles, ent->s.origin, (cg.time ? cg.time : level.time),
                            nullptr, ent->s.modelScale);
 
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org);
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::POSITIVE_Y, fwd);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::POSITIVE_Y, fwd);
 
     G_PlayEffect("turret/muzzle_flash", org, fwd);
 
@@ -1338,7 +1338,7 @@ static bool pas_find_enemies(gentity_t* self)
     gi.G2API_GetBoltMatrix(self->ghoul2, self->playerModel, self->torsoBolt, &boltMatrix, self->currentAngles, self->s.origin, (cg.time ? cg.time : level.time),
                            nullptr, self->s.modelScale);
 
-    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org2);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org2);
 
     count = G_RadiusList(org2, self->radius, self, true, entity_list);
 
@@ -1423,7 +1423,7 @@ void pas_adjust_enemy(gentity_t* ent)
         gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->torsoBolt, &boltMatrix, ent->currentAngles, ent->s.origin, (cg.time ? cg.time : level.time),
                                nullptr, ent->s.modelScale);
 
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org2);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org2);
 
         if (ent->enemy->client) {
             VectorCopy(ent->enemy->client->renderInfo.eyePoint, org);
@@ -1546,12 +1546,12 @@ void pas_think(gentity_t* ent)
     VectorSet(frontAngles, -ent->random, 0.0f, 0.0f);
     VectorSet(backAngles, 0.0f, 0.0f, ent->speed - ent->s.angles[YAW]);
 
-    gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "bone_barrel", frontAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::NEGATIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
-    gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "bone_gback", frontAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::NEGATIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
-    gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "bone_hinge", backAngles, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "bone_barrel", frontAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                           orientations_t::POSITIVE_Z, orientations_t::NEGATIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "bone_gback", frontAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                           orientations_t::POSITIVE_Z, orientations_t::NEGATIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "bone_hinge", backAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                           orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
 
     if (moved) {
         // ent->s.loopSound = G_SoundIndex( "sound/chars/turret/move.wav" );
@@ -1613,12 +1613,12 @@ void SP_PAS(gentity_t* base)
     VectorSet(base->s.modelScale, 1.0f, 1.0f, 1.0f);
 
     base->rootBone = gi.G2API_GetBoneIndex(&base->ghoul2[base->playerModel], "model_root", true);
-    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "bone_hinge", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
-    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "bone_gback", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
-    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "bone_barrel", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, Eorientations::POSITIVE_Y,
-                           Eorientations::POSITIVE_Z, Eorientations::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "bone_hinge", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                           orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "bone_gback", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                           orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "bone_barrel", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                           orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     base->torsoBolt = gi.G2API_AddBolt(&base->ghoul2[base->playerModel], "*flash02");
 
@@ -1764,8 +1764,8 @@ void ion_cannon_think(gentity_t* self)
         gi.G2API_GetBoltMatrix(self->ghoul2, self->playerModel, self->torsoBolt, &boltMatrix, self->s.angles, self->s.origin, (cg.time ? cg.time : level.time),
                                nullptr, self->s.modelScale);
 
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::ORIGIN, org);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, Eorientations::POSITIVE_Y, fwd);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::POSITIVE_Y, fwd);
 
         G_PlayEffect(self->fxID, org, fwd);
     }

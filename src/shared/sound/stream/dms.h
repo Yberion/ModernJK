@@ -97,7 +97,12 @@ struct DynamicMusic {
 
 // A level's dynamic music from the text of ext_data/dms.dat, nullopt when the file has none for it; the reason when the
 // file is wrong.
-[[nodiscard]] std::expected<std::optional<DynamicMusic>, std::string> ParseDynamicMusic(std::string_view text, std::string_view level);
+// what is asked of the file: its text and the level
+struct DynamicMusicQuery {
+    std::string_view text;
+    std::string_view level;
+};
+[[nodiscard]] std::expected<std::optional<DynamicMusic>, std::string> ParseDynamicMusic(DynamicMusicQuery query);
 
 // The file of a track without its extension, empty when the music has no such track.
 [[nodiscard]] std::string TrackFile(const DynamicMusic& music, Track track);

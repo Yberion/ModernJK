@@ -24,6 +24,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // split; and whether the processor walks it with AVX2.
 
 #include "hierarchy.h"
+#include "geometry.h"
+#include "vector.h"
+
+#include <shared/qcommon/q_surfaceflags.h>
 
 #if defined(_MSC_VER) && !defined(__clang__)
 #include <intrin.h>
@@ -38,6 +42,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <optional>
 #include <utility>
 #include <vector>
+#include <cstddef>
 
 namespace collision::detail {
 
@@ -64,22 +69,6 @@ struct Item {
 {
     constexpr float FAR = std::numeric_limits<float>::max();
     return {.mins = {FAR, FAR, FAR}, .maxs = {-FAR, -FAR, -FAR}};
-}
-
-void Grow(Bounds& b, const Bounds& with) noexcept
-{
-    for (std::size_t i = 0; i < 3; i++) {
-        b.mins[i] = std::min(b.mins[i], with.mins[i]);
-        b.maxs[i] = std::max(b.maxs[i], with.maxs[i]);
-    }
-}
-
-void Grow(Bounds& b, const Vec3& point) noexcept
-{
-    for (std::size_t i = 0; i < 3; i++) {
-        b.mins[i] = std::min(b.mins[i], point[i]);
-        b.maxs[i] = std::max(b.maxs[i], point[i]);
-    }
 }
 
 // half a box's surface: what the heuristic weighs a child's chance of being entered by
@@ -157,20 +146,12 @@ public:
             return h;
         }
         const int count = static_cast<int>(items_.size());
-        const std::optional<float> magnitude = BoxMagnitude(RangeOf(0, count).bounds);
-        if (!magnitude) {
-            // a coordinate beyond the limit or not finite: no node, the traces test every primitive
-            h.primitives.reserve(items_.size());
-            h.contents.reserve(items_.size());
-            for (const Item& item : items_) {
-                h.primitives.push_back(item.primitive);
-                h.contents.push_back(item.contents);
-            }
-            return h;
+        // a coordinate beyond the limit or not finite: no node, the traces test every primitive
+        if (const std::optional<float> magnitude = BoxMagnitude(RangeOf(0, count).bounds)) {
+            h.magnitude = *magnitude;
+            h.depth = BuildNode(h, RangeOf(0, count), 1);
+            assert(h.depth <= HIERARCHY_MAX_DEPTH);
         }
-        h.magnitude = *magnitude;
-        h.depth = BuildNode(h, RangeOf(0, count), 1);
-        assert(h.depth <= HIERARCHY_MAX_DEPTH);
 
         h.primitives.reserve(items_.size());
         h.contents.reserve(items_.size());

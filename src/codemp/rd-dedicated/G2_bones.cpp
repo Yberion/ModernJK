@@ -21,8 +21,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-#include <qcommon/matcomp.h>
-
 #include <ghoul2/G2.h>
 #include <ghoul2/G2_gore.h>
 #include <ghoul2/g2_local.h>
@@ -210,8 +208,8 @@ bool G2_Stop_Bone_Index(boneInfo_v& blist, int index, boneFlags_t flags)
 }
 
 // generate a matrix for a given bone given some new angles for it.
-void G2_Generate_Matrix(const model_t* mod, boneInfo_v& blist, int index, const float* angles, boneFlags_t flags, const Eorientations up,
-                        const Eorientations left, const Eorientations forward)
+void G2_Generate_Matrix(const model_t* mod, boneInfo_v& blist, int index, const float* angles, boneFlags_t flags, const orientations_t up,
+                        const orientations_t left, const orientations_t forward)
 {
     mdxaSkel_t* skel;
     mdxaSkelOffsets_t* offsets;
@@ -415,8 +413,8 @@ bool G2_Remove_Bone(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneNam
 #define DEBUG_PCJ (0)
 
 // Given a model handle, and a bone name, we want to set angles specifically for overriding
-bool G2_Set_Bone_Angles_Index(boneInfo_v& blist, const int index, const float* angles, const boneFlags_t flags, const Eorientations yaw,
-                              const Eorientations pitch, const Eorientations roll, qhandle_t* modelList, const int modelIndex, const int blendTime,
+bool G2_Set_Bone_Angles_Index(boneInfo_v& blist, const int index, const float* angles, const boneFlags_t flags, const orientations_t yaw,
+                              const orientations_t pitch, const orientations_t roll, qhandle_t* modelList, const int modelIndex, const int blendTime,
                               const int currentTime)
 {
     if ((index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
@@ -453,8 +451,8 @@ bool G2_Set_Bone_Angles_Index(boneInfo_v& blist, const int index, const float* a
 }
 
 // Given a model handle, and a bone name, we want to set angles specifically for overriding
-bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const float* angles, const boneFlags_t flags, const Eorientations up,
-                        const Eorientations left, const Eorientations forward, qhandle_t* modelList, const int modelIndex, const int blendTime,
+bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const float* angles, const boneFlags_t flags, const orientations_t up,
+                        const orientations_t left, const orientations_t forward, qhandle_t* modelList, const int modelIndex, const int blendTime,
                         const int currentTime)
 {
     model_t* mod_a;
@@ -595,7 +593,7 @@ bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int Astart
     // the frames of every caller (the inverse kinematics' too) bounded as the API bounds them
     int startFrame = AstartFrame;
     int endFrame = AendFrame;
-    G2_BoundAnimFrames(startFrame, endFrame);
+    ghoul2::BoundFrames(startFrame, endFrame);
     boneFlags_t modFlags = flags;
 
     if ((index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
@@ -824,7 +822,7 @@ bool G2_Get_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneN
 
     if (G2_Get_Bone_Anim_Index(blist, index, currentTime, currentFrame, startFrame, endFrame, flags, retAnimSpeed, modelList, ghlInfo->aHeader->numFrames)) {
         assert(*startFrame >= 0 && *startFrame < ghlInfo->aHeader->numFrames);
-        assert(*endFrame > 0 && *endFrame <= ghlInfo->aHeader->numFrames);
+        assert(*endFrame >= ghoul2::LowestEndFrame(*startFrame, *endFrame) && *endFrame <= ghlInfo->aHeader->numFrames);
         assert(*currentFrame >= 0.0f && ((int)(*currentFrame)) < ghlInfo->aHeader->numFrames);
         return true;
     }
@@ -1335,7 +1333,7 @@ bool G2_Set_Bone_Anim_No_BS(CGhoul2Info& ghoul2, const mdxaHeader_t* mod, boneIn
 
     int startFrame = argStartFrame;
     int endFrame = argEndFrame;
-    G2_BoundAnimFrames(startFrame, endFrame); // the ragdoll's frames, which the game gives, bounded as the API bounds them
+    ghoul2::BoundFrames(startFrame, endFrame); // the ragdoll's frames, which the game gives, bounded as the API bounds them
 
     if (index != -1) {
         blist[index].blendFrame = blist[index].blendLerpFrame = 0;
@@ -1490,6 +1488,8 @@ if (index>=0)
 
     // int startFrame = 3665, endFrame = 3665+1;
     int startFrame = parms->startFrame, endFrame = parms->endFrame;
+    ghoul2::BoundFrames(startFrame,
+                        endFrame); // the frames the game gives, bounded as the API bounds them before endFrame - 1 (an end of INT_MIN would overflow)
 
     G2_Set_Bone_Anim_No_BS(ghoul2, mod_a, blist, "upper_lumbar", startFrame, endFrame - 1,
                            boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, 1.0f, curTime, float(startFrame), 150, 0, true);
@@ -1723,109 +1723,6 @@ if (index>=0)
         G2_RagDollCurrentPosition(ghoul2V, model, curTime, parms->angles, dPos, parms->scale);
         G2_RagDollMatchPosition();
         G2_RagDollSolve(ghoul2V, model, 1.0f * (1.0f - k / 40.0f), curTime, dPos, false);
-    }
-}
-
-void G2_SetRagDollBullet(CGhoul2Info& ghoul2, const vec3_t rayStart, const vec3_t hit)
-{
-    if (!broadsword || !broadsword->integer) {
-        return;
-    }
-    vec3_t shotDir;
-    VectorSubtract(hit, rayStart, shotDir);
-    float len = VectorLength(shotDir);
-    if (len < 1.0f) {
-        return;
-    }
-    float lenr = 1.0f / len;
-    shotDir[0] *= lenr;
-    shotDir[1] *= lenr;
-    shotDir[2] *= lenr;
-
-    bool firstOne = false;
-    if (broadsword_kickbones && broadsword_kickbones->integer) {
-        int i;
-        int magicFactor13 = 150.0f; // squared radius multiplier for shot effects
-        boneInfo_v& blist = ghoul2.mBlist;
-        for (i = blist.size() - 1; i >= 0; i--) {
-            boneInfo_t& bone = blist[i];
-            if (Any(bone.flags & boneFlags_t::BONE_ANGLES_TOTAL)) {
-                if (Any(bone.flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
-                    if (!firstOne) {
-                        firstOne = true;
-#if 0
-						int curTime=G2API_GetTime(0);
-						const mdxaHeader_t *mod_a=G2_GetModA(ghoul2);
-						int startFrame = 0, endFrame = 0;
-#if 1
-						TheGhoul2Wraith()->GetAnimFrames(ghoul2.mID, "unconsciousdeadflop01", startFrame, endFrame);
-						if (startFrame == -1 && endFrame == -1)
-						{ //A bad thing happened! Just use the hardcoded numbers even though they could be wrong.
-							startFrame = 3573;
-							endFrame = 3583;
-							assert(0);
-						}
-						G2_Set_Bone_Anim_No_BS(mod_a,blist,"upper_lumbar",startFrame,endFrame-1,
-							boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE|boneFlags_t::BONE_ANIM_BLEND,
-							1.0f,curTime,float(startFrame),75,0,true);
-						G2_Set_Bone_Anim_No_BS(mod_a,blist,"lfemurYZ",startFrame,endFrame-1,
-							boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE|boneFlags_t::BONE_ANIM_BLEND,
-							1.0f,curTime,float(startFrame),75,0,true);
-						G2_Set_Bone_Anim_No_BS(mod_a,blist,"rfemurYZ",startFrame,endFrame-1,
-							boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE|boneFlags_t::BONE_ANIM_BLEND,
-							1.0f,curTime,float(startFrame),75,0,true);
-#else
-						TheGhoul2Wraith()->GetAnimFrames(ghoul2.mID, "backdeadflop01", startFrame, endFrame);
-						if (startFrame == -1 && endFrame == -1)
-						{ //A bad thing happened! Just use the hardcoded numbers even though they could be wrong.
-							startFrame = 3581;
-							endFrame = 3592;
-							assert(0);
-						}
-						G2_Set_Bone_Anim_No_BS(mod_a,blist,"upper_lumbar",endFrame,startFrame+1,
-							boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
-							-1.0f,curTime,float(endFrame-1),50,0,true);
-						G2_Set_Bone_Anim_No_BS(mod_a,blist,"lfemurYZ",endFrame,startFrame+1,
-							boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
-							-1.0f,curTime,float(endFrame-1),50,0,true);
-						G2_Set_Bone_Anim_No_BS(mod_a,blist,"rfemurYZ",endFrame,startFrame+1,
-							boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
-							-1.0f,curTime,float(endFrame-1),50,0,true);
-#endif
-#endif
-                    }
-
-                    VectorCopy(shotDir, bone.lastShotDir);
-                    vec3_t dir;
-                    VectorSubtract(bone.lastPosition, hit, dir);
-                    len = VectorLength(dir);
-                    if (len < 1.0f) {
-                        len = 1.0f;
-                    }
-                    lenr = 1.0f / len;
-                    float effect = lenr;
-                    effect *= magicFactor13 * effect; // this is cubed, one of them is absorbed by the next calc
-                    bone.velocityEffector[0] = shotDir[0] * (effect + Q_flrand(0.0f, 0.05f));
-                    bone.velocityEffector[1] = shotDir[1] * (effect + Q_flrand(0.0f, 0.05f));
-                    bone.velocityEffector[2] = Q_fabs(shotDir[2]) * (effect + Q_flrand(0.0f, 0.05f));
-                    //					bone.velocityEffector[0]=shotDir[0]*(effect+flrand(0.0f,0.05f))*flrand(-0.1f,3.0f);
-                    //					bone.velocityEffector[1]=shotDir[1]*(effect+flrand(0.0f,0.05f))*flrand(-0.1f,3.0f);
-                    //					bone.velocityEffector[2]=Q_fabsf(shotDir[2])*(effect+flrand(0.0f,0.05f))*flrand(-0.1f,3.0f);
-                    assert(!Q_isnan(shotDir[2]));
-                    //				bone.currentAngles[0]+=flrand(-10.0f*lenr,10.0f*lenr);
-                    //				bone.currentAngles[1]+=flrand(-10.0f*lenr,10.0f*lenr);
-                    //				bone.currentAngles[2]+=flrand(-10.0f*lenr,10.0f*lenr);
-                    //				bone.lastAngles[0]+=flrand(-10.0f*lenr,10.0f*lenr);
-                    //				bone.lastAngles[1]+=flrand(-10.0f*lenr,10.0f*lenr);
-                    //				bone.lastAngles[2]+=flrand(-10.0f*lenr,10.0f*lenr);
-
-                    // go dynamic
-                    bone.firstCollisionTime = G2API_GetTime(0);
-                    //					bone.firstCollisionTime=0;
-                    bone.restTime = 0;
-                }
-            }
-        }
     }
 }
 
@@ -4077,6 +3974,8 @@ bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sh
     G2_Set_Bone_Rag(rmod_a, blist, boneName, g2, params->scale, params->origin);
 
     int startFrame = params->startFrame, endFrame = params->endFrame;
+    ghoul2::BoundFrames(startFrame,
+                        endFrame); // the frames the game gives, bounded as the API bounds them before endFrame - 1 (an end of INT_MIN would overflow)
 
     if (bone.startFrame != startFrame || bone.endFrame != endFrame ||
         params->forceAnimOnBone) { // if it's already on this anim leave it alone, to allow smooth transitions into IK on the current anim if it is so desired.

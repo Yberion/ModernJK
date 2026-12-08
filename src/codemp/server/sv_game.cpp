@@ -71,14 +71,6 @@ svEntity_t* SV_SvEntityForGentity(sharedEntity_t* gEnt)
     return &sv.svEntities[gEnt->s.number];
 }
 
-sharedEntity_t* SV_GEntityForSvEntity(svEntity_t* svEnt)
-{
-    int num;
-
-    num = svEnt - sv.svEntities;
-    return SV_GentityNum(num);
-}
-
 /*
 =================
 SV_inPVS

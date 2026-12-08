@@ -28,6 +28,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // scrolled from a negative place).
 #include "field.h"
 
+#include <shared/qcommon/q_keycodes.h>
+#include <shared/qcommon/q_limits.h>
+
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
