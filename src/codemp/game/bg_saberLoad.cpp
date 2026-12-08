@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "bg_public.h"
 #include "bg_local.h"
 #include "w_saber.h"
+#include "bg_saga.h"
 
 #ifdef _GAME
 #include "g_local.h"
@@ -409,6 +410,71 @@ bool WP_SaberStyleValidForSaber(saberInfo_t* saber1, saberInfo_t* saber2, int sa
     }
 
     return true;
+}
+
+// The saber styles a player's sabers and siege class allow, set before each movement step: the style's base (the two
+// sabers', the staff's) and the style, a blade or a saber switched off giving the single blade's or the fast style; on the
+// server before the movement (ClientThink_real) and on the client before each predicted one, the same rule
+void BG_SaberStyleForSabers(playerState_t* ps, saberInfo_t* saber, int siegeClass, gametype_t gametype)
+{
+    if (gametype == gametype_t::GT_SIEGE && siegeClass != -1 && bgSiegeClasses[siegeClass].saberStance) { // the class says we have to use this stance set.
+        if (!(bgSiegeClasses[siegeClass].saberStance &
+              Bit(ps->fd.saberAnimLevel))) { // the current stance is not in the bitmask, so find the first one that is.
+            saber_styles_t i = saber_styles_t::SS_FAST;
+
+            while (i < saber_styles_t::SS_NUM_SABER_STYLES) {
+                if (bgSiegeClasses[siegeClass].saberStance & Bit(i)) {
+                    if (i == saber_styles_t::SS_DUAL && ps->saberHolstered == 1) { // one saber should be off, adjust saberAnimLevel accordinly
+                        ps->fd.saberAnimLevelBase = i;
+                        ps->fd.saberAnimLevel = saber_styles_t::SS_FAST;
+                        ps->fd.saberDrawAnimLevel = ps->fd.saberAnimLevel;
+                    }
+                    else if (i == saber_styles_t::SS_STAFF && ps->saberHolstered == 1 &&
+                             saber[0].singleBladeStyle != saber_styles_t::SS_NONE) { // one saber or blade should be off, adjust saberAnimLevel accordinly
+                        ps->fd.saberAnimLevelBase = i;
+                        ps->fd.saberAnimLevel = saber[0].singleBladeStyle;
+                        ps->fd.saberDrawAnimLevel = ps->fd.saberAnimLevel;
+                    }
+                    else {
+                        ps->fd.saberAnimLevelBase = ps->fd.saberAnimLevel = i;
+                        ps->fd.saberDrawAnimLevel = i;
+                    }
+                    break;
+                }
+
+                i++;
+            }
+        }
+    }
+    else if (saber[0].model[0] && saber[1].model[0]) { // with two sabs always use akimbo style
+        if (ps->saberHolstered == 1) {                 // one saber should be off, adjust saberAnimLevel accordinly
+            ps->fd.saberAnimLevelBase = saber_styles_t::SS_DUAL;
+            ps->fd.saberAnimLevel = saber_styles_t::SS_FAST;
+            ps->fd.saberDrawAnimLevel = ps->fd.saberAnimLevel;
+        }
+        else {
+            if (!WP_SaberStyleValidForSaber(&saber[0], &saber[1], ps->saberHolstered,
+                                            ps->fd.saberAnimLevel)) { // only use dual style if the style we're trying to use isn't valid
+                ps->fd.saberAnimLevelBase = ps->fd.saberAnimLevel = saber_styles_t::SS_DUAL;
+            }
+            ps->fd.saberDrawAnimLevel = ps->fd.saberAnimLevel;
+        }
+    }
+    else {
+        if (saber[0].stylesLearned == Bit(saber_styles_t::SS_STAFF)) { // then *always* use the staff style
+            ps->fd.saberAnimLevelBase = saber_styles_t::SS_STAFF;
+        }
+        if (ps->fd.saberAnimLevelBase == saber_styles_t::SS_STAFF) {                               // using staff style
+            if (ps->saberHolstered == 1 && saber[0].singleBladeStyle != saber_styles_t::SS_NONE) { // one blade should be off, adjust saberAnimLevel accordinly
+                ps->fd.saberAnimLevel = saber[0].singleBladeStyle;
+                ps->fd.saberDrawAnimLevel = ps->fd.saberAnimLevel;
+            }
+            else {
+                ps->fd.saberAnimLevel = saber_styles_t::SS_STAFF;
+                ps->fd.saberDrawAnimLevel = ps->fd.saberAnimLevel;
+            }
+        }
+    }
 }
 
 bool WP_SaberCanTurnOffSomeBlades(saberInfo_t* saber)

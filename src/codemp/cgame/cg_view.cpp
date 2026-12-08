@@ -2272,6 +2272,34 @@ extern void CG_ActualLoadDeferredPlayers(void);
 
 static int cg_siegeClassIndex = -2;
 
+// cg_testChase (cheat), an aid of the measuring sessions (docs/modernization/tools/predict/prediction_session.sh): the
+// view's yaw turned at each frame to the nearest other living player or NPC, so that a scripted player running forward
+// and attacking meets the bots, its moves and its saber against theirs
+static void CG_TestChase(void)
+{
+    const centity_t* nearest = nullptr;
+    float best = 0.0f;
+
+    for (int i = 0; i < cg.snap->numEntities; i++) {
+        const centity_t* cent = &cg_entities[cg.snap->entities[i].number];
+        if ((cent->currentState.eType == entityType_t::ET_PLAYER || cent->currentState.eType == entityType_t::ET_NPC) &&
+            cent->currentState.number != cg.predictedPlayerState.clientNum && !Any(cent->currentState.eFlags & entityFlags_t::EF_DEAD)) {
+            const float d = DistanceSquared(cent->lerpOrigin, cg.predictedPlayerState.origin);
+            if (!nearest || d < best) {
+                nearest = cent;
+                best = d;
+            }
+        }
+    }
+    if (nearest) {
+        vec3_t dir, angles;
+        VectorSubtract(nearest->lerpOrigin, cg.predictedPlayerState.origin, dir);
+        vectoangles(dir, angles);
+        angles[PITCH] = angles[ROLL] = 0.0f;
+        trap->SetClientForceAngle(cg.time + 1000, angles); // taken by the next command made
+    }
+}
+
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, bool demoPlayback)
 {
     int inwater;
@@ -2479,6 +2507,9 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, bool demoPlayb
         CG_AddMarks();
     }
     CG_AddViewWeapon(&cg.predictedPlayerState);
+    if (cg_testChase.integer) {
+        CG_TestChase();
+    }
 
     if (!cg.hyperspace) {
         trap->FX_AddScheduledEffects(false);

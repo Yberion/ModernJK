@@ -9,7 +9,7 @@ What earlier steps did on the client, not redone here: step 14's part 6 (the oth
 | part | what | state |
 |---|---|---|
 | 0 | the survey with sources; the inventory (every client function that computes again what the server computes, every `_GAME`/`_CGAME` block of the shared code classed as intended, a difference or a defect); the measuring tools (what the client draws of the others against the server's state, a latency simulator); the starting measure; the decisions | ✅ done (8 December 2026): decisions 7 to 10, the VM validations ALL OK, `golden: SAME` |
-| 1 | the local player's prediction: the movement code's inputs, the player state, the predicted events, the animations, the correction of an error (`cg.predictedError`) | ⏳ planned |
+| 1 | the local player's prediction: the movement code's inputs, the player state, the predicted events, the animations, the correction of an error (`cg.predictedError`) | ✅ done (8 December 2026): decisions 7 and 11 to 20, `golden: SAME`, the VM validations ALL OK: section 8 |
 | 2 | the movers and the vehicles | ⏳ planned |
 | 3 | the other entities: their places, angles, trajectories by type, the missiles, the events' entities, a missing snapshot | ⏳ planned |
 | 4 | the other players: their animations, the legs' and torso's yaw, the saber's blade as drawn against the server's pose; step 24's decisions 115 and 116 | ⏳ planned |
@@ -37,6 +37,25 @@ Decided at part 0's end (8 December 2026), after its measures (sections 4 and 5)
 8. **The paired A/B kept as a tool** for the step's parts (`cg_predictShadow`: the candidate rules of each part in the second prediction), decided again at the audit (part 7).
 9. **The parts in the order 1, 4, 3, 2, 5, 6**: the drawn blades' distance to the server's is the largest difference measured (section 4), so the other players' poses come right after the local player.
 10. **The drawn delay of the other players measured again in part 5** with a delay defined in time, as every surveyed engine but VALORANT defines it ([../surveys/client-prediction.md](../surveys/client-prediction.md) section 1), then decided again (it was kept depending on the frame rate on 15 November 2026).
+
+Decided at part 1 (8 December 2026), after the saber locks' measure (section 8.2):
+
+11. **A saber lock's push with decision 5**: `saberLockHits` added to the format with plan step 13, the random draws of the lock (the push's, the super break's) synchronised then.
+12. **The opponent's lock pose kept predicted** (it follows from the local player's own commands), the break's animation given to each duelist as the server gives it, and the other players' states the movement code reads taken at each frame from the snapshot the prediction starts from, not from the drawn states the last frame's prediction wrote into; measured again.
+13. **The local player's skeleton posed as the server's with part 4** (the slope's animation, section 8.2), with the other players' poses.
+
+Decided at part 1 (8 December 2026), after their paired measures (section 8.3):
+
+14. **The saber lock's view turned as the server turns it** before each predicted move (the view and `delta_angles`), while the lock lasts past the server's logic clock, from the places in the snapshot the prediction starts from.
+15. **The movers moved at each 20 Hz instant the prediction passes**, the player standing on one carried by its move, from the trajectories of the snapshot the prediction starts from.
+16. **The items touched as the server touches them**: their state in the snapshot the prediction starts from, at the logic clock.
+
+Decided at part 1 (8 December 2026), after section 8.4:
+
+17. **The saber styles by the server's rule** before each predicted move (`BG_SaberStyleForSabers`, the server's own code, now shared), in place of the client's.
+18. **A private duel's countdown as the server runs it** in the prediction: no move, no jump, the speed 0 while the duel's start is not past the logic clock.
+19. **The saber's spin in the air with the jetpack drawn by the movement code's synchronised draw** (`PM_irand_timesync`), the same on both sides; the server's draws change there.
+20. **No skeleton given to the movement code for a model that is not a humanoid**, as the server gives none (`localAnimIndex` above 1): no difference with the game's data (no siege class of the game has a custom skeleton), the same rule on both sides.
 
 ## 3. The measuring tools (part 0, 8 December 2026)
 
@@ -141,7 +160,7 @@ The survey is not done again: it is the list of the known ways for each subject,
 
 | part | from the inventory and the measure | from the survey |
 |---|---|---|
-| 1 | decision 7; the computable defects of section 5.2 (the saber lock's end, the two random draws, synchronised as the movement code's other draws); findings 3 to 5 and 7 of section 5.3; the 14 rows of the movement code's blocks measured by sessions that reach them (saber locks, private duels, items, the jetpack, a map in space) | the check of every field (done, `predictmiss`), the events played once (done), the time-based correction (done): nothing to take but the measure |
+| 1 (✅ section 8) | decision 7; the computable defects of section 5.2 (the saber lock's end, the two random draws, synchronised as the movement code's other draws); findings 3 to 5 and 7 of section 5.3; the 14 rows of the movement code's blocks measured by sessions that reach them (saber locks, private duels, items, the jetpack, a map in space) | the check of every field (done, `predictmiss`), the events played once (done), the time-based correction (done): nothing to take but the measure |
 | 4 | the drawn blades (section 4): the torso's frame in `BOTH_RUN2`, the legs' yaw; findings 10 and 11 (the animations started at the frame's time, the turns advanced by the frame's length); step 24's decisions 115 and 116 | the animation's phase kept from the server's time (Source's cycle, For Honor's proper phase), here from the tick a snapshot gives, no byte more |
 | 3 | findings 2, 8 and 9 (the movers drawn between the server's instants, the missiles drawn past their impact); a missing snapshot, measured with loss and jitter | each entity's own time (Source), a new projectile's history (TF2), a bounded extrapolation (Source, Unity) against a larger buffer (Fiedler, Fusion); a higher-order interpolation only if a measure shows a gain at 100 snapshots per second |
 | 2 | the vehicle's command (finding 6), the vehicles' blocks (section 5.2), the client's `Vehicle_t` not put back between two predictions, the movers met at the snapshot's instant for every predicted tick | moving platforms predicted on every machine (Fusion) |
@@ -152,8 +171,93 @@ Read, not a difference: `cg_saberClientVisualCompensation` (`CG_AddSaberBlade`) 
 
 ## 7. How to resume
 
-Part 0 is done (8 December 2026: decisions 1 to 10, `golden: SAME` with clang, the VM validations ALL OK on both machines), to commit. Next, on the word: part 1, the local player's prediction (section 6's first row): decision 7 written in place of its switch (`cg_predictNewestClip`, then removed) with the box from the same snapshot, the five defects of section 5.2's table, findings 3 to 5, 7 and 12 to 14 of section 5.3, each shown and measured before and after with the paired A/B, the sessions that reach the movement code's blocks (saber locks on, a private duel, items, the jetpack, a map in space); then parts 4, 3, 2, 5 and 6 (decision 9).
+Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Next, on the word: part 4, the other players' poses (section 6's second row), with the local player's skeleton (decision 13); then parts 3, 2, 5 and 6 (decision 9). The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
 
 - Build: `ninja -C build/windows-clang-release` (the cgame's target is `bin/cgamex86_64.dll`), the scenarios `bash docs/modernization/tools/gamestats/scenarios.sh <prefix> <jampgamex86_64.dll>`.
 - A session: `bash docs/modernization/tools/predict/prediction_session.sh <bin folder> <home folder> 25 0 125 40 mp/duel1 4`, with `EXTRA="cg_predictShadow 1"` for the paired measure; then `<home>/base/predictmiss.txt` and `python docs/modernization/tools/predict/pose_cmp.py <home>/base/posetruth.txt <home>/base/posedrawn.txt`.
 - The survey: [../surveys/client-prediction.md](../surveys/client-prediction.md), the page the parts use, with its two reports kept as they were written for their sources and quotes (`01-prediction.md`, `02-interpolation.md`); the shared code's blocks: `03-shared-blocks.md`, `04-vehicle-blocks.md` beside them.
+
+The findings of section 5.3 at part 1's end:
+
+| finding | state |
+|---|---|
+| 1 (the other players where the last frame drew them), 2 (the solid list's states) | ✅ decision 7 |
+| 3 (the saber lock's view), 4 (the other players' states for the movement code), 5 (the items) | ✅ decisions 14, 12, 16 |
+| 6 (the vehicle's command) | part 2 |
+| 7 (the server's think before the move) | ✅ the saber styles and a duel's countdown (decisions 17, 18); in space (`inSpaceIndex`, not sent) with decision 5; the use button in a vehicle, part 2 |
+| 8 (the movers drawn between the server's instants), 9 (the missiles drawn past their impact) | part 3 |
+| 10 (the animations started at the frame's time), 11 (the turns advanced by the frame's length), 15 (a look target's drawn place) | part 4 |
+| 12 (the movers at the snapshot's instant for every predicted tick) | ✅ decision 15 |
+| 13 (the piloted vehicle drawn without the mover's carry) | part 2 |
+| 14 (the movement code's model for a model that is not a humanoid) | ✅ decision 20 |
+
+The shared code's blocks (section 5.2): the movement code's computable defects done (decisions 12, 19); the vehicles' rows (boarding, firing, impacts, the camera of a homing lock, `Vehicle_t` not put back) in part 2; a breakable glass (its material not sent) with decision 5; `g_debugMelee`'s grapple left (a debug setting, off by default). A saber lock's push (`saberLockHits`) with decision 11.
+
+Sessions (`docs/modernization/tools/predict/prediction_session.sh <bin folder> <home folder> <delay each way> <jitter> <frames per second> <seconds> <map> <bots>`, about 15 s more than the play; settings by the environment):
+
+- `EXTRA="<cvar> <value>;..."` set once the map runs (the cheat cvars, the cgame's): `cg_predictShadow 1` (the paired measure), `cg_testChase 1` (the player chases the nearest bot; without it the scripted player swings at the walls and the bots seldom engage);
+- saber locks: `EXTRA="g_saberLocking 1;g_debugSaberLocks 1;cg_testChase 1" BOTNAMES="Alora"` on `mp/duel1` with one bot (a lock happens only in a duel or the duel game type; `g_debugSaberLocks 1` locks every clash; Alora fights with a saber in each hand);
+- a lift: `SETUP="setviewpos 2400 92 -20 0" MOVES=lift` on `mp/ffa3` without bots (`lift2`; `setviewpos` throws the player at 400 units a second along the yaw, so a small mover needs room);
+- a private duel: `MOVES=duel EXTRA="g_privateDuel 1;bot_honorableduelacceptance 1;cg_testChase 1"` (the saber put away, then `engage_duel` at each round; the bot accepts only a player facing it with the saber away: no duel started in the sessions tried);
+- `GAMETYPE` (3: duel), `BOTNAMES` (the bots' names in turn);
+- a `wait` counts half frames on a client (the command buffer runs twice per frame): the script counts with it;
+- `docs/modernization/tools/predict/ps_fields.sh <predictmiss.txt>` puts the fields' names; `pose_cmp.py <posetruth.txt> <posedrawn.txt>` compares the poses.
+
+Part 4's first leads (section 4, section 8.2): the torso's frame in the run with a saber (`BOTH_RUN2`, the legs and the torso in the same animation: 692 of 2,904 frames more than a frame off), against the client's rule that takes the legs' frame for the torso (`CG_SetLerpFrameAnimation`, the "wobbly spine" comment, `src/codemp/cgame/cg_players.cpp`) and the server's start of the torso (`G_UpdateClientAnims`, `WP_SaberPose`); the animations started at the frame's time (`cg.time`) where the server starts them at the command's tick; the legs' and torso's turns advanced by `cg.frametime` (`CG_G2PlayerAngles`, `BG_G2PlayerAngles`) where the server advances them by a tick; the local player's skeleton for the slope's animation (decision 13: `PM_FootSlopeTrace` reads the client's own instance, posed at the frame's time); measured by `posetruth`, `posedrawn` and `pose_cmp.py` on `mp/ffa3` or `mp/duel1` with bots (the blade's tip 3 units off on average, 28 at the 99th percentile before part 4).
+
+## 8. Part 1: the local player's prediction ✅ (8 December 2026)
+
+### 8.1 Written so far
+
+- **Decision 7**: while the movement is predicted (the player's and the vehicle's, every command of the frame), the traces clip the entities of the snapshot the prediction starts from, each by its state there (its box, its brush model's trajectory, its owner), a player or an NPC at its place there (`pos.trBase`), another box where its trajectory is at the server's last instant (`cg.physicsTime`); the local player with the box of its last predicted move and the map's permanent entities as before (`CG_BuildPredictSolids`, `CG_EntityClipModel`, `src/codemp/cgame/cg_predict.cpp`). The other traces (the camera, the effects, the crosshair) keep the drawn world. Finding 2 of section 5.3 goes with it: an entity is clipped by its state in that snapshot, not by the drawn one's. Checked: with no candidate rule, the second prediction's misses are those of the first, tick for tick (`mp/duel1`, 40 s: 13 and 28 ticks in contact, the largest 0.46 and 2.53 units).
+- Tools: `cg_testChase` (cheat), an aid of the sessions: the view turned at each frame to the nearest other living player or NPC, so that the scripted player meets the bots (without it the player swings at the walls and the bots seldom come); `predictmiss` counts the ticks in a saber lock and those that differ, and the second prediction's animations; the session script takes the game type (`GAMETYPE`) and the bots' names (`BOTNAMES`); `ps_fields.sh` compiles again (the field names: `q_shared.h` includes {fmt} since plan step 22, whose headers it lacked).
+
+### 8.2 The saber locks measured
+
+A saber lock happens only in a duel or the duel game type (`WP_SabersCheckLock`); `g_debugSaberLocks 1` locks every clash. Sessions of 60 s on `mp/duel1` against one bot (Alora, two sabers), `cg_testChase 1`, 25 ms each way: 3,209 to 4,448 ticks in a lock.
+
+- `delta_angles[1]` differs at every tick of a lock (2,428 ticks in one session): not a difference, the two values equal on 16 bits (-15439 and 50097), as the field is used and sent.
+- A lock's start is decided by the server (the sabers' clash at its 20 Hz instants): the client learns it a round trip later, as a hit (the position 12.6 units off at one start, the server placing the two players).
+- A lock's course and end: the push (`saberLockHits`, not sent, raised by the server outside the movement code with a random part, `g_saberLockRandomNess`) and the super break (a `Q_irand` of each side's own stream, and `saberLockHits`) are the server's: the frames of the lock (`saberLockFrame`) and the break differ at some ticks (10 to 20 a minute in most sessions; 856 in one, below).
+- The defect of section 5.2 seen in game: at a break the local player, with one saber, is predicted in its opponent's animation (`BOTH_LK_DL_S_S_B_1_L`, the two sabers' losing break). The candidate (each duelist its own animation, as the server sets them; in the second prediction only) gave no gain in two sessions: 860 and 867 ticks with another animation than the server's, 22 and 32. Not decided: the client copies the other players' states the movement code changed back into their drawn states (the end of `CG_PredictPlayerState`), so that the opponent's predicted animation stays until the next snapshot, in the next frames and in the second prediction; to read before a decision.
+- Found with it: in one session 860 ticks of another legs animation than the server's, the player standing on a slope (`LEGS_LEFTUP2` predicted, `LEGS_LEFTUP1` on the server): the slope's animation is chosen from the feet's heights (`PM_AdjustStandAnimForSlope`, `PM_FootSlopeTrace`), which the client reads on its own skeleton of the local player, posed at the frame's time with its own animations' starts, and the server on its skeleton posed at the tick: section 4's pose difference, for the local player. With part 4.
+
+### 8.3 Decision 12 written, the server's logic clock measured (8 December 2026)
+
+- **Decision 12**: the other players' and NPCs' states the movement code reads (`cgSendPS`: place, velocity, animations, lock frame, saber move) are taken at each frame from the snapshot the prediction starts from (finding 4), and only what the prediction changes in them is written into their drawn states, which the next frame no longer reads back; the second prediction starts from the same states and leaves the first's. The break's animation is each duelist's own (`PM_SaberLockResultAnim`, `src/codemp/game/bg_saber.cpp`: the opponent's into the cgame's copy of its state, with its own animations). Measured, two sessions of 60 s in a lock: 5 and 4 ticks of the lock with the position or an animation that differs (10 to 20 a minute before, 856 in one session); the break's animation alone, paired: 9 and 9, 8 and 8 ticks (no lock break mispredicted in those sessions).
+- The server runs a tick's commands on its logic clock (`level.time`), the last 20 Hz instant before the tick, and moves its movers after them (`G_RunFrame`). Three candidates on that clock, in the second prediction (`TMP33`):
+  - the saber lock's view (finding 3): turned to the opponent before the move as the server turns it (`SetClientViewAngle`, the view and `delta_angles`, so that the movement code's view update keeps it), while the lock lasts past the logic clock, from the player's place and the opponent's in the snapshot the prediction starts from; the client set the view only, which the movement code then replaced by the command's: the view followed the mouse until the next snapshot. A session of 60 s in locks: the view's yaw off at 29 ticks, 8 with the candidate;
+  - the movers (finding 12): after a command whose tick is a 20 Hz instant, the movers moved to it and the player standing on one carried by its move as the server's push carries it (`G_MoverPush`), the move from the mover's trajectory in the snapshot the prediction starts from (a first form took the drawn state's trajectory, which differs when a lift starts or stops: errors of a lift's step, 25 units). The lift of `mp/ffa3` (`func_door *4`, `lift2`, 500 units a second), ridden by `setviewpos 2400 92 -20 0` (the session script's `SETUP` and `MOVES=lift`), 40 s: 99 ticks on the lift, the first prediction off at 5 of them (5 units), none with the candidate, nothing else changed;
+  - the items (finding 5): an item's state in the snapshot the prediction starts from, touched at the logic clock (`G_TouchTriggers`); the same for an item that does not move, exact for one that falls; not met in the sessions (sabers only).
+- `setviewpos` (`TeleportPlayer`) throws the player at 400 units a second along the yaw given: a place on a small mover must leave room for it.
+
+### 8.4 Decisions 14 to 16 written; the server's think before the move (8 December 2026)
+
+- **Decisions 14 to 16** in the prediction itself (`CG_PreparePmove`, `CG_TouchItem`, `CG_PredictMoverInstant`, `src/codemp/cgame/cg_predict.cpp`). A predicted state of a tick is now where the server's state of that tick is, its movers at `cg.physicsTime`; two places of the drawing follow: the local player drawn between its last two ticks brings the earlier to the newer's mover instant before interpolating (else a rider would step back by part of a lift's move when an instant falls between them), and a predicted position goes to the drawn mover by the trajectory it was predicted against at `cg.physicsTime` and the drawn one at the frame's time (`CG_PredictedToDrawn`, in place of `CG_AdjustPositionForMover` with the drawn trajectory twice, which put the player off the lift for a frame when it starts or stops). `predictmiss` compares the predicted states as they are (the mover's carry it added is gone) and `delta_angles` on its 16 bits. Checked: the lift of `mp/ffa3`, 40 s, 78 ticks on it, none off; a minute in saber locks, the view's yaw off at 7 ticks (29 before); `golden: SAME`.
+- What the server's think does before the move (`ClientThink_real`), against the client's prediction:
+  - the saber styles (finding 7): the server's rule (a siege class's stances, two sabers, a staff, a blade switched off) is now one function of the shared code, `BG_SaberStyleForSabers` (`src/codemp/game/bg_saberLoad.cpp`), which the server calls as before (`golden: SAME`) and the client calls before each predicted move in the second prediction (`TMP33`), in place of its own rule, which gave a staff's base to any saber half switched off (`numBlades > 0`), two sabers too. The movement code reads the base in `BG_SabersOff` and `PM_InSecondaryStyle`;
+  - a private duel's countdown (finding 7): the server zeroes the moves and the jump and the speed while the duel's start is not past its logic clock (`ps.duelTime`, sent); the same in the second prediction (`TMP33`). Not met: a scripted private duel did not start (the bot accepts only a player whose saber is away, `bot_honorableduelacceptance 1`, and facing it: the session script's `MOVES=duel` puts the saber away and challenges at each round; no challenge was seen);
+  - in space (`inSpaceIndex`: the gravity 1 and the velocity × 0.8 at each command): not sent; with decision 5;
+  - the use button debounced in a vehicle: with part 2.
+- The saber spinning in the air with the jetpack (section 5.2): `Q_irand` on each side's stream; the movement code's synchronised draw (`PM_irand_timesync`, seeded by the command's time) would give both sides the same, the server's draws then changing. Not written.
+- The movement code's model for a model that is not a humanoid (finding 14): the server gives none (`localAnimIndex` above 1); the players' models are humanoids (0), so no difference for a player.
+
+### 8.5 Decisions 17 to 20 written; the part's end (8 December 2026)
+
+- Decisions 17 to 20 in the prediction (`CG_PreparePmove`, `src/codemp/cgame/cg_predict.cpp`; the spin's draw in `src/codemp/game/bg_pmove.cpp`). `golden: SAME` with clang (the server's saber styles' rule moved into the shared code unchanged; no scenario spins in the air with a jetpack).
+- The second prediction keeps no candidate rule now (its flag `cg_candidateRules` stays for the next parts' candidates, decision 8); the misses of the two predictions are again the same, tick for tick.
+- The sessions at the part's end (25 ms each way; no regression against the paired measures):
+
+| session | ticks | position misses in contact, the last prediction (ticks, mean, largest) | the first prediction |
+|---|---|---|---|
+| `mp/duel1`, 4 bots, 40 s, 100 frames per second | 3,839 | 77, 0.02, 0.54 | 87, 0.17, 2.69 |
+| the same, 125 | 3,810 | 72, 0.03, 0.97 | 90, 0.71, 6.22 |
+| the same, 333 | 3,828 | none | none (6 ticks of another kind, 0.01 at most) |
+| `mp/duel1`, Alora, saber locks (`g_debugSaberLocks 1`, `cg_testChase 1`), 60 s | 5,713 (3,214 in a lock, 4 with the position or an animation off) | 66, 0.48, 6.73 | 165, 4.32, 13.81 |
+| the lift of `mp/ffa3`, 40 s | 3,816 | none | none |
+| `mp/ffa3`, 8 bots, 40 s | 3,808 | none | none |
+
+  The contact misses left are the other players' moves over the horizon of the prediction (6 ticks), which the client does not know.
+- Not measured: the server's tick (its only changes, the saber styles' rule called as a function once per command and one draw in a rare state); the saber styles' rule and the duel's countdown on the client (no session reaches them: section 8.4).
+- [../CHANGES.md](../CHANGES.md) section 68.
+- The VM validations ALL OK on both machines (8 December 2026).

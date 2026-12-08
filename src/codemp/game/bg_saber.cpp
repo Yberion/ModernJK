@@ -1142,6 +1142,10 @@ std::optional<animNumber_t> PM_SaberLockLoseAnim(playerState_t* genemy, bool vic
     return loseAnim;
 }
 
+#ifdef _CGAME
+void BG_SetAnim(playerState_t* ps, animSet_t* animations, setAnimParts_t setAnimParts, animNumber_t anim, setAnimFlags_t setAnimFlags); // bg_panimate.cpp
+#endif
+
 std::optional<animNumber_t> PM_SaberLockResultAnim(playerState_t* duelist, bool superBreak, bool won)
 {
     animNumber_t baseAnim = duelist->torsoAnim;
@@ -1193,7 +1197,14 @@ std::optional<animNumber_t> PM_SaberLockResultAnim(playerState_t* duelist, bool 
                     setAnimFlags_t::SETANIM_FLAG_OVERRIDE | setAnimFlags_t::SETANIM_FLAG_HOLD);
     }
 #else
-    PM_SetAnim(setAnimParts_t::SETANIM_BOTH, baseAnim, setAnimFlags_t::SETANIM_FLAG_OVERRIDE | setAnimFlags_t::SETANIM_FLAG_HOLD);
+    // each duelist its own animation, as the server sets them: the other's in the state the cgame keeps of it
+    if (duelist->clientNum == pm->ps->clientNum) { // me
+        PM_SetAnim(setAnimParts_t::SETANIM_BOTH, baseAnim, setAnimFlags_t::SETANIM_FLAG_OVERRIDE | setAnimFlags_t::SETANIM_FLAG_HOLD);
+    }
+    else { // other guy
+        BG_SetAnim(duelist, bgAllAnims[PM_BGEntForNum(duelist->clientNum)->localAnimIndex].anims, setAnimParts_t::SETANIM_BOTH, baseAnim,
+                   setAnimFlags_t::SETANIM_FLAG_OVERRIDE | setAnimFlags_t::SETANIM_FLAG_HOLD);
+    }
 #endif
 
     if (superBreak && !won) { // if you lose a superbreak, you're defenseless

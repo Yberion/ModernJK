@@ -50,7 +50,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 33. **The single player's blows land on the bodies as drawn**: a saber blow, a shot or a missile meets the character's body as the game draws it, exactly, as in the multiplayer; the blade of the player, of its allies and of the bosses no longer counts lengths thousands of units beyond it (a special attack dealt up to 30,883 points of health in one blow), the part hit is the one the blade touches first, and a shot stops on the body rather than on its box (section [65](#65-the-single-players-blows-on-the-bodies-as-drawn)).
 34. **The single player's models checked**: a model's file a pk3 brings to Jedi Academy's or Jedi Outcast's single player is checked whole before the game reads it, as in the multiplayer: a broken one no longer crashes the game or corrupts its memory, the character appears with the game's fallback model; the game's calls to the models were given millions of random sequences, and eleven defects they found are fixed, among them a ragdoll that could write into freed memory (section [66](#66-the-single-players-models-files-and-calls-checked)).
 35. **The collision and Ghoul2 audited**: the two libraries the traces and the models' hits use were read again against the C++ Core Guidelines; ten old defects fixed, among them a map's brush a player could pass through when its sides were in another order, a place the games took as blocked a rounding before it, and an animation played backwards that stopped two frames short; the games play the same (section [67](#67-the-collision-and-ghoul2-audited)).
-36. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+36. **Your player predicted against the server's world**: the client predicts your moves against the other players where the server's newest state has them, not where the last frame drew them, the lifts moving as the server moves them, a saber lock's view, the saber styles and a duel's countdown as the server runs them; at 25 ms each way and in contact with the others, the largest error of what you see of your own player is 3 to 6 units where it was 7 to 12 (section [68](#68-your-player-predicted-against-the-servers-world)).
+37. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -1182,6 +1183,7 @@ Added cvars, all for debugging or measuring:
 | `sv_netcodecCompare` | server | also codes each message and each client packet in OpenJK's format and prints the byte ratios, every 10 s (1) or every message (2) |
 | `sv_netcodecMaxBytes` | server | the largest message the server codes (0: 49,152 bytes), to test what happens to larger ones (section 19) |
 | `cl_debugInterpForce`, `cl_debugInterpDelay` | client, cheat-protected | force a display delay (section 4) |
+| `cg_testChase` | client, cheat-protected, default 0 | an aid of the measuring sessions: the view turned at each frame to the nearest other living player or NPC, so that a scripted player meets the bots (`docs/modernization/tools/predict/prediction_session.sh`) |
 | `net_delaysim`, `net_jittersim` | engine (multiplayer), default 0 | a latency on a listen server, to measure the prediction and the interpolation on one machine: the milliseconds each packet between the local client and the local server takes, each way, and up to how many more at random, the order kept; the packets dated when they come, as a datagram (a game over the network is not delayed) |
 | `s_muteWhenUnfocused` | client, archived, default 1 | the sound muted while the window has not the focus (section 33) |
 | `s_reverb` | client, archived, default 1 | the reverb of the zones; 0 switches it off, the walls and the water still muffling (section 34) |
@@ -1196,7 +1198,7 @@ Added commands. The statistics commands print their counters since the previous 
 |---|---|---|
 | `svnetstats` | server | the server's CPU time: the server frames and, within them, the game frames, the bots, the players' commands and the snapshots sent, each with its count, mean and largest time, the frames longer than a tick and the share of one core. Then for each client: messages, bytes per message, messages sent raw, snapshots without a base, snapshots cut to fit, the base's age; the ping; server commands sent and repeated, by cause; client packets, bytes per packet, packets not decoded or dropped above the packet rate, commands per packet, packets lost on the way and the length of each run of losses; how much the time a snapshot leaves changes against the game clock; the ticks run with and without the player's command, the late commands, the mean and lowest input margin |
 | `netstats` | client | messages lost on the way and not decoded, bytes per message, snapshots without a base, the base's age; the display delay, the jitter of the arrivals, the frames drawn past the newest snapshot; the command clock (how far ahead of the drawn time, the mean and lowest input margin the server reported); client packets sent, bytes per packet, packets coded without a base |
-| `predictmiss` | client (cgame) | writes `predictmiss.txt`: every difference between the predicted player state and the server's (section 6); the position misses of the first prediction of each tick too, the one the player saw first, over the whole horizon of the prediction |
+| `predictmiss` | client (cgame) | writes `predictmiss.txt`: every difference between the predicted player state and the server's (section 6); the position misses of the first prediction of each tick too, the one the player saw first, over the whole horizon of the prediction; the ticks in a saber lock, on a mover and in a private duel's countdown with their misses; with `cg_predictShadow 1` (cheat), a second prediction of each frame with a change being measured, compared on the same ticks (section 68) |
 | `posetruth` | server (game module) | writes `posetruth.txt` until called again: at each tick, each player's and NPC's pose as the server poses it for its saber's traces (origin, view angles, animations and their frames, the legs' and torso's turns, each blade) |
 | `posedrawn` | client (cgame) | writes `posedrawn.txt` until called again: each other player's and NPC's pose as each frame draws it; `docs/modernization/tools/predict/pose_cmp.py` compares it with `posetruth.txt` |
 | `gamestats` | server (game module) | combat statistics: saber swings, wounds, damage, blocks, parries, locks; projectiles blocked, force damage, deaths; for each force power the starts, the periodic events and the time held; the health taken and the deaths by cause, the shots by weapon and fire mode, the saber attacks started, bounced or deflected by style, the special saber moves started by move; during a scenario, what each bot did by role (health and force given and taken, the instants off the ground, knocked down, mind tricked and in a saber lock, the distance moved, the end place) and what they added to the scores (each role's score and captures, the red and blue team scores) |
@@ -2782,5 +2784,47 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | The rule forms | `ClipMap` default-constructible, `new`, `shared_ptr`, a constructor assigning `*this`, `Grow` twice, magic numbers, long functions | `ClipMap` made by `Load` alone (`Loader` a class), `make_unique` through a key, `unique_ptr`, a delegating constructor, one `Grow`, named constants, `AddTriangleFacet`, `TimeAnimation` and `EvaluateBone` split, concepts on the templates, asserts on the preconditions |
 
 The work: [progress/step-24-collision.md](progress/step-24-collision.md) section 16, decisions 172 to 206.
+
+</details>
+
+## R. The client's prediction
+
+### 68. Your player predicted against the server's world
+
+**Before.** The client shows your own player before the server confirms its moves: it runs the same movement code on your commands, from the server's newest state of your player. But the world it ran them against was not the server's: the other players and the NPCs stood where the last frame had drawn them (the prediction runs before the frame places them), 3 to 10 ms older than the drawing by the frame rate, itself behind the newest snapshot, where the server moves you against them at the tick; a door or a lift stayed where the snapshot had it for all the commands predicted, where the server moves it at each of its 20 Hz instants and carries you with it; in a saber lock your view followed the mouse until the next snapshot turned it back to the opponent; the saber styles came from a rule of the client's own; a private duel's countdown let you jump; and at a saber lock's break your player was predicted in its opponent's animation.
+
+**Now.** The prediction runs against what the server's newest state shows, by the server's rules: the other players and NPCs where the snapshot the prediction starts from has them, with their box from it; the movers moved at each 20 Hz instant the predicted commands pass, your player carried by the one it stands on; in a saber lock the view turned to the opponent as the server turns it; the items touched where and when the server touches them; the saber styles by the server's own rule, now one function both sides call; a duel's countdown applied; at a lock's break each duelist its own animation; the saber spinning in the air with a jetpack pushed by the same random draw on both sides. What the client does not know stays as it was: where the others move during the round trip (nothing guessed), what the server decides (a hit, a lock's start, its push).
+
+**Why.** What you see of your own player is what the server will compute, wherever the client has the data (plan step 33, part 1).
+
+**Gain.** Measured with `predictmiss` on scripted sessions with bots on a local server, 25 ms each way, each change against the code before it on the same ticks (a second prediction with the change, `cg_predictShadow`): see the table. **Cost**: none in the bytes; the prediction's world built once per frame from the snapshot.
+
+| fix | before | now |
+|---|---|---|
+| contact with the other players, the error of what you saw (the first prediction of a tick) | up to 11.9 units (125 frames per second), 10.7 (100), 7.2 (333), 14.7 (125, 50 ms each way) | 3.1, 6.3, 5.0, 12.8 |
+| standing on a lift that starts or stops while predicted | 5 units off for a few ticks, the lift's move before the server's | none |
+| your view in a saber lock | off at 29 ticks a minute of locks, the mouse's | 7 |
+| a saber lock's course | 10 to 20 ticks a minute with your animation or place off, 856 in one session | 4 to 5 |
+| a lock's break between a single saber and two sabers or a staff | your player in the opponent's losing or winning animation | your own |
+| the saber styles before each predicted move | a staff's base for any saber half switched off, two sabers too | the server's rule |
+| a private duel's countdown | a jump predicted, refused by the server | none |
+| the saber spinning in the air with a jetpack | a random push on each side, different | the same |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the entities the prediction clips | the drawn list (`cg_solidEntities`, the next snapshot's entities with the drawn one's states), boxes at `lerpOrigin` | `CG_BuildPredictSolids`: the entities of the snapshot the prediction starts from, each by its state there (a player or an NPC at `pos.trBase`, another box at its trajectory at `cg.physicsTime`, a brush model's trajectories), the local player and the map's permanent entities as before; the other traces keep the drawn world |
+| the movers during the prediction | at the instant of the snapshot it starts from (`cg.physicsTime`) for every command | `CG_PredictMoverInstant`: after the command of each tick that is a 20 Hz instant, moved to it and the player standing on one carried (`G_MoverPush`); the drawing by the trajectory predicted against and the drawn one (`CG_PredictedToDrawn`), the local player's last two ticks brought to one instant before they are interpolated |
+| the other players' states the movement code reads (`cgSendPS`) | the drawn states, into which the prediction wrote back what it changed, read again by the next frame | the snapshot's states at each frame; only what the prediction changes written into the drawn states |
+| the saber lock's view | the view set from the drawn snapshot and the opponent's drawn place while the lock lasts past the command's time; replaced by the movement code's view update | `SetClientViewAngle`'s rule: the view and `delta_angles`, from the places in the snapshot, while the lock lasts past the server's logic clock (`level.time`, the last instant before the tick) |
+| the items | their drawn state at the drawing time (`cg.time`) | their state in the snapshot at the logic clock (`G_TouchTriggers`) |
+| the saber styles | the client's rule in `CG_PreparePmove` | `BG_SaberStyleForSabers` (`src/codemp/game/bg_saberLoad.cpp`), the server's code moved out of `ClientThink_real` |
+| a lock's break (`PM_SaberLockResultAnim`) | the cgame set both duelists' animations on the local player | each its own, the opponent's in the cgame's copy of its state |
+| the jetpack's spin | `Q_irand` of each module's stream | `PM_irand_timesync` (seeded by the command's time) |
+| the movement code's model | the local player's always | none for a model that is not a humanoid, as the server |
+
+The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) section 8, decisions 7 and 12 to 20.
 
 </details>

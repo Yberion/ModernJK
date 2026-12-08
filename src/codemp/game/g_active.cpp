@@ -1729,67 +1729,7 @@ void ClientThink_real(gentity_t* ent)
     isFollowing = Any(client->ps.pm_flags & pmoveFlags_t::PMF_FOLLOW) ? true : false;
 
     if (!isFollowing) {
-        if (level.gametype == gametype_t::GT_SIEGE && client->siegeClass != -1 &&
-            bgSiegeClasses[client->siegeClass].saberStance) { // the class says we have to use this stance set.
-            if (!(bgSiegeClasses[client->siegeClass].saberStance &
-                  Bit(client->ps.fd.saberAnimLevel))) { // the current stance is not in the bitmask, so find the first one that is.
-                saber_styles_t i = saber_styles_t::SS_FAST;
-
-                while (i < saber_styles_t::SS_NUM_SABER_STYLES) {
-                    if (bgSiegeClasses[client->siegeClass].saberStance & Bit(i)) {
-                        if (i == saber_styles_t::SS_DUAL && client->ps.saberHolstered == 1) { // one saber should be off, adjust saberAnimLevel accordinly
-                            client->ps.fd.saberAnimLevelBase = i;
-                            client->ps.fd.saberAnimLevel = saber_styles_t::SS_FAST;
-                            client->ps.fd.saberDrawAnimLevel = client->ps.fd.saberAnimLevel;
-                        }
-                        else if (i == saber_styles_t::SS_STAFF && client->ps.saberHolstered == 1 &&
-                                 client->saber[0].singleBladeStyle !=
-                                     saber_styles_t::SS_NONE) { // one saber or blade should be off, adjust saberAnimLevel accordinly
-                            client->ps.fd.saberAnimLevelBase = i;
-                            client->ps.fd.saberAnimLevel = client->saber[0].singleBladeStyle;
-                            client->ps.fd.saberDrawAnimLevel = client->ps.fd.saberAnimLevel;
-                        }
-                        else {
-                            client->ps.fd.saberAnimLevelBase = client->ps.fd.saberAnimLevel = i;
-                            client->ps.fd.saberDrawAnimLevel = i;
-                        }
-                        break;
-                    }
-
-                    i++;
-                }
-            }
-        }
-        else if (client->saber[0].model[0] && client->saber[1].model[0]) { // with two sabs always use akimbo style
-            if (client->ps.saberHolstered == 1) {                          // one saber should be off, adjust saberAnimLevel accordinly
-                client->ps.fd.saberAnimLevelBase = saber_styles_t::SS_DUAL;
-                client->ps.fd.saberAnimLevel = saber_styles_t::SS_FAST;
-                client->ps.fd.saberDrawAnimLevel = client->ps.fd.saberAnimLevel;
-            }
-            else {
-                if (!WP_SaberStyleValidForSaber(&client->saber[0], &client->saber[1], client->ps.saberHolstered,
-                                                client->ps.fd.saberAnimLevel)) { // only use dual style if the style we're trying to use isn't valid
-                    client->ps.fd.saberAnimLevelBase = client->ps.fd.saberAnimLevel = saber_styles_t::SS_DUAL;
-                }
-                client->ps.fd.saberDrawAnimLevel = client->ps.fd.saberAnimLevel;
-            }
-        }
-        else {
-            if (client->saber[0].stylesLearned == Bit(saber_styles_t::SS_STAFF)) { // then *always* use the staff style
-                client->ps.fd.saberAnimLevelBase = saber_styles_t::SS_STAFF;
-            }
-            if (client->ps.fd.saberAnimLevelBase == saber_styles_t::SS_STAFF) { // using staff style
-                if (client->ps.saberHolstered == 1 &&
-                    client->saber[0].singleBladeStyle != saber_styles_t::SS_NONE) { // one blade should be off, adjust saberAnimLevel accordinly
-                    client->ps.fd.saberAnimLevel = client->saber[0].singleBladeStyle;
-                    client->ps.fd.saberDrawAnimLevel = client->ps.fd.saberAnimLevel;
-                }
-                else {
-                    client->ps.fd.saberAnimLevel = saber_styles_t::SS_STAFF;
-                    client->ps.fd.saberDrawAnimLevel = client->ps.fd.saberAnimLevel;
-                }
-            }
-        }
+        BG_SaberStyleForSabers(&client->ps, client->saber, client->siegeClass, level.gametype);
     }
 
     // mark the time, so the connection sprite can be removed

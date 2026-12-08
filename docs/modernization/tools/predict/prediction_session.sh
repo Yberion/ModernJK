@@ -6,7 +6,7 @@
 # folder's base: predictmiss.txt (docs/modernization/tools/predict/ps_fields.sh names its fields), posetruth.txt and
 # posedrawn.txt (docs/modernization/tools/predict/pose_cmp.py compares them).
 # Usage: prediction_session.sh <bin folder> <home folder> [delay ms each way, 25] [jitter ms, 0] [frames per second, 125]
-#        [seconds of play, 40] [map, mp/ffa3] [bots, 8]; EXTRA="<cvar> <value>;..." sets more once the map runs
+#        [seconds of play, 40] [map, mp/ffa3] [bots, 8]; EXTRA="<cvar> <value>;..." sets more once the map runs; BOTNAMES="<name> ..." the bots; GAMETYPE the game type (0); SETUP="<command>;..." run before the measure; MOVES=lift or duel
 set -u
 BIN=$1
 HOME_DIR=$2
@@ -30,7 +30,7 @@ frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
 	echo "set com_maxfps $FPS"
 	echo "set com_maxfpsUnfocused 0"
 	echo "set sv_maxclients 20"
-	echo "set g_gametype 0"
+	echo "set g_gametype ${GAMETYPE:-0}" # GAMETYPE: 3 for a duel, where every clash may lock the sabers
 	echo "set fraglimit 0"
 	echo "set timelimit 0"
 	echo "set g_weaponDisable 524279"
@@ -49,14 +49,28 @@ frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
 	echo "wait $(frames 2000)"
 	echo "togglemenu"
 	echo "wait $(frames 2000)"
-	names=(Reborn Jedi Reborn Desann Reborn Tavion Jedi Alora Cultist Reborn Jedi Reborn Cultist Reborn Jedi Cultist)
-	for (( i = 0; i < BOTS; i++ )); do echo "addbot ${names[i % 16]} 4"; done
+	# BOTNAMES: the bots' names, taken in turn (Alora fights with two sabers)
+	read -ra names <<< "${BOTNAMES:-Reborn Jedi Reborn Desann Reborn Tavion Jedi Alora Cultist Reborn Jedi Reborn Cultist Reborn Jedi Cultist}"
+	for (( i = 0; i < BOTS; i++ )); do echo "addbot ${names[i % ${#names[@]}]} 4"; done
 	echo "wait $(frames 3000)"
+	# SETUP: console commands once the bots are in, separated by ";" (setviewpos onto a mover)
+	IFS=';' read -ra setup <<< "${SETUP:-}"
+	for c in "${setup[@]}"; do echo "$c"; echo "wait $(frames 500)"; done
 	echo "predictmiss"
 	echo "posetruth"
 	echo "posedrawn"
-	# one round of moves lasts 3.2 s
+	# one round of moves lasts 3.2 s; MOVES=lift: short jumps and steps that come back, to stay on a mover
 	for (( r = 0; r < SECONDS_PLAY * 10 / 32; r++ )); do
+		if [ "${MOVES:-}" = lift ]; then
+			echo "wait $(frames 700)"; echo "+moveup"; echo "wait $(frames 50)"; echo "-moveup"; echo "wait $(frames 800)"
+			echo "+moveleft"; echo "wait $(frames 150)"; echo "-moveleft"; echo "wait $(frames 400)"
+			echo "+moveright"; echo "wait $(frames 150)"; echo "-moveright"; echo "wait $(frames 400)"
+			echo "+moveup"; echo "+forward"; echo "wait $(frames 50)"; echo "-moveup"; echo "-forward"; echo "wait $(frames 500)"
+			continue
+		fi
+		if [ "${MOVES:-}" = duel ]; then # with cg_testChase 1 and bot_honorableduelacceptance 1: the saber put away, a bot accepts
+			echo "sv_saberswitch"; echo "wait $(frames 500)"; echo "engage_duel"; echo "wait $(frames 1500)"
+		fi
 		echo "+forward"; echo "wait $(frames 800)"
 		echo "+moveleft"; echo "wait $(frames 300)"; echo "-moveleft"
 		echo "+moveup"; echo "wait $(frames 50)"; echo "-moveup"; echo "wait $(frames 400)"

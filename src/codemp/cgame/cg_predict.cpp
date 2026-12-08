@@ -42,27 +42,21 @@ static centity_t* cg_triggerEntities[MAX_ENTITIES_IN_SNAPSHOT];
 // the local player's box in its last predicted move, which its entry in the solid list carries
 static bool cg_predictedBoxSet;
 static vec3_t cg_predictedMins, cg_predictedMaxs;
-// TMP33 (cg_predictNewestClip): while the movement is predicted, the players and NPCs are clipped at their place in the
-// snapshot the prediction starts from (the server's newest known), not where the last frame drew them
+// An entity a trace is clipped against, with the state it is clipped by
+typedef struct {
+    centity_t* cent;
+    const entityState_t* state;
+} clipEntity_t;
+// The world the movement is predicted against: each solid entity as the snapshot the prediction starts from holds it (its
+// state, its box, its place), the newest the client knows of where the server has it, where the drawn list
+// (cg_solidEntities) holds the entities as the frames draw them, for the other traces (the camera, the effects)
+static int cg_numPredictSolids;
+static clipEntity_t cg_predictSolids[MAX_ENTITIES_IN_SNAPSHOT + 1 + MAX_GENTITIES]; // the snapshot's, the local player, the permanent ones
+// the traces of the movement's prediction run
 static bool cg_clipPredicting;
 // TMP33 (cg_predictShadow): each frame's prediction run a second time from the same snapshot with the same commands and
-// every candidate rule on, its states kept apart and compared with the server's by predictmiss (a paired A/B)
-static bool cg_shadowRun;
-static int cg_clipStamp[MAX_GENTITIES];
-static vec3_t cg_clipOrigin[MAX_GENTITIES];
-static int cg_clipStampNow;
-
-static void CG_SetClipOrigins(const snapshot_t* base)
-{
-    cg_clipStampNow++;
-    for (int i = 0; i < base->numEntities; i++) {
-        const entityState_t* es = &base->entities[i];
-        if (es->eType == entityType_t::ET_PLAYER || es->eType == entityType_t::ET_NPC) {
-            cg_clipStamp[es->number] = cg_clipStampNow;
-            VectorCopy(es->pos.trBase, cg_clipOrigin[es->number]);
-        }
-    }
-}
+// the candidate rules on (this flag, read by the shared code under _CGAME), compared with the server's by predictmiss
+bool cg_candidateRules;
 
 // is this client piloting this veh?
 static QINLINE bool CG_Piloting(int vehNum)
@@ -167,6 +161,63 @@ void CG_BuildSolidList(void)
               [](const centity_t* a, const centity_t* b) { return a->currentState.number < b->currentState.number; });
 }
 
+// The prediction's world from the snapshot it starts from: its solid entities but the triggers and items, the local player
+// with the box of its last predicted move (a player's own snapshot does not hold it) and the map's permanent entities, as
+// the drawn list has them; in the order of their numbers, as the server tests them
+int CG_MoverTime(int serverTime);
+
+// The server's logic clock while it runs the command of a tick (level.time in ClientThink): the last 20 Hz instant before
+// the tick, G_RunFrame moving it on after the players' commands of the tick
+static int CG_LogicTime(int commandTime)
+{
+    return CG_MoverTime(commandTime - TICK_MSEC);
+}
+
+// the entities' states in the snapshot the prediction starts from, by number (current while their stamp is the prediction's)
+static const entityState_t* cg_baseState[MAX_GENTITIES];
+static unsigned cg_baseStamp[MAX_GENTITIES];
+static unsigned cg_baseStampNow;
+
+static const entityState_t* CG_BaseState(int num)
+{
+    return cg_baseStamp[num] == cg_baseStampNow ? cg_baseState[num] : nullptr;
+}
+
+static void CG_BuildPredictSolids(const snapshot_t* base)
+{
+    cg_numPredictSolids = 0;
+    cg_baseStampNow++;
+    for (int i = 0; i < base->numEntities; i++) {
+        const entityState_t* es = &base->entities[i];
+        cg_baseState[es->number] = es;
+        cg_baseStamp[es->number] = cg_baseStampNow;
+        if (es->solid && es->eType != entityType_t::ET_ITEM && es->eType != entityType_t::ET_PUSH_TRIGGER && es->eType != entityType_t::ET_TELEPORT_TRIGGER) {
+            cg_predictSolids[cg_numPredictSolids++] = {&cg_entities[es->number], es};
+        }
+    }
+    centity_t* self = &cg_entities[cg.predictedPlayerState.clientNum];
+    cg_predictSolids[cg_numPredictSolids++] = {self, &self->currentState}; // its box set by CG_BuildSolidList
+    for (int i = 0; i < cg_numpermanents; i++) {
+        centity_t* cent = cg_permanents[i];
+        if (cent->currentValid && cent->nextState.solid) {
+            cg_predictSolids[cg_numPredictSolids++] = {cent, &cent->currentState};
+        }
+    }
+    std::sort(cg_predictSolids, cg_predictSolids + cg_numPredictSolids,
+              [](const clipEntity_t& a, const clipEntity_t& b) { return a.state->number < b.state->number; });
+}
+
+// the entities a trace is clipped against: the prediction's while the movement is predicted, else the drawn ones
+static int CG_ClipEntities(void)
+{
+    return cg_clipPredicting ? cg_numPredictSolids : cg_numSolidEntities;
+}
+
+static clipEntity_t CG_ClipEntity(int i)
+{
+    return cg_clipPredicting ? cg_predictSolids[i] : clipEntity_t{cg_solidEntities[i], &cg_solidEntities[i]->currentState};
+}
+
 static QINLINE bool CG_VehicleClipCheck(centity_t* ignored, trace_t* trace)
 {
     if (!trace || trace->entityNum < 0 || trace->entityNum >= ENTITYNUM_WORLD) { // it's alright then
@@ -219,18 +270,19 @@ static QINLINE bool CG_VehicleClipCheck(centity_t* ignored, trace_t* trace)
 ====================
 CG_EntityClipModel
 
-The model an entity is clipped as, and where: a brush model at its trajectories'
-place and angles at cg.physicsTime, where the server has it; a box from s.solid at
-lerpOrigin, a vehicle's from its type and orientation
+The model an entity is clipped as by the state given, and where: a brush model at its
+trajectories' place and angles at cg.physicsTime, where the server has it; a box from
+s.solid, a vehicle's from its type and orientation. While the movement is predicted a
+player or an NPC is where its state puts it (the snapshot's), another box where its
+trajectory is at cg.physicsTime, the server moving it at its instants; else where the
+frame draws it (lerpOrigin)
 ====================
 */
 extern void BG_VehicleAdjustBBoxForOrientation(Vehicle_t* veh, vec3_t origin, vec3_t mins, vec3_t maxs, int clientNum, contentsFlags_t tracemask,
                                                void (*localTrace)(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end,
                                                                   int passEntityNum, contentsFlags_t contentMask)); // bg_pmove.cpp
-static clipHandle_t CG_EntityClipModel(centity_t* cent, vec3_t origin, vec3_t angles)
+static clipHandle_t CG_EntityClipModel(centity_t* cent, const entityState_t* ent, vec3_t origin, vec3_t angles)
 {
-    const entityState_t* ent = &cent->currentState;
-
     if (ent->solid == SOLID_BMODEL) {
         // special value for bmodel
         BG_EvaluateTrajectory(&ent->pos, cg.physicsTime, origin);
@@ -239,22 +291,31 @@ static clipHandle_t CG_EntityClipModel(centity_t* cent, vec3_t origin, vec3_t an
     }
 
     // encoded bbox
-    vec3_t bmins, bmaxs;
+    vec3_t bmins, bmaxs, place, turn;
     DecodeSolidBox(ent->solid, bmins, bmaxs);
+    if (!cg_clipPredicting || ent->number == cg.predictedPlayerState.clientNum) {
+        VectorCopy(cent->lerpOrigin, place);
+        VectorCopy(cent->lerpAngles, turn);
+    }
+    else if (ent->eType == entityType_t::ET_PLAYER || ent->eType == entityType_t::ET_NPC) {
+        VectorCopy(ent->pos.trBase, place);
+        VectorCopy(ent->apos.trBase, turn);
+    }
+    else {
+        BG_EvaluateTrajectory(&ent->pos, cg.physicsTime, place);
+        BG_EvaluateTrajectory(&ent->apos, cg.physicsTime, turn);
+    }
 
     if (ent->eType == entityType_t::ET_NPC && ent->NPC_class == class_t::CLASS_VEHICLE &&
         cent->m_pVehicle) { // try to dynamically adjust his bbox dynamically, if possible
         float* old = cent->m_pVehicle->m_vOrientation;
-        cent->m_pVehicle->m_vOrientation = &cent->lerpAngles[0];
-        BG_VehicleAdjustBBoxForOrientation(cent->m_pVehicle, cent->lerpOrigin, bmins, bmaxs, cent->currentState.number, MASK_PLAYERSOLID, nullptr);
+        cent->m_pVehicle->m_vOrientation = &turn[0];
+        BG_VehicleAdjustBBoxForOrientation(cent->m_pVehicle, place, bmins, bmaxs, ent->number, MASK_PLAYERSOLID, nullptr);
         cent->m_pVehicle->m_vOrientation = old;
     }
 
     VectorCopy(vec3_origin, angles);
-    VectorCopy(cent->lerpOrigin, origin);
-    if (cg_clipPredicting && (cg_predictNewestClip.integer || cg_shadowRun) && cg_clipStamp[ent->number] == cg_clipStampNow) {
-        VectorCopy(cg_clipOrigin[ent->number], origin);
-    }
+    VectorCopy(place, origin);
     return trap->CM_TempModel(bmins, bmaxs);
 }
 
@@ -270,12 +331,9 @@ what the box starts in added to startContents
 static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask, trace_t* tr,
                                   contentsFlags_t* startContents, g2TraceFlags_t g2Flags)
 {
-    int i;
     trace_t trace;
-    entityState_t* ent;
     clipHandle_t cmodel;
     vec3_t origin, angles;
-    centity_t* cent;
     centity_t* ignored = nullptr;
     TraceMerge<trace_t> merge(*tr, *startContents, Any(g2Flags & g2TraceFlags_t::G2TRFLAG_DOGHOULTRACE));
 
@@ -283,9 +341,11 @@ static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const v
         ignored = &cg_entities[skipNumber];
     }
 
-    for (i = 0; i < cg_numSolidEntities; i++) {
-        cent = cg_solidEntities[i];
-        ent = &cent->currentState;
+    const int count = CG_ClipEntities();
+    for (int i = 0; i < count; i++) {
+        const clipEntity_t clip = CG_ClipEntity(i);
+        centity_t* const cent = clip.cent;
+        const entityState_t* const ent = clip.state;
 
         if (ent->number == skipNumber) {
             continue;
@@ -310,7 +370,7 @@ static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const v
             }
         }
 
-        cmodel = CG_EntityClipModel(cent, origin, angles);
+        cmodel = CG_EntityClipModel(cent, ent, origin, angles);
 
         traceDetails_t details;
         trap->CM_TransformedTrace(&trace, start, end, mins, maxs, cmodel, mask, origin, angles, &details);
@@ -382,22 +442,21 @@ CG_PointContents
 */
 contentsFlags_t CG_PointContents(const vec3_t point, int passEntityNum)
 {
-    int i;
-    centity_t* cent;
     clipHandle_t cmodel;
     contentsFlags_t contents;
     vec3_t origin, angles;
 
     contents = trap->CM_PointContents(point, 0);
 
-    for (i = 0; i < cg_numSolidEntities; i++) {
-        cent = cg_solidEntities[i];
+    const int count = CG_ClipEntities();
+    for (int i = 0; i < count; i++) {
+        const clipEntity_t clip = CG_ClipEntity(i);
 
-        if (cent->currentState.number == passEntityNum) {
+        if (clip.state->number == passEntityNum) {
             continue;
         }
 
-        cmodel = CG_EntityClipModel(cent, origin, angles);
+        cmodel = CG_EntityClipModel(clip.cent, clip.state, origin, angles);
         if (!cmodel) {
             continue;
         }
@@ -532,7 +591,12 @@ static void CG_TouchItem(centity_t* cent)
     if (!cg_predictItems.integer) {
         return;
     }
-    if (!BG_PlayerTouchesItem(&cg.predictedPlayerState, &cent->currentState, cg.time)) {
+    // the item's state in the snapshot the prediction starts from, touched at the server's logic clock (G_TouchTriggers)
+    entityState_t* itemState = &cent->currentState;
+    if (CG_BaseState(cent->currentState.number)) {
+        itemState = const_cast<entityState_t*>(CG_BaseState(cent->currentState.number));
+    }
+    if (!BG_PlayerTouchesItem(&cg.predictedPlayerState, itemState, CG_LogicTime(cg_pmove.cmd.serverTime))) {
         return;
     }
 
@@ -814,6 +878,62 @@ static QINLINE void CG_EntityStateToPlayerState( entityState_t *s, playerState_t
 playerState_t cgSendPSPool[MAX_GENTITIES];
 playerState_t* cgSendPS[MAX_GENTITIES];
 
+// What the movement code reads of the other players and NPCs (a saber lock's opponent) and may change: taken at each
+// frame from the snapshot the prediction starts from (else from the drawn state), and what the prediction changes in it
+// written into the entity's drawn state (the opponent's lock pose, which follows from the local player's commands)
+typedef struct {
+    bool set;
+    animNumber_t legsAnim, torsoAnim;
+    bool legsFlip, torsoFlip;
+    int saberLockFrame;
+    saberMoveName_t saberMove;
+} sendState_t;
+static sendState_t cg_sendBefore[MAX_GENTITIES], cg_sendAfter[MAX_GENTITIES];
+
+static sendState_t CG_SendState(const playerState_t* ps)
+{
+    return {true, ps->legsAnim, ps->torsoAnim, ps->legsFlip, ps->torsoFlip, ps->saberLockFrame, ps->saberMove};
+}
+
+static void CG_FillSendStates(void)
+{
+    for (int i = 0; i < MAX_GENTITIES; i++) {
+        const entityState_t* es = CG_BaseState(i);
+        if (!es) {
+            es = &cg_entities[i].currentState;
+        }
+        cg_sendBefore[i].set = false;
+        if (es->eType == entityType_t::ET_PLAYER || es->eType == entityType_t::ET_NPC) {
+            VectorCopy(es->pos.trBase, cgSendPS[i]->origin);
+            VectorCopy(es->pos.trDelta, cgSendPS[i]->velocity);
+            cgSendPS[i]->saberLockFrame = es->forceFrame;
+            cgSendPS[i]->legsAnim = ES_LegsAnim(*es);
+            cgSendPS[i]->torsoAnim = ES_TorsoAnim(*es);
+            cgSendPS[i]->legsFlip = es->legsFlip;
+            cgSendPS[i]->torsoFlip = es->torsoFlip;
+            cgSendPS[i]->clientNum = es->clientNum;
+            cgSendPS[i]->saberMove = es->saberMove;
+            cg_sendBefore[i] = CG_SendState(cgSendPS[i]);
+        }
+    }
+}
+
+static bool CG_SendStateChanged(const sendState_t& before, const playerState_t* ps)
+{
+    return before.legsAnim != ps->legsAnim || before.torsoAnim != ps->torsoAnim || before.legsFlip != ps->legsFlip || before.torsoFlip != ps->torsoFlip ||
+           before.saberLockFrame != ps->saberLockFrame || before.saberMove != ps->saberMove;
+}
+
+static void CG_SetSendState(playerState_t* ps, const sendState_t& st)
+{
+    ps->legsAnim = st.legsAnim;
+    ps->torsoAnim = st.torsoAnim;
+    ps->legsFlip = st.legsFlip;
+    ps->torsoFlip = st.torsoFlip;
+    ps->saberLockFrame = st.saberLockFrame;
+    ps->saberMove = st.saberMove;
+}
+
 // #define _PROFILE_ES_TO_PS
 
 #ifdef _PROFILE_ES_TO_PS
@@ -937,6 +1057,9 @@ static struct {
     int commandTime;
     vec3_t origin;
     int ground;
+    animNumber_t legsAnim, torsoAnim;
+    bool legsFlip, torsoFlip;
+    float viewYaw;
     bool firstSet;
     vec3_t firstOrigin;
     int firstGround, firstFrom;
@@ -952,6 +1075,11 @@ static void CG_RecordShadowMove(const playerState_t* ps, int from)
     cg_shadow[slot].commandTime = ps->commandTime;
     VectorCopy(ps->origin, cg_shadow[slot].origin);
     cg_shadow[slot].ground = ps->groundEntityNum;
+    cg_shadow[slot].legsAnim = ps->legsAnim;
+    cg_shadow[slot].torsoAnim = ps->torsoAnim;
+    cg_shadow[slot].legsFlip = ps->legsFlip;
+    cg_shadow[slot].torsoFlip = ps->torsoFlip;
+    cg_shadow[slot].viewYaw = ps->viewangles[YAW];
     if (!cg_shadow[slot].firstSet) {
         cg_shadow[slot].firstSet = true;
         VectorCopy(ps->origin, cg_shadow[slot].firstOrigin);
@@ -1146,14 +1274,33 @@ static struct {
     // the first prediction of each tick (the one the player saw first) against the server's state: the ticks compared,
     // the sum of their horizons (ticks from the snapshot it started from), the position misses by cause
     int firstChecked, firstTicks;
+    // the ticks in a saber lock (the server's lock time past the tick), and those with the position or an animation that differs
+    int lockTicks, lockMisses;
     EnumArray<int, predictMissKind_t, MISS_CAUSES> firstOrigin;
     EnumArray<float, predictMissKind_t, MISS_CAUSES> firstOriginSum, firstOriginMax;
     // TMP33: the same for the shadow prediction (cg_predictShadow), its last and first predictions of each tick
     int shadowChecked;
+    int mainAnims, shadowAnims; // the ticks whose last prediction has another animation than the server's, either prediction
+    int mainViews, shadowViews; // the same for the view's yaw, more than 0.01 degree off
+    // the ticks the server's state stands on a mover, and those whose position differs: the last and the first predictions,
+    // the main and the shadow
+    int moverTicks, moverLast, moverFirst, shadowMoverLast, shadowMoverFirst;
+    // the ticks of a private duel's countdown, and those whose position differs (the last predictions, the main and the shadow)
+    int duelTicks, duelLast, shadowDuelLast;
     EnumArray<int, predictMissKind_t, MISS_CAUSES> shadowLast, shadowFirst;
     EnumArray<float, predictMissKind_t, MISS_CAUSES> shadowLastSum, shadowLastMax, shadowFirstSum, shadowFirstMax;
 } cg_predictMiss;
 static predictMissDetail_t cg_predictMissDetails[PREDICT_MISS_POSITIONS + PREDICT_MISS_ANIMS];
+
+// two words equal as the server sends them: delta_angles on its 16 bits (the movement code adds it to a short)
+static bool CG_PredictMissWordsEqual(size_t i, int a, int b)
+{
+    const size_t delta = offsetof(playerState_t, delta_angles) / 4;
+    if (i >= delta && i < delta + 3) {
+        return static_cast<short>(a) == static_cast<short>(b);
+    }
+    return a == b;
+}
 
 static bool CG_PredictMissWordCounts(size_t i)
 {
@@ -1240,10 +1387,6 @@ static void CG_CountFirstPredictMiss(const playerState_t* predicted, const playe
         return;
     }
     VectorCopy(cg_predicted[slot].firstOrigin, first);
-    if (cg_predicted[slot].firstGround == base->groundEntityNum) { // carried by the mover as the server carries it
-        CG_AdjustPositionForMover(cg_predicted[slot].firstOrigin, cg_predicted[slot].firstGround, CG_MoverTime(cg_predicted[slot].firstFrom),
-                                  CG_MoverTime(base->commandTime), first);
-    }
     cg_predictMiss.firstChecked++;
     cg_predictMiss.firstTicks += (base->commandTime - cg_predicted[slot].firstFrom) / TICK_MSEC;
     const float d = Distance(first, base->origin);
@@ -1255,18 +1398,13 @@ static void CG_CountFirstPredictMiss(const playerState_t* predicted, const playe
     }
 }
 
-// TMP33: a position of the shadow prediction against the server's, carried by a mover as the server carries it
-static void CG_CountShadowOne(const vec3_t origin, int ground, int from, const playerState_t* predicted, const playerState_t* base,
+// TMP33: a position of the shadow prediction against the server's
+static void CG_CountShadowOne(const vec3_t carried, const playerState_t* predicted, const playerState_t* base,
                               EnumArray<int, predictMissKind_t, MISS_CAUSES>& count, EnumArray<float, predictMissKind_t, MISS_CAUSES>& sum,
                               EnumArray<float, predictMissKind_t, MISS_CAUSES>& max)
 {
-    vec3_t carried;
-    VectorCopy(origin, carried);
-    if (ground == base->groundEntityNum) {
-        CG_AdjustPositionForMover(origin, ground, CG_MoverTime(from), CG_MoverTime(base->commandTime), carried);
-    }
     const float d = Distance(carried, base->origin);
-    if (d > (VectorCompare(carried, origin) ? 0.0f : 0.01f)) {
+    if (d > 0.0f) {
         const predictMissKind_t cause = CG_PredictMissCause(predicted, base);
         count[cause]++;
         sum[cause] += d;
@@ -1281,10 +1419,35 @@ static void CG_CountShadowMiss(const playerState_t* predicted, const playerState
         return;
     }
     cg_predictMiss.shadowChecked++;
-    CG_CountShadowOne(cg_shadow[slot].origin, cg_shadow[slot].ground, cg_predicted[slot].from, predicted, base, cg_predictMiss.shadowLast,
-                      cg_predictMiss.shadowLastSum, cg_predictMiss.shadowLastMax);
-    CG_CountShadowOne(cg_shadow[slot].firstOrigin, cg_shadow[slot].firstGround, cg_shadow[slot].firstFrom, predicted, base, cg_predictMiss.shadowFirst,
-                      cg_predictMiss.shadowFirstSum, cg_predictMiss.shadowFirstMax);
+    if (predicted->legsAnim != base->legsAnim || predicted->torsoAnim != base->torsoAnim || predicted->legsFlip != base->legsFlip ||
+        predicted->torsoFlip != base->torsoFlip) {
+        cg_predictMiss.mainAnims++;
+    }
+    if (cg_shadow[slot].legsAnim != base->legsAnim || cg_shadow[slot].torsoAnim != base->torsoAnim || cg_shadow[slot].legsFlip != base->legsFlip ||
+        cg_shadow[slot].torsoFlip != base->torsoFlip) {
+        cg_predictMiss.shadowAnims++;
+    }
+    if (base->duelInProgress && base->duelTime >= CG_LogicTime(base->commandTime)) {
+        cg_predictMiss.duelTicks++;
+        cg_predictMiss.duelLast += !VectorCompare(predicted->origin, base->origin);
+        cg_predictMiss.shadowDuelLast += !VectorCompare(cg_shadow[slot].origin, base->origin);
+    }
+    if (Q_fabsf(AngleSubtract(predicted->viewangles[YAW], base->viewangles[YAW])) > 0.01f) {
+        cg_predictMiss.mainViews++;
+    }
+    if (Q_fabsf(AngleSubtract(cg_shadow[slot].viewYaw, base->viewangles[YAW])) > 0.01f) {
+        cg_predictMiss.shadowViews++;
+    }
+    if (base->groundEntityNum > 0 && base->groundEntityNum < ENTITYNUM_MAX_NORMAL &&
+        cg_entities[base->groundEntityNum].currentState.eType == entityType_t::ET_MOVER) {
+        cg_predictMiss.moverTicks++;
+        cg_predictMiss.moverLast += Distance(predicted->origin, base->origin) > 0.01f;
+        cg_predictMiss.moverFirst += Distance(cg_predicted[slot].firstOrigin, base->origin) > 0.01f;
+        cg_predictMiss.shadowMoverLast += Distance(cg_shadow[slot].origin, base->origin) > 0.01f;
+        cg_predictMiss.shadowMoverFirst += Distance(cg_shadow[slot].firstOrigin, base->origin) > 0.01f;
+    }
+    CG_CountShadowOne(cg_shadow[slot].origin, predicted, base, cg_predictMiss.shadowLast, cg_predictMiss.shadowLastSum, cg_predictMiss.shadowLastMax);
+    CG_CountShadowOne(cg_shadow[slot].firstOrigin, predicted, base, cg_predictMiss.shadowFirst, cg_predictMiss.shadowFirstSum, cg_predictMiss.shadowFirstMax);
 }
 
 static void CG_CountPredictMiss(const playerState_t* base)
@@ -1310,7 +1473,7 @@ static void CG_CountPredictMiss(const playerState_t* base)
         if (b[i]) {
             cg_predictMiss.set[i] = true;
         }
-        if (a[i] != b[i]) {
+        if (!CG_PredictMissWordsEqual(i, a[i], b[i])) {
             cg_predictMiss.count[i]++;
             cg_predictMiss.predicted[i] = a[i];
             cg_predictMiss.server[i] = b[i];
@@ -1326,15 +1489,16 @@ static void CG_CountPredictMiss(const playerState_t* base)
     if (Any(base->pm_flags & pmoveFlags_t::PMF_TIME_KNOCKBACK) || base->damageEvent != predicted->damageEvent) {
         cg_predictMiss.lastHit = base->commandTime;
     }
-    // a player standing on a mover is moved with it by the server at the instants; the prediction leaves that to the
-    // drawing (CG_AdjustPositionForMover), so it is added here before the comparison (within 0.01 unit: two float sums)
+    // a predicted state is carried by the movers as the server's (CG_PredictMoverInstant): compared as it is
     VectorCopy(predicted->origin, riding);
-    if (predicted->groundEntityNum == base->groundEntityNum) {
-        CG_AdjustPositionForMover(predicted->origin, predicted->groundEntityNum,
-                                  CG_MoverTime(cg_predicted[(unsigned)base->commandTime / TICK_MSEC % PREDICTED_STATES].from), CG_MoverTime(base->commandTime),
-                                  riding);
-    }
     CG_CountFirstPredictMiss(predicted, base);
+    if (base->saberLockTime > base->commandTime) {
+        cg_predictMiss.lockTicks++;
+        if (!VectorCompare(predicted->origin, base->origin) || predicted->legsAnim != base->legsAnim || predicted->torsoAnim != base->torsoAnim ||
+            predicted->legsFlip != base->legsFlip || predicted->torsoFlip != base->torsoFlip) {
+            cg_predictMiss.lockMisses++;
+        }
+    }
     CG_CountShadowMiss(predicted, base);
     if (Distance(riding, base->origin) > (VectorCompare(riding, predicted->origin) ? 0.0f : 0.01f)) {
         const float d = Distance(riding, base->origin);
@@ -1382,6 +1546,9 @@ static void CG_WritePredictMiss(fileHandle_t f)
     CG_PredictMissLine(f, line);
     Q_FormatTo(line, "predictmiss: {} frames predicted from a snapshot ahead of the drawn ones\n", cg_predictMiss.ahead);
     CG_PredictMissLine(f, line);
+    Q_FormatTo(line, "predictmiss: in a saber lock: {} ticks, {} with the position or an animation that differs\n", cg_predictMiss.lockTicks,
+               cg_predictMiss.lockMisses);
+    CG_PredictMissLine(f, line);
     Q_FormatTo(line, "predictmiss: the first prediction of each tick: {} ticks compared, {:.2f} ticks from its snapshot on average\n",
                cg_predictMiss.firstChecked, cg_predictMiss.firstChecked ? (float)cg_predictMiss.firstTicks / cg_predictMiss.firstChecked : 0.0f);
     CG_PredictMissLine(f, line);
@@ -1393,7 +1560,19 @@ static void CG_WritePredictMiss(fileHandle_t f)
         CG_PredictMissLine(f, line);
     }
     if (cg_predictMiss.shadowChecked) { // TMP33
-        Q_FormatTo(line, "predictmiss: shadow prediction (the candidate rules): {} ticks compared\n", cg_predictMiss.shadowChecked);
+        Q_FormatTo(line,
+                   "predictmiss: shadow prediction (the candidate rules): {} ticks compared; another animation than the server's: {} ticks, "
+                   "the shadow {}\n",
+                   cg_predictMiss.shadowChecked, cg_predictMiss.mainAnims, cg_predictMiss.shadowAnims);
+        CG_PredictMissLine(f, line);
+        Q_FormatTo(line,
+                   "predictmiss: the view's yaw off: {} ticks, the shadow {}; standing on a mover: {} ticks, the position off: last {}, first {}, "
+                   "the shadow's last {}, first {}\n",
+                   cg_predictMiss.mainViews, cg_predictMiss.shadowViews, cg_predictMiss.moverTicks, cg_predictMiss.moverLast, cg_predictMiss.moverFirst,
+                   cg_predictMiss.shadowMoverLast, cg_predictMiss.shadowMoverFirst);
+        CG_PredictMissLine(f, line);
+        Q_FormatTo(line, "predictmiss: in a private duel's countdown: {} ticks, the position off: {}, the shadow {}\n", cg_predictMiss.duelTicks,
+                   cg_predictMiss.duelLast, cg_predictMiss.shadowDuelLast);
         CG_PredictMissLine(f, line);
         for (predictMissKind_t cause = predictMissKind_t::MISS_TELEPORT; cause < predictMissKind_t::MISS_ANIM; cause++) {
             Q_FormatTo(line, "predictmiss: shadow, position, {}: last {} ticks, mean {:.2f}, max {:.2f}; first {} ticks, mean {:.2f}, max {:.2f}\n",
@@ -1445,7 +1624,7 @@ static void CG_WritePredictMiss(fileHandle_t f)
         memcpy(a, &m->predicted, sizeof(a));
         memcpy(b, &m->server, sizeof(b));
         for (i = 0; i < PS_WORDS; i++) {
-            if (a[i] != b[i] && CG_PredictMissWordCounts(i)) {
+            if (!CG_PredictMissWordsEqual(i, a[i], b[i]) && CG_PredictMissWordCounts(i)) {
                 float fp, fs;
 
                 memcpy(&fp, &a[i], 4);
@@ -1486,6 +1665,8 @@ void CG_PredictMiss_f(void)
     cg_predictMiss.on = true;
 }
 
+static void CG_BaseMoverMove(int ground, int fromTime, int toTime, vec3_t origin); // below
+
 // The commands are made one tick ahead (CL_CreateNewCommands), so the
 // tick in progress is already predicted. The local player is drawn between the last two ticks at the command clock's
 // time (the engine's clock the commands are made on, ahead of the server's; cg.cmdTime), its
@@ -1510,9 +1691,16 @@ static void CG_InterpolateTicks(playerState_t* out, int current)
         !Any((prev->eFlags ^ out->eFlags) & entityFlags_t::EF_TELEPORT_BIT) &&
         prev->persistant[persEnum_t::PERS_SPAWN_COUNT] == out->persistant[persEnum_t::PERS_SPAWN_COUNT]) {
         const float f = (float)(cg.cmdTime - prev->commandTime) / TICK_MSEC;
+        // each tick's state is carried by the movers to its own tick's instant (CG_PredictMoverInstant): the earlier is
+        // brought to the newer's before the two are interpolated, else a rider would step back by a mover's move
+        vec3_t from;
+        VectorCopy(prev->origin, from);
+        if (prev->groundEntityNum == out->groundEntityNum) {
+            CG_BaseMoverMove(out->groundEntityNum, CG_MoverTime(prev->commandTime), CG_MoverTime(out->commandTime), from);
+        }
 
         for (i = 0; i < 3; i++) {
-            out->origin[i] = prev->origin[i] + f * (out->origin[i] - prev->origin[i]);
+            out->origin[i] = from[i] + f * (out->origin[i] - from[i]);
             out->velocity[i] = prev->velocity[i] + f * (out->velocity[i] - prev->velocity[i]);
         }
     }
@@ -1539,6 +1727,60 @@ static void CG_InterpolateTicks(playerState_t* out, int current)
     }
 }
 
+// After the command of a tick that is a 20 Hz instant, the movers moved to it and the player (or its vehicle) standing on
+// one carried by its move, as the server's G_RunFrame moves them after the players' commands of that tick (G_MoverPush):
+// a predicted state of a tick is then where the server's state of that tick is, its movers at cg.physicsTime
+// A mover's move between two times by its trajectory in the snapshot the prediction starts from (the one the prediction
+// clips), added to origin; nothing if ground is not a mover
+static void CG_BaseMoverMove(int ground, int fromTime, int toTime, vec3_t origin)
+{
+    if (ground <= 0 || ground >= ENTITYNUM_MAX_NORMAL) {
+        return;
+    }
+    const entityState_t* es = CG_BaseState(ground);
+    if (!es) {
+        es = &cg_entities[ground].currentState;
+    }
+    if (es->eType == entityType_t::ET_MOVER) {
+        vec3_t from, to;
+        BG_EvaluateTrajectory(&es->pos, fromTime, from);
+        BG_EvaluateTrajectory(&es->pos, toTime, to);
+        for (int i = 0; i < 3; i++) {
+            origin[i] += to[i] - from[i];
+        }
+    }
+}
+
+static void CG_PredictMoverInstant(playerState_t* ps, int commandTime)
+{
+    const int moverTime = CG_MoverTime(commandTime);
+    if (moverTime != cg.physicsTime) {
+        CG_BaseMoverMove(ps->groundEntityNum, cg.physicsTime, moverTime, ps->origin);
+        cg.physicsTime = moverTime;
+    }
+}
+
+// A predicted position standing on a mover, its movers at cg.physicsTime by the trajectories of the snapshot the
+// prediction starts from, moved to where the frame draws that mover at toTime (its drawn state's trajectory), so that the
+// player rides the mover as it is drawn
+static void CG_PredictedToDrawn(const vec3_t in, int ground, int toTime, vec3_t out)
+{
+    VectorCopy(in, out);
+    if (PS_Team(cg.predictedPlayerState) == team_t::TEAM_SPECTATOR || ground <= 0 || ground >= ENTITYNUM_MAX_NORMAL) {
+        return;
+    }
+    const centity_t* mover = &cg_entities[ground];
+    if (mover->currentState.eType == entityType_t::ET_MOVER) {
+        const entityState_t* es = CG_BaseState(ground);
+        vec3_t simulated, drawn;
+        BG_EvaluateTrajectory(es ? &es->pos : &mover->currentState.pos, cg.physicsTime, simulated);
+        BG_EvaluateTrajectory(&mover->currentState.pos, toTime, drawn);
+        for (int i = 0; i < 3; i++) {
+            out[i] += drawn[i] - simulated[i];
+        }
+    }
+}
+
 // the pmove fields set before each command (cg_pmove.ps is the predicted player state)
 static void CG_PreparePmove(centity_t* pEnt, clientInfo_t* ci)
 {
@@ -1551,29 +1793,31 @@ static void CG_PreparePmove(centity_t* pEnt, clientInfo_t* ci)
 
     cg_pmove.nonHumanoid = (pEnt->localAnimIndex > 0);
 
-    if (cg.snap && cg.snap->ps.saberLockTime > cg_pmove.cmd.serverTime) // as the movement code tests it
-    {
-        centity_t* blockOpp = &cg_entities[cg.snap->ps.saberLockEnemy];
-
-        if (blockOpp) {
-            vec3_t lockDir, lockAng;
-
-            VectorSubtract(blockOpp->lerpOrigin, cg.snap->ps.origin, lockDir);
-            vectoangles(lockDir, lockAng);
-
-            VectorCopy(lockAng, cg_pmove.ps->viewangles);
+    // the view turned to the saber lock's opponent before the move as the server turns it (SetClientViewAngle: the view and
+    // delta_angles, which the movement code's view update keeps) while the lock lasts past its logic clock, from the
+    // player's place before the move and the opponent's in the snapshot the prediction starts from
+    const int enemy = cg_pmove.ps->saberLockEnemy;
+    if (cg_pmove.ps->saberLockTime > CG_LogicTime(cg_pmove.cmd.serverTime) && enemy >= 0 && enemy < MAX_GENTITIES && cg_sendBefore[enemy].set) {
+        vec3_t lockDir, lockAng;
+        VectorSubtract(cgSendPS[enemy]->origin, cg_pmove.ps->origin, lockDir);
+        vectoangles(lockDir, lockAng);
+        for (int i = 0; i < 3; i++) {
+            cg_pmove.ps->delta_angles[i] = ANGLE2SHORT(lockAng[i]) - cg_pmove.cmd.angles[i];
         }
+        VectorCopy(lockAng, cg_pmove.ps->viewangles);
     }
 
-    // THIS is pretty much bad, but...
-    cg_pmove.ps->fd.saberAnimLevelBase = cg_pmove.ps->fd.saberAnimLevel;
-    if (cg_pmove.ps->saberHolstered == 1) {
-        if (ci->saber[0].numBlades > 0) {
-            cg_pmove.ps->fd.saberAnimLevelBase = saber_styles_t::SS_STAFF;
-        }
-        else if (ci->saber[1].model[0]) {
-            cg_pmove.ps->fd.saberAnimLevelBase = saber_styles_t::SS_DUAL;
-        }
+    // the saber styles by the server's rule, which it runs before each movement step
+    BG_SaberStyleForSabers(cg_pmove.ps, ci->saber, ci->siegeIndex, cgs.gametype);
+
+    // a private duel's countdown, as the server runs it before the move while the duel's start is not past its logic clock:
+    // no move, no jump, the speed 0
+    if (cg_pmove.ps->duelInProgress && cg_pmove.ps->duelTime >= CG_LogicTime(cg_pmove.cmd.serverTime)) {
+        cg_pmove.ps->speed = 0;
+        cg_pmove.ps->basespeed = 0;
+        cg_pmove.cmd.forwardmove = 0;
+        cg_pmove.cmd.rightmove = 0;
+        cg_pmove.cmd.upmove = 0;
     }
 }
 pmove_t cg_vehPmove;
@@ -1633,7 +1877,9 @@ void CG_PredictPlayerState(void)
     // rww - bgghoul2
     if (cg_pmove.ghoul2 != pEnt->ghoul2) // only update it if the g2 instance has changed
     {
-        if (cg.snap && pEnt->ghoul2 && !Any(cg.snap->ps.pm_flags & pmoveFlags_t::PMF_FOLLOW) && PS_Team(cg.snap->ps) != team_t::TEAM_SPECTATOR) {
+        // as the server: none for a model that is not a humanoid (its feet not traced on a slope, ClientThink_real)
+        if (cg.snap && pEnt->ghoul2 && pEnt->localAnimIndex <= 1 && !Any(cg.snap->ps.pm_flags & pmoveFlags_t::PMF_FOLLOW) &&
+            PS_Team(cg.snap->ps) != team_t::TEAM_SPECTATOR) {
             cg_pmove.ghoul2 = pEnt->ghoul2;
             cg_pmove.g2Bolts_LFoot = trap->G2API_AddBolt(pEnt->ghoul2, 0, "*l_leg_foot");
             cg_pmove.g2Bolts_RFoot = trap->G2API_AddBolt(pEnt->ghoul2, 0, "*r_leg_foot");
@@ -1700,7 +1946,7 @@ void CG_PredictPlayerState(void)
             cg.predictedVehicleState = base->vps;
         }
         cg.physicsTime = CG_MoverTime(base->serverTime);
-        CG_SetClipOrigins(base);
+        CG_BuildPredictSolids(base);
     }
     else {
         cg.snap->ps.slopeRecalcTime = cg.predictedPlayerState.slopeRecalcTime; // this is the only value we want to maintain seperately on server/client
@@ -1709,7 +1955,7 @@ void CG_PredictPlayerState(void)
             cg.predictedVehicleState = cg.snap->vps;
         }
         cg.physicsTime = CG_MoverTime(cg.snap->serverTime);
-        CG_SetClipOrigins(cg.snap);
+        CG_BuildPredictSolids(cg.snap);
     }
     CG_CheckPredictedAnims(&cg.predictedPlayerState);
     CG_CountPredictMiss(&cg.predictedPlayerState);
@@ -1717,26 +1963,9 @@ void CG_PredictPlayerState(void)
     CG_RecordPredicted(&cg.predictedPlayerState);
     baseTime = cg.predictedPlayerState.commandTime;
     const playerState_t shadowBase = cg.predictedPlayerState; // TMP33
+    const int shadowPhysicsTime = cg.physicsTime;             // the movers of the snapshot the prediction starts from
 
-    for (i = 0; i < MAX_GENTITIES; i++) {
-        // Written this way for optimal speed, even though it doesn't look pretty.
-        //(we don't want to spend the time assigning pointers as it does take
-        // a small precious fraction of time and adds up in the loop.. so says
-        // the precision timer!)
-
-        if (cg_entities[i].currentState.eType == entityType_t::ET_PLAYER || cg_entities[i].currentState.eType == entityType_t::ET_NPC) {
-            // Need a new playerState_t on Xbox
-            VectorCopy(cg_entities[i].currentState.pos.trBase, cgSendPS[i]->origin);
-            VectorCopy(cg_entities[i].currentState.pos.trDelta, cgSendPS[i]->velocity);
-            cgSendPS[i]->saberLockFrame = cg_entities[i].currentState.forceFrame;
-            cgSendPS[i]->legsAnim = ES_LegsAnim(cg_entities[i].currentState);
-            cgSendPS[i]->torsoAnim = ES_TorsoAnim(cg_entities[i].currentState);
-            cgSendPS[i]->legsFlip = cg_entities[i].currentState.legsFlip;
-            cgSendPS[i]->torsoFlip = cg_entities[i].currentState.torsoFlip;
-            cgSendPS[i]->clientNum = cg_entities[i].currentState.clientNum;
-            cgSendPS[i]->saberMove = cg_entities[i].currentState.saberMove;
-        }
-    }
+    CG_FillSendStates();
 
     if (CG_Piloting(cg.predictedPlayerState.m_iVehicleNum)) {
         cg_entities[cg.predictedPlayerState.clientNum].playerState = &cg.predictedPlayerState;
@@ -1752,6 +1981,7 @@ void CG_PredictPlayerState(void)
     // would miss a frame that brings a snapshot without a new command (the commands are made per tick): its correction
     // would be neither printed by cg_showmiss nor smoothed (cg_errorDecay)
     moved = false;
+    cg_clipPredicting = true; // the player's and the vehicle's movement against the prediction's world
     for (cmdNum = current - CMD_BACKUP + 1; cmdNum <= current + 1; cmdNum++) {
         if (cmdNum <= current) {
             // get the command
@@ -1787,7 +2017,7 @@ void CG_PredictPlayerState(void)
             }
             else {
                 vec3_t adjusted;
-                CG_AdjustPositionForMover(cg.predictedVehicleState.origin, cg.predictedVehicleState.groundEntityNum, cg.physicsTime, cg.oldTime, adjusted);
+                CG_PredictedToDrawn(cg.predictedVehicleState.origin, cg.predictedVehicleState.groundEntityNum, cg.oldTime, adjusted);
 
                 if (cg_showVehMiss.integer) {
                     if (!VectorCompare(oldVehicleState.origin, adjusted)) {
@@ -1850,7 +2080,7 @@ void CG_PredictPlayerState(void)
             }
             else {
                 vec3_t adjusted;
-                CG_AdjustPositionForMover(cg.predictedPlayerState.origin, cg.predictedPlayerState.groundEntityNum, cg.physicsTime, cg.oldTime, adjusted);
+                CG_PredictedToDrawn(cg.predictedPlayerState.origin, cg.predictedPlayerState.groundEntityNum, cg.oldTime, adjusted);
 
                 if (cg_showMiss.integer) {
                     if (!VectorCompare(cg.predictedFullState.origin, adjusted)) {
@@ -1891,10 +2121,7 @@ void CG_PredictPlayerState(void)
         }
 
         CG_PreparePmove(pEnt, ci);
-        cg_clipPredicting = true;
         Pmove(&cg_pmove);
-        cg_clipPredicting = false;
-        CG_RecordPredictedMove(&cg_pmove, baseTime);
         VectorCopy(cg_pmove.mins, cg_predictedMins);
         VectorCopy(cg_pmove.maxs, cg_predictedMaxs);
         cg_predictedBoxSet = true;
@@ -1989,31 +2216,50 @@ void CG_PredictPlayerState(void)
 
         // add push trigger movement effects
         CG_TouchTriggerPrediction();
+        CG_PredictMoverInstant(CG_Piloting(cg.predictedPlayerState.m_iVehicleNum) ? &cg.predictedVehicleState : &cg.predictedPlayerState,
+                               cg_pmove.cmd.serverTime);
+        CG_RecordPredictedMove(&cg_pmove, baseTime);
 
         // check for predictable events that changed from previous predictions
         // CG_CheckChangedPredictableEvents(&cg.predictedPlayerState);
     }
+    cg_clipPredicting = false;
 
     // TMP33: the shadow prediction, the same commands from the same state with the candidate rules (not on a vehicle,
     // whose state the movement code keeps outside the player state)
     if (cg_predictShadow.integer && moved && !CG_Piloting(cg.predictedPlayerState.m_iVehicleNum) && !cg.predictedPlayerState.m_iVehicleNum) {
         const playerState_t mainState = cg.predictedPlayerState;
+        const int mainPhysicsTime = cg.physicsTime;
         cg.predictedPlayerState = shadowBase;
-        cg_shadowRun = true;
+        cg.physicsTime = shadowPhysicsTime;
+        for (i = 0; i < MAX_GENTITIES; i++) {
+            if (cg_sendBefore[i].set) {
+                cg_sendAfter[i] = CG_SendState(cgSendPS[i]);
+                CG_SetSendState(cgSendPS[i], cg_sendBefore[i]);
+            }
+        }
+        cg_candidateRules = true;
+        cg_clipPredicting = true;
         for (cmdNum = current - CMD_BACKUP + 1; cmdNum <= current; cmdNum++) {
             trap->GetUserCmd(cmdNum, &cg_pmove.cmd);
             if (cg_pmove.cmd.serverTime <= cg.predictedPlayerState.commandTime || cg_pmove.cmd.serverTime > latestCmd.serverTime) {
                 continue;
             }
             CG_PreparePmove(pEnt, ci);
-            cg_clipPredicting = true;
             Pmove(&cg_pmove);
-            cg_clipPredicting = false;
-            CG_RecordShadowMove(cg_pmove.ps, baseTime);
             CG_TouchTriggerPrediction();
+            CG_PredictMoverInstant(&cg.predictedPlayerState, cg_pmove.cmd.serverTime);
+            CG_RecordShadowMove(cg_pmove.ps, baseTime);
         }
-        cg_shadowRun = false;
+        cg_clipPredicting = false;
+        cg_candidateRules = false;
         cg.predictedPlayerState = mainState;
+        cg.physicsTime = mainPhysicsTime;
+        for (i = 0; i < MAX_GENTITIES; i++) {
+            if (cg_sendBefore[i].set) {
+                CG_SetSendState(cgSendPS[i], cg_sendAfter[i]);
+            }
+        }
     }
 
     // the newest tick is the full state (the next frame measures the prediction error against it); the local player is
@@ -2039,14 +2285,12 @@ void CG_PredictPlayerState(void)
     }
 
     if (CG_Piloting(cg.predictedPlayerState.m_iVehicleNum)) {
-        CG_AdjustPositionForMover(cg.predictedVehicleState.origin, cg.predictedVehicleState.groundEntityNum, cg.physicsTime, cg.time,
-                                  cg.predictedVehicleState.origin);
+        CG_PredictedToDrawn(cg.predictedVehicleState.origin, cg.predictedVehicleState.groundEntityNum, cg.time, cg.predictedVehicleState.origin);
     }
     else {
         // adjust for the movement of the groundentity
-        CG_AdjustPositionForMover(cg.predictedPlayerState.origin, cg.predictedPlayerState.groundEntityNum, cg.physicsTime, cg.time,
-                                  cg.predictedPlayerState.origin);
-        CG_AdjustPositionForMover(cg.predictedFullState.origin, cg.predictedFullState.groundEntityNum, cg.physicsTime, cg.time, cg.predictedFullState.origin);
+        CG_PredictedToDrawn(cg.predictedPlayerState.origin, cg.predictedPlayerState.groundEntityNum, cg.time, cg.predictedPlayerState.origin);
+        CG_PredictedToDrawn(cg.predictedFullState.origin, cg.predictedFullState.groundEntityNum, cg.time, cg.predictedFullState.origin);
     }
 
     if (cg_showMiss.integer) {
@@ -2085,11 +2329,13 @@ revertES:
         veh->playerState = cgSendPS[veh->currentState.number];
     }
 
-    // copy some stuff back into the entstates to help actually "predict" them if applicable
+    // what the prediction changed in the other players and NPCs, into their drawn states
     for (i = 0; i < MAX_GENTITIES; i++) {
-        if (cg_entities[i].currentState.eType == entityType_t::ET_PLAYER || cg_entities[i].currentState.eType == entityType_t::ET_NPC) {
+        if (cg_sendBefore[i].set && CG_SendStateChanged(cg_sendBefore[i], cgSendPS[i])) {
             ES_SetTorsoAnim(cg_entities[i].currentState, cgSendPS[i]->torsoAnim);
             ES_SetLegsAnim(cg_entities[i].currentState, cgSendPS[i]->legsAnim);
+            cg_entities[i].currentState.legsFlip = cgSendPS[i]->legsFlip;
+            cg_entities[i].currentState.torsoFlip = cgSendPS[i]->torsoFlip;
             cg_entities[i].currentState.forceFrame = cgSendPS[i]->saberLockFrame;
             cg_entities[i].currentState.saberMove = cgSendPS[i]->saberMove;
         }

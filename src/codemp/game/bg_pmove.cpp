@@ -9521,8 +9521,9 @@ void PmoveSingle(pmove_t* pmove)
 
         if (pm->ps->weapon == weapon_t::WP_SABER &&
             BG_SpinningSaberAnim(pm->ps->legsAnim)) { // make him stir around since he shouldn't have any real control when spinning
-            pm->ps->velocity[0] += Q_irand(-100, 100);
-            pm->ps->velocity[1] += Q_irand(-100, 100);
+            // drawn as the movement code's other draws, the same on the server and in the client's prediction
+            pm->ps->velocity[0] += PM_irand_timesync(-100, 101);
+            pm->ps->velocity[1] += PM_irand_timesync(-100, 101);
         }
 
         if (pm->cmd.upmove > 0 && pm->ps->velocity[2] < 256) { // cap upward velocity off at 256. Seems reasonable.
