@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "qcommon.h"
 
 #include <chrono>
+#include <deque>
 #include <mutex>
 #include <stop_token>
 #include <thread>
@@ -322,6 +323,8 @@ static std::vector<receivedPacket_t> receivedPackets; // filled by the thread, r
 static size_t receivedCount = 0;
 static int receivedDropped = 0;                      // datagrams the full queue dropped since the main loop last took it
 static std::vector<receivedPacket_t> handledPackets; // the queue the main loop took, handled outside the lock
+static std::deque<receivedPacket_t> delayedPackets;  // the latency simulator's datagrams on their way, by arrival
+static int64_t lastArrival = 0;                      // the last one's, which the next one never comes before
 static int64_t packetTime = 0;                       // NET_PacketNanoseconds
 static std::jthread receiveThread;                   // last: destroyed, so stopped and joined, before the queue
 
@@ -1188,23 +1191,45 @@ void NET_Receive(void)
         Q_PrintlnWarning("NET_Receive: {} datagrams dropped, more than {} between two frames", dropped, MAX_RECEIVED_PACKETS);
     }
 
-    for (size_t i = 0; i < count; i++) {
+    const auto handle = [&](const receivedPacket_t& packet) {
         MSG_Init(&netmsg, bufData, sizeof(bufData));
 
-        if (!NET_ReadPacket(handledPackets[i], &from, &netmsg)) {
-            continue;
+        if (!NET_ReadPacket(packet, &from, &netmsg)) {
+            return;
         }
         if (net_dropsim->value > 0.0f && net_dropsim->value <= 100.0f) {
             // com_dropsim->value percent of incoming packets get dropped.
             if (Q_flrand(0.0f, 100.0f) < net_dropsim->value)
-                continue; // drop this packet
+                return; // drop this packet
         }
 
-        packetTime = handledPackets[i].time;
+        packetTime = packet.time;
         if (com_sv_running->integer)
             Com_RunAndTimeServerPacket(&from, &netmsg);
         else
             CL_PacketEvent(&from, &netmsg);
+    };
+
+    // the latency simulator: each datagram kept until its simulated arrival, then handled dated with it
+    if (NET_SimulatorOn() || !delayedPackets.empty()) {
+        for (size_t i = 0; i < count; i++) {
+            int64_t arrival;
+            if (NET_SimulatedArrival(handledPackets[i].time, lastArrival, &arrival)) {
+                delayedPackets.push_back(handledPackets[i]);
+                delayedPackets.back().time = arrival;
+                lastArrival = arrival;
+            }
+        }
+        const int64_t now = Sys_Nanoseconds();
+        while (!delayedPackets.empty() && delayedPackets.front().time <= now) {
+            handle(delayedPackets.front());
+            delayedPackets.pop_front();
+        }
+        return;
+    }
+
+    for (size_t i = 0; i < count; i++) {
+        handle(handledPackets[i]);
     }
 }
 

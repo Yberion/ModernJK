@@ -5,9 +5,14 @@
 # scripted part the cgame's predictmiss, the server's posetruth and enttruth and the cgame's posedrawn and entdrawn write
 # their files, in the home folder's base: predictmiss.txt (docs/modernization/tools/predict/ps_fields.sh names its
 # fields), posetruth.txt and posedrawn.txt (docs/modernization/tools/predict/pose_cmp.py compares them), enttruth.txt and
-# entdrawn.txt (docs/modernization/tools/predict/ent_cmp.py compares them).
+# entdrawn.txt (docs/modernization/tools/predict/ent_cmp.py compares them). The client's netstats and the server's
+# svnetstats print the clocks over the same part in qconsole.log (the drawn delay, the input margin, the commands).
 # Usage: prediction_session.sh <bin folder> <home folder> [delay ms each way, 25] [jitter ms, 0] [frames per second, 125]
 #        [seconds of play, 40] [map, mp/ffa3] [bots, 8]; EXTRA="<cvar> <value>;..." sets more once the map runs; BOTNAMES="<name> ..." the bots; GAMETYPE the game type (0); SETUP="<command>;..." run before the measure; MOVES=lift, duel, slope, shoot, watch or ride; WEAPONS=1 every weapon and force power
+#        DEDICATED=1: a dedicated server (the bin folder's modernjkded.x86_64.exe) on PORT (29170) and the client connected
+#        to it over UDP, each delaying what it receives by the delay and the jitter, so that the server's ticks do not
+#        follow the client's frames, as on a real server: the server's commands go by rcon (EXTRA's settings both ways,
+#        SETUP's commands on the client: "rcon <command>" for the server's), its files in <home folder>/server/base
 set -u
 BIN=$1
 HOME_DIR=$2
@@ -18,46 +23,55 @@ SECONDS_PLAY=${6:-40}
 MAP=${7:-mp/ffa3}
 BOTS=${8:-8}
 GAME="E:/Jeux/Jedi Academy default - ModernJK"
+DEDICATED=${DEDICATED:-0}
+PORT=${PORT:-29170}
 
 rm -rf "$HOME_DIR"
 mkdir -p "$HOME_DIR/base"
 cp "$BIN/cgamex86_64.dll" "$BIN/jampgamex86_64.dll" "$BIN/uix86_64.dll" "$HOME_DIR/base/"
 : > "$HOME_DIR/base/modernjk.cfg" # the game's defaults, not the machine's settings
 
+# the server's settings: set before the map on a listen server, on the dedicated server's command line
+GAME_SETTINGS=(sv_maxclients 20 g_gametype "${GAMETYPE:-0}" fraglimit 0 timelimit 0 g_saberLocking 0 g_privateDuel 0 com_debugSeed 7
+	net_delaysim "$DELAY" net_jittersim "$JITTER") # GAMETYPE: 3 for a duel, where every clash may lock the sabers
+if [ "${WEAPONS:-}" = 1 ]; then # the missiles: the bots shoot with what they pick up
+	GAME_SETTINGS+=(g_weaponDisable 0 g_forcePowerDisable 0)
+else
+	GAME_SETTINGS+=(g_weaponDisable 524279 g_forcePowerDisable 163837)
+fi
+
 # a wait of $1 ms: a client frame runs the command buffer twice (Com_Frame, before the server's frame and the client's),
 # so a wait counts half frames
 frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
+# a server's command: by rcon to a dedicated server
+sv() { if [ "$DEDICATED" = 1 ]; then echo "rcon $*"; else echo "$*"; fi; }
 {
 	echo "set com_maxfps $FPS"
 	echo "set com_maxfpsUnfocused 0"
-	echo "set sv_maxclients 20"
-	echo "set g_gametype ${GAMETYPE:-0}" # GAMETYPE: 3 for a duel, where every clash may lock the sabers
-	echo "set fraglimit 0"
-	echo "set timelimit 0"
-	if [ "${WEAPONS:-}" = 1 ]; then # the missiles: the bots shoot with what they pick up
-		echo "set g_weaponDisable 0"
-		echo "set g_forcePowerDisable 0"
+	if [ "$DEDICATED" = 1 ]; then
+		echo "set net_delaysim $DELAY"
+		echo "set net_jittersim $JITTER"
+		echo "set com_debugSeed 7"
+		echo "set rconpassword session"
+		echo "connect 127.0.0.1:$PORT"
 	else
-		echo "set g_weaponDisable 524279"
-		echo "set g_forcePowerDisable 163837"
+		for (( i = 0; i < ${#GAME_SETTINGS[@]}; i += 2 )); do echo "set ${GAME_SETTINGS[i]} ${GAME_SETTINGS[i + 1]}"; done
+		echo "devmap $MAP"
 	fi
-	echo "set g_saberLocking 0"
-	echo "set g_privateDuel 0"
-	echo "set com_debugSeed 7"
-	echo "set net_delaysim $DELAY"
-	echo "set net_jittersim $JITTER"
-	echo "devmap $MAP"
 	echo "wait $(frames 6000)"
 	# EXTRA: more settings once the map runs (cheat cvars, the cgame's), "<cvar> <value>" separated by ";" (the switches of an A/B)
 	IFS=';' read -ra extra <<< "${EXTRA:-}"
-	for c in "${extra[@]}"; do echo "set $c"; done
+	for c in "${extra[@]}"; do
+		echo "set $c"
+		if [ "$DEDICATED" = 1 ]; then echo "rcon set $c"; fi
+	done
 	echo "team free"
 	echo "wait $(frames 2000)"
 	echo "togglemenu"
 	echo "wait $(frames 2000)"
 	# BOTNAMES: the bots' names, taken in turn (Alora fights with two sabers)
 	read -ra names <<< "${BOTNAMES:-Reborn Jedi Reborn Desann Reborn Tavion Jedi Alora Cultist Reborn Jedi Reborn Cultist Reborn Jedi Cultist}"
-	for (( i = 0; i < BOTS; i++ )); do echo "addbot ${names[i % ${#names[@]}]} 4"; done
+	for (( i = 0; i < BOTS; i++ )); do sv "addbot ${names[i % ${#names[@]}]} 4"; done
 	echo "wait $(frames 3000)"
 	# SETUP: console commands once the bots are in, separated by ";" (setviewpos onto a mover), each followed by 500 ms;
 	# "wait <ms>" waits that long instead, a command ending with "!" is not followed by a wait (a jump, then a spawn at
@@ -69,10 +83,15 @@ frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
 		else echo "$c"; echo "wait $(frames 500)"; fi
 	done
 	echo "predictmiss"
-	echo "posetruth"
+	sv posetruth
 	echo "posedrawn"
-	echo "enttruth"
+	sv enttruth
 	echo "entdrawn"
+	# the statistics since the connection printed and reset, once the frame that opened the files is past: its length
+	# (more than an interval) delayed a command after its tick, which the statistics counted
+	echo "wait $(frames 200)"
+	echo "netstats"
+	sv svnetstats
 	# one round of moves lasts 3.2 s; MOVES=lift: short jumps and steps that come back, to stay on a mover
 	for (( r = 0; r < SECONDS_PLAY * 10 / 32; r++ )); do
 		if [ "${MOVES:-}" = lift ]; then
@@ -133,19 +152,35 @@ frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
 		echo "+left"; echo "wait $(frames 200)"; echo "-left"
 		echo "+attack"; echo "+moveleft"; echo "wait $(frames 250)"; echo "-attack"; echo "-moveleft"
 	done
+	echo "netstats" # the scripted part's
+	sv svnetstats
 	echo "predictmiss"
-	echo "posetruth"
+	sv posetruth
 	echo "posedrawn"
-	echo "enttruth"
+	sv enttruth
 	echo "entdrawn"
 	echo "wait $(frames 500)"
+	if [ "$DEDICATED" = 1 ]; then echo "rcon quit"; echo "wait $(frames 500)"; fi
 	echo "quit"
 } > "$HOME_DIR/base/session.cfg"
 
 export SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0 SDL_WINDOW_ACTIVATE_WHEN_RAISED=0
 export PATH="/c/Logiciels/llvm-mingw-20261104-ucrt-x86_64/x86_64-w64-mingw32/bin:/c/Logiciels/llvm-mingw-20261104-ucrt-x86_64/bin:$PATH"
 cd "$BIN" || exit 1
+if [ "$DEDICATED" = 1 ]; then
+	mkdir -p "$HOME_DIR/server/base"
+	cp "$BIN/jampgamex86_64.dll" "$HOME_DIR/server/base/"
+	: > "$HOME_DIR/server/base/modernjk_server.cfg"
+	args=()
+	for (( i = 0; i < ${#GAME_SETTINGS[@]}; i += 2 )); do args+=(+set "${GAME_SETTINGS[i]}" "${GAME_SETTINGS[i + 1]}"); done
+	# under lldb, as gamestats_windows.sh runs it: the clang dedicated server crashes without a console
+	_NO_DEBUG_HEAP=1 lldb -b -o run -- ./modernjkded.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$(cygpath -m "$HOME_DIR/server")" \
+		+set net_port "$PORT" +set logfile 2 +set rconpassword session "${args[@]}" +devmap "$MAP" > "$HOME_DIR/server/lldb.txt" 2>&1 &
+fi
 timeout $(( SECONDS_PLAY + 120 )) ./modernjk.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$(cygpath -m "$HOME_DIR")" +set s_initsound 0 \
 	+set logfile 2 +set r_displayState 0 +set r_windowWidth 640 +set r_windowHeight 480 +set sensitivity 0 +exec session.cfg > "$HOME_DIR/stdout.txt" 2>&1
 echo "exit $?"
+if [ "$DEDICATED" = 1 ]; then # the server left by an rcon quit that did not come: stopped by its home folder
+	powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='modernjkded.x86_64.exe'\" | Where-Object { \$_.CommandLine -like '*$(cygpath -m "$HOME_DIR/server")*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" > /dev/null 2>&1
+fi
 ls -la "$HOME_DIR/base/"*.txt 2>/dev/null

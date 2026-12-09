@@ -56,8 +56,8 @@ constexpr int FRAGMENT_BIT = 1 << 31;
 cvar_t* showpackets;
 cvar_t* showdrop;
 cvar_t* qport;
-// a latency for the measures on a listen server: the milliseconds each loopback packet takes, each way, and up to how many
-// more at random (the order kept), and the percentage of them lost
+// a latency for the measures on one machine: the milliseconds each packet takes, each way (a loopback packet) or to come
+// (a datagram), and up to how many more at random (the order kept), and the percentage of them lost
 static cvar_t* net_delaysim;
 static cvar_t* net_jittersim;
 static cvar_t* net_losssim;
@@ -492,6 +492,35 @@ EnumArray<loopback_t, netsrc_t, 2> loopbacks;
 static bool NET_LoopDelayed(void)
 {
     return net_delaysim && (net_delaysim->integer > 0 || net_jittersim->integer > 0);
+}
+
+bool NET_SimulatorOn(void)
+{
+    return NET_LoopDelayed() || (net_losssim && net_losssim->integer > 0);
+}
+
+// The latency simulator on a datagram received at `time` (Sys_Nanoseconds' clock), after one that arrives at
+// `previous`: false when it is lost; else its arrival, never before the one before it. A loopback packet is delayed when
+// it is sent (NET_SendLoopPacket); a datagram when it is received, so that a dedicated server and a client on one machine
+// each delay what they receive. Streams of their own, as the loopback's.
+bool NET_SimulatedArrival(int64_t time, int64_t previous, int64_t* arrival)
+{
+    static qrand_t loss, jitter;
+    static bool seeded = false;
+    if (!seeded) {
+        Q_RandSeed(&loss, 4);
+        Q_RandSeed(&jitter, 3);
+        seeded = true;
+    }
+    if (net_losssim->integer > 0 && Q_RandInt(&loss, 1, 100) <= net_losssim->integer) {
+        return false;
+    }
+    int msec = Q_max(net_delaysim->integer, 0);
+    if (net_jittersim->integer > 0) {
+        msec += Q_RandInt(&jitter, 0, net_jittersim->integer);
+    }
+    *arrival = Q_max(time + msec * 1'000'000LL, previous);
+    return true;
 }
 
 bool NET_GetLoopPacket(netsrc_t sock, netadr_t* net_from, msg_t* net_message, int64_t* time)

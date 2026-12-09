@@ -13,12 +13,13 @@ What earlier steps did on the client, not redone here: step 14's part 6 (the oth
 | 2 | the movers and the vehicles | ✅ done (9 December 2026): decisions 51 to 61, the golden written again (section 12.4), the VM validations ALL OK, section 12 |
 | 3 | the other entities: their places, angles, trajectories by type, the missiles, the events' entities, a missing snapshot | ✅ done (9 December 2026): decisions 42 to 48, the golden written again (section 10.3), the VM validations ALL OK, section 10 |
 | 4 | the other players: their animations, the legs' and torso's yaw, the saber's blade as drawn against the server's pose; step 24's decisions 115 and 116 | ✅ done (8 December 2026): decisions 21 to 41, the golden written again (section 9.9), the VM validations ALL OK, section 9 |
-| 5 | the clocks and the delays (the decisions of 14 and 15 November 2026 kept unless a new fact is measured: whole milliseconds, the drawn delay not equalised) | ⏳ planned |
+| 5 | the clocks and the delays (the decisions of 14 and 15 November 2026 kept unless a new fact is measured: whole milliseconds, the drawn delay not equalised) | ✅ done (9 December 2026): decisions 63 to 69 (the drawn delay and the whole milliseconds kept, measuring tools on a dedicated server, the command clock's breathing measured), `golden: SAME`, no VM validation (measuring tools only), section 14 |
+| 5b | the input read and the commands sent outside the frames' loop (decision 69): a survey with sources, a prototype measured | ⏳ planned |
 | 6 | the single player (Jedi Academy and Jedi Outcast: the same prediction through `Pmove` in the cgame, a server at 20 Hz), with the same tools | ⏳ planned |
 | 7 | the audit | ⏳ planned |
 | 8 | the step's end | ⏳ planned |
 
-The order of parts 1 to 6 is 1, 4, 3, 2, 5, 6 since part 0's end (decision 9). Each part ends with its checks (the scenarios, the tick, the VM validations) before the next starts.
+The order of parts 1 to 6 is 1, 4, 3, 2, 5, 6 since part 0's end (decision 9), part 5b between 5 and 6 (decision 69). Each part ends with its checks (the scenarios, the tick, the VM validations) before the next starts.
 
 ## 2. The decisions (8 December 2026)
 
@@ -132,6 +133,22 @@ Decided after part 2 (9 December 2026), after decision 56's measure (section 13)
 
 62. **The movers moved before the poses**: a pass of the movers after the NPCs' thinks and before the players' and NPCs' poses (as the NPCs' thinks, decision 39), so that a player or an NPC a mover pushes is posed, its blade sampled and its body tested where the snapshot sends it, and every trace of the tick meets the mover at its place of the tick, whatever the entities' numbers.
 
+Decided at part 5 (9 December 2026), after its starting measure (section 14.1):
+
+63. **The drawn delay of the other players kept as it is** (decision 10 decided again): each frame rate at its smallest delay that never passes the newest snapshot, as VALORANT's ("directly dependent on simulation tick rate (and render framerate on clients)", [../surveys/client-prediction/02-interpolation.md](../surveys/client-prediction/02-interpolation.md) section 1), adaptive to the jitter and the loss as Overwatch's, Unity's and Fusion's; not a delay in time, which would cost 8.5 ms at 100 frames per second, 3.5 at 125 and 2 at 144 for the same instant at every frame rate.
+64. **The clocks kept in whole milliseconds** (the decision of 14 November 2026): no new fact.
+65. **The measuring tools of part 5 kept**: the latency simulator on the datagrams, the session script's `DEDICATED=1`, `clock_stats.py` (section 3).
+66. **The command after its tick at 100 frames per second looked at**: its cause, then a before and after.
+
+Decided at part 5 (9 December 2026), after section 14.2's first measures:
+
+67. **A command's input read late by a frame's work left as it is**: fewer than 1 % of the commands, 2 to 5 ms, covered by the input margin.
+68. **The client's stalls of 24 to 31 ms measured in a session alone** before their cause is looked for (section 14.2: the deferred players' models loaded at the first scoreboard, kept).
+
+Decided at part 5's end (9 December 2026), after the command clock's breathing was measured (section 14.2):
+
+69. **The input read and the commands sent outside the frames' loop studied, in a part of its own (5b) right after part 5**, so that a frame's work never delays a command: first a survey with sources of what other engines do (a thread or a timer for the input, what SDL allows on the window's thread), then a prototype measured against the command clock's breathing (the lagometer's cyan) and the commands made late, at 100, 125, 144 and 333 frames per second.
+
 ## 3. The measuring tools (part 0, 8 December 2026)
 
 - **The latency simulator**: `net_delaysim` (milliseconds each loopback packet takes, each way) and `net_jittersim` (up to that many more at random, from a stream of its own so that the engine's draws stay as they are; the order kept), in `src/codemp/qcommon/net_chan.cpp`. A delayed packet is dated when its delay ends, as the receive thread dates a datagram, so the clocks (the input margin, the command clock) see a real latency; the loopback's ring holds 64 packets instead of 16 (the packets in flight). Off by default, and then nothing changes. A listen server only: a datagram over UDP is not delayed (no measure needs it; a real network is the VPS).
@@ -144,6 +161,7 @@ Decided after part 2 (9 December 2026), after decision 56's measure (section 13)
 - Added in part 4 (8 December 2026, sections 9.6 to 9.8): [../tools/predict/blend_pop.py](../tools/predict/blend_pop.py) gives the blade's jump at each change of a player's torso animation in a `posetruth.txt` or a `posedrawn.txt` (the tip's move across the change against its moves before and after); the session script's `MOVES=slope`; [../tools/predict/contact_move.py](../tools/predict/contact_move.py) how far a body met by a blade had moved between the contact and the instant it is tested at; [../tools/gamestats/free_games.sh](../tools/gamestats/free_games.sh) the free games of 16 saber bots for the balance.
 - Found on the way: a `wait` of the command buffer counts half frames on a client, which runs the buffer twice per frame (`Com_Frame`, before the server's frame and before the client's), as Quake 3 did; the session script counts with it, the engine is unchanged.
 - Added in part 3 (9 December 2026, section 10): **`enttruth`** (a server command, `src/codemp/game/g_main.cpp`) writes at the end of each tick, when the snapshot is built, every entity sent to the clients that is neither a player nor an NPC and that moves or carries an event: its place and angles for the hits (`r.currentOrigin`, `r.currentAngles`), its owner, weapon, trajectory's type and start time, its event; **`entdrawn`** (a cgame command, `src/codemp/cgame/cg_ents.cpp`) writes the same entities as each frame draws them and every event the cgame plays, the local player's predicted ones included; [../tools/predict/ent_cmp.py](../tools/predict/ent_cmp.py) compares a drawn frame with the server's state at the last tick before it, by type (the movers' angles too), measures how far and how long a missile is drawn past its impact and past each change of its trajectory, the explosion's place and time, and when a new missile is first drawn (the local player's from its predicted shot); a saber in flight is left to `pose_cmp.py` (its hits are its blades'). **`net_losssim`** (`src/codemp/qcommon/net_chan.cpp`, beside `net_delaysim`): the percentage of the loopback's packets lost, each way, from a stream of its own (`net_dropsim` acts on UDP datagrams only). The session script's `WEAPONS=1` (every weapon and force power), `MOVES=shoot` (a weapon given by `SETUP`, the attack held while strafing) and `MOVES=watch` (no move, for a spectator following a scenario's bot).
+- Added in part 5 (9 December 2026, section 14): the latency simulator on the datagrams too (`NET_SimulatedArrival`, `src/codemp/qcommon/net_chan.cpp`; `NET_Receive`, `net_ip.cpp`): a datagram kept until its simulated arrival when it is received, dated with it, in its order, lost by `net_losssim`, from streams of their own; off by default, and then nothing changes. The session script's `DEDICATED=1`: a dedicated server on the machine (under lldb, as `gamestats_windows.sh` runs it) and the client connected to it over UDP, each delaying what it receives, so that the server's ticks keep their own timing (on a listen server they run in the client's frames, so the arrivals follow the frames); the server's commands by `rcon`. The session prints the client's `netstats` and the server's `svnetstats` over the scripted part; [../tools/predict/clock_stats.py](../tools/predict/clock_stats.py) puts each session's clocks on a line.
 
 ## 4. The starting measure (8 December 2026, clang, this machine)
 
@@ -249,7 +267,7 @@ Read, not a difference: `cg_saberClientVisualCompensation` (`CG_AddSaberBlade`) 
 
 ## 7. How to resume
 
-Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Part 4 is done and committed (section 9, decisions 21 to 41, the VM validations ALL OK; decision 29 with plan step 13). Part 3 is done and committed (section 10, decisions 42 to 48, the VM validations ALL OK; decision 48 with plan step 13). A dying player's blade is measured and decided (section 11, decisions 49 and 50). Part 2 is done and committed (section 12, decisions 51 to 61, the VM validations ALL OK; a game import added, `GAME_API_VERSION` 9). A player a mover pushes is measured and decided (section 13, decisions 56 and 62, the VM validations ALL OK). Next: parts 5 and 6 (decision 9). The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
+Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Part 4 is done and committed (section 9, decisions 21 to 41, the VM validations ALL OK; decision 29 with plan step 13). Part 3 is done and committed (section 10, decisions 42 to 48, the VM validations ALL OK; decision 48 with plan step 13). A dying player's blade is measured and decided (section 11, decisions 49 and 50). Part 2 is done and committed (section 12, decisions 51 to 61, the VM validations ALL OK; a game import added, `GAME_API_VERSION` 9). A player a mover pushes is measured and decided (section 13, decisions 56 and 62, the VM validations ALL OK). Part 5 is measured and decided (section 14, decisions 63 to 69; no VM validation, the engine's change a measuring tool off by default, decided 9 December 2026). Next: part 5b (decision 69), then part 6 (decision 9). The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
 
 - Build: `ninja -C build/windows-clang-release` (the cgame's target is `bin/cgamex86_64.dll`), the scenarios `bash docs/modernization/tools/gamestats/scenarios.sh <prefix> <jampgamex86_64.dll>`.
 - A session: `bash docs/modernization/tools/predict/prediction_session.sh <bin folder> <home folder> 25 0 125 40 mp/duel1 4`, with `EXTRA="cg_predictShadow 1"` for the paired measure; then `<home>/base/predictmiss.txt` and `python docs/modernization/tools/predict/pose_cmp.py <home>/base/posetruth.txt <home>/base/posedrawn.txt`.
@@ -264,6 +282,10 @@ Part 4's recipes (section 9; the reference demos and their server poses are not 
 - the deaths: `python docs/modernization/tools/predict/death_cmp.py <truth> <drawn> src/codemp/game/anims.h` (each death of another player: the server's and the drawn blade samples inside it, the body's origin and frame against the server's);
 - the force powers: `EXTRA="...;g_forcePowerDisable 0"` (the bots use speed and rage);
 - a golden difference: each change behind a temporary switch, a game module built per switch (`BUILD=<folder>` for a change in the engine: a dedicated server built aside), `scenarios.sh <prefix> <dll>` per module, then `scenario_poses.sh` on a changed scenario (its line of `scenarios.sh`'s cases; `BUILD_A`, `BUILD_B` an engine per run) with the module of the day and the one with the change off.
+
+Part 5's recipes (section 14):
+
+- the clocks on a real server's timing: `DEDICATED=1 PORT=<port> bash docs/modernization/tools/predict/prediction_session.sh <bin folder> <home folder> 25 <jitter> <frames per second> 40 mp/duel1 4` (the bin folder with `modernjkded.x86_64.exe`; a port per session run in parallel; the loss by `EXTRA="net_losssim 5"`, set on both sides), then `python -I docs/modernization/tools/predict/clock_stats.py <home folder>...`; the frame rates 100, 125, 144 (`com_maxfps 144`: frames of 6.94 ms, as a vertical sync at 144 Hz) and 333.
 
 Part 2's recipes (section 12):
 
@@ -713,3 +735,44 @@ Decision 56 measured on purpose after part 2's commit, on part 2's case (`BOTNAM
 - clang-format 23 on the changed file; no library with clang-tidy as errors touched.
 - The VM validations ALL OK (9 December 2026): GCC 15 and Clang 23 on Linux, MSVC on Windows, every preset's build and `ctest` (23 of 23).
 - [../CHANGES.md](../CHANGES.md) section 71.
+
+## 14. Part 5: the clocks and the delays ⏳ (9 December 2026)
+
+### 14.1 The starting measure
+
+Read again: `CL_SetCGameTime`, `CL_AdjustTimeDelta`, `CL_AdjustCmdDelta` (`client/cl_cgame.cpp`), `CL_CreateNewCommands`, `CL_InputTick`, `CL_NextCommandMsec` (`client/cl_input.cpp`) and the frame's wait (`Com_Frame`, `qcommon/common.cpp`): as step 14 left them. The drawn time stays at most at the newest snapshot, its delay the second smallest of the window's samples (one per interval between two arrivals, the value at the last frame before the next one) minus 2 ms; the commands are made when the command clock enters a tick, between the frames.
+
+A listen server first gave another picture than a real server: its ticks run in the client's frames, so the snapshots leave at the frames (at 100 frames per second the ticks fall on the frames). The sessions were made again on a dedicated server on the machine (`DEDICATED=1`, section 3): `mp/duel1`, 4 bots, 25 ms each way, 40 s, `clock_stats.py`; the numbers below are a second run of the whole set on a quiet machine (a game had run on it during some batches of the first, whose numbers were within 0.4 ms of these but for one, said below).
+
+The drawn delay behind the newest snapshot when it arrives, in ms:
+
+| link | 100 frames per second | 125 | 144 | 333 |
+|---|---|---|---|---|
+| no jitter | 2.0 (ten sessions: 2.0 to 2.5; an eleventh 8.1) | 7.0 | 8.4 | 10.8 |
+| jitter 0 to 1 ms | 2.0 | | | |
+| jitter 0 to 2 ms | 11.5 (the first run: 6.2) | 7.7 | | 11.5 |
+| jitter 0 to 8 ms | 9.4 | 11.8 | 12.4 | 14.3 |
+| 5 % lost each way | 12.3 | 16.6 | 17.2 | 20.1 |
+
+- **At 100 frames per second the delay is 2 ms or about one interval more, by the phase** between the frames and the arrivals: a frame lasts an interval, so while the arrivals fall away from the frames' starts each frame sees one new snapshot and the delay is the 2 ms of safety; when they fall about a frame's start (the phase, or a jitter that crosses it), a frame sees none and the next two, and the delay takes an interval more (8.1 ms without jitter in one session of eleven; 6.2 then 11.5 ms with 0 to 2 ms of jitter). On one machine the phase stays as it starts; between two machines the clocks drift, so it moves over a game (step 14 expected 2 to 10 ms, section 17).
+- **The age of what is on the screen**, the delay plus half a frame (a frame stays shown until the next): without jitter 7.0 (13.1 in the other phase), 11.0, 11.9 and 12.3 ms at 100, 125, 144 and 333 frames per second; with 0 to 2 ms of jitter 11.2 or 16.5, 11.7 and 13.0 at 100, 125 and 333.
+- **The input margin** on the server, the same at every frame rate since step 14 made the commands between the frames: 3.4 to 4.7 ms on average without jitter, 7.8 to 8.0 with 0 to 8 ms, 13.6 to 13.8 with 5 % of loss (a command lost waits for the next packet, a tick later); the commands after their tick: section 14.2; with the loss 10 to 12, as many ticks run without the player's command (0.3 %).
+- **The loss**: one interval more of delay at every frame rate, 10 to 15 of about 3,630 intervals extrapolated (0.3 to 0.4 %).
+- **The whole milliseconds at 144 frames per second**: the drawn time advances by 7 ms for 17 frames and by 6 for one (306 of 5,494 steps), 0 to 1 ms behind the frame's real time.
+- The first prediction's horizon: 5.0 to 7.1 ticks; its position misses as in section 4.
+
+### 14.2 Decision 66: the commands after their tick
+
+Temporary logs (`TMP66`, removed since: the server's late commands in `SV_RunClientCommands`, `sv_client.cpp`; the client's commands made 2 ms or more after their tick began, `CL_MakeAndSend`, `cl_input.cpp`), on a quiet machine:
+
+- **The command after its tick at 100 frames per second** (one in 5 of 6 sessions of the first run) was the session's own: made in the frame after a frame longer than an interval (its input read at that frame's start, 4 to 6 ms after its tick began), at the start of the measure, when the client opens its measure's files, then counted by the server's statistics, reset by `rcon` a round trip later. It came at 125 frames per second too (one session of four). The session script now resets the statistics 200 ms after the files are opened: four sessions without jitter, 0 command after its tick in the two at 100 frames per second.
+- **A command's input read late by a frame's work**: when a tick begins while a frame is drawn, its command is made at the frame's end (`CL_InputTick` runs in the wait between frames): over the scripted part, 0 to 39 of about 4,000 commands made 2 to 5 ms after their tick began at 100 frames per second, 5 to 12 at 125, 0 to 6 at 144, 0 to 3 at 333 (the frames' work shorter); covered by the input margin, none of them after its tick without jitter. Step 14 named the way out (the input read and the packet sent on a thread of their own, a large change; [step-14-fixed-tick.md](step-14-fixed-tick.md) section 14).
+- **A client that stops for 24 to 31 ms** (decision 68): in the matrix's twenty sessions once, four commands of one tick 31 ms late (at 100 frames per second); in the last four, 3 commands after their tick in each of the two at 125 frames per second, the lowest margins -24 and -30 ms. Measured alone (one session, `com_speeds 1`, `mp/ffa3` with 16 bots, deaths by `kill`): a frame of 63 to 99 ms in the client's part (`cl`) right after the local player's first death, none at the later ones, none when the scoreboard was shown once before (the frame of 99 ms then at the `+scores`): `cg_deferPlayers 1` (Quake 3's default) draws a player whose model is not loaded yet with another one and loads every such model once the scoreboard has been up for 10 frames (`CG_LoadDeferredPlayers`), which a death shows. Without it (`cg_deferPlayers 0`) a frame of 114 ms when a bot joins, in the game. Kept (a load while dead, accepted on 9 December 2026). The burst of late commands it makes is one sample of the command clock's window: the clock moved by 1 ms.
+- **The command clock's breathing** (the lagometer's cyan thicker for a few seconds, then back, again and again, without a death or the scoreboard; seen in game on 9 December 2026): a temporary log of its target (`TMP68`, `CL_AdjustCmdDelta`, removed since), `mp/ffa3` with 16 bots alone: two commands a little late in the window's 2 s (margins of -2 to 0 ms) raise the target by 1 to 8 ms, the commands then leave earlier (margins of 7 to 8 ms) until those samples leave the window; the target rose 23 to 36 times a minute, the lead 1.7 to 2.3 ms above its lowest on average. The late samples' likely cause is the frame's work above (the commands made 2 to 6 ms late, their input read right after a frame's end in the `TMP66` logs), not proven for each rise.
+
+### 14.3 The part's end (9 December 2026)
+
+- Decisions 63 to 69 (section 2): the drawn delay and the whole milliseconds kept, the tools kept, the late command explained (the session script's reset moved), the deferred players' load kept, the input outside the frames' loop studied in part 5b.
+- The scenarios (`scenarios.sh`, clang, this machine): `golden: SAME`.
+- The server's tick (`tick_windows.sh`, 16 saber bots, the lowest of three rounds, against the part's base commit, the same game module): `mp/ffa3` 118.7 to 118.3 µs (-0.3 %), `mp/ctf5` 125.2 to 125.1 (-0.1 %), `mp/ffa2` 113.1 to 112.9 (-0.2 %), the same games; the tick runs without the network (`net_enabled 0`), which the simulator's change does not touch. The three rounds took 101 s.
+- clang-format 23 on every changed file; no library with clang-tidy as errors touched.

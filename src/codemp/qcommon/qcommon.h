@@ -181,6 +181,9 @@ const char* NET_AdrToString(const netadr_t* a);
 bool NET_StringToAdr(const char* s, netadr_t* a);
 // a loopback packet that has come (net_delaysim), and the time it came
 bool NET_GetLoopPacket(netsrc_t sock, netadr_t* net_from, msg_t* net_message, int64_t* time);
+// the latency simulator (net_delaysim, net_jittersim, net_losssim): whether it is on, and a received datagram's fate
+bool NET_SimulatorOn(void);
+bool NET_SimulatedArrival(int64_t time, int64_t previous, int64_t* arrival);
 // The datagrams received since the last call handled, by the server when one runs, else by the client; a thread reads
 // the socket and dates each datagram when it comes
 void NET_Receive(void);
