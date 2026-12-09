@@ -31,6 +31,10 @@ Ghoul2 Insert Start
 */
 #include <qcommon/q_shared.h>
 #include <ghoul2/G2.h>
+
+#include <algorithm>
+#include <array>
+#include <vector>
 /*
 Ghoul2 Insert end
 */
@@ -2833,15 +2837,10 @@ CG_CalcEntityLerpPositions
 */
 void CG_CalcEntityLerpPositions(centity_t* cent)
 {
-    bool goAway = false;
-
     // The other players and the NPCs are drawn between the positions of two snapshots, never carried forward by the
-    // velocity the server sends with them (cg_smoothClients 0 of OpenJK, the cvar removed):
-    // while the next snapshot is missing they stay at their last position
-    if ((cent->currentState.number != cg.clientNum && cent->currentState.number < MAX_CLIENTS) || cent->currentState.eType == entityType_t::ET_NPC) {
-        cent->currentState.pos.trType = trType_t::TR_INTERPOLATE;
-        cent->nextState.pos.trType = trType_t::TR_INTERPOLATE;
-    }
+    // velocity the server sends with them (cg_smoothClients 0 of OpenJK, the cvar removed): their states hold the place
+    // as a sample since they were received (CG_ReceivePlayerState); while the next snapshot is missing they stay at their
+    // last position. The extrapolation that would carry them on, CG_ExtrapolatePlayer, is not drawn.
 
     if (cg.predictedPlayerState.m_iVehicleNum && cg.predictedPlayerState.m_iVehicleNum == cent->currentState.number &&
         cent->currentState.eType == entityType_t::ET_NPC && cent->currentState.NPC_class == class_t::CLASS_VEHICLE) { // special case for vehicle we are riding
@@ -2859,24 +2858,11 @@ void CG_CalcEntityLerpPositions(centity_t* cent)
         return;
     }
 
-    // first see if we can interpolate between two snaps for
-    // linear extrapolated clients
-    if (cent->interpolate && cent->currentState.pos.trType == trType_t::TR_LINEAR_STOP &&
-        ((cent->currentState.number != cg.clientNum && cent->currentState.number < MAX_CLIENTS) || cent->currentState.eType == entityType_t::ET_NPC)) {
-        CG_InterpolateEntityPosition(cent);
-        goAway = true;
-    }
-    else if (cent->interpolate && cent->currentState.eType == entityType_t::ET_NPC && cent->currentState.NPC_class == class_t::CLASS_VEHICLE) {
-        CG_InterpolateEntityPosition(cent);
-        goAway = true;
-    }
-    else {
-        // just use the current frame and evaluate as best we can
-        BG_EvaluateTrajectory(&cent->currentState.pos, cg.time, cent->lerpOrigin);
-        BG_EvaluateTrajectory(&cent->currentState.apos, cg.time, cent->lerpAngles);
-        if (cent->currentState.eType == entityType_t::ET_MISSILE) {
-            CG_MissileStop(cent);
-        }
+    // just use the current frame and evaluate as best we can
+    BG_EvaluateTrajectory(&cent->currentState.pos, cg.time, cent->lerpOrigin);
+    BG_EvaluateTrajectory(&cent->currentState.apos, cg.time, cent->lerpAngles);
+    if (cent->currentState.eType == entityType_t::ET_MISSILE) {
+        CG_MissileStop(cent);
     }
 
 #if 0
@@ -2939,10 +2925,6 @@ void CG_CalcEntityLerpPositions(centity_t* cent)
 	}
 #endif
 
-    if (goAway) {
-        return;
-    }
-
     // adjust for riding a mover if it wasn't rolled into the predicted
     // player state
     if (cent->currentState.number != cg.clientNum) {
@@ -2952,6 +2934,194 @@ void CG_CalcEntityLerpPositions(centity_t* cent)
         CG_MoverMove(cent->currentState.groundEntityNum, cg.snap->serverTime, cg.time, delta);
         VectorAdd(cent->lerpOrigin, delta, cent->lerpOrigin);
     }
+}
+
+// The drawn states of the other players and the NPCs hold their place as a sample (TR_INTERPOLATE): the client draws them
+// between two snapshots. The trajectory the server sent (TR_LINEAR_STOP with the velocity) is kept apart, with the state
+// before, for the extrapolation past the newest snapshot (CG_ExtrapolatePlayer).
+void CG_ReceivePlayerState(centity_t* cent, entityState_t* state, int serverTime)
+{
+    if ((state->number == cg.clientNum || state->number >= MAX_CLIENTS) && state->eType != entityType_t::ET_NPC) {
+        return;
+    }
+    cent->extrapPrevious = cent->extrapNewest;
+    playerExtrapState_t& newest = cent->extrapNewest;
+    newest.pos = state->pos;
+    VectorCopy(state->apos.trBase, newest.angles);
+    newest.time = serverTime;
+    newest.groundEntityNum = state->groundEntityNum;
+    newest.solid = state->solid;
+    newest.eFlags = state->eFlags;
+    state->pos.trType = trType_t::TR_INTERPOLATE;
+}
+
+// the longest the view angles are carried on at the rate of the last two snapshots: measured on bots by extrapmiss (the
+// largest of the pitch's and the yaw's error over 50 ms), carried 50 ms the turns that stop or turn back made the p99
+// larger than holding them (17.2 against 15.0 degrees), carried 30 ms it is smaller (13.7), the mean smaller either way
+constexpr int EXTRAP_ANGLES_MSEC = 30;
+
+// A player's or an NPC's place and angles at `time`, past the newest snapshot, from its newest received state and the one
+// before: the place along the velocity the server sent, falling under the gravity while in the air, stopped by the world
+// and the movers (the other players are not tested: where they are then is not known either; on the ground the box's
+// bottom raised by a step, which the movement code climbs), at most as long as the
+// trajectory lasts (its trDuration, the server's bound); the angles at the turn rate of the last two snapshots, at most
+// EXTRAP_ANGLES_MSEC. Nothing is carried on across a teleport or a respawn, nor before the snapshot's own time. Not drawn:
+// the client holds a player at its last place while no later snapshot is there (CG_CalcEntityLerpPositions); the command
+// extrapmiss measures this against the places the later snapshots give.
+void CG_ExtrapolatePlayer(const playerExtrapState_t& newest, const playerExtrapState_t* previous, int time, int skipNumber, vec3_t origin, vec3_t angles)
+{
+    VectorCopy(newest.pos.trBase, origin);
+    VectorCopy(newest.angles, angles);
+    if (time <= newest.time) {
+        return;
+    }
+
+    // the place: the trajectory as sent, its time from the command's to at most its end
+    vec3_t place;
+    BG_EvaluateTrajectory(&newest.pos, time, place);
+    if (newest.groundEntityNum == ENTITYNUM_NONE) { // in the air: the server's gravity, as the movement code applies it
+        const float t = static_cast<float>(Q_min(time, newest.pos.trTime + newest.pos.trDuration) - newest.pos.trTime) * 0.001f;
+        if (t > 0.0f) {
+            place[2] -= 0.5f * static_cast<float>(cg.snap->ps.gravity) * t * t;
+        }
+    }
+    vec3_t mins, maxs;
+    DecodeSolidBox(newest.solid, mins, maxs);
+    if (newest.groundEntityNum != ENTITYNUM_NONE) {
+        mins[2] = Q_min(mins[2] + static_cast<float>(STEPSIZE), maxs[2] - 1.0f);
+    }
+    trace_t tr;
+    CG_Trace(&tr, newest.pos.trBase, mins, maxs, place, skipNumber,
+             contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_PLAYERCLIP | contentsFlags_t::CONTENTS_TERRAIN);
+    if (!tr.startsolid && !tr.allsolid) {
+        VectorCopy(tr.endpos, origin);
+    }
+
+    // the angles: the turn of the last two snapshots, when they follow each other without a teleport
+    if (!previous || !previous->time || previous->time >= newest.time || newest.time - previous->time > 100 ||
+        Any((previous->eFlags ^ newest.eFlags) & entityFlags_t::EF_TELEPORT_BIT)) {
+        return;
+    }
+    const float carried = static_cast<float>(Q_min(time - newest.time, EXTRAP_ANGLES_MSEC)) / static_cast<float>(newest.time - previous->time);
+    for (int i = 0; i < 3; i++) {
+        angles[i] = AngleNormalize360(newest.angles[i] + AngleDelta(newest.angles[i], previous->angles[i]) * carried);
+    }
+}
+
+// extrapmiss (console command): while on, at each snapshot, every other player's and NPC's extrapolation from the state
+// received h ms earlier (and the one before it, for the turn) against the place and angles this snapshot gives: the
+// extrapolation as CG_ExtrapolatePlayer makes it, the trajectory as sent alone (linear, no gravity, no wall, the angles
+// held) and the place held (the drawing's rule when no later snapshot is there); a second call writes extrapmiss.txt, in
+// the game folder of the home path, by horizon, on the ground and in the air.
+namespace {
+constexpr int EXTRAP_HISTORY = 32; // received states kept per entity, by their time: 320 ms at a snapshot per tick
+constexpr std::array<int, 6> EXTRAP_HORIZONS = {10, 20, 30, 50, 100, 250};
+
+struct ExtrapErrors {
+    std::vector<float> ground[3], air[3]; // the extrapolation, the trajectory as sent, held
+    std::vector<float> angles[2];         // the extrapolation, held: the largest of the pitch's and the yaw's
+};
+
+struct ExtrapMiss {
+    bool on = false;
+    std::vector<std::array<playerExtrapState_t, EXTRAP_HISTORY>> history;
+    std::array<ExtrapErrors, EXTRAP_HORIZONS.size()> errors;
+};
+
+ExtrapMiss s_extrapMiss;
+
+int CG_ExtrapSlot(int time)
+{
+    return (time / TICK_MSEC) % EXTRAP_HISTORY;
+}
+
+formatText_t CG_ExtrapStats(std::vector<float>& v)
+{
+    if (v.empty()) {
+        return Q_Format("none");
+    }
+    std::sort(v.begin(), v.end());
+    double sum = 0.0;
+    for (float x : v) {
+        sum += x;
+    }
+    const size_t n = v.size();
+    return Q_Format("mean {:.3f}, p95 {:.3f}, p99 {:.3f}, max {:.2f} ({})", sum / static_cast<double>(n), v[n * 95 / 100], v[n * 99 / 100], v.back(), n);
+}
+} // namespace
+
+void CG_ExtrapMissSnapshot(const snapshot_t* snap)
+{
+    ExtrapMiss& m = s_extrapMiss;
+    if (!m.on) {
+        return;
+    }
+    for (int n = 0; n < snap->numEntities; n++) {
+        const entityState_t& es = snap->entities[n];
+        const playerExtrapState_t& truth = cg_entities[es.number].extrapNewest;
+        if (truth.time != snap->serverTime) {
+            continue; // not a player's or an NPC's received state (CG_ReceivePlayerState)
+        }
+        std::array<playerExtrapState_t, EXTRAP_HISTORY>& history = m.history[es.number];
+        for (size_t k = 0; k < EXTRAP_HORIZONS.size(); k++) {
+            const playerExtrapState_t& from = history[CG_ExtrapSlot(snap->serverTime - EXTRAP_HORIZONS[k])];
+            if (from.time != snap->serverTime - EXTRAP_HORIZONS[k] || Any((from.eFlags ^ truth.eFlags) & entityFlags_t::EF_TELEPORT_BIT) ||
+                Distance(from.pos.trBase, truth.pos.trBase) > 1000.0f) {
+                continue; // a teleport or a respawn
+            }
+            const playerExtrapState_t& before = history[CG_ExtrapSlot(from.time - TICK_MSEC)];
+            vec3_t origin, angles, sent;
+            CG_ExtrapolatePlayer(from, before.time == from.time - TICK_MSEC ? &before : nullptr, snap->serverTime, es.number, origin, angles);
+            BG_EvaluateTrajectory(&from.pos, snap->serverTime, sent);
+            ExtrapErrors& e = m.errors[k];
+            std::vector<float>* place = from.groundEntityNum == ENTITYNUM_NONE ? e.air : e.ground;
+            place[0].push_back(Distance(origin, truth.pos.trBase));
+            place[1].push_back(Distance(sent, truth.pos.trBase));
+            place[2].push_back(Distance(from.pos.trBase, truth.pos.trBase));
+            e.angles[0].push_back(Q_max(fabsf(AngleDelta(angles[PITCH], truth.angles[PITCH])), fabsf(AngleDelta(angles[YAW], truth.angles[YAW]))));
+            e.angles[1].push_back(Q_max(fabsf(AngleDelta(from.angles[PITCH], truth.angles[PITCH])), fabsf(AngleDelta(from.angles[YAW], truth.angles[YAW]))));
+        }
+        history[CG_ExtrapSlot(snap->serverTime)] = truth;
+    }
+}
+
+void CG_ExtrapMiss_f(void)
+{
+    ExtrapMiss& m = s_extrapMiss;
+    if (!m.on) {
+        m.history.assign(MAX_GENTITIES, {});
+        m.errors = {};
+        m.on = true;
+        Q_Println("extrapmiss: measuring");
+        return;
+    }
+    m.on = false;
+    fileHandle_t f;
+    trap->FS_Open("extrapmiss.txt", &f, fsMode_t::FS_WRITE);
+    const auto write = [f](const formatText_t& line) {
+        if (f) {
+            trap->FS_Write(line.c_str(), static_cast<int>(line.size()), f);
+        }
+    };
+    const char* const names[3] = {"extrapolated", "as sent", "held"};
+    for (size_t k = 0; k < EXTRAP_HORIZONS.size(); k++) {
+        ExtrapErrors& e = m.errors[k];
+        write(Q_Format("h {} ms\n", EXTRAP_HORIZONS[k]));
+        for (int i = 0; i < 3; i++) {
+            write(Q_Format("  on the ground, {}: {}\n", names[i], CG_ExtrapStats(e.ground[i])));
+        }
+        for (int i = 0; i < 3; i++) {
+            write(Q_Format("  in the air, {}: {}\n", names[i], CG_ExtrapStats(e.air[i])));
+        }
+        write(Q_Format("  angles, extrapolated: {}\n", CG_ExtrapStats(e.angles[0])));
+        write(Q_Format("  angles, held: {}\n", CG_ExtrapStats(e.angles[1])));
+    }
+    if (f) {
+        trap->FS_Close(f);
+    }
+    m.history.clear();
+    m.history.shrink_to_fit();
+    Q_Println("{}", f ? "extrapmiss: extrapmiss.txt written" : "extrapmiss: could not write extrapmiss.txt");
 }
 
 void CG_G2Animated(centity_t* cent);

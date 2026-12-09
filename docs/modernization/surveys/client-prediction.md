@@ -3,7 +3,8 @@
 Plan step 33 ([../PLAN.md](../PLAN.md), [../progress/step-33-prediction.md](../progress/step-33-prediction.md)) reads the client's side again as the server computes it. This page sums up a survey made on 8 December 2026 from primary sources (the developers' talks, documentation, patch notes and source code at pinned commits), in two background reports beside it, each with its numbered sources, the claims it could only read through search excerpts and those it could not verify:
 
 - [client-prediction/01-prediction.md](client-prediction/01-prediction.md): what the client predicts, how a misprediction is corrected and smoothed, the predicted events, the prediction against movers, other players and vehicles, the client's clocks and its input (40 sources);
-- [client-prediction/02-interpolation.md](client-prediction/02-interpolation.md): how far behind and how the other players and entities are drawn, the extrapolation, the remote animations, what the attacker sees against what the server tests, the projectiles (58 sources).
+- [client-prediction/02-interpolation.md](client-prediction/02-interpolation.md): how far behind and how the other players and entities are drawn, the extrapolation, the remote animations, what the attacker sees against what the server tests, the projectiles (58 sources);
+- [client-prediction/05-input-thread.md](client-prediction/05-input-thread.md), added on 9 December 2026 for part 5b: where shipped engines read the input and send the commands against the frames, on which thread, the inputs' timestamps, SDL's and Windows' rules for threads (85 sources); section 3 below.
 
 They continue step 14's survey ([tick-and-lag-compensation.md](tick-and-lag-compensation.md): the tick rates, the lag compensation, the input margin, the clock's steering), which they do not repeat. A reference "[01: 13]" is source 13 of the first report.
 
@@ -33,3 +34,18 @@ They continue step 14's survey ([tick-and-lag-compensation.md](tick-and-lag-comp
 - The remote animations: the surveyed games that keep the client in phase with the server send the phase (cycle, montage position) or start it from the server's time; this engine sends neither. Part 0 measured the drawn pose's distance to the server's (section 4); the phase is part 4's question.
 - The drawn delay: every surveyed engine but VALORANT defines it in time. It was kept depending on the frame rate on 15 November 2026; the survey is a new fact for that decision, not a decision.
 - The extrapolation, the interpolation's order and the projectiles' timeline are options the sources document without measures at this engine's rates: each would be measured first (parts 3 and 4).
+
+## 3. The input against the frames (part 5b, 9 December 2026)
+
+This engine reads the input and makes the tick's command between two frames, when the command clock enters a tick (`CL_InputTick`, step 14 part 10); a tick that begins while a frame is drawn waits for its end (step-33-prediction.md section 14.2). What the sources say ([client-prediction/05-input-thread.md](client-prediction/05-input-thread.md)):
+
+| subject | sources |
+|---|---|
+| the input processed once per drawn frame, the events queued to the next frame while the game sleeps or draws | Counter-Strike 2 ("when the game is sleeping, it is not processing input ... queued up for processing on the next frame") [05: 13], VALORANT ("Each game frame, the input system will process all the inputs it has received since the previous frame") [05: 85], Overwatch ("we process all those messages on every frame") [05: 21], Quake III [05: 44], Unreal's Character Movement [05: 30, 31]; none names the thread |
+| the commands sent once per tick | Counter-Strike 2 [05: 12], Overwatch [05: 21], Unity Netcode for Entities (at the first frame that completes a tick) [05: 39], Photon Fusion 2 [05: 41], Rocket League [05: 43], Unreal's Mover [05: 31] |
+| a thread that builds the commands apart from the frames | DOOM 3's optional `com_asyncInput`, a 60 Hz timer thread, off by default, not used by its multiplayer client [05: 45]; DOOM 3 BFG: "Ideally, the usercmds would be built in another thread so you could still get 60hz control accuracy when the game is running slower" [05: 46]; no shipped engine documents one that also sends them |
+| the time of an input within the tick used by the game | Counter-Strike 2's sub-tick (movement, shots, releases, view angles) [05: 1-11], Overwatch's high precision mouse input (a shot rewound by its offset in the tick) [05: 21], Quake III's share of a frame a key was held [05: 44] |
+| the input read off the main thread by a library | SDL 3 on Windows: the raw mouse while relative and the raw keyboard behind `SDL_HINT_WINDOWS_RAW_KEYBOARD` (on in this engine) on SDL's own thread, its events and event watches there [05: 71, 76]; Unity's polled devices [05: 35]; GameInput's callbacks [05: 64] |
+| the threads' rules | SDL 3's `SDL_PumpEvents`, `SDL_PollEvent` and the window's functions on the main thread only, `SDL_PeepEvents` and `SDL_PushEvent` from any thread [05: section 3]; one raw input target window per device class per process on Windows [05: section 3] |
+
+What it gives part 5b: no shipped engine is documented to free the commands from the frames entirely; the open code read (Quake III, DOOM 3, DOOM 3 BFG) makes and sends them on the main thread, and DOOM 3 BFG's authors name the thread as what they would have wanted. On Windows SDL already reads this engine's keyboard and relative mouse on a thread of its own; on Linux and macOS the events come only when the main thread pumps them. No source measures a separate input or command thread against the frame's thread.

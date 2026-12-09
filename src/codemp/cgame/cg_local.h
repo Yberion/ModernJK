@@ -322,6 +322,17 @@ typedef struct cgLoopSound_s {
     sound::SoundClass soundClass;
 } cgLoopSound_t;
 
+// a player's or an NPC's state at a snapshot as the server sent it, which the extrapolation past the newest snapshot starts
+// from (CG_ExtrapolatePlayer): the drawn states hold the place as a sample (TR_INTERPOLATE), this one keeps the trajectory
+struct playerExtrapState_t {
+    trajectory_t pos;     // TR_LINEAR_STOP from the command's time, with the velocity (BG_PlayerStateToEntityStateExtraPolate)
+    vec3_t angles;        // apos.trBase
+    int time;             // the snapshot's serverTime; 0: none yet
+    int groundEntityNum;  // ENTITYNUM_NONE in the air
+    int solid;            // the box (DecodeSolidBox)
+    entityFlags_t eFlags; // EF_TELEPORT_BIT toggles at a teleport or a respawn
+};
+
 // centity_t have a direct corespondence with gentity_t in the game, but
 // only the entityState_t is directly communicated to the cgame
 typedef struct centity_s {
@@ -336,9 +347,10 @@ typedef struct centity_s {
 
     // from here up must be unified with bgEntity_t -rww
 
-    entityState_t nextState; // from cg.nextFrame, if available
-    bool interpolate;        // true if next is valid to interpolate to
-    bool currentValid;       // true if cg.frame holds this entity
+    entityState_t nextState;                          // from cg.nextFrame, if available
+    playerExtrapState_t extrapNewest, extrapPrevious; // a player's or an NPC's newest received state and the one before
+    bool interpolate;                                 // true if next is valid to interpolate to
+    bool currentValid;                                // true if cg.frame holds this entity
 
     int muzzleFlashTime;  // move to playerEntity?
     int muzzleEffectTime; // the muzzleFlashTime of the shot whose muzzle effect was played
@@ -1803,6 +1815,10 @@ void CG_PoseDrawn_f(void);
 void CG_EntDrawn_f(void);
 void CG_EntDrawnEvent(const centity_t* cent, entity_event_t event, const vec3_t position);
 void CG_LoadDeferredPlayers(void);
+void CG_ReceivePlayerState(centity_t* cent, entityState_t* state, int serverTime);
+void CG_ExtrapolatePlayer(const playerExtrapState_t& newest, const playerExtrapState_t* previous, int time, int skipNumber, vec3_t origin, vec3_t angles);
+void CG_ExtrapMiss_f(void);
+void CG_ExtrapMissSnapshot(const snapshot_t* snap);
 
 //
 // cg_events.c

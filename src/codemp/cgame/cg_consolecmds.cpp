@@ -299,6 +299,7 @@ static consoleCommand_t commands[] = {
     {"briefing", CG_SiegeBriefing_f},
     {"clientlist", CG_ClientList_f},
     {"entdrawn", CG_EntDrawn_f},
+    {"extrapmiss", CG_ExtrapMiss_f},
     {"forcenext", CG_NextForcePower_f},
     {"forceprev", CG_PrevForcePower_f},
     {"invnext", CG_NextInventory_f},

@@ -2811,8 +2811,11 @@ void BG_PlayerStateToEntityStateExtraPolate(playerState_t* ps, entityState_t* s,
     VectorCopy(ps->velocity, s->pos.trDelta);
     // set the time for linear prediction
     s->pos.trTime = time;
-    // set maximum extra polation time
-    s->pos.trDuration = 50; // 1000 / sv_fps (default = 20)
+    // the longest a client may carry the player on along this velocity past the newest snapshot (CG_ExtrapolatePlayer):
+    // measured on bots by the cgame's extrapmiss, at 250 ms still closer to the server's place than holding the player at
+    // its last one, on average and at p99 (68 against 105 units on the ground, 84 against 120 in the air); Source
+    // extrapolates up to 0.25 s too (cl_extrapolate_amount). It was the base game's server frame, 50 ms.
+    s->pos.trDuration = 250;
 
     s->apos.trType = trType_t::TR_INTERPOLATE;
     VectorCopy(ps->viewangles, s->apos.trBase);

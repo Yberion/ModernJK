@@ -151,6 +151,8 @@ void CG_SetInitialSnapshot(snapshot_t* snap)
 
         memcpy(&cent->currentState, state, sizeof(entityState_t));
         // cent->currentState = *state;
+        cent->extrapNewest = {};
+        CG_ReceivePlayerState(cent, &cent->currentState, snap->serverTime);
         cent->interpolate = false;
         cent->currentValid = true;
         cent->legsAnimTime = cent->torsoAnimTime = cent->animSpeedTime = cent->forceFrameTime = snap->serverTime;
@@ -264,6 +266,7 @@ static void CG_SetNextSnap(snapshot_t* snap)
 
         memcpy(&cent->nextState, es, sizeof(entityState_t));
         // cent->nextState = *es;
+        CG_ReceivePlayerState(cent, &cent->nextState, snap->serverTime);
 
         // a player's or an NPC's swings at this snapshot's tick, from those at the current one's: a step at each tick of a
         // gap (a lost snapshot) from this snapshot's state, as the server swings at each tick; after a gap longer than the
@@ -307,6 +310,8 @@ static void CG_SetNextSnap(snapshot_t* snap)
 
     // sort out solid entities
     CG_BuildSolidList();
+
+    CG_ExtrapMissSnapshot(snap); // the command extrapmiss
 }
 
 /*

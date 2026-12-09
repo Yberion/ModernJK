@@ -14,7 +14,7 @@ What earlier steps did on the client, not redone here: step 14's part 6 (the oth
 | 3 | the other entities: their places, angles, trajectories by type, the missiles, the events' entities, a missing snapshot | ✅ done (9 December 2026): decisions 42 to 48, the golden written again (section 10.3), the VM validations ALL OK, section 10 |
 | 4 | the other players: their animations, the legs' and torso's yaw, the saber's blade as drawn against the server's pose; step 24's decisions 115 and 116 | ✅ done (8 December 2026): decisions 21 to 41, the golden written again (section 9.9), the VM validations ALL OK, section 9 |
 | 5 | the clocks and the delays (the decisions of 14 and 15 November 2026 kept unless a new fact is measured: whole milliseconds, the drawn delay not equalised) | ✅ done (9 December 2026): decisions 63 to 69 (the drawn delay and the whole milliseconds kept, measuring tools on a dedicated server, the command clock's breathing measured), `golden: SAME`, no VM validation (measuring tools only), section 14 |
-| 5b | the input read and the commands sent outside the frames' loop (decision 69): a survey with sources, a prototype measured | ⏳ planned |
+| 5b | the input read and the commands sent outside the frames' loop (decision 69): a survey with sources, a prototype measured | ✅ done (9 December 2026): the survey, the breathing measured on a player's machine and kept, no code changed (decisions 70 and 71), section 15 |
 | 6 | the single player (Jedi Academy and Jedi Outcast: the same prediction through `Pmove` in the cgame, a server at 20 Hz), with the same tools | ⏳ planned |
 | 7 | the audit | ⏳ planned |
 | 8 | the step's end | ⏳ planned |
@@ -149,6 +149,15 @@ Decided at part 5's end (9 December 2026), after the command clock's breathing w
 
 69. **The input read and the commands sent outside the frames' loop studied, in a part of its own (5b) right after part 5**, so that a frame's work never delays a command: first a survey with sources of what other engines do (a thread or a timer for the input, what SDL allows on the window's thread), then a prototype measured against the command clock's breathing (the lagometer's cyan) and the commands made late, at 100, 125, 144 and 333 frames per second.
 
+Decided at part 5b (9 December 2026), after its survey (section 15.1):
+
+70. **The command clock's breathing measured on a player's machine first**, before a prototype: the three designs the survey leaves (the frames placed around the commands' instants, a commands' thread, the renderer on a thread of its own) were not kept: the first delays the frame, the third may show the image a frame later (Unreal's `r.OneFrameThreadLag`), the second is a large change for a gain to be sized.
+71. **The breathing kept as it is**, after that measure (section 15.2): 0.8 ms above the clock's target on average, no command after its tick.
+
+Decided after part 5b (9 December 2026), after the extrapolation's review (section 16):
+
+72. **The other players' extrapolation made right and kept off**: every defect the reading and the measures found corrected, precision and reactivity first, the drawing unchanged (a player held at its last place while no later snapshot is there).
+
 ## 3. The measuring tools (part 0, 8 December 2026)
 
 - **The latency simulator**: `net_delaysim` (milliseconds each loopback packet takes, each way) and `net_jittersim` (up to that many more at random, from a stream of its own so that the engine's draws stay as they are; the order kept), in `src/codemp/qcommon/net_chan.cpp`. A delayed packet is dated when its delay ends, as the receive thread dates a datagram, so the clocks (the input margin, the command clock) see a real latency; the loopback's ring holds 64 packets instead of 16 (the packets in flight). Off by default, and then nothing changes. A listen server only: a datagram over UDP is not delayed (no measure needs it; a real network is the VPS).
@@ -162,6 +171,7 @@ Decided at part 5's end (9 December 2026), after the command clock's breathing w
 - Found on the way: a `wait` of the command buffer counts half frames on a client, which runs the buffer twice per frame (`Com_Frame`, before the server's frame and before the client's), as Quake 3 did; the session script counts with it, the engine is unchanged.
 - Added in part 3 (9 December 2026, section 10): **`enttruth`** (a server command, `src/codemp/game/g_main.cpp`) writes at the end of each tick, when the snapshot is built, every entity sent to the clients that is neither a player nor an NPC and that moves or carries an event: its place and angles for the hits (`r.currentOrigin`, `r.currentAngles`), its owner, weapon, trajectory's type and start time, its event; **`entdrawn`** (a cgame command, `src/codemp/cgame/cg_ents.cpp`) writes the same entities as each frame draws them and every event the cgame plays, the local player's predicted ones included; [../tools/predict/ent_cmp.py](../tools/predict/ent_cmp.py) compares a drawn frame with the server's state at the last tick before it, by type (the movers' angles too), measures how far and how long a missile is drawn past its impact and past each change of its trajectory, the explosion's place and time, and when a new missile is first drawn (the local player's from its predicted shot); a saber in flight is left to `pose_cmp.py` (its hits are its blades'). **`net_losssim`** (`src/codemp/qcommon/net_chan.cpp`, beside `net_delaysim`): the percentage of the loopback's packets lost, each way, from a stream of its own (`net_dropsim` acts on UDP datagrams only). The session script's `WEAPONS=1` (every weapon and force power), `MOVES=shoot` (a weapon given by `SETUP`, the attack held while strafing) and `MOVES=watch` (no move, for a spectator following a scenario's bot).
 - Added in part 5 (9 December 2026, section 14): the latency simulator on the datagrams too (`NET_SimulatedArrival`, `src/codemp/qcommon/net_chan.cpp`; `NET_Receive`, `net_ip.cpp`): a datagram kept until its simulated arrival when it is received, dated with it, in its order, lost by `net_losssim`, from streams of their own; off by default, and then nothing changes. The session script's `DEDICATED=1`: a dedicated server on the machine (under lldb, as `gamestats_windows.sh` runs it) and the client connected to it over UDP, each delaying what it receives, so that the server's ticks keep their own timing (on a listen server they run in the client's frames, so the arrivals follow the frames); the server's commands by `rcon`. The session prints the client's `netstats` and the server's `svnetstats` over the scripted part; [../tools/predict/clock_stats.py](../tools/predict/clock_stats.py) puts each session's clocks on a line.
+- Added after part 5b (9 December 2026, section 16): **`extrapmiss`** (a cgame command, `src/codemp/cgame/cg_ents.cpp`): at each snapshot, every other player's and NPC's extrapolation from the state received 10 to 250 ms earlier against the snapshot's place and angles (the extrapolation, the trajectory as sent, the place held), written to `extrapmiss.txt` by horizon, on the ground and in the air; the session script runs it beside `predictmiss`.
 
 ## 4. The starting measure (8 December 2026, clang, this machine)
 
@@ -267,7 +277,7 @@ Read, not a difference: `cg_saberClientVisualCompensation` (`CG_AddSaberBlade`) 
 
 ## 7. How to resume
 
-Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Part 4 is done and committed (section 9, decisions 21 to 41, the VM validations ALL OK; decision 29 with plan step 13). Part 3 is done and committed (section 10, decisions 42 to 48, the VM validations ALL OK; decision 48 with plan step 13). A dying player's blade is measured and decided (section 11, decisions 49 and 50). Part 2 is done and committed (section 12, decisions 51 to 61, the VM validations ALL OK; a game import added, `GAME_API_VERSION` 9). A player a mover pushes is measured and decided (section 13, decisions 56 and 62, the VM validations ALL OK). Part 5 is measured and decided (section 14, decisions 63 to 69; no VM validation, the engine's change a measuring tool off by default, decided 9 December 2026). Next: part 5b (decision 69), then part 6 (decision 9). The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
+Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Part 4 is done and committed (section 9, decisions 21 to 41, the VM validations ALL OK; decision 29 with plan step 13). Part 3 is done and committed (section 10, decisions 42 to 48, the VM validations ALL OK; decision 48 with plan step 13). A dying player's blade is measured and decided (section 11, decisions 49 and 50). Part 2 is done and committed (section 12, decisions 51 to 61, the VM validations ALL OK; a game import added, `GAME_API_VERSION` 9). A player a mover pushes is measured and decided (section 13, decisions 56 and 62, the VM validations ALL OK). Part 5 is measured and decided (section 14, decisions 63 to 69; no VM validation, the engine's change a measuring tool off by default, decided 9 December 2026). Part 5b is done (section 15, decisions 70 and 71, no code changed). The other players' extrapolation reviewed, made right and kept off (section 16, decision 72). Next: part 6 (decision 9). The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
 
 - Build: `ninja -C build/windows-clang-release` (the cgame's target is `bin/cgamex86_64.dll`), the scenarios `bash docs/modernization/tools/gamestats/scenarios.sh <prefix> <jampgamex86_64.dll>`.
 - A session: `bash docs/modernization/tools/predict/prediction_session.sh <bin folder> <home folder> 25 0 125 40 mp/duel1 4`, with `EXTRA="cg_predictShadow 1"` for the paired measure; then `<home>/base/predictmiss.txt` and `python docs/modernization/tools/predict/pose_cmp.py <home>/base/posetruth.txt <home>/base/posedrawn.txt`.
@@ -776,3 +786,59 @@ Temporary logs (`TMP66`, removed since: the server's late commands in `SV_RunCli
 - The scenarios (`scenarios.sh`, clang, this machine): `golden: SAME`.
 - The server's tick (`tick_windows.sh`, 16 saber bots, the lowest of three rounds, against the part's base commit, the same game module): `mp/ffa3` 118.7 to 118.3 µs (-0.3 %), `mp/ctf5` 125.2 to 125.1 (-0.1 %), `mp/ffa2` 113.1 to 112.9 (-0.2 %), the same games; the tick runs without the network (`net_enabled 0`), which the simulator's change does not touch. The three rounds took 101 s.
 - clang-format 23 on every changed file; no library with clang-tidy as errors touched.
+
+## 15. Part 5b: the input outside the frames' loop ✅ (9 December 2026)
+
+### 15.1 The survey
+
+[../surveys/client-prediction.md](../surveys/client-prediction.md) section 3, its report [../surveys/client-prediction/05-input-thread.md](../surveys/client-prediction/05-input-thread.md) (85 sources). In short: Counter-Strike 2, VALORANT, Overwatch and Quake III process the input once per drawn frame (Valve: the events "queued up for processing on the next frame" while the game sleeps) and send a command per tick; no shipped engine is documented to make and send the commands on a thread apart from the frames: DOOM 3's optional 60 Hz input thread builds them but its multiplayer client does not use it, and DOOM 3 BFG's authors wrote that "Ideally, the usercmds would be built in another thread". Counter-Strike 2 and Overwatch date the inputs within the tick for the game's results, which is not this part's question (when a command leaves).
+
+Read in this engine: SDL 3.4.20's `SDL_PollEvent` and `SDL_PumpEvents` on the main thread only (`SDL_events.h`), which `Platform_Frame` calls; on Windows the keyboard (`SDL_HINT_WINDOWS_RAW_KEYBOARD`, set by `platform.cpp`) and the relative mouse read raw on SDL's own thread (`WIN_RawInputThread`, its priority time-critical, woken when input comes), which sends their events itself, so that an event watch (`SDL_AddEventWatch`, "at any time from any thread") sees each one as it comes; on Linux and macOS the events come only when the main thread pumps. The keys reach the engine's actions through the binds and the command buffer (`+forward`, `+attack`), on the main thread. A frame's work alone with 16 bots, `com_speeds 1`: 1.2 ms on average, 3 at p99, 6 at most, nearly all of it the renderer's back end (`bk`).
+
+### 15.2 Measured on a player's machine, decided (9 December 2026)
+
+The game installed on the development machine (the MSVC build of 9 December 2026, the clocks' code as at part 5), a local game with 16 bots played by hand for 2 min 13 s, `netstats` at its start and end: 13,373 snapshots, none lost; the drawn delay 7.1 ms behind the newest snapshot, 0 interval extrapolated; the command clock 6 ms ahead of the drawn time, the input margin 3.8 ms on average, 2 at the lowest, 0 of 13,373 commands after their tick. The breathing is there (the lagometer's cyan draws the highest margin of each 50 ms), its cost 0.8 ms above the target of 3 ms on average: kept (decision 71), no code changed in part 5b.
+
+## 16. The other players' extrapolation reviewed ✅ (9 December 2026)
+
+Asked after part 5b (9 December 2026): the extrapolation is off (the other players are drawn between two snapshots only, since step 14's part 6), but its code should be right, precise and reactive for the day it comes back.
+
+### 16.1 The code read
+
+The server sends each player and NPC as `TR_LINEAR_STOP` (`BG_PlayerStateToEntityStateExtraPolate`, `bg_misc.cpp`, called by `ClientThink_real` and `ClientEndFrame`, `g_active.cpp`): its place, its velocity (`ps.velocity`), the command's time (`ps.commandTime`, the snapshot's tick), at most 50 ms; the cgame turns them into `TR_INTERPOLATE` (`CG_CalcEntityLerpPositions`, `cg_ents.cpp`), so that a player is held at its last place when no later snapshot is there, carried by the mover it stands on.
+
+| # | found | if the extrapolation came back |
+|---|---|---|
+| 1 | the longest extrapolation, `trDuration = 50`, written "1000 / sv_fps (default = 20)": the base game's 20 Hz frame | a bound never chosen for 100 Hz (Source extrapolates up to 0.25 s, Unity up to 20 ticks: [../surveys/client-prediction/02-interpolation.md](../surveys/client-prediction/02-interpolation.md) section 3) |
+| 2 | linear, from the velocity at the tick's end: no gravity, friction or collision | in the air ½·g·t² off (0.04 units at 10 ms, 1 at 50 ms); through a wall, a floor or a step until the next snapshot |
+| 3 | no angles extrapolated (`apos` always `TR_INTERPOLATE`, no turn rate sent) | the body moves on, its yaw and its blade frozen |
+| 4 | no smoothing when the next snapshot comes | a jump from the extrapolated place to the snapshot's |
+| 5 | two branches of `CG_CalcEntityLerpPositions` unreachable for the players and the NPCs (the `TR_LINEAR_STOP` interpolation, the vehicles' branch): the trajectory's type is turned into `TR_INTERPOLATE` just before, in the received state itself (`currentState`, `nextState`) | to write again; whatever reads the received type sees the turned one |
+| 6 | `BG_EvaluateTrajectory`'s `TR_LINEAR_STOP` right, the same on both sides; the time base (`commandTime`, the snapshot's tick) right; a mover's carry consistent (the velocity holds no push of a mover) | nothing |
+
+### 16.2 Measured, corrected (decision 72)
+
+First measured from a temporary log of every other player's received state at each snapshot, the places at 10 to 50 ms by the sent trajectory against the snapshots that follow: 10 to 20 times closer than held still (on the ground over 10 ms 0.07 units on average against 1.46, in the air 0.11 against 2.52). The bounds were then chosen on the same log, by horizon (in the air the gravity improved the mean, but worsened the p99 when the player lands, the fall going through the floor: the trace below), then measured in the engine by **`extrapmiss`** (a cgame command, `src/codemp/cgame/cg_ents.cpp`; the session script runs it beside `predictmiss`), which at each snapshot puts every other player's extrapolation from the state received h ms earlier against the snapshot's place: the corrected extrapolation (`CG_ExtrapolatePlayer`), the trajectory as sent alone (linear, no gravity, no wall, the angles held: the code before) and the place held (the drawing). `mp/ffa3`, 16 bots, a dedicated server, 25 ms each way, 125 frames per second, 40 s, about 14,000 cases per horizon; units, and degrees for the angles (the largest of the pitch's and the yaw's error); mean, p99:
+
+| horizon | on the ground: corrected | as sent | held | in the air: corrected | as sent | held | angles: corrected | held |
+|---|---|---|---|---|---|---|---|---|
+| 10 ms | 0.075, 0.53 | 0.078, 0.61 | 1.48, 4.53 | 0.068, 1.67 | 0.096, 2.03 | 2.30, 5.95 | 0.21, 1.76 | 1.03, 3.01 |
+| 30 ms | 0.39, 4.56 | 0.40, 5.54 | 4.45, 13.5 | 0.37, 6.12 | 0.67, 8.45 | 6.77, 17.4 | 1.09, 8.26 | 3.02, 9.01 |
+| 50 ms | 0.90, 8.69 | 0.93, 9.09 | 7.41, 22.5 | 0.91, 12.8 | 1.73, 17.7 | 11.1, 28.8 | 2.80, 13.7 | 4.89, 15.0 |
+| 100 ms | 2.88, 22.0 | 2.98, 23.3 | 14.8, 44.0 | 3.32, 28.9 | 6.38, 45.0 | 21.3, 56.0 | 7.25, 27.2 | 8.97, 30.0 |
+| 250 ms | 13.0, 68.4 | 13.9, 72.7 | 36.2, 105 | 17.7, 84.1 | 33.3, 129 | 46.9, 120 | 17.4, 68.4 | 18.8, 75.1 |
+
+Written (the drawing unchanged: the players held at their last place while no later snapshot is there):
+
+| # (16.1) | before | now |
+|---|---|---|
+| 1 | `trDuration = 50` ("1000 / sv_fps (default = 20)") | 250 ms (`BG_PlayerStateToEntityStateExtraPolate`): at 250 ms still closer than held, on average and at p99; Source's 0.25 s; the message codec predicts the place from the velocity and the trajectory's time, not from this field |
+| 2 | linear | in the air the server's gravity (½·g·t², the player state's `gravity`); the move traced with the player's box against the world and the movers, stopped at the first contact, on the ground the box's bottom raised by a step (`STEPSIZE`), which the movement code climbs (a full box made the p99 on the ground worse than the trajectory alone, 1.53 against 1.00 units over 10 ms) |
+| 3 | the angles held | at the rate of the last two snapshots, at most 30 ms (`EXTRAP_ANGLES_MSEC`: carried 50 ms the p99 over 50 ms was worse than held, 17.2 against 15.0 degrees; carried 30 ms, 13.7); not across a teleport, nor from snapshots more than 100 ms apart; no cap on the rate (a cap would cut a player's fast turn; the smaller of the last two rates was worse on every horizon) |
+| 4 | no smoothing at the next snapshot | none added: the snapshot's place is the server's, and a blend would draw a place that is not, for the precision's sake; the correction is now small (the extrapolation's error, 0.07 to 0.9 units on average up to 50 ms) |
+| 5 | the trajectory turned into `TR_INTERPOLATE` at every frame in the drawn states, two branches unreachable | turned once when received (`CG_ReceivePlayerState`, `cg_snapshot.cpp`), the trajectory as sent kept apart with the state before (`playerExtrapState_t`, `extrapNewest`, `extrapPrevious`); the branches removed; what reads the drawn states sees what it saw |
+| 6 | | `CG_ExtrapolatePlayer` (`cg_ents.cpp`), what the drawing would call |
+
+- The drawn players unchanged: posetruth against posedrawn on the same session, the places p99 0.001 units (respawns apart); the scenarios `golden: SAME`; `ctest` 23 of 23; clang-format 23 on every changed file.
+- The VM validations ALL OK (10 December 2026): GCC 15 and Clang 23 on Linux, MSVC on Windows, every preset's build and `ctest` (23 of 23).
+- Measured on bots (they turn at most 300 degrees a second): a player turns faster, its angles' errors larger.

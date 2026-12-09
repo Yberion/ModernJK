@@ -5,7 +5,8 @@
 # scripted part the cgame's predictmiss, the server's posetruth and enttruth and the cgame's posedrawn and entdrawn write
 # their files, in the home folder's base: predictmiss.txt (docs/modernization/tools/predict/ps_fields.sh names its
 # fields), posetruth.txt and posedrawn.txt (docs/modernization/tools/predict/pose_cmp.py compares them), enttruth.txt and
-# entdrawn.txt (docs/modernization/tools/predict/ent_cmp.py compares them). The client's netstats and the server's
+# entdrawn.txt (docs/modernization/tools/predict/ent_cmp.py compares them), and the cgame's extrapmiss its extrapmiss.txt (the other
+# players' extrapolation against the later snapshots). The client's netstats and the server's
 # svnetstats print the clocks over the same part in qconsole.log (the drawn delay, the input margin, the commands).
 # Usage: prediction_session.sh <bin folder> <home folder> [delay ms each way, 25] [jitter ms, 0] [frames per second, 125]
 #        [seconds of play, 40] [map, mp/ffa3] [bots, 8]; EXTRA="<cvar> <value>;..." sets more once the map runs; BOTNAMES="<name> ..." the bots; GAMETYPE the game type (0); SETUP="<command>;..." run before the measure; MOVES=lift, duel, slope, shoot, watch or ride; WEAPONS=1 every weapon and force power
@@ -87,6 +88,7 @@ sv() { if [ "$DEDICATED" = 1 ]; then echo "rcon $*"; else echo "$*"; fi; }
 	echo "posedrawn"
 	sv enttruth
 	echo "entdrawn"
+	echo "extrapmiss"
 	# the statistics since the connection printed and reset, once the frame that opened the files is past: its length
 	# (more than an interval) delayed a command after its tick, which the statistics counted
 	echo "wait $(frames 200)"
@@ -159,6 +161,7 @@ sv() { if [ "$DEDICATED" = 1 ]; then echo "rcon $*"; else echo "$*"; fi; }
 	echo "posedrawn"
 	sv enttruth
 	echo "entdrawn"
+	echo "extrapmiss"
 	echo "wait $(frames 500)"
 	if [ "$DEDICATED" = 1 ]; then echo "rcon quit"; echo "wait $(frames 500)"; fi
 	echo "quit"
