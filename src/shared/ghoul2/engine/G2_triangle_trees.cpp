@@ -24,6 +24,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <ghoul2/G2_trace.h>
 
+#include <shared/ghoul2/skin.h>
 #include <shared/ghoul2/tree.h>
 #include <shared/rd-common/mdx_format.h>
 
@@ -36,6 +37,7 @@ namespace {
 
 // by the file's data in the models' cache (model_t::mdxm)
 std::unordered_map<const void*, std::vector<ghoul2::TriangleTree>> s_trees;
+std::unordered_map<const void*, std::vector<ghoul2::SurfaceBoneBoxes>> s_boneBoxes;
 
 } // namespace
 
@@ -54,6 +56,8 @@ void G2_BuildTriangleTrees(const mdxmHeader_t* mdxm)
 
     std::vector<ghoul2::TriangleTree>& trees = s_trees[mdxm];
     trees.resize(static_cast<std::size_t>(mdxm->numSurfaces));
+    std::vector<ghoul2::SurfaceBoneBoxes>& boneBoxes = s_boneBoxes[mdxm];
+    boneBoxes.resize(static_cast<std::size_t>(mdxm->numSurfaces));
     std::vector<std::array<float, 3>> rest;
     for (int s = 0; s < mdxm->numSurfaces; s++) {
         const auto* surface = reinterpret_cast<const mdxmSurface_t*>(current + indexes->offsets[s]);
@@ -65,7 +69,19 @@ void G2_BuildTriangleTrees(const mdxmHeader_t* mdxm)
         const auto* triangles = reinterpret_cast<const mdxmTriangle_t*>(reinterpret_cast<const byte*>(surface) + surface->ofsTriangles);
         trees[static_cast<std::size_t>(surface->thisSurfaceIndex)] =
             ghoul2::BuildTriangleTree(rest, {triangles, static_cast<std::size_t>(surface->numTriangles)});
+        const auto numVerts = static_cast<std::size_t>(surface->numVerts);
+        boneBoxes[static_cast<std::size_t>(surface->thisSurfaceIndex)] =
+            ghoul2::BoxVerticesByBone({.vertices = {vertices, numVerts},
+                                       .texCoords = {reinterpret_cast<const mdxmVertexTexCoord_t*>(&vertices[numVerts]), numVerts},
+                                       .boneReferences = {reinterpret_cast<const int*>(reinterpret_cast<const byte*>(surface) + surface->ofsBoneReferences),
+                                                          static_cast<std::size_t>(surface->numBoneReferences)}});
     }
+}
+
+const std::vector<ghoul2::SurfaceBoneBoxes>* G2_SurfaceBoneBoxes(const mdxmHeader_t* mdxm)
+{
+    const auto found = s_boneBoxes.find(mdxm);
+    return found != s_boneBoxes.end() ? &found->second : nullptr;
 }
 
 const std::vector<ghoul2::TriangleTree>* G2_TriangleTrees(const mdxmHeader_t* mdxm)
@@ -77,4 +93,5 @@ const std::vector<ghoul2::TriangleTree>* G2_TriangleTrees(const mdxmHeader_t* md
 void G2_ForgetTriangleTrees(const void* data)
 {
     s_trees.erase(data);
+    s_boneBoxes.erase(data);
 }

@@ -72,6 +72,24 @@ cent->nextState is moved to cent->currentState and events are fired
 */
 static void CG_TransitionEntity(centity_t* cent)
 {
+    const entityState_t& from = cent->currentState;
+    const entityState_t& to = cent->nextState;
+    if (!cent->interpolate || to.legsAnim != from.legsAnim || to.legsFlip != from.legsFlip) {
+        cent->legsAnimTime = cg.snap->serverTime;
+    }
+    if (!cent->interpolate || to.torsoAnim != from.torsoAnim || to.torsoFlip != from.torsoFlip) {
+        cent->torsoAnimTime = cg.snap->serverTime;
+    }
+    if (!cent->interpolate || to.forcePowersActive != from.forcePowersActive || to.fireflag != from.fireflag || to.weapon != from.weapon ||
+        to.brokenLimbs != from.brokenLimbs) {
+        cent->animSpeedTime = cg.snap->serverTime;
+    }
+    if (!cent->interpolate || to.forceFrame != from.forceFrame) {
+        cent->forceFrameTime = cg.snap->serverTime;
+    }
+    if (cent->nextSwing.time == cg.snap->serverTime) { // swung when the snapshot came (CG_SetNextSnap)
+        cent->swing = cent->nextSwing;
+    }
     cent->currentState = cent->nextState;
     cent->currentValid = true;
 
@@ -133,6 +151,9 @@ void CG_SetInitialSnapshot(snapshot_t* snap)
         // cent->currentState = *state;
         cent->interpolate = false;
         cent->currentValid = true;
+        cent->legsAnimTime = cent->torsoAnimTime = cent->animSpeedTime = cent->forceFrameTime = snap->serverTime;
+        cent->swing = {};
+        CG_PlayerSwingAt(cent, &cent->swing, &cent->currentState, snap->serverTime);
 
         CG_ResetEntity(cent);
 
@@ -241,6 +262,10 @@ static void CG_SetNextSnap(snapshot_t* snap)
 
         memcpy(&cent->nextState, es, sizeof(entityState_t));
         // cent->nextState = *es;
+
+        // a player's or an NPC's swings at this snapshot's tick, from those at the current one's
+        cent->nextSwing = cent->swing;
+        CG_PlayerSwingAt(cent, &cent->nextSwing, &cent->nextState, snap->serverTime);
 
         // if this frame is a teleport, or the entity wasn't in the
         // previous frame, don't interpolate

@@ -24,6 +24,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // name in each renderer (G2_SkinModelForTrace, G2_FindSurface, TransformAndTranslatePoint, TransformPoint, worldMatrix)
 #pragma once
 
+#include <shared/ghoul2/skin.h>
 #include <shared/ghoul2/trace.h>
 #include <shared/ghoul2/tree.h>
 #include <shared/ghoul2/vertex.h>
@@ -31,8 +32,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/qcommon/q_math.h>
 #include <shared/rd-common/mdx_format.h>
 
+#include <array>
 #include <cstddef>
 #include <vector>
+
+class CBoneCache;
 
 class CBoneCache;
 class CGhoul2Info_v;
@@ -47,14 +51,31 @@ void G2_BuildTriangleTrees(const mdxmHeader_t* mdxm);
 const std::vector<ghoul2::TriangleTree>* G2_TriangleTrees(const mdxmHeader_t* mdxm);
 void G2_ForgetTriangleTrees(const void* data);
 
+// the vertices of each surface of the traces' level of detail boxed by the bones they weigh on, in the rest pose
+// (ghoul2::BoxVerticesByBone), built with the trees, by the file's data
+const std::vector<ghoul2::SurfaceBoneBoxes>* G2_SurfaceBoneBoxes(const mdxmHeader_t* mdxm);
+
 // a surface skinned for the traces: its vertices (ghoul2::SkinnedVertex), then, for a surface with a tree, from
-// this many bytes on, its box in that pose (ghoul2::SurfaceBounds, G2_SURFACE_BOUNDS_BYTES) and the tree's boxes
-// (ghoul2::TreeBoxes, one per node), refitted at the first test that reaches the surface's box
+// this many bytes on, its state (G2TraceSurface, G2_SURFACE_BOUNDS_BYTES) and the tree's boxes (ghoul2::TreeBoxes, one
+// per node), refitted at the first test that reaches the surface's box
 inline std::size_t G2_SkinnedVerticesBytes(int numVerts)
 {
     return ((static_cast<std::size_t>(numVerts) * sizeof(ghoul2::SkinnedVertex)) + 15) & ~std::size_t{15};
 }
-inline constexpr std::size_t G2_SURFACE_BOUNDS_BYTES = (sizeof(ghoul2::SurfaceBounds) + 15) & ~std::size_t{15};
+// a traced surface's box in the pose, and whether its vertices are skinned yet: one whose bones' boxes bound it is
+// skinned at the first sweep that may reach that bound (the scale it is skinned at kept for then), its box then the
+// vertices' own; most sweeps of a body reach a few of its surfaces
+struct G2TraceSurface {
+    ghoul2::SurfaceBounds bounds;
+    bool skinned = true;
+    std::array<float, 3> scale{};
+};
+inline constexpr std::size_t G2_SURFACE_BOUNDS_BYTES = (sizeof(G2TraceSurface) + 15) & ~std::size_t{15};
+
+// a surface prepared for the traces in space, as G2_SkinnedVerticesBytes lays it out: skinned at once, or, for a
+// surface with a tree when lazy and its bones' boxes are convex, bounded by them and skinned by G2_SweepSurface at its
+// first sweep that may reach that bound; boneCache the model's skeleton in the pose
+void G2_PrepareTraceSurface(const mdxmSurface_t* surface, const vec3_t scale, CBoneCache* boneCache, char* space, const ghoul2::TriangleTree* tree, bool lazy);
 
 // the models skinned for a Ghoul2 test, kept per entity for the pose they were skinned in (G2_skin_cache.cpp); each
 // renderer's G2_SkinModelForTrace skins them at G2_TRACE_LOD into a heap
@@ -77,11 +98,13 @@ struct G2TraceContacts {
     bool wantFarthest = false;
 };
 
-// a skinned surface of model model swept: its vertices verts as G2_SkinnedVerticesBytes lays them out, through its tree
-// where trees (the model's at G2_TRACE_LOD, null at another level) gives one, its boxes refitted to the pose at the first
-// sweep that may reach the surface's box; the contacts kept
+// a surface of model model prepared for the traces (G2_PrepareTraceSurface) swept: its vertices verts as
+// G2_SkinnedVerticesBytes lays them out, skinned at the first sweep that may reach its bound when they are not yet (from
+// boneCache, the model's skeleton in the pose), through its tree where trees (the model's at G2_TRACE_LOD, null at
+// another level) gives one, its boxes refitted to the pose at the first sweep that may reach the surface's box; the
+// contacts kept
 void G2_SweepSurface(const ghoul2::Sweep& sweep, const mdxmSurface_t* surface, float* verts, const std::vector<ghoul2::TriangleTree>* trees, int model,
-                     G2TraceContacts& contacts);
+                     G2TraceContacts& contacts, CBoneCache* boneCache);
 
 // the records of entity entNum's contacts, written into the first empty ones of collRecMap (MAX_G2_COLLISIONS): the
 // nearest, then the farthest when it was asked and is another triangle; each with its side, its place and normal in the

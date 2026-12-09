@@ -532,13 +532,15 @@ static bool CL_G2API_SetBoneAnim(void* ghoul2, const int modelIndex, const char*
     return re->G2API_SetBoneAnim(*((CGhoul2Info_v*)ghoul2), modelIndex, boneName, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime);
 }
 
+// a bone's frame at the time asked, as its animations start at the time given (CL_G2API_SetBoneAnim): the cgame reads a
+// bone at an animation's start, the tick of the snapshot that showed it (BG_G2UpdateAnims), and else at its drawn time
 static bool CL_G2API_GetBoneAnim(void* ghoul2, const char* boneName, const int currentTime, float* currentFrame, int* startFrame, int* endFrame,
                                  boneFlags_t* flags, float* animSpeed, int* modelList, const int modelIndex)
 {
     if (!ghoul2)
         return false;
     CGhoul2Info_v& g2 = *((CGhoul2Info_v*)ghoul2);
-    return re->G2API_GetBoneAnim(g2, modelIndex, boneName, re->G2API_GetTime(currentTime), currentFrame, startFrame, endFrame, flags, animSpeed, modelList);
+    return re->G2API_GetBoneAnim(g2, modelIndex, boneName, currentTime, currentFrame, startFrame, endFrame, flags, animSpeed, modelList);
 }
 
 static bool CL_G2API_GetBoneFrame(void* ghoul2, const char* boneName, const int currentTime, float* currentFrame, int* modelList, const int modelIndex)
@@ -550,8 +552,7 @@ static bool CL_G2API_GetBoneFrame(void* ghoul2, const char* boneName, const int 
     boneFlags_t iDontCare3 = boneFlags_t::BONE_NONE;
     float fDontCare1 = 0;
 
-    return re->G2API_GetBoneAnim(g2, modelIndex, boneName, re->G2API_GetTime(currentTime), currentFrame, &iDontCare1, &iDontCare2, &iDontCare3, &fDontCare1,
-                                 modelList);
+    return re->G2API_GetBoneAnim(g2, modelIndex, boneName, currentTime, currentFrame, &iDontCare1, &iDontCare2, &iDontCare3, &fDontCare1, modelList);
 }
 
 static void CL_G2API_GetGLAName(void* ghoul2, int modelIndex, char* fillBuf)

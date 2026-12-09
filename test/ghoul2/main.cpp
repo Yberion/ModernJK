@@ -198,6 +198,57 @@ void TestTheSkinningIsTheEnginesToTheBit()
     CHECK(asked > 0);
 }
 
+void TestTheBonesBoundTheSkinnedSurface()
+{
+    // random surfaces under random matrices (not rotations alone), scaled: every skinned vertex within the bound its
+    // bones' boxes give before the surface is skinned
+    qrand_t rng;
+    Q_RandSeed(&rng, 27);
+    int outside = 0;
+    int vertices = 0;
+    float slack = 0.0f; // how far the bound reaches past the vertices' own box, at most
+    for (int n = 0; n < 200; n++) {
+        std::vector<mdxaBone_t> bones(16);
+        for (mdxaBone_t& b : bones) {
+            for (auto& row : b.matrix) {
+                for (float& x : row) {
+                    x = Q_RandFloat(&rng, -2.0f, 2.0f);
+                }
+            }
+        }
+        std::vector<int> refs(static_cast<std::size_t>(Q_RandInt(&rng, 1, 6)));
+        for (int& r : refs) {
+            r = Q_RandInt(&rng, 0, static_cast<int>(bones.size()) - 1);
+        }
+        std::vector<mdxmVertex_t> verts;
+        std::vector<mdxmVertexTexCoord_t> st;
+        for (int i = Q_RandInt(&rng, 1, 60); i > 0; i--) {
+            verts.push_back(RandomVertex(rng, static_cast<int>(refs.size())));
+            st.push_back({{0.0f, 0.0f}});
+        }
+        const ghoul2::SurfaceData surface{.vertices = verts, .texCoords = st, .boneReferences = refs};
+        const ghoul2::SurfaceBoneBoxes boxes = ghoul2::BoxVerticesByBone(surface);
+        CHECK(boxes.convex);
+        const std::array<float, 3> scale{Q_RandFloat(&rng, 0.5f, 1.5f), Q_RandFloat(&rng, 0.5f, 1.5f), Q_RandFloat(&rng, -1.5f, -0.5f)};
+        const auto bone = [&](int b) -> const mdxaBone_t& { return bones[static_cast<std::size_t>(b)]; };
+        const ghoul2::SurfaceBounds bound = ghoul2::BoundSurfaceByBones(boxes, refs, scale, bone);
+        std::vector<ghoul2::SkinnedVertex> skinned(verts.size());
+        ghoul2::SkinSurface(surface, scale, bone, skinned);
+        const ghoul2::SurfaceBounds own = ghoul2::BoundVertices(skinned);
+        for (const ghoul2::SkinnedVertex& v : skinned) {
+            vertices++;
+            for (std::size_t c = 0; c < 3; c++) {
+                outside += v.position[c] < bound.min[c] || v.position[c] > bound.max[c] ? 1 : 0;
+            }
+        }
+        for (std::size_t c = 0; c < 3; c++) {
+            slack = std::max({slack, own.min[c] - bound.min[c], bound.max[c] - own.max[c]});
+        }
+    }
+    fmt::println("the bones' bound of a surface: {} vertices, {} outside it, the bound at most {:.1f} units past their box", vertices, outside, slack);
+    CHECK(vertices > 1000 && outside == 0);
+}
+
 void TestTheCacheKeepsOnePose()
 {
     ghoul2::SkinCache cache;
@@ -912,7 +963,7 @@ void RefTransformBone(int child, ghoul2::BoneFrames& TB, std::vector<RefBone>& b
     if (!(TB.blendOldFrame >= 0 && TB.blendOldFrame < k.numFrames)) {
         TB.blendOldFrame = 0;
     }
-    if (TB.blendMode) {
+    if (TB.blendMode) { // the frame left weighed the wrong way round, which the library puts right (a blend's frames compared, not its matrices)
         float backlerp = TB.blendFrame - (int)TB.blendFrame;
         float frontlerp = 1.0 - backlerp;
         RefUnCompressBone(tbone[3].matrix, child, k, (int)TB.blendFrame);
@@ -1437,6 +1488,57 @@ void TestABlendInterruptedStartsFromTheShownPose()
     CHECK(farthest(later, start) < 3.0f);
 }
 
+void TestABlendStartsFromThePoseLeft()
+{
+    // one bone, its frames turned 0, 40, 80 and 120 degrees about z
+    std::vector<std::uint8_t> pool;
+    for (int frame = 0; frame < 4; frame++) {
+        PushTurnAboutZ(pool, 40.0f * static_cast<float>(frame), 8.0f);
+    }
+    const std::vector<std::uint8_t> indices{0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0};
+    const ghoul2::Animation animation{.indices = indices, .pool = pool, .numBones = 1, .numFrames = 4};
+    const mdxaBone_t identity{{{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}}};
+    const auto evaluate = [&](int time, const ghoul2::BoneOverride& o) {
+        ghoul2::BlendPoses blend;
+        mdxaBone_t shown{};
+        ghoul2::BoneFrames frames;
+        const ghoul2::BoneInputs in{.bone = 0,
+                                    .time = time,
+                                    .root = &identity,
+                                    .basePose = &identity,
+                                    .basePoseInverse = &identity,
+                                    .override = &o,
+                                    .blend = &blend,
+                                    .previous = &shown};
+        return ghoul2::EvaluateBone(in, animation, frames).matrix;
+    };
+    // A from frame 0 at 1000, one frame per 50 ms; B set at a time with a blend from A's frame there, as the engines set it
+    ghoul2::BoneOverride a;
+    a.flags = ghoul2::OverrideFlags::AnimOverrideFreeze;
+    a.startFrame = 0;
+    a.endFrame = 4;
+    a.startTime = 1000;
+    a.animSpeed = 1.0f;
+    const auto blendAt = [&](int time, float frame) {
+        ghoul2::BoneOverride b = a;
+        b.flags = ghoul2::OverrideFlags::AnimOverrideFreeze | ghoul2::OverrideFlags::AnimBlend;
+        b.startFrame = 3;
+        b.startTime = time;
+        b.blendFrame = frame;
+        b.blendLerpFrame = static_cast<int>(frame) + 1;
+        b.blendTime = 100;
+        b.blendStart = time;
+        return evaluate(time, b);
+    };
+    // between two frames (1.3: 52 degrees, where the engines started from 1.7, 68) and on a whole frame (2: 80, not 3's 120)
+    const mdxaBone_t between = blendAt(1065, 1.3f);
+    const mdxaBone_t whole = blendAt(1100, 2.0f);
+    fmt::println("a blend's first pose: {:.3f} degrees from A's at 1.3, {:.3f} at 2", AngleAboutZ(between) - AngleAboutZ(evaluate(1065, a)),
+                 AngleAboutZ(whole) - AngleAboutZ(evaluate(1100, a)));
+    CHECK(Near(between, evaluate(1065, a), 1e-4f) && std::fabs(AngleAboutZ(between) - 52.0f) < 0.1f);
+    CHECK(Near(whole, evaluate(1100, a), 1e-4f) && std::fabs(AngleAboutZ(whole) - 80.0f) < 0.1f);
+}
+
 void TestTheIndexIsTheSearch()
 {
     qrand_t rng;
@@ -1868,8 +1970,10 @@ int main(int argc, char** argv)
     TestTheFramesMixAsQuaternions();
     TestABackwardAnimationEndsOnItsFirstFrame();
     TestABlendInterruptedStartsFromTheShownPose();
+    TestABlendStartsFromThePoseLeft();
     TestTheIndexIsTheSearch();
     TestTheSkinningIsTheEnginesToTheBit();
+    TestTheBonesBoundTheSkinnedSurface();
     TestTheCacheKeepsOnePose();
     TestTheSweepAgainstOneTriangle();
     TestTheNearestTriangleWins();

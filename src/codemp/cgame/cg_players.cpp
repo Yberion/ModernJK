@@ -2430,23 +2430,26 @@ bool CG_InRollAnim(centity_t* cent)
 CG_SetLerpFrameAnimation
 ===============
 */
-bool BG_SaberStanceAnim(animNumber_t anim);
 bool PM_RunningAnim(animNumber_t anim);
-static void CG_SetLerpFrameAnimation(centity_t* cent, clientInfo_t* ci, lerpFrame_t* lf, animNumber_t newAnimation, float animSpeedMult, bool torsoOnly,
-                                     bool flipState)
+
+// The time a player's animation starts at: the server time of the snapshot that first showed it, the tick the server
+// started it at; the local player's at the drawn time (its animations come from its prediction).
+static int CG_AnimStartTime(const centity_t* cent, int changeTime)
+{
+    if (cent->currentState.number == cg.predictedPlayerState.clientNum || changeTime <= 0 || changeTime > cg.time) {
+        return cg.time;
+    }
+    return changeTime;
+}
+
+// The lerp frame's animation; the bones are set by BG_G2UpdateAnims (CG_PlayerAnimation).
+static void CG_SetLerpFrameAnimation(centity_t* cent, clientInfo_t* ci, lerpFrame_t* lf, animNumber_t newAnimation, float animSpeedMult, bool torsoOnly)
 {
     animation_t* anim;
-    float animSpeed;
-    boneFlags_t flags = boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE;
-    animNumber_t oldAnim;
-    int blendTime = 100;
-    float oldSpeed = lf->animationSpeed;
 
-    if (cent->localAnimIndex > 0) { // rockettroopers can't have broken arms, nor can anything else but humanoids
+    if (cent->localAnimIndex <= 1) { // rockettroopers can't have broken arms, nor can anything else but humanoids
         ci->brokenLimbs = cent->currentState.brokenLimbs;
     }
-
-    oldAnim = LF_Anim(*lf);
 
     LF_SetAnim(*lf, newAnimation);
 
@@ -2465,300 +2468,23 @@ static void CG_SetLerpFrameAnimation(centity_t* cent, clientInfo_t* ci, lerpFram
 
     if (cg_debugAnim.integer && (cg_debugAnim.integer < 0 || cg_debugAnim.integer == cent->currentState.clientNum)) {
         if (lf == &cent->pe.legs) {
-            Q_Println("{}: {} TORSO Anim: {}, '{}'", cg.time, cent->currentState.clientNum, newAnimation,
+            Q_Println("{}: {} LEGS Anim: {}, '{}'", cg.time, cent->currentState.clientNum, newAnimation,
                       GetStringForID(animTable, std::to_underlying(newAnimation)));
         }
         else {
-            Q_Println("{}: {} LEGS Anim: {}, '{}'", cg.time, cent->currentState.clientNum, newAnimation,
+            Q_Println("{}: {} TORSO Anim: {}, '{}'", cg.time, cent->currentState.clientNum, newAnimation,
                       GetStringForID(animTable, std::to_underlying(newAnimation)));
         }
     }
 
-    if (cent->ghoul2) {
-        bool resumeFrame = false;
-        int beginFrame = -1;
-        int firstFrame;
-        int lastFrame;
-#if 0 // disabled for now
-		float unused;
-#endif
-
-        animSpeed = 50.0f / anim->frameLerp;
-        if (lf->animation->loopFrames != -1) {
-            flags = boneFlags_t::BONE_ANIM_OVERRIDE_LOOP;
+    if (torsoOnly) {
+        lf->animationTorsoSpeed = animSpeedMult;
+        if (cent->ghoul2 && !cent->noLumbar) { // Update the torso frame with the new animation
+            cent->pe.torso.frame = anim->frameLerp < 0 ? anim->firstFrame + anim->numFrames - 1 : anim->firstFrame;
         }
-
-        if (animSpeed < 0) { // backwards: from its last frame down to its first, Ghoul2 stopping one frame above the end frame given
-            lastFrame = anim->firstFrame - 1;
-            firstFrame = anim->firstFrame + anim->numFrames - 1;
-        }
-        else {
-            firstFrame = anim->firstFrame;
-            lastFrame = anim->firstFrame + anim->numFrames;
-        }
-
-        // none into or out of a death, longer for a flip: the server's rule too
-        if (cg_animBlend.integer) {
-            blendTime = BG_AnimBlendTime(oldAnim, newAnimation);
-            if (blendTime) {
-                flags |= boneFlags_t::BONE_ANIM_BLEND;
-            }
-        }
-
-        animSpeed *= animSpeedMult;
-
-        BG_SaberStartTransAnim(cent->currentState.number, static_cast<saber_styles_t>(cent->currentState.fireflag), cent->currentState.weapon, newAnimation,
-                               &animSpeed, cent->currentState.brokenLimbs);
-
-        if (torsoOnly) {
-            if (lf->animationTorsoSpeed != animSpeedMult && newAnimation == oldAnim &&
-                flipState == lf->lastFlip) { // same animation, but changing speed, so we will want to resume off the frame we're on.
-                resumeFrame = true;
-            }
-            lf->animationTorsoSpeed = animSpeedMult;
-        }
-        else {
-            if (lf->animationSpeed != animSpeedMult && newAnimation == oldAnim &&
-                flipState == lf->lastFlip) { // same animation, but changing speed, so we will want to resume off the frame we're on.
-                resumeFrame = true;
-            }
-            lf->animationSpeed = animSpeedMult;
-        }
-
-        // vehicles may have torso etc but we only want to animate the root bone
-        if (cent->currentState.NPC_class == class_t::CLASS_VEHICLE) {
-            trap->G2API_SetBoneAnim(cent->ghoul2, 0, "model_root", firstFrame, lastFrame, flags, animSpeed, cg.time, beginFrame, blendTime);
-            return;
-        }
-
-        if (torsoOnly && !cent->noLumbar) { // rww - The guesswork based on the lerp frame figures is usually BS, so I've resorted to a call to get the frame of
-                                            // the bone directly.
-            float GBAcFrame = 0;
-            if (resumeFrame) { // we already checked, and this is the same anim, same flip state, but different speed, so we want to resume with the new speed
-                               // off of the same frame.
-                trap->G2API_GetBoneFrame(cent->ghoul2, "lower_lumbar", cg.time, &GBAcFrame, nullptr, 0);
-                beginFrame = GBAcFrame;
-            }
-
-            // even if resuming, also be sure to check if we are running the same frame on the legs. If so, we want to use their frame no matter what.
-            trap->G2API_GetBoneFrame(cent->ghoul2, "model_root", cg.time, &GBAcFrame, nullptr, 0);
-
-            if ((cent->currentState.torsoAnim) == (cent->currentState.legsAnim) && GBAcFrame >= anim->firstFrame &&
-                GBAcFrame <=
-                    (anim->firstFrame +
-                     anim->numFrames)) { // if the legs are already running this anim, pick up on the exact same frame to avoid the "wobbly spine" problem.
-                beginFrame = GBAcFrame;
-            }
-
-            if (firstFrame > lastFrame || ci->torsoAnim == newAnimation) { // don't resume on backwards playing animations.. I guess.
-                beginFrame = -1;
-            }
-
-            trap->G2API_SetBoneAnim(cent->ghoul2, 0, "lower_lumbar", firstFrame, lastFrame, flags, animSpeed, cg.time, beginFrame, blendTime);
-
-            // Update the torso frame with the new animation
-            cent->pe.torso.frame = firstFrame;
-
-            if (ci) {
-                ci->torsoAnim = newAnimation;
-            }
-        }
-        else {
-            if (resumeFrame) { // we already checked, and this is the same anim, same flip state, but different speed, so we want to resume with the new speed
-                               // off of the same frame.
-                float GBAcFrame = 0;
-                trap->G2API_GetBoneFrame(cent->ghoul2, "model_root", cg.time, &GBAcFrame, nullptr, 0);
-                beginFrame = GBAcFrame;
-            }
-
-            if ((beginFrame < firstFrame) || (beginFrame > lastFrame)) { // out of range, don't use it then.
-                beginFrame = -1;
-            }
-
-            if (cent->currentState.torsoAnim == cent->currentState.legsAnim &&
-                (ci->legsAnim != newAnimation ||
-                 oldSpeed !=
-                     animSpeed)) { // alright, we are starting an anim on the legs, and that same anim is already playing on the toro, so pick up the frame.
-                float GBAcFrame = 0;
-                int oldBeginFrame = beginFrame;
-
-                trap->G2API_GetBoneFrame(cent->ghoul2, "lower_lumbar", cg.time, &GBAcFrame, nullptr, 0);
-                beginFrame = GBAcFrame;
-                if ((beginFrame < firstFrame) || (beginFrame > lastFrame)) { // out of range, don't use it then.
-                    beginFrame = oldBeginFrame;
-                }
-            }
-
-            trap->G2API_SetBoneAnim(cent->ghoul2, 0, "model_root", firstFrame, lastFrame, flags, animSpeed, cg.time, beginFrame, blendTime);
-
-            if (ci) {
-                ci->legsAnim = newAnimation;
-            }
-        }
-
-        if (cent->localAnimIndex <= 1 && (ES_TorsoAnim(cent->currentState)) == newAnimation &&
-            !cent->noLumbar) { // make sure we're humanoid before we access the motion bone
-            trap->G2API_SetBoneAnim(cent->ghoul2, 0, "Motion", firstFrame, lastFrame, flags, animSpeed, cg.time, beginFrame, blendTime);
-        }
-
-#if 0 // disabled for now
-		if (cent->localAnimIndex <= 1 && cent->currentState.brokenLimbs &&
-			(cent->currentState.brokenLimbs & Bit( brokenLimb_t::BROKENLIMB_LARM )))
-		{ //broken left arm
-			const char *brokenBone = "lhumerus";
-			animation_t *armAnim;
-			int armFirstFrame;
-			int armLastFrame;
-			int armFlags = 0;
-			float armAnimSpeed;
-
-			armAnim = &(*bgAllAnims[cent->localAnimIndex].anims)[ animNumber_t::BOTH_DEAD21 ];
-			ci->brokenLimbs = cent->currentState.brokenLimbs;
-
-			armFirstFrame = armAnim->firstFrame;
-			armLastFrame = armAnim->firstFrame+armAnim->numFrames;
-			armAnimSpeed = 50.0f / armAnim->frameLerp;
-			armFlags = boneFlags_t::BONE_ANIM_OVERRIDE_LOOP;
-
-			if (cg_animBlend.integer)
-			{
-				armFlags |= boneFlags_t::BONE_ANIM_BLEND;
-			}
-
-			trap->G2API_SetBoneAnim(cent->ghoul2, 0, brokenBone, armFirstFrame, armLastFrame, armFlags, armAnimSpeed, cg.time, -1, blendTime);
-		}
-		else if (cent->localAnimIndex <= 1 && cent->currentState.brokenLimbs &&
-			(cent->currentState.brokenLimbs & Bit( brokenLimb_t::BROKENLIMB_RARM )))
-		{ //broken right arm
-			const char *brokenBone = "rhumerus";
-			const char *supportBone = "lhumerus";
-
-			ci->brokenLimbs = cent->currentState.brokenLimbs;
-
-			//Only put the arm in a broken pose if the anim is such that we
-			//want to allow it.
-			if ((//cent->currentState.weapon == weapon_t::WP_MELEE ||
-				cent->currentState.weapon != weapon_t::WP_SABER ||
-				BG_SaberStanceAnim(newAnimation) ||
-				PM_RunningAnim(newAnimation)) &&
-				ES_TorsoAnim( cent->currentState ) == newAnimation &&
-				(!ci->saber[1].model[0] || cent->currentState.weapon != weapon_t::WP_SABER))
-			{
-				int armFirstFrame;
-				int armLastFrame;
-				int armFlags = 0;
-				float armAnimSpeed;
-				animation_t *armAnim;
-
-				if (cent->currentState.weapon == weapon_t::WP_MELEE ||
-					cent->currentState.weapon == weapon_t::WP_SABER ||
-					cent->currentState.weapon == weapon_t::WP_BRYAR_PISTOL)
-				{ //don't affect this arm if holding a gun, just make the other arm support it
-					armAnim = &(*bgAllAnims[cent->localAnimIndex].anims)[ animNumber_t::BOTH_ATTACK2 ];
-
-					//armFirstFrame = armAnim->firstFrame;
-					armFirstFrame = armAnim->firstFrame+armAnim->numFrames;
-					armLastFrame = armAnim->firstFrame+armAnim->numFrames;
-					armAnimSpeed = 50.0f / armAnim->frameLerp;
-					armFlags = boneFlags_t::BONE_ANIM_OVERRIDE_LOOP;
-
-					/*
-					if (cg_animBlend.integer)
-					{
-						armFlags |= boneFlags_t::BONE_ANIM_BLEND;
-					}
-					*/
-					//No blend on the broken arm
-
-					trap->G2API_SetBoneAnim(cent->ghoul2, 0, brokenBone, armFirstFrame, armLastFrame, armFlags, armAnimSpeed, cg.time, -1, 0);
-				}
-				else
-				{ //we want to keep the broken bone updated for some cases
-					trap->G2API_SetBoneAnim(cent->ghoul2, 0, brokenBone, firstFrame, lastFrame, flags, animSpeed, cg.time, beginFrame, blendTime);
-				}
-
-				if (newAnimation != animNumber_t::BOTH_MELEE1 &&
-					newAnimation != animNumber_t::BOTH_MELEE2 &&
-					(newAnimation == animNumber_t::TORSO_WEAPONREADY2 || newAnimation == animNumber_t::BOTH_ATTACK2 || cent->currentState.weapon < weapon_t::WP_BRYAR_PISTOL))
-				{
-					//Now set the left arm to "support" the right one
-					armAnim = &(*bgAllAnims[cent->localAnimIndex].anims)[ animNumber_t::BOTH_STAND2 ];
-					armFirstFrame = armAnim->firstFrame;
-					armLastFrame = armAnim->firstFrame+armAnim->numFrames;
-					armAnimSpeed = 50.0f / armAnim->frameLerp;
-					armFlags = boneFlags_t::BONE_ANIM_OVERRIDE_LOOP;
-
-					if (cg_animBlend.integer)
-					{
-						armFlags |= boneFlags_t::BONE_ANIM_BLEND;
-					}
-
-					trap->G2API_SetBoneAnim(cent->ghoul2, 0, supportBone, armFirstFrame, armLastFrame, armFlags, armAnimSpeed, cg.time, -1, 150);
-				}
-				else
-				{ //we want to keep the support bone updated for some cases
-					trap->G2API_SetBoneAnim(cent->ghoul2, 0, supportBone, firstFrame, lastFrame, flags, animSpeed, cg.time, beginFrame, blendTime);
-				}
-			}
-			else if (ES_TorsoAnim( cent->currentState ) == newAnimation)
-			{ //otherwise, keep it set to the same as the torso
-				trap->G2API_SetBoneAnim(cent->ghoul2, 0, brokenBone, firstFrame, lastFrame, flags, animSpeed, cg.time, beginFrame, blendTime);
-				trap->G2API_SetBoneAnim(cent->ghoul2, 0, supportBone, firstFrame, lastFrame, flags, animSpeed, cg.time, beginFrame, blendTime);
-			}
-		}
-		else if (ci &&
-			(ci->brokenLimbs ||
-			trap->G2API_GetBoneFrame(cent->ghoul2, "lhumerus", cg.time, &unused, cgs.gameModels, 0) ||
-			trap->G2API_GetBoneFrame(cent->ghoul2, "rhumerus", cg.time, &unused, cgs.gameModels, 0)))
-			//rwwFIXMEFIXME: brokenLimbs gets stomped sometimes, but it shouldn't.
-		{ //remove the bone now so it can be set again
-			char *brokenBone = nullptr;
-			int broken = 0;
-
-			//Warning: Don't remove bones that you've added as bolts unless you want to invalidate your bolt index
-			//(well, in theory, I haven't actually run into the problem)
-			if (ci->brokenLimbs & Bit( brokenLimb_t::BROKENLIMB_LARM ))
-			{
-				brokenBone = "lhumerus";
-				broken |= Bit( brokenLimb_t::BROKENLIMB_LARM );
-			}
-			else if (ci->brokenLimbs & Bit( brokenLimb_t::BROKENLIMB_RARM ))
-			{ //can only have one arm broken at once.
-				brokenBone = "rhumerus";
-				broken |= Bit( brokenLimb_t::BROKENLIMB_RARM );
-
-				//want to remove the support bone too then
-				trap->G2API_SetBoneAnim(cent->ghoul2, 0, "lhumerus", 0, 1, 0, 0, cg.time, -1, 0);
-				if (!trap->G2API_RemoveBone(cent->ghoul2, "lhumerus", 0))
-				{
-					assert(0);
-					Q_PrintlnWarning("Failed to remove lhumerus");
-				}
-			}
-
-			if (!brokenBone)
-			{
-				trap->G2API_SetBoneAnim(cent->ghoul2, 0, "lhumerus", 0, 1, 0, 0, cg.time, -1, 0);
-				trap->G2API_SetBoneAnim(cent->ghoul2, 0, "rhumerus", 0, 1, 0, 0, cg.time, -1, 0);
-				trap->G2API_RemoveBone(cent->ghoul2, "lhumerus", 0);
-				trap->G2API_RemoveBone(cent->ghoul2, "rhumerus", 0);
-				ci->brokenLimbs = 0;
-			}
-			else
-			{
-				//Set the flags and stuff to 0, so that the remove will succeed
-				trap->G2API_SetBoneAnim(cent->ghoul2, 0, brokenBone, 0, 1, 0, 0, cg.time, -1, 0);
-
-				//Now remove it
-				if (!trap->G2API_RemoveBone(cent->ghoul2, brokenBone, 0))
-				{
-					assert(0);
-					Q_PrintlnWarning("Failed to remove {}", brokenBone);
-				}
-				ci->brokenLimbs &= ~broken;
-			}
-		}
-#endif
+    }
+    else {
+        lf->animationSpeed = animSpeedMult;
     }
 }
 
@@ -2821,17 +2547,7 @@ static void CG_RunLerpFrame(centity_t* cent, clientInfo_t* ci, lerpFrame_t* lf, 
 
     // see if the animation sequence is switching
     if (cent->currentState.forceFrame) {
-        if (lf->lastForcedFrame != cent->currentState.forceFrame) {
-            boneFlags_t flags = boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND;
-            float animSpeed = 1.0f;
-            trap->G2API_SetBoneAnim(cent->ghoul2, 0, "lower_lumbar", cent->currentState.forceFrame, cent->currentState.forceFrame + 1, flags, animSpeed,
-                                    cg.time, -1, SABER_LOCK_BLEND_TIME);
-            trap->G2API_SetBoneAnim(cent->ghoul2, 0, "model_root", cent->currentState.forceFrame, cent->currentState.forceFrame + 1, flags, animSpeed, cg.time,
-                                    -1, SABER_LOCK_BLEND_TIME);
-            trap->G2API_SetBoneAnim(cent->ghoul2, 0, "Motion", cent->currentState.forceFrame, cent->currentState.forceFrame + 1, flags, animSpeed, cg.time, -1,
-                                    SABER_LOCK_BLEND_TIME);
-        }
-
+        // the lock's frame set on the bones by BG_G2UpdateAnims
         lf->lastForcedFrame = cent->currentState.forceFrame;
 
         lf->animationNumber = 0;
@@ -2841,7 +2557,7 @@ static void CG_RunLerpFrame(centity_t* cent, clientInfo_t* ci, lerpFrame_t* lf, 
 
         if ((newAnimation != LF_Anim(*lf) || cent->currentState.brokenLimbs != ci->brokenLimbs || lf->lastFlip != flipState || !lf->animation) ||
             (CG_FirstAnimFrame(lf, torsoOnly, speedScale))) {
-            CG_SetLerpFrameAnimation(cent, ci, lf, newAnimation, speedScale, torsoOnly, flipState);
+            CG_SetLerpFrameAnimation(cent, ci, lf, newAnimation, speedScale, torsoOnly);
         }
     }
 
@@ -2871,7 +2587,7 @@ CG_ClearLerpFrame
 static void CG_ClearLerpFrame(centity_t* cent, clientInfo_t* ci, lerpFrame_t* lf, animNumber_t animationNumber, bool torsoOnly)
 {
     lf->frameTime = lf->oldFrameTime = cg.time;
-    CG_SetLerpFrameAnimation(cent, ci, lf, animationNumber, 1, torsoOnly, false);
+    CG_SetLerpFrameAnimation(cent, ci, lf, animationNumber, 1, torsoOnly);
 
     if (lf->animation->frameLerp < 0) { // Plays backwards
         lf->oldFrame = lf->frame = (lf->animation->firstFrame + lf->animation->numFrames);
@@ -2943,6 +2659,31 @@ static void CG_PlayerAnimation(centity_t* cent, int* legsOld, int* legs, float* 
         *torsoOld = cent->pe.torso.oldFrame;
         *torso = cent->pe.torso.frame;
         *torsoBackLerp = cent->pe.torso.backlerp;
+    }
+
+    // the bones, by the server's rules: each change at the tick of the snapshot that first showed it
+    if (cent->ghoul2 && cg_animSpeed.integer) {
+        const bgG2AnimState_t st = {cent->currentState.number,
+                                    cent->localAnimIndex,
+                                    cent->noLumbar,
+                                    cent->currentState.NPC_class == class_t::CLASS_VEHICLE,
+                                    ES_LegsAnim(cent->currentState),
+                                    ES_TorsoAnim(cent->currentState),
+                                    cent->currentState.legsFlip,
+                                    cent->currentState.torsoFlip,
+                                    cent->currentState.forceFrame,
+                                    cent->currentState.forcePowersActive,
+                                    cent->currentState.weapon,
+                                    static_cast<saber_styles_t>(cent->currentState.fireflag),
+                                    cent->currentState.brokenLimbs};
+        BG_G2UpdateAnims(cent->ghoul2, &cent->g2Anims, st, CG_AnimStartTime(cent, cent->legsAnimTime), CG_AnimStartTime(cent, cent->torsoAnimTime),
+                         CG_AnimStartTime(cent, cent->animSpeedTime), CG_AnimStartTime(cent, cent->forceFrameTime), cg_animBlend.integer != 0);
+        if (cent->g2Anims.legs.speed != 0.0f) {
+            ci->legsAnim = cent->g2Anims.legs.anim;
+        }
+        if (cent->g2Anims.torso.speed != 0.0f) {
+            ci->torsoAnim = cent->g2Anims.torso.anim;
+        }
     }
 }
 
@@ -3722,6 +3463,60 @@ bool CG_G2PlayerHeadAnims(centity_t* cent)
     return false;
 }
 
+// A player's or an NPC's swings at a snapshot's tick, from its state there, as the server swings them at that tick
+void CG_PlayerSwingAt(centity_t* cent, bgPlayerSwing_t* swing, entityState_t* state, int time)
+{
+    if (state->eType != entityType_t::ET_PLAYER && state->eType != entityType_t::ET_NPC) {
+        return;
+    }
+    const entityState_t* emplaced = state->otherEntityNum2 ? &cg_entities[state->otherEntityNum2].currentState : nullptr;
+    BG_G2PlayerSwingTo(swing, state, state->pos.trBase, state->apos.trBase, emplaced, time);
+}
+
+// The other players' swings at the drawn time: between those of the two snapshots' ticks around it, the server's model
+// between its ticks; those of the current snapshot when the next one is not there or starts them again.
+static void CG_PlayerSwingDrawn(centity_t* cent)
+{
+    const bgPlayerSwing_t& a = cent->swing;
+    const bgPlayerSwing_t& b = cent->nextSwing;
+    float f = 0.0f;
+    if (cent->interpolate && cg.nextSnap && b.time == cg.nextSnap->serverTime && b.time > a.time && cg.time > a.time) {
+        f = (float)(cg.time - a.time) / (float)(b.time - a.time);
+    }
+    cent->pe.legs.yawAngle = LerpAngle(a.legsYaw, b.legsYaw, f);
+    cent->pe.torso.pitchAngle = LerpAngle(a.torsoPitch, b.torsoPitch, f);
+}
+
+void CG_CalcEntityLerpPositions(centity_t* cent); // cg_ents.cpp
+
+// A look target's place at this frame's time, as the server turns a head to its place at the tick: an entity where this
+// frame draws it, whether the drawing placed it before the player or not (it places them in their numbers' order); the
+// local player where the server has it then (its snapshots), not where its prediction is.
+static void CG_LookTargetOrigin(int number, vec3_t out)
+{
+    if (number == cg.snap->ps.clientNum) {
+        vec3_t current;
+        VectorCopy(cg.snap->ps.origin, current);
+        CG_CarryWithMover(current, cg.snap->ps.groundEntityNum, cg.snap->serverTime);
+        if (!cg.nextSnap) {
+            VectorCopy(current, out);
+            return;
+        }
+        vec3_t next;
+        VectorCopy(cg.nextSnap->ps.origin, next);
+        CG_CarryWithMover(next, cg.nextSnap->ps.groundEntityNum, cg.nextSnap->serverTime);
+        for (int i = 0; i < 3; i++) {
+            out[i] = current[i] + cg.frameInterpolation * (next[i] - current[i]);
+        }
+        return;
+    }
+    centity_t* const target = &cg_entities[number];
+    if (target->currentValid) {
+        CG_CalcEntityLerpPositions(target);
+    }
+    VectorCopy(target->lerpOrigin, out);
+}
+
 static void CG_G2PlayerAngles(centity_t* cent, matrix3_t legs, vec3_t legsAngles)
 {
     clientInfo_t* ci;
@@ -3758,7 +3553,9 @@ static void CG_G2PlayerAngles(centity_t* cent, matrix3_t legs, vec3_t legsAngles
         entityState_t* emplaced = nullptr;
 
         if (cent->currentState.hasLookTarget) {
-            VectorSubtract(cg_entities[cent->currentState.lookTarget].lerpOrigin, cent->lerpOrigin, lookAngles);
+            vec3_t targetOrigin;
+            CG_LookTargetOrigin(cent->currentState.lookTarget, targetOrigin);
+            VectorSubtract(targetOrigin, cent->lerpOrigin, lookAngles);
             vectoangles(lookAngles, lookAngles);
             ci->lookTime = cg.time + 1000;
         }
@@ -3771,10 +3568,17 @@ static void CG_G2PlayerAngles(centity_t* cent, matrix3_t legs, vec3_t legsAngles
             emplaced = &cg_entities[cent->currentState.otherEntityNum2].currentState;
         }
 
+        if (cent->currentState.number != cg.predictedPlayerState.clientNum && cent->swing.time) {
+            CG_PlayerSwingDrawn(cent);
+        }
+        else {
+            BG_G2PlayerSwing(&cent->currentState, cent->lerpOrigin, cent->lerpAngles, emplaced, &cent->pe.torso.yawing, &cent->pe.torso.pitching,
+                             &cent->pe.legs.yawing, &cent->pe.torso.pitchAngle, &cent->pe.legs.yawAngle, cg.frametime);
+        }
         BG_G2PlayerAngles(cent->ghoul2, ci->bolt_motion, &cent->currentState, cg.time, cent->lerpOrigin, cent->lerpAngles, legs, legsAngles,
-                          &cent->pe.torso.yawing, &cent->pe.torso.pitching, &cent->pe.legs.yawing, &cent->pe.torso.yawAngle, &cent->pe.torso.pitchAngle,
-                          &cent->pe.legs.yawAngle, cg.frametime, cent->turAngles, cent->modelScale, ci->legsAnim, ci->torsoAnim, &ci->corrTime, lookAngles,
-                          ci->lastHeadAngles, ci->lookTime, emplaced, &ci->superSmoothTime, &ci->spineCorrection, cg.time, cg_animBlend.integer != 0);
+                          &cent->pe.torso.yawAngle, &cent->pe.torso.pitchAngle, &cent->pe.legs.yawAngle, cent->turAngles, cent->modelScale, ci->legsAnim,
+                          ci->torsoAnim, &ci->corrTime, lookAngles, ci->lastHeadAngles, ci->lookTime, emplaced, &ci->superSmoothTime, &ci->spineCorrection,
+                          cg.time, cg_animBlend.integer != 0);
 
         if (cent->currentState.heldByClient && cent->currentState.heldByClient <= MAX_CLIENTS) { // then put our arm in this client's hand
             // is index+1 because index 0 is valid.
@@ -5343,6 +5147,13 @@ static void CG_PoseDrawnPlayer(centity_t* cent)
                                std::to_underlying(ES_LegsAnim(cent->currentState)), std::to_underlying(ES_TorsoAnim(cent->currentState)), legsFrame, torsoFrame,
                                cent->lerpOrigin[0], cent->lerpOrigin[1], cent->lerpOrigin[2], cent->lerpAngles[PITCH], cent->lerpAngles[YAW],
                                cent->pe.legs.yawAngle, cent->pe.torso.yawAngle, cent->pe.torso.pitchAngle));
+    if (cent->currentState.hasLookTarget) { // the head turned to a target (CG_G2PlayerAngles): the yaw to it
+        vec3_t look;
+        CG_LookTargetOrigin(cent->currentState.lookTarget, look);
+        VectorSubtract(look, cent->lerpOrigin, look);
+        vectoangles(look, look);
+        CG_PoseDrawnWrite(Q_Format("l {} {} {:.3f} {}\n", cg.time, cent->currentState.number, look[YAW], cent->currentState.lookTarget));
+    }
 }
 
 // a blade as drawn: its base and direction
@@ -9920,6 +9731,7 @@ void CG_ResetPlayerEntity(centity_t* cent)
     if (cent->currentState.eType != entityType_t::ET_NPC || !Any(cent->currentState.eFlags & entityFlags_t::EF_DEAD)) {
         CG_ClearLerpFrame(cent, ci, &cent->pe.legs, ES_LegsAnim(cent->currentState), false);
         CG_ClearLerpFrame(cent, ci, &cent->pe.torso, ES_TorsoAnim(cent->currentState), true);
+        cent->g2Anims = bgG2Anims_t{}; // the bones set again from the animations' first frames (their start unknown)
 
         BG_EvaluateTrajectory(&cent->currentState.pos, cg.time, cent->lerpOrigin);
         BG_EvaluateTrajectory(&cent->currentState.apos, cg.time, cent->lerpAngles);

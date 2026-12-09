@@ -680,9 +680,11 @@ BoneResult EvaluateBone(const BoneInputs& in, const Animation& animation, BoneFr
 
     // during a blend, the animation before's matrix at the frame it was left at, and the bone with each animation composed
     // down the blend's own bones: from the parent's evaluated matrix at the bone whose override blends, from the parent's
-    // two below it; the two joints then blended
+    // two below it; the two joints then blended. The frame left at lies between its whole frame and the one after by its
+    // fraction, as the animation's own frames above (the engines weighed the two the other way round: 747.8 at 747.2, so
+    // that every blend started up to a frame from the pose it left)
     const float back = frames.blendFrame - static_cast<float>(static_cast<int>(frames.blendFrame));
-    const Bone before = AnimationBetween(animation, static_cast<int>(frames.blendFrame), back, frames.blendOldFrame, in.bone, *in.basePose);
+    const Bone before = AnimationBetween(animation, frames.blendOldFrame, back, static_cast<int>(frames.blendFrame), in.bone, *in.basePose);
     const bool newBlend = !poses.known || poses.blend != frames.blendStart;
     if (newBlend) {
         poses.known = true;

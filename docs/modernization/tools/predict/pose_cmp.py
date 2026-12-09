@@ -6,12 +6,17 @@ for its saber's traces (WP_SaberPose); the cgame's command posedrawn writes pose
 and NPC at each drawn frame, at the frame's time (cg.time). Both are written in the game folder of the home path. Lines:
 
   p <time> <entity> <legs anim> <torso anim> <legs frame> <torso frame> <origin x y z> <pitch> <yaw> <legs yaw> <torso yaw> <torso pitch>
+    [<legs loop> <torso loop>]
   b <time> <entity> <saber> <blade> <base x y z> <direction x y z>
+  l <time> <entity> <yaw> <target>  (a player whose head turns to a look target: the yaw to it, its number)
 
-A drawn pose at a time between two ticks is compared with the server's poses at the two ticks interpolated linearly (the
-server's own model of the blade between its samples, which its traces follow). Printed: for each quantity, the frames
-compared and the distribution of the difference (mean, median, 95th and 99th percentiles, largest); for the blades also
-the shift of the drawn times that fits the server's best (a drawn blade late or ahead of the server's).
+The server's lines end with each part's loop length (0 when its animation does not loop): a looping animation's frames are
+compared modulo it, so that a frame drawn just before the loop's end and the server's just after it count their true
+distance. A drawn pose at a time between two ticks is compared with the server's poses at the two ticks interpolated
+linearly (the server's own model of the blade between its samples, which its traces follow). Printed: for each quantity,
+the frames compared and the distribution of the difference (mean, median, 95th and 99th percentiles, largest); for the
+blades also the shift of the drawn times that fits the server's best (a drawn blade late or ahead of the server's); the
+look targets' yaws when there are some.
 
 Usage: pose_cmp.py <posetruth.txt> <posedrawn.txt> [blade length for the tip, default 40]
 """
@@ -38,14 +43,26 @@ def read(path):
             w = line.split()
             if not w:
                 continue
-            if w[0] == 'p' and len(w) == 15:
+            if w[0] == 'p' and len(w) in (15, 17):
                 t, ent = int(w[1]), int(w[2])
+                loops = (int(w[15]), int(w[16])) if len(w) == 17 else (0, 0)
                 poses[ent][t] = (int(w[3]), int(w[4]), float(w[5]), float(w[6]), tuple(map(float, w[7:10])), float(w[10]), float(w[11]),
-                                 float(w[12]), float(w[13]), float(w[14]))
+                                 float(w[12]), float(w[13]), float(w[14])) + loops
             elif w[0] == 'b' and len(w) == 11:
                 t, ent, s, b = int(w[1]), int(w[2]), int(w[3]), int(w[4])
                 blades[(ent, s, b)][t] = (tuple(map(float, w[5:8])), tuple(map(float, w[8:11])))
     return poses, blades
+
+
+def read_looks(path):
+    """entity -> time -> the yaw to its look target (the l lines)"""
+    looks = defaultdict(dict)
+    with open(path, encoding='ascii', errors='replace') as f:
+        for line in f:
+            w = line.split()
+            if len(w) == 5 and w[0] == 'l':
+                looks[int(w[2])][int(w[1])] = float(w[3])
+    return looks
 
 
 def stats(values):
@@ -55,6 +72,17 @@ def stats(values):
     n = len(v)
     return '{} frames: mean {:.3f}, median {:.3f}, p95 {:.3f}, p99 {:.3f}, max {:.3f}'.format(n, sum(v) / n, v[n // 2], v[min(n - 1, int(n * 0.95))],
                                                                                          v[min(n - 1, int(n * 0.99))], v[-1])
+
+
+def frame_step(a, b, loop):
+    """The server's frames from a to b over a tick, across the loop's end when it loops."""
+    return (b - a + loop / 2) % loop - loop / 2 if loop else b - a
+
+
+def frame_diff(drawn, a, b, f, loop):
+    """The drawn frame's distance to the server's frames a and b interpolated, modulo the loop's length when it loops."""
+    e = abs(drawn - (a + f * frame_step(a, b, loop)))
+    return min(e % loop, loop - e % loop) if loop else e
 
 
 def bracket(times, t):
@@ -113,10 +141,10 @@ def main():
             if (d[0], d[1]) != (ta[0], ta[1]):
                 anim_differs += 1
             elif (ta[0], ta[1]) == (tb[0], tb[1]):  # the same animations at both ticks: the frames comparable
-                if abs(tb[2] - ta[2]) < 2.0:
-                    legs_frame.append(abs(d[2] - (ta[2] + f * (tb[2] - ta[2]))))
-                if abs(tb[3] - ta[3]) < 2.0:
-                    torso_frame.append(abs(d[3] - (ta[3] + f * (tb[3] - ta[3]))))
+                if abs(frame_step(ta[2], tb[2], ta[10] if len(ta) > 10 else 0)) < 2.0:
+                    legs_frame.append(frame_diff(d[2], ta[2], tb[2], f, ta[10] if len(ta) > 10 else 0))
+                if abs(frame_step(ta[3], tb[3], ta[11] if len(ta) > 11 else 0)) < 2.0:
+                    torso_frame.append(frame_diff(d[3], ta[3], tb[3], f, ta[11] if len(ta) > 11 else 0))
 
     print('poses compared (drawn frames with the server\'s two ticks around them):')
     print('  origin (units):         ' + stats(origin))
@@ -143,6 +171,17 @@ def main():
                 base_err.append(math.dist(db, at[0]))
                 tip_err.append(math.dist(tip, at[1]))
         return base_err, tip_err
+
+    truth_l, drawn_l = read_looks(sys.argv[1]), read_looks(sys.argv[2])
+    look = []
+    for ent, frames in drawn_l.items():
+        for t, y in frames.items():
+            br = bracket(truth_l.get(ent, {}), t)
+            if br:
+                a, b, f = br
+                look.append(abs(angle_diff(y, lerp_angle(truth_l[ent][a], truth_l[ent][b], f))))
+    if look:
+        print('  look target yaw (degrees): ' + stats(look))
 
     base_err, tip_err = blade_errors(0)
     print('blades compared ({} units for the tip):'.format(length))

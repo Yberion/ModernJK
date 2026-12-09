@@ -1771,10 +1771,72 @@ int BG_AnimBlendTime(animNumber_t oldAnim, animNumber_t newAnim);
 // the blend of a saber lock's frames, on the server and the cgame
 constexpr int SABER_LOCK_BLEND_TIME = 150;
 
+// What one half of a model was last set to play (BG_G2UpdateAnims): the legs' bone (model_root) or the torso's
+// (lower_lumbar, with the Motion bone), its animation, its restart flag, the speed given to Ghoul2 and the time it was set
+// at; all zero before the first set, speed 0 to have it set again at the next update
+struct bgG2AnimPart_t {
+    animNumber_t anim;
+    bool flip;
+    float speed;
+    int time;
+};
+
+// What a model's bones were last set to play: its legs, its torso and a saber lock's frame (0: none)
+struct bgG2Anims_t {
+    bgG2AnimPart_t legs;
+    bgG2AnimPart_t torso;
+    int lockFrame;
+};
+
+// The state of a player or an NPC that its model's animations follow: the server's player state, the client's snapshot
+struct bgG2AnimState_t {
+    int clientNum; // its sabers (BG_SaberStartTransAnim)
+    int localAnimIndex;
+    bool noLumbar;
+    bool vehicle; // only the root bone animated
+    animNumber_t legsAnim;
+    animNumber_t torsoAnim;
+    bool legsFlip;
+    bool torsoFlip;
+    int lockFrame; // a saber lock's frame, 0 when none
+    int forcePowersActive;
+    weapon_t weapon;
+    saber_styles_t saberStyle;
+    int brokenLimbs;
+};
+
+// Sets a model's bones to the animations of its state, on the server at each tick and in the cgame at each frame. A half
+// whose animation, restart or speed changed is set at the tick the state shows the change at (its animation's time, or
+// speedTime for a change of the speed alone): from its first
+// frame; at the other half's frame when the other half already plays the same animation and goes on with it (the halves
+// of a whole-body animation kept in step); at its own frame when only its speed changed. A saber lock's frame is set when
+// it changes, the halves set again when the lock ends. The speeds are the movement code's (BG_SetAnimFinal's timers); the
+// blends BG_AnimBlendTime's when animBlend.
+void BG_G2UpdateAnims(void* ghoul2, bgG2Anims_t* played, const bgG2AnimState_t& st, int legsTime, int torsoTime, int speedTime, int lockTime, bool animBlend);
+
+void BG_G2PlayerSwing(entityState_t* cent, const vec3_t cent_lerpOrigin, const vec3_t cent_lerpAngles, const entityState_t* emplaced, bool* tYawing,
+                      bool* tPitching, bool* lYawing, float* tPitchAngle, float* lYawAngle, int frametime);
+
+// A player's legs' yaw and torso's pitch as they swing from tick to tick (BG_G2PlayerSwing), whether each is swinging,
+// the tick they were swung to (0: never) and the player's teleport bit then
+struct bgPlayerSwing_t {
+    float legsYaw;
+    float torsoPitch;
+    bool legsYawing;
+    bool torsoYawing;
+    bool torsoPitching;
+    int time;
+    entityFlags_t teleport;
+};
+
+// The swings at the tick `time`, from those of the tick they were swung to: started again from the view (an NPC's
+// torso level) at the first, after a teleport or after a pause longer than 100 ms, then swung over one tick; the server
+// swings each player at each tick, the client each other player at each snapshot's tick. true when started again.
+bool BG_G2PlayerSwingTo(bgPlayerSwing_t* swing, entityState_t* cent, const vec3_t origin, const vec3_t viewAngles, const entityState_t* emplaced, int time);
 void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int time, vec3_t cent_lerpOrigin, vec3_t cent_lerpAngles, matrix3_t legs,
-                       vec3_t legsAngles, bool* tYawing, bool* tPitching, bool* lYawing, float* tYawAngle, float* tPitchAngle, float* lYawAngle, int frametime,
-                       vec3_t turAngles, vec3_t modelScale, animNumber_t ciLegs, animNumber_t ciTorso, int* corrTime, vec3_t lookAngles, vec3_t lastHeadAngles,
-                       int lookTime, entityState_t* emplaced, int* crazySmoothFactor, bgSpineCorrection_t* spineCorrection, int poseTime, bool animBlend);
+                       vec3_t legsAngles, float* tYawAngle, const float* tPitchAngle, const float* lYawAngle, vec3_t turAngles, vec3_t modelScale,
+                       animNumber_t ciLegs, animNumber_t ciTorso, int* corrTime, vec3_t lookAngles, vec3_t lastHeadAngles, int lookTime,
+                       entityState_t* emplaced, int* crazySmoothFactor, bgSpineCorrection_t* spineCorrection, int poseTime, bool animBlend);
 void BG_G2ATSTAngles(void* ghoul2, int time, vec3_t cent_lerpAngles);
 
 // BG anim utility functions:

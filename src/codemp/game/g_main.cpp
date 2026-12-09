@@ -427,6 +427,8 @@ void G_ShutdownGame(int restart)
     BG_ClearAnimsets(); // free all dynamic allocations made through the engine
 
     //	Q_Println("... Gameside GHOUL2 Cleanup");
+    // the copies of the bodies' poses the saber's traces keep
+    WP_FreeBodyPoses();
     while (i < MAX_GENTITIES) { // clean up all the ghoul2 instances
         ent = &g_entities[i];
 
@@ -2869,6 +2871,22 @@ void G_RunFrame(int levelTime)
     //
     // go through all allocated objects
     //
+    // the NPCs think and move before the poses, as the players' commands run before this frame (SV_RunClientCommands), so
+    // that each is posed, its blade sampled and its body tested where it is at this tick, as the snapshot sends it; the
+    // loop below runs their force powers and their saber's traces after the poses, as the players'
+    bool thoughtBeforePoses[MAX_GENTITIES] = {};
+    for (i = 0; i < level.num_entities; i++) {
+        gentity_t* const npc = &g_entities[i];
+        if (!npc->inuse || npc->freeAfterEvent || (!npc->r.linked && npc->neverFree) || npc->s.eType != entityType_t::ET_NPC || npc->physicsObject) {
+            continue;
+        }
+        G_RunThink(npc);
+        if (g_allowNPC.integer) {
+            ClearNPCGlobals();
+        }
+        thoughtBeforePoses[i] = true;
+    }
+
     // the players' and the NPCs' models posed at every tick, their blades sampled there (WP_SaberPose); at an instant every
     // blade and saber box placed before any player's traces (WP_SaberPositionUpdate, below), so that each trace meets the
     // others as they stand at the instant, whatever the players' numbers
@@ -3137,6 +3155,9 @@ void G_RunFrame(int levelTime)
             }
         }
 
+        if (thoughtBeforePoses[i]) {
+            continue;
+        }
         G_RunThink(ent);
 
         if (g_allowNPC.integer) {

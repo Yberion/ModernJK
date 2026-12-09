@@ -1598,7 +1598,7 @@ void G_ScenarioFrame(void)
             continue; // an NPC, new
         }
         client->ps.torsoAnim = client->ps.legsAnim = WeaponReadyAnim[client->ps.weapon];
-        client->torsoAnimExecute = client->legsAnimExecute = animNumber_t::ANIM_NONE;
+        client->g2Anims = bgG2Anims_t{};
     }
 
     scn.repStart = level.time;

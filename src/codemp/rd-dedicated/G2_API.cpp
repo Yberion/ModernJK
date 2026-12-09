@@ -24,6 +24,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2.h>
 #include <ghoul2/g2_local.h>
 #include <ghoul2/G2_gore.h>
+#include <ghoul2/G2_skeleton.h>
 
 #include <qcommon/MiniHeap.h>
 #include "tr_local.h"
@@ -1845,6 +1846,19 @@ void G2API_CopySpecificG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2
 }
 
 // This version will automatically copy everything about this model, and make a new one if necessary.
+// an instance's models copied with their skeletons into another of the same models (G2_CopyPose); false when the
+// two do not hold the same number of models
+bool G2API_CopyGhoul2Pose(CGhoul2Info_v& g2From, CGhoul2Info_v& g2To)
+{
+    if (!g2From.IsValid() || !g2To.IsValid() || g2From.size() != g2To.size()) {
+        return false;
+    }
+    for (int i = 0; i < g2From.size(); i++) {
+        G2_CopyPose(g2To[i], g2From[i]);
+    }
+    return true;
+}
+
 void G2API_DuplicateGhoul2Instance(CGhoul2Info_v& g2From, CGhoul2Info_v** g2To)
 {
     // int ignore;

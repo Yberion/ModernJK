@@ -340,6 +340,19 @@ bool BG_SuperBreakLoseAnim(animNumber_t anim);
 // the two ticks of the sub-step the saber's damage traces are on (G_SPSaberDamageTracePath), 0 outside them
 static int saberSubStepTime[2];
 
+// each body near another's blade kept as posed at each tick between two instants (WP_SaberPose): its place, its model's
+// angles and a copy of its Ghoul2 instance with its skeleton, so that each sub-step of a blade's path tests the bodies as
+// they were at the sub-step's tick (G_SPSaberDamageTracePath); the bodies moved there for a sub-step (g_bodyRewound)
+struct bodyPose_t {
+    int time;
+    vec3_t origin;
+    vec3_t angles;
+    void* ghoul2;
+};
+static bodyPose_t g_bodyPoses[MAX_GENTITIES][SABER_WINDOW_SAMPLES];
+static void* g_bodyPoseSource[MAX_GENTITIES];
+static const bodyPose_t* g_bodyRewound[MAX_GENTITIES];
+
 // A blade's samples of the 20 Hz window that ends at this instant, oldest first: those from the instant before to this
 // one, the newest of this instant; none when the blade was not sampled at this instant.
 static int WP_SaberWindow(const gclient_t* client, int saberNum, int bladeNum, saberSample_t (&out)[SABER_WINDOW_SAMPLES])
@@ -862,24 +875,14 @@ static QINLINE void G_G2PlayerAngles(gentity_t* ent, matrix3_t legs, vec3_t legs
             emplaced = &g_entities[ent->client->ps.emplacedIndex].s;
         }
 
-        // the swings from the last pose, advanced by the time since it: started again from the view, as the client starts
-        // them, at the first pose, after a teleport or after a pause longer than a 20 Hz frame
+        // the swings from the last pose to this tick (BG_G2PlayerSwingTo)
         gclient_t* const client = ent->client;
-        const entityFlags_t teleport = client->ps.eFlags & entityFlags_t::EF_TELEPORT_BIT;
-        int frametime = level.tickTime - client->poseSwingTime;
-        if (!client->poseSwingTime || frametime < 0 || frametime > FRAMETIME || teleport != client->poseTeleport) {
-            client->poseLegsYaw = client->poseTorsoYaw = client->ps.viewangles[YAW];
-            client->poseTorsoPitch = ent->s.eType == entityType_t::ET_NPC ? 0.0f : client->ps.viewangles[PITCH];
-            client->poseLegsYawing = client->poseTorsoYawing = client->poseTorsoPitching = false;
-            frametime = TICK_MSEC;
+        if (BG_G2PlayerSwingTo(&client->poseSwing, &ent->s, lerpOrg, lerpAng, emplaced, level.tickTime)) {
+            client->poseTorsoYaw = client->ps.viewangles[YAW];
         }
-        client->poseSwingTime = level.tickTime;
-        client->poseTeleport = teleport;
-
-        BG_G2PlayerAngles(ent->ghoul2, client->renderInfo.motionBolt, &ent->s, level.time, lerpOrg, lerpAng, legs, legsAngles, &client->poseTorsoYawing,
-                          &client->poseTorsoPitching, &client->poseLegsYawing, &client->poseTorsoYaw, &client->poseTorsoPitch, &client->poseLegsYaw, frametime,
-                          turAngles, ent->modelScale, ciLegs, ciTorso, &client->corrTime, lookAngles, client->lastHeadAngles, client->lookTime, emplaced,
-                          nullptr, &client->spineCorrection, level.tickTime, true);
+        BG_G2PlayerAngles(ent->ghoul2, client->renderInfo.motionBolt, &ent->s, level.time, lerpOrg, lerpAng, legs, legsAngles, &client->poseTorsoYaw,
+                          &client->poseSwing.torsoPitch, &client->poseSwing.legsYaw, turAngles, ent->modelScale, ciLegs, ciTorso, &client->corrTime, lookAngles,
+                          client->lastHeadAngles, client->lookTime, emplaced, nullptr, &client->spineCorrection, level.tickTime, true);
 
         if (ent->client->ps.heldByClient && ent->client->ps.heldByClient <= MAX_CLIENTS) { // then put our arm in this client's hand
             // is index+1 because index 0 is valid.
@@ -908,7 +911,7 @@ static QINLINE void G_G2PlayerAngles(gentity_t* ent, matrix3_t legs, vec3_t legs
                 boltOrg[1] = boltMatrix.matrix[1][3];
                 boltOrg[2] = boltMatrix.matrix[2][3];
 
-                BG_IK_MoveArm(ent->ghoul2, lHandBolt, level.time, &ent->s, ent->client->ps.torsoAnim /*animNumber_t::BOTH_DEAD1*/, boltOrg,
+                BG_IK_MoveArm(ent->ghoul2, lHandBolt, level.tickTime, &ent->s, ent->client->ps.torsoAnim /*animNumber_t::BOTH_DEAD1*/, boltOrg,
                               &ent->client->ikStatus, ent->client->ps.origin, ent->client->ps.viewangles, ent->modelScale, 500, false);
             }
         }
@@ -923,7 +926,7 @@ static QINLINE void G_G2PlayerAngles(gentity_t* ent, matrix3_t legs, vec3_t legs
             }
 
             if (lHandBolt) {
-                BG_IK_MoveArm(ent->ghoul2, lHandBolt, level.time, &ent->s, ent->client->ps.torsoAnim /*animNumber_t::BOTH_DEAD1*/, vec3_origin,
+                BG_IK_MoveArm(ent->ghoul2, lHandBolt, level.tickTime, &ent->s, ent->client->ps.torsoAnim /*animNumber_t::BOTH_DEAD1*/, vec3_origin,
                               &ent->client->ikStatus, ent->client->ps.origin, ent->client->ps.viewangles, ent->modelScale, 500, true);
             }
         }
@@ -1279,6 +1282,7 @@ static QINLINE bool WP_SabersCheckLock2(gentity_t* attacker, gentity_t* defender
     VectorClear(attacker->client->ps.velocity);
     VectorClear(defender->client->ps.velocity);
     attacker->client->ps.saberLockTime = defender->client->ps.saberLockTime = level.time + 10000;
+    attacker->client->saberLockStartTick = defender->client->saberLockStartTick = level.tickTime;
     attacker->client->ps.saberLockEnemy = defender->s.number;
     defender->client->ps.saberLockEnemy = attacker->s.number;
     attacker->client->ps.weaponTime = defender->client->ps.weaponTime = Q_irand(1000, 3000); // delay 1 to 3 seconds before pushing
@@ -2048,9 +2052,17 @@ static QINLINE bool G_G2TraceCollide(trace_t* tr, vec3_t lastValidStart, vec3_t 
         if (Any(g2Hit->r.svFlags & svFlags_t::SVF_MODEL_ANGLES)) {
             VectorCopy(g2Hit->r.modelAngles, angles);
         }
+        void* g2HitModel = g2Hit->ghoul2;
+        int poseTime = level.tickTime;
+        if (const bodyPose_t* const pose = g_bodyRewound[g2Hit->s.number]) { // a body moved to a sub-step's tick: as posed then
+            VectorCopy(pose->origin, g2HitOrigin);
+            VectorCopy(pose->angles, angles);
+            g2HitModel = pose->ghoul2;
+            poseTime = pose->time;
+        }
 
-        trap->G2API_CollisionDetect(G2Trace, g2Hit->ghoul2, angles, g2HitOrigin, level.time, g2Hit->s.number, lastValidStart, lastValidEnd, g2Hit->modelScale,
-                                    0, fRadius);
+        trap->G2API_CollisionDetect(G2Trace, g2HitModel, angles, g2HitOrigin, poseTime, g2Hit->s.number, lastValidStart, lastValidEnd, g2Hit->modelScale, 0,
+                                    fRadius);
 
         if (G2Trace[0].mEntityNum != g2Hit->s.number) {
             tr->fraction = 1.0f;
@@ -4701,6 +4713,182 @@ static int WP_SaberSimplifyPath(const saberSample_t* path, int count, float leng
     return kept;
 }
 
+// the entities with a client in use, listed once a tick
+static int g_bodyList[MAX_GENTITIES];
+static int g_bodyCount;
+static int g_bodyListTick = -1;
+static void WP_ListBodies(void)
+{
+    if (g_bodyListTick == level.tickTime) {
+        return;
+    }
+    g_bodyListTick = level.tickTime;
+    g_bodyCount = 0;
+    for (int i = 0; i < level.num_entities; i++) {
+        if (g_entities[i].inuse && g_entities[i].client) {
+            g_bodyList[g_bodyCount++] = i;
+        }
+    }
+}
+
+// every body's poses kept freed (the game's shutdown)
+void WP_FreeBodyPoses(void)
+{
+    for (int i = 0; i < MAX_GENTITIES; i++) {
+        for (bodyPose_t& pose : g_bodyPoses[i]) {
+            if (pose.ghoul2) {
+                trap->G2API_CleanGhoul2Models(&pose.ghoul2);
+            }
+            pose.time = 0;
+        }
+        g_bodyPoseSource[i] = nullptr;
+        g_bodyRewound[i] = nullptr;
+    }
+}
+
+// whether an entity's box at an origin meets a box
+static bool WP_BoxMeets(const gentity_t* ent, const vec3_t origin, const vec3_t mins, const vec3_t maxs)
+{
+    for (int a = 0; a < 3; a++) {
+        if (origin[a] + ent->r.maxs[a] < mins[a] || origin[a] + ent->r.mins[a] > maxs[a]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// the box a blade sweeps between samples, grown by the trace's box
+static void WP_SweepBox(const saberSample_t* const* samples, int count, float length, const vec3_t traceMaxs, vec3_t mins, vec3_t maxs)
+{
+    VectorSet(mins, Q3_INFINITE, Q3_INFINITE, Q3_INFINITE);
+    VectorSet(maxs, -Q3_INFINITE, -Q3_INFINITE, -Q3_INFINITE);
+    for (int i = 0; i < count; i++) {
+        vec3_t tip;
+        VectorMA(samples[i]->base, length, samples[i]->dir, tip);
+        AddPointToBounds(samples[i]->base, mins, maxs);
+        AddPointToBounds(tip, mins, maxs);
+    }
+    for (int a = 0; a < 3; a++) {
+        mins[a] -= traceMaxs[a] + 1.0f;
+        maxs[a] += traceMaxs[a] + 1.0f;
+    }
+}
+
+// the bodies whose box meets a sub-step's sweep, at its tick or at the instant, moved to their places and poses
+// kept at the tick; one met at the instant without a pose kept at the tick taken out (no blade was near it then); the
+// instant's own tick left as it is
+static int g_rewoundList[MAX_GENTITIES];
+static vec3_t g_rewoundOrigin[MAX_GENTITIES];
+static bool g_rewoundOut[MAX_GENTITIES];
+static int g_rewoundCount;
+static void WP_RewindBodies(const gentity_t* self, int tick, const vec3_t mins, const vec3_t maxs)
+{
+    g_rewoundCount = 0;
+    if (tick >= level.tickTime) {
+        return;
+    }
+    const int slot = (tick / TICK_MSEC) % SABER_WINDOW_SAMPLES;
+    WP_ListBodies();
+    for (int b = 0; b < g_bodyCount; b++) {
+        const int i = g_bodyList[b];
+        gentity_t* const ent = &g_entities[i];
+        if (ent == self || !ent->inuse || !ent->client || !ent->r.linked) {
+            continue;
+        }
+        const bodyPose_t& pose = g_bodyPoses[i][slot];
+        const bool kept = pose.ghoul2 && pose.time == tick;
+        const bool now = WP_BoxMeets(ent, ent->r.currentOrigin, mins, maxs);
+        if (!now && !(kept && WP_BoxMeets(ent, pose.origin, mins, maxs))) {
+            continue;
+        }
+        VectorCopy(ent->r.currentOrigin, g_rewoundOrigin[g_rewoundCount]);
+        g_rewoundOut[g_rewoundCount] = !kept;
+        g_rewoundList[g_rewoundCount++] = i;
+        if (kept) {
+            VectorCopy(pose.origin, ent->r.currentOrigin);
+            g_bodyRewound[i] = &pose;
+            trap->LinkEntity((sharedEntity_t*)ent);
+        }
+        else {
+            trap->UnlinkEntity((sharedEntity_t*)ent);
+        }
+    }
+}
+
+static void WP_RestoreBodies(void)
+{
+    for (int k = 0; k < g_rewoundCount; k++) {
+        gentity_t* const ent = &g_entities[g_rewoundList[k]];
+        VectorCopy(g_rewoundOrigin[k], ent->r.currentOrigin);
+        g_bodyRewound[g_rewoundList[k]] = nullptr;
+        trap->LinkEntity((sharedEntity_t*)ent);
+    }
+    g_rewoundCount = 0;
+}
+
+// whether a body may meet the blade's samples given: its box at the instant or at a tick of theirs it was kept at
+static bool WP_BodiesNearWindow(const gentity_t* self, const saberSample_t* window, int count, const vec3_t mins, const vec3_t maxs)
+{
+    WP_ListBodies();
+    for (int b = 0; b < g_bodyCount; b++) {
+        const int i = g_bodyList[b];
+        const gentity_t* const ent = &g_entities[i];
+        if (ent == self || !ent->inuse || !ent->client || !ent->r.linked) {
+            continue;
+        }
+        if (WP_BoxMeets(ent, ent->r.currentOrigin, mins, maxs)) {
+            return true;
+        }
+        for (int j = 0; j < count; j++) {
+            const bodyPose_t& pose = g_bodyPoses[i][(window[j].time / TICK_MSEC) % SABER_WINDOW_SAMPLES];
+            if (pose.ghoul2 && pose.time == window[j].time && WP_BoxMeets(ent, pose.origin, mins, maxs)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static bool WP_SaberBladesActive(const gentity_t* self);
+
+// whether another player's or NPC's lit blade, or thrown saber, is near enough to meet the body at this tick
+static bool WP_BladeNearBody(const gentity_t* self)
+{
+    constexpr float NEAR = 192.0f;
+    WP_ListBodies();
+    for (int b = 0; b < g_bodyCount; b++) {
+        const gentity_t* const ent = &g_entities[g_bodyList[b]];
+        if (ent == self || !ent->inuse || !ent->client || !ent->ghoul2 || !WP_SaberBladesActive(ent) || BG_SabersOff(&ent->client->ps)) {
+            continue;
+        }
+        if (DistanceSquared(ent->client->ps.origin, self->client->ps.origin) < NEAR * NEAR) {
+            return true;
+        }
+        if (ent->client->ps.saberInFlight && ent->client->ps.saberEntityNum &&
+            DistanceSquared(g_entities[ent->client->ps.saberEntityNum].r.currentOrigin, self->client->ps.origin) < NEAR * NEAR) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// a damage trace's box, as CheckSaberDamage makes it
+static void WP_SaberTraceBox(const gentity_t* self, int saberNum, int bladeNum, vec3_t mins, vec3_t maxs)
+{
+    float size = d_saberBoxTraceSize.value + (self->client->saber[saberNum].blade[bladeNum].radius * 0.5f);
+    if (self->client->ps.weaponTime <= 0) {
+        size = 0.0f;
+    }
+    else if (d_saberGhoul2Collision.integer) {
+        size = d_saberSPStyleDamage.integer ? 2.0f : size * 3;
+    }
+    else if (self->client->ps.fd.saberAnimLevel >= saber_styles_t::SS_MEDIUM && !d_saberAlwaysBoxTrace.integer) {
+        size = self->client->saber[saberNum].blade[bladeNum].radius * 0.4f;
+    }
+    VectorSet(mins, -size, -size, -size);
+    VectorSet(maxs, size, size, size);
+}
+
 // The blade's damage traces along its path between the instant before and this one, through its places at the ticks
 // between (WP_SaberPose): at each sub-step the base and a point every 8 units up to the blade's length, each traced from
 // its place at the sub-step's first tick to its place at the second, whole; a saber met stops the blade where it met it,
@@ -4717,10 +4905,39 @@ static void G_SPSaberDamageTracePath(gentity_t* self, int saberNum, int bladeNum
         offsets[points++] = step;
     }
 
-    // the sub-steps merged where the path is straight within the tolerance
+    // the sub-steps merged where the path is straight within the tolerance, and each merged sub-step a body may meet split
+    // back into its ticks, so that the bodies are tested at each
+    vec3_t traceMins, traceMaxs;
+    WP_SaberTraceBox(self, saberNum, bladeNum, traceMins, traceMaxs);
     saberSample_t merged[SABER_WINDOW_SAMPLES];
-    const int count = WP_SaberSimplifyPath(window, windowCount, lengthMax, merged);
-    const saberSample_t* const path = merged;
+    const int mergedCount = WP_SaberSimplifyPath(window, windowCount, lengthMax, merged);
+    saberSample_t path[SABER_WINDOW_SAMPLES];
+    int count = 0;
+    {
+        path[count++] = merged[0];
+        int from = 0;
+        for (int m = 1; m < mergedCount; m++) {
+            int to = from;
+            while (to < windowCount - 1 && window[to].time != merged[m].time) {
+                to++;
+            }
+            const saberSample_t* span[SABER_WINDOW_SAMPLES];
+            for (int j = from; j <= to; j++) {
+                span[j - from] = &window[j];
+            }
+            vec3_t spanMins, spanMaxs;
+            WP_SweepBox(span, to - from + 1, offsets[points - 1], traceMaxs, spanMins, spanMaxs);
+            if (to - from > 1 && WP_BodiesNearWindow(self, &window[from], to - from + 1, spanMins, spanMaxs)) {
+                for (int j = from + 1; j <= to; j++) {
+                    path[count++] = window[j];
+                }
+            }
+            else {
+                path[count++] = merged[m];
+            }
+            from = to;
+        }
+    }
 
     // each point's path over the window: the damage of a contact counts the path after it, as a whole move's trace does
     float windowLen[MAX_POINTS] = {};
@@ -4740,6 +4957,12 @@ static void G_SPSaberDamageTracePath(gentity_t* self, int saberNum, int bladeNum
     for (int j = 1; j < count && !saberHitWall && !saberHitSaber; j++) {
         saberSubStepTime[0] = path[j - 1].time;
         saberSubStepTime[1] = path[j].time;
+        { // the bodies the sub-step may meet, as they were at its tick
+            const saberSample_t* const ends[2] = {&path[j - 1], &path[j]};
+            vec3_t sweepMins, sweepMaxs;
+            WP_SweepBox(ends, 2, offsets[points - 1], traceMaxs, sweepMins, sweepMaxs);
+            WP_RewindBodies(self, path[j].time, sweepMins, sweepMaxs);
+        }
         vec3_t endBase, endDir;
         VectorCopy(path[j].base, endBase);
         VectorCopy(path[j].dir, endDir);
@@ -4769,6 +4992,7 @@ static void G_SPSaberDamageTracePath(gentity_t* self, int saberNum, int bladeNum
                 break;
             }
         }
+        WP_RestoreBodies();
     }
     saberSubStepTime[0] = saberSubStepTime[1] = 0;
 }
@@ -7267,11 +7491,6 @@ static void G_GrabSomeMofos(gentity_t* self)
     }
 }
 
-float WP_SaberAnimSpeedScale(const gentity_t* self)
-{
-    return (self->client->ps.fd.forcePowersActive & Bit(forcePowers_t::FP_RAGE)) ? 2.0f : 1.0f;
-}
-
 // Whether WP_SaberPositionUpdate reaches the blades: a saber entity, in hand with the saber the weapon, or thrown.
 static bool WP_SaberBladesActive(const gentity_t* self)
 {
@@ -7341,9 +7560,9 @@ static void WP_SaberSampleBlade(gentity_t* self, int saberNum, int bladeNum, con
     mdxaBone_t boltMatrix;
     if (thrown) {
         vec3_t saberOrg, saberAngles;
-        if (thrown->s.saberInFlight) { // spinning
-            BG_EvaluateTrajectory(&thrown->s.pos, level.tickTime + 50, saberOrg);
-            BG_EvaluateTrajectory(&thrown->s.apos, level.tickTime + 50, saberAngles);
+        if (thrown->s.saberInFlight) { // spinning, where it is at the tick (no lead: the clients draw it there)
+            BG_EvaluateTrajectory(&thrown->s.pos, level.tickTime, saberOrg);
+            BG_EvaluateTrajectory(&thrown->s.apos, level.tickTime, saberAngles);
         }
         else { // coming right back
             vec3_t saberDir;
@@ -7383,7 +7602,7 @@ void WP_SaberPose(gentity_t* self)
     }
 #endif
     gclient_t* const client = self->client;
-    G_UpdateClientAnims(self, WP_SaberAnimSpeedScale(self));
+    G_UpdateClientAnims(self);
 
     vec3_t properOrigin, properAngles;
     matrix3_t legAxis;
@@ -7422,6 +7641,35 @@ void WP_SaberPose(gentity_t* self)
     if (WP_SaberBladesActive(self) && !BG_SabersOff(&client->ps)) {
         WP_SaberWalkBlades(
             self, [](int, int) {}, [&](int saberNum, int bladeNum, const gentity_t* thrown) { WP_SaberSampleBlade(self, saberNum, bladeNum, thrown); });
+    }
+
+    // the body kept as posed at this tick when another's blade is near; an instant's own tick never tested so (its bodies are
+    // where they are)
+    if (!G_GRID20_STEP) {
+        const int n = self->s.number;
+        if (g_bodyPoseSource[n] != self->ghoul2) {
+            for (bodyPose_t& pose : g_bodyPoses[n]) {
+                if (pose.ghoul2) {
+                    trap->G2API_CleanGhoul2Models(&pose.ghoul2);
+                }
+                pose.time = 0;
+            }
+            g_bodyPoseSource[n] = self->ghoul2;
+        }
+        bodyPose_t& pose = g_bodyPoses[n][(level.tickTime / TICK_MSEC) % SABER_WINDOW_SAMPLES];
+        pose.time = 0;
+        if (!WP_BladeNearBody(self)) {
+            return;
+        }
+        if (!pose.ghoul2 || !trap->G2API_CopyGhoul2Pose(self->ghoul2, pose.ghoul2)) {
+            if (pose.ghoul2) {
+                trap->G2API_CleanGhoul2Models(&pose.ghoul2);
+            }
+            trap->G2API_DuplicateGhoul2Instance(self->ghoul2, &pose.ghoul2);
+        }
+        pose.time = level.tickTime;
+        VectorCopy(properOrigin, pose.origin);
+        VectorCopy(properAngles, pose.angles);
     }
 }
 
@@ -7540,15 +7788,25 @@ void WP_PoseTruth(gentity_t* self)
         return;
     }
     const gclient_t* const client = self->client;
-    float legsFrame = 0.0f, torsoFrame = 0.0f, speed;
-    int startFrame, endFrame;
-    boneFlags_t flags;
-    trap->G2API_GetBoneAnim(self->ghoul2, "model_root", level.tickTime, &legsFrame, &startFrame, &endFrame, &flags, &speed, nullptr, 0);
-    trap->G2API_GetBoneAnim(self->ghoul2, "lower_lumbar", level.tickTime, &torsoFrame, &startFrame, &endFrame, &flags, &speed, nullptr, 0);
-    WP_PoseTruthWrite(Q_Format("p {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", level.tickTime, self->s.number,
-                               std::to_underlying(client->ps.legsAnim), std::to_underlying(client->ps.torsoAnim), legsFrame, torsoFrame, client->ps.origin[0],
-                               client->ps.origin[1], client->ps.origin[2], client->ps.viewangles[PITCH], client->ps.viewangles[YAW], client->poseLegsYaw,
-                               client->poseTorsoYaw, client->poseTorsoPitch));
+    float frame[2] = {}, speed;
+    int loopFrames[2] = {}; // a looping animation's length, its frames compared modulo it; 0 when it does not loop
+    const char* const bones[2] = {"model_root", "lower_lumbar"};
+    for (int i = 0; i < 2; i++) {
+        int startFrame = 0, endFrame = 0;
+        boneFlags_t flags = boneFlags_t::BONE_NONE;
+        trap->G2API_GetBoneAnim(self->ghoul2, bones[i], level.tickTime, &frame[i], &startFrame, &endFrame, &flags, &speed, nullptr, 0);
+        loopFrames[i] = Any(flags & boneFlags_t::BONE_ANIM_OVERRIDE_LOOP) ? abs(endFrame - startFrame) : 0;
+    }
+    WP_PoseTruthWrite(Q_Format("p {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {} {}\n", level.tickTime, self->s.number,
+                               std::to_underlying(client->ps.legsAnim), std::to_underlying(client->ps.torsoAnim), frame[0], frame[1], client->ps.origin[0],
+                               client->ps.origin[1], client->ps.origin[2], client->ps.viewangles[PITCH], client->ps.viewangles[YAW], client->poseSwing.legsYaw,
+                               client->poseTorsoYaw, client->poseSwing.torsoPitch, loopFrames[0], loopFrames[1]));
+    if (client->ps.hasLookTarget) { // the head turned to a target (G_G2PlayerAngles): the yaw to it
+        vec3_t look;
+        VectorSubtract(g_entities[client->ps.lookTarget].r.currentOrigin, client->ps.origin, look);
+        vectoangles(look, look);
+        WP_PoseTruthWrite(Q_Format("l {} {} {:.3f} {}\n", level.tickTime, self->s.number, look[YAW], client->ps.lookTarget));
+    }
     for (int saberNum = 0; saberNum < MAX_SABERS; saberNum++) {
         for (int bladeNum = 0; bladeNum < MAX_BLADES; bladeNum++) {
             saberSample_t sample;

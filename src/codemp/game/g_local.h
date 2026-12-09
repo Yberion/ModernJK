@@ -640,10 +640,8 @@ struct gclient_s {
 
     saber_styles_t saberCycleQueue;
 
-    animNumber_t legsAnimExecute;
-    animNumber_t torsoAnimExecute;
-    bool legsLastFlip;
-    bool torsoLastFlip;
+    bgG2Anims_t g2Anims;    // what the model's bones play (G_UpdateClientAnims)
+    int saberLockStartTick; // the tick a saber lock was decided at (WP_SabersCheckLock), after that tick's pose
 
     bool readyToExit; // wishes to leave the intermission
 
@@ -746,17 +744,10 @@ struct gclient_s {
     int saberSampleNext[MAX_SABERS][MAX_BLADES];
     vec3_t saberPoseOrigin;
     vec3_t saberPoseAngles;
-    // the pose's swings kept from one tick to the next, as the client keeps them for the model it draws (BG_G2PlayerAngles):
-    // the legs' yaw, the torso's yaw and pitch, and whether each is swinging; the tick they were last advanced at (0 before
-    // the first pose) and the teleport bit then, a teleport starting them again as it does on the client
+    // the pose's swings kept from one tick to the next (BG_G2PlayerSwingTo), as the client keeps them for the players it
+    // draws; the torso's yaw, which follows the view
+    bgPlayerSwing_t poseSwing;
     float poseTorsoYaw;
-    float poseTorsoPitch;
-    float poseLegsYaw;
-    bool poseTorsoYawing;
-    bool poseTorsoPitching;
-    bool poseLegsYawing;
-    int poseSwingTime;
-    entityFlags_t poseTeleport;
 
     bool hasCurrentPosition; // are lastSaberTip and lastSaberBase valid?
 
@@ -1375,7 +1366,7 @@ bool ClientUserinfoChanged(int clientNum);
 void ClientDisconnect(int clientNum);
 void ClientBegin(int clientNum, bool allowTeamReset);
 void G_BreakArm(gentity_t* ent, brokenLimb_t arm);
-void G_UpdateClientAnims(gentity_t* self, float animSpeedScale);
+void G_UpdateClientAnims(gentity_t* self);
 void ClientCommand(int clientNum);
 void G_ClearVote(gentity_t* ent);
 void G_ClearTeamVote(gentity_t* ent, team_t team);
@@ -1450,7 +1441,7 @@ void WP_SaberBladesInstant(gentity_t* self);
 void WP_PoseTruth(gentity_t* self); // the command posetruth
 void Svcmd_PoseTruth_f(void);
 void WP_SaberResolveInstant(void);
-float WP_SaberAnimSpeedScale(const gentity_t* self);
+void WP_FreeBodyPoses(void);
 int WP_SaberCanBlock(gentity_t* self, vec3_t point, damageFlags_t dflags, meansOfDeath_t mod, bool projectile, int attackStr);
 void WP_SaberInitBladeData(gentity_t* ent);
 void WP_InitForcePowers(gentity_t* ent);

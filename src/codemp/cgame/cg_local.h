@@ -353,6 +353,18 @@ typedef struct centity_s {
     int damageTime;
 
     int snapShotTime; // last time this entity was found in a snapshot
+    // the server time of the snapshot that first showed the legs' and the torso's animation (or its restart), what their
+    // speeds depend on (the force powers, the saber's style, the weapon, a broken arm) and the saber lock's frame: the
+    // server sets them at that tick, the drawing too
+    int legsAnimTime;
+    int torsoAnimTime;
+    int animSpeedTime;
+    int forceFrameTime;
+    // a player's or an NPC's swings at the current snapshot's tick and at the next one's (CG_PlayerSwingAt), drawn between
+    // the two as the server swings them at each tick; the local player's swing at each frame (pe)
+    bgPlayerSwing_t swing;
+    bgPlayerSwing_t nextSwing;
+    bgG2Anims_t g2Anims; // what the model's bones play (BG_G2UpdateAnims)
 
     playerEntity_t pe;
 
@@ -1771,6 +1783,7 @@ void CG_DestroyNPCClient(clientInfo_t** ci);
 
 void CG_Player(centity_t* cent);
 void CG_ResetPlayerEntity(centity_t* cent);
+void CG_PlayerSwingAt(centity_t* cent, bgPlayerSwing_t* swing, entityState_t* state, int time);
 void CG_AddRefEntityWithPowerups(refEntity_t* ent, entityState_t* state, team_t team);
 void CG_NewClientInfo(int clientNum, bool entitiesInitialized);
 sfxHandle_t CG_CustomSound(int clientNum, const char* soundName);

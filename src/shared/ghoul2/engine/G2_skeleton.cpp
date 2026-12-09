@@ -220,6 +220,35 @@ void G2_TransformBone(int child, CBoneCache& BC)
 }
 
 // start the recursive hirearchial bone transform and lerp process for this model
+void G2_CopyPose(CGhoul2Info& to, const CGhoul2Info& from)
+{
+    CBoneCache* const cache = to.mBoneCache;
+    to = from;
+    to.mBoneCache = cache;
+    to.mTransformedVertsArray = nullptr; // skinned again at its first test
+    to.mMeshFrameNum = 0;
+#ifdef _G2_GORE
+    to.mGoreSetTag = 0;
+#endif
+    if (!from.mBoneCache) {
+        if (to.mBoneCache) {
+            to.mBoneCache->mLastConstruction.valid = false;
+        }
+        return;
+    }
+    if (to.mBoneCache) {
+        *to.mBoneCache = *from.mBoneCache;
+    }
+    else {
+        to.mBoneCache = new CBoneCache(*from.mBoneCache);
+    }
+    to.mBoneCache->rootBoneList = &to.mBlist;
+    CBoneCache::SConstruction& last = to.mBoneCache->mLastConstruction;
+    last.valid = last.valid && last.boneList == &from.mBlist && last.boneListVersion == from.mBlist.Version();
+    last.boneList = &to.mBlist;
+    last.boneListVersion = to.mBlist.Version();
+}
+
 void G2_TransformGhoulBones(boneInfo_v& rootBoneList, mdxaBone_t& rootMatrix, CGhoul2Info& ghoul2, int time, bool smooth)
 {
 #ifdef G2_PERFORMANCE_ANALYSIS

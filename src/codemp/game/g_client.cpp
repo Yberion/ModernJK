@@ -1766,7 +1766,7 @@ void SetupGameGhoul2Model(gentity_t* ent, const char* modelname, const char* ski
         trap->G2API_AddBolt(ent->ghoul2, 0, "*r_hand_cap_r_arm");
         trap->G2API_AddBolt(ent->ghoul2, 0, "*l_hand_cap_l_arm");
 
-        trap->G2API_SetBoneAnim(ent->ghoul2, 0, "model_root", 0, 12, boneFlags_t::BONE_ANIM_OVERRIDE_LOOP, 1.0f, level.time, -1, -1);
+        trap->G2API_SetBoneAnim(ent->ghoul2, 0, "model_root", 0, 12, boneFlags_t::BONE_ANIM_OVERRIDE_LOOP, 1.0f, level.tickTime, -1, -1);
         trap->G2API_SetBoneAngles(ent->ghoul2, 0, "upper_lumbar", tempVec, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
                                   orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0, level.time);
         trap->G2API_SetBoneAngles(ent->ghoul2, 0, "cranium", tempVec, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z, orientations_t::NEGATIVE_Y,
@@ -2232,8 +2232,7 @@ bool ClientUserinfoChanged(int clientNum)
         if (ent->ghoul2 && ent->client)
             ent->client->renderInfo.lastG2 = nullptr; // update the renderinfo bolts next update.
 
-        client->torsoAnimExecute = client->legsAnimExecute = animNumber_t::ANIM_NONE;
-        client->torsoLastFlip = client->legsLastFlip = false;
+        client->g2Anims = bgG2Anims_t{};
     }
 
     if (g_logClientInfo.integer) {
@@ -2661,248 +2660,28 @@ void G_BreakArm(gentity_t* ent, brokenLimb_t arm)
     G_Sound(ent, sound::SoundClass::Body, sound::Slot::None, G_SoundIndex(Q_Format("sound/player/bodyfall_human{}.wav", Q_irand(1, 3)).c_str()));
 }
 
-// Update the ghoul2 instance anims based on the playerstate values
-bool BG_SaberStanceAnim(animNumber_t anim);
-bool PM_RunningAnim(animNumber_t anim);
-void G_UpdateClientAnims(gentity_t* self, float animSpeedScale)
+// Update the ghoul2 instance anims based on the playerstate values, at the tick, by the cgame's rules (BG_G2UpdateAnims)
+void G_UpdateClientAnims(gentity_t* self)
 {
-    static animNumber_t f;
-    static animNumber_t torsoAnim;
-    static animNumber_t legsAnim;
-    static int firstFrame, lastFrame;
-    static boneFlags_t aFlags;
-    static float animSpeed, lAnimSpeedScale;
-    bool setTorso = false;
-    int torsoBlendTime = 0;
-
-    torsoAnim = (self->client->ps.torsoAnim);
-    legsAnim = (self->client->ps.legsAnim);
-
-    if (self->client->ps.saberLockFrame) {
-        trap->G2API_SetBoneAnim(self->ghoul2, 0, "model_root", self->client->ps.saberLockFrame, self->client->ps.saberLockFrame + 1,
-                                boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, animSpeedScale, level.time, -1, SABER_LOCK_BLEND_TIME);
-        trap->G2API_SetBoneAnim(self->ghoul2, 0, "lower_lumbar", self->client->ps.saberLockFrame, self->client->ps.saberLockFrame + 1,
-                                boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, animSpeedScale, level.time, -1, SABER_LOCK_BLEND_TIME);
-        trap->G2API_SetBoneAnim(self->ghoul2, 0, "Motion", self->client->ps.saberLockFrame, self->client->ps.saberLockFrame + 1,
-                                boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, animSpeedScale, level.time, -1, SABER_LOCK_BLEND_TIME);
-        return;
-    }
-
-    if (self->localAnimIndex > 1 && (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].firstFrame == 0 &&
-        (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].numFrames == 0) { // We'll allow this for non-humanoids.
-        goto tryTorso;
-    }
-
-    if (self->client->legsAnimExecute != legsAnim || self->client->legsLastFlip != self->client->ps.legsFlip) {
-        animSpeed = 50.0f / (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].frameLerp;
-        lAnimSpeedScale = (animSpeed *= animSpeedScale);
-
-        if ((*bgAllAnims[self->localAnimIndex].anims)[legsAnim].loopFrames != -1) {
-            aFlags = boneFlags_t::BONE_ANIM_OVERRIDE_LOOP;
-        }
-        else {
-            aFlags = boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE;
-        }
-
-        if (animSpeed < 0) { // backwards: from its last frame down to its first, Ghoul2 stopping one frame above the end frame given
-            lastFrame = (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].firstFrame - 1;
-            firstFrame = (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].firstFrame + (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].numFrames - 1;
-        }
-        else {
-            firstFrame = (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].firstFrame;
-            lastFrame = (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].firstFrame + (*bgAllAnims[self->localAnimIndex].anims)[legsAnim].numFrames;
-        }
-
-        // the blend the cgame gives the same change (BG_AnimBlendTime), so that the saber is traced on the model the players see
-        const int blendTime = BG_AnimBlendTime(self->client->legsAnimExecute, legsAnim);
-        if (blendTime) {
-            aFlags |= boneFlags_t::BONE_ANIM_BLEND;
-        }
-
-        trap->G2API_SetBoneAnim(self->ghoul2, 0, "model_root", firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, -1, blendTime);
-        self->client->legsAnimExecute = legsAnim;
-        self->client->legsLastFlip = self->client->ps.legsFlip;
-    }
-
-tryTorso:
-    if (self->localAnimIndex > 1 && (*bgAllAnims[self->localAnimIndex].anims)[torsoAnim].firstFrame == 0 &&
-        (*bgAllAnims[self->localAnimIndex].anims)[torsoAnim].numFrames == 0)
-
-    { // If this fails as well just return.
-        return;
-    }
-    else if (self->s.number >= MAX_CLIENTS && self->s.NPC_class == class_t::CLASS_VEHICLE) { // we only want to set the root bone for vehicles
-        return;
-    }
-
-    if ((self->client->torsoAnimExecute != torsoAnim || self->client->torsoLastFlip != self->client->ps.torsoFlip) && !self->noLumbar) {
-        aFlags = boneFlags_t::BONE_NONE;
-        animSpeed = 0;
-
-        f = torsoAnim;
-
-        BG_SaberStartTransAnim(self->s.number, self->client->ps.fd.saberAnimLevel, self->client->ps.weapon, f, &animSpeedScale, self->client->ps.brokenLimbs);
-
-        animSpeed = 50.0f / (*bgAllAnims[self->localAnimIndex].anims)[f].frameLerp;
-        lAnimSpeedScale = (animSpeed *= animSpeedScale);
-
-        if ((*bgAllAnims[self->localAnimIndex].anims)[f].loopFrames != -1) {
-            aFlags = boneFlags_t::BONE_ANIM_OVERRIDE_LOOP;
-        }
-        else {
-            aFlags = boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE;
-        }
-
-        // the blend the cgame gives the same change (BG_AnimBlendTime), so that the saber is traced on the model the players see
-        torsoBlendTime = BG_AnimBlendTime(self->client->torsoAnimExecute, torsoAnim);
-        if (torsoBlendTime) {
-            aFlags |= boneFlags_t::BONE_ANIM_BLEND;
-        }
-
-        if (animSpeed < 0) { // backwards: from its last frame down to its first, Ghoul2 stopping one frame above the end frame given
-            lastFrame = (*bgAllAnims[self->localAnimIndex].anims)[f].firstFrame - 1;
-            firstFrame = (*bgAllAnims[self->localAnimIndex].anims)[f].firstFrame + (*bgAllAnims[self->localAnimIndex].anims)[f].numFrames - 1;
-        }
-        else {
-            firstFrame = (*bgAllAnims[self->localAnimIndex].anims)[f].firstFrame;
-            lastFrame = (*bgAllAnims[self->localAnimIndex].anims)[f].firstFrame + (*bgAllAnims[self->localAnimIndex].anims)[f].numFrames;
-        }
-
-        trap->G2API_SetBoneAnim(self->ghoul2, 0, "lower_lumbar", firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time,
-                                /*firstFrame why was it this before?*/ -1, torsoBlendTime);
-
-        self->client->torsoAnimExecute = torsoAnim;
-        self->client->torsoLastFlip = self->client->ps.torsoFlip;
-
-        setTorso = true;
-    }
-
-    if (setTorso && self->localAnimIndex <= 1) { // only set the motion bone for humanoids.
-        trap->G2API_SetBoneAnim(self->ghoul2, 0, "Motion", firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, -1, torsoBlendTime);
-    }
-
-#if 0 // disabled for now
-	if (self->client->ps.brokenLimbs != self->client->brokenLimbs ||
-		setTorso)
-	{
-		if (self->localAnimIndex <= 1 && self->client->ps.brokenLimbs &&
-			(self->client->ps.brokenLimbs & Bit( brokenLimb_t::BROKENLIMB_LARM )))
-		{ //broken left arm
-			const char *brokenBone = "lhumerus";
-			animation_t *armAnim;
-			int armFirstFrame;
-			int armLastFrame;
-			int armFlags = 0;
-			float armAnimSpeed;
-
-			armAnim = &(*bgAllAnims[self->localAnimIndex].anims)[ animNumber_t::BOTH_DEAD21 ];
-			self->client->brokenLimbs = self->client->ps.brokenLimbs;
-
-			armFirstFrame = armAnim->firstFrame;
-			armLastFrame = armAnim->firstFrame+armAnim->numFrames;
-			armAnimSpeed = 50.0f / armAnim->frameLerp;
-			armFlags = (boneFlags_t::BONE_ANIM_OVERRIDE_LOOP|boneFlags_t::BONE_ANIM_BLEND);
-
-			trap->G2API_SetBoneAnim(self->ghoul2, 0, brokenBone, armFirstFrame, armLastFrame, armFlags, armAnimSpeed, level.time, -1, 150);
-		}
-		else if (self->localAnimIndex <= 1 && self->client->ps.brokenLimbs &&
-			(self->client->ps.brokenLimbs & Bit( brokenLimb_t::BROKENLIMB_RARM )))
-		{ //broken right arm
-			const char *brokenBone = "rhumerus";
-			const char *supportBone = "lhumerus";
-
-			self->client->brokenLimbs = self->client->ps.brokenLimbs;
-
-			//Only put the arm in a broken pose if the anim is such that we
-			//want to allow it.
-			if ((//self->client->ps.weapon == weapon_t::WP_MELEE ||
-				self->client->ps.weapon != weapon_t::WP_SABER ||
-				BG_SaberStanceAnim(self->client->ps.torsoAnim) ||
-				PM_RunningAnim(self->client->ps.torsoAnim)) &&
-				(!self->client->saber[1].model[0] || self->client->ps.weapon != weapon_t::WP_SABER))
-			{
-				int armFirstFrame;
-				int armLastFrame;
-				int armFlags = 0;
-				float armAnimSpeed;
-				animation_t *armAnim;
-
-				if (self->client->ps.weapon == weapon_t::WP_MELEE ||
-					self->client->ps.weapon == weapon_t::WP_SABER ||
-					self->client->ps.weapon == weapon_t::WP_BRYAR_PISTOL)
-				{ //don't affect this arm if holding a gun, just make the other arm support it
-					armAnim = &(*bgAllAnims[self->localAnimIndex].anims)[ animNumber_t::BOTH_ATTACK2 ];
-
-					//armFirstFrame = armAnim->firstFrame;
-					armFirstFrame = armAnim->firstFrame+armAnim->numFrames;
-					armLastFrame = armAnim->firstFrame+armAnim->numFrames;
-					armAnimSpeed = 50.0f / armAnim->frameLerp;
-					armFlags = (boneFlags_t::BONE_ANIM_OVERRIDE_LOOP|boneFlags_t::BONE_ANIM_BLEND);
-
-					trap->G2API_SetBoneAnim(self->ghoul2, 0, brokenBone, armFirstFrame, armLastFrame, armFlags, armAnimSpeed, level.time, -1, 150);
-				}
-				else
-				{ //we want to keep the broken bone updated for some cases
-					trap->G2API_SetBoneAnim(self->ghoul2, 0, brokenBone, firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, -1, 150);
-				}
-
-				if (self->client->ps.torsoAnim != animNumber_t::BOTH_MELEE1 &&
-					self->client->ps.torsoAnim != animNumber_t::BOTH_MELEE2 &&
-					(self->client->ps.torsoAnim == animNumber_t::TORSO_WEAPONREADY2 || self->client->ps.torsoAnim == animNumber_t::BOTH_ATTACK2 || self->client->ps.weapon < weapon_t::WP_BRYAR_PISTOL))
-				{
-					//Now set the left arm to "support" the right one
-					armAnim = &(*bgAllAnims[self->localAnimIndex].anims)[ animNumber_t::BOTH_STAND2 ];
-					armFirstFrame = armAnim->firstFrame;
-					armLastFrame = armAnim->firstFrame+armAnim->numFrames;
-					armAnimSpeed = 50.0f / armAnim->frameLerp;
-					armFlags = (boneFlags_t::BONE_ANIM_OVERRIDE_LOOP|boneFlags_t::BONE_ANIM_BLEND);
-
-					trap->G2API_SetBoneAnim(self->ghoul2, 0, supportBone, armFirstFrame, armLastFrame, armFlags, armAnimSpeed, level.time, -1, 150);
-				}
-				else
-				{ //we want to keep the support bone updated for some cases
-					trap->G2API_SetBoneAnim(self->ghoul2, 0, supportBone, firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, -1, 150);
-				}
-			}
-			else
-			{ //otherwise, keep it set to the same as the torso
-				trap->G2API_SetBoneAnim(self->ghoul2, 0, brokenBone, firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, -1, 150);
-				trap->G2API_SetBoneAnim(self->ghoul2, 0, supportBone, firstFrame, lastFrame, aFlags, lAnimSpeedScale, level.time, -1, 150);
-			}
-		}
-		else if (self->client->brokenLimbs)
-		{ //remove the bone now so it can be set again
-			char *brokenBone = nullptr;
-			int broken = 0;
-
-			//Warning: Don't remove bones that you've added as bolts unless you want to invalidate your bolt index
-			//(well, in theory, I haven't actually run into the problem)
-			if (self->client->brokenLimbs & Bit( brokenLimb_t::BROKENLIMB_LARM ))
-			{
-				brokenBone = "lhumerus";
-				broken |= Bit( brokenLimb_t::BROKENLIMB_LARM );
-			}
-			else if (self->client->brokenLimbs & Bit( brokenLimb_t::BROKENLIMB_RARM ))
-			{ //can only have one arm broken at once.
-				brokenBone = "rhumerus";
-				broken |= Bit( brokenLimb_t::BROKENLIMB_RARM );
-
-				//want to remove the support bone too then
-				trap->G2API_SetBoneAnim(self->ghoul2, 0, "lhumerus", 0, 1, 0, 0, level.time, -1, 0);
-				trap->G2API_RemoveBone(self->ghoul2, "lhumerus", 0);
-			}
-
-			assert(brokenBone);
-
-			//Set the flags and stuff to 0, so that the remove will succeed
-			trap->G2API_SetBoneAnim(self->ghoul2, 0, brokenBone, 0, 1, 0, 0, level.time, -1, 0);
-
-			//Now remove it
-			trap->G2API_RemoveBone(self->ghoul2, brokenBone, 0);
-			self->client->brokenLimbs &= ~broken;
-		}
-	}
-#endif
+    gclient_t* const client = self->client;
+    const bgG2AnimState_t st = {self->s.number,
+                                self->localAnimIndex,
+                                self->noLumbar,
+                                self->s.number >= MAX_CLIENTS && self->s.NPC_class == class_t::CLASS_VEHICLE,
+                                client->ps.legsAnim,
+                                client->ps.torsoAnim,
+                                client->ps.legsFlip,
+                                client->ps.torsoFlip,
+                                client->ps.saberLockFrame,
+                                client->ps.fd.forcePowersActive,
+                                client->ps.weapon,
+                                client->ps.fd.saberAnimLevel,
+                                client->ps.brokenLimbs};
+    // a saber lock is decided by the traces after the tick's pose: its frame starts at the tick that decided it, as the
+    // snapshot of that tick shows it
+    const bool lockDecidedSincePose = client->saberLockStartTick < level.tickTime && client->saberLockStartTick >= level.tickTime - TICK_MSEC;
+    const int lockTime = client->g2Anims.lockFrame == 0 && lockDecidedSincePose ? client->saberLockStartTick : level.tickTime;
+    BG_G2UpdateAnims(self->ghoul2, &client->g2Anims, st, level.tickTime, level.tickTime, level.tickTime, lockTime, true);
 }
 
 /*

@@ -32,7 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2.h>
 #include <shared/rd-common/mdx_format.h>
 
-inline constexpr int GAME_API_VERSION = 7;
+inline constexpr int GAME_API_VERSION = 8;
 
 enum class itemType_t;                     // bg_public.h
 enum class variableType_t;                 // icarus/Q3_Registers.h
@@ -686,8 +686,9 @@ typedef struct gameImport_s {
     bool (*G2API_HaveWeGhoul2Models)(void* ghoul2);
     void (*G2API_SetGhoul2ModelIndexes)(void* ghoul2, qhandle_t* modelList, qhandle_t* skinList);
     // The server poses the models at the tick it runs: the bolts, G2API_GetBoneAnim and G2API_CollisionDetect are evaluated
-    // there, G2API_SetBoneAnim and G2API_SetBoneAngles start there, and so do the inverse kinematics (G2API_SetBoneIKState,
-    // G2API_IKMove, G2API_AnimateG2Models), whatever time they are passed.
+    // there, G2API_SetBoneAngles starts there, and so do the inverse kinematics (G2API_SetBoneIKState, G2API_IKMove,
+    // G2API_AnimateG2Models), whatever time they are passed; G2API_SetBoneAnim starts at the time it is given (the tick,
+    // or the tick before for a saber lock decided after that tick's pose).
     bool (*G2API_GetBoltMatrix)(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
                                 const int frameNum, qhandle_t* modelList, vec3_t scale);
     bool (*G2API_GetBoltMatrix_NoReconstruct)(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
@@ -710,6 +711,7 @@ typedef struct gameImport_s {
     int (*G2API_CopyGhoul2Instance)(void* g2From, void* g2To, int modelIndex);
     void (*G2API_CopySpecificGhoul2Model)(void* g2From, int modelFrom, void* g2To, int modelTo);
     void (*G2API_DuplicateGhoul2Instance)(void* g2From, void** g2To);
+    bool (*G2API_CopyGhoul2Pose)(void* g2From, void* g2To); // an instance's pose copied into another of the same models
     bool (*G2API_HasGhoul2ModelOnIndex)(void* ghlInfo, int modelIndex);
     bool (*G2API_RemoveGhoul2Model)(void* ghlInfo, int modelIndex);
     bool (*G2API_RemoveGhoul2Models)(void* ghlInfo);

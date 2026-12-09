@@ -2640,6 +2640,193 @@ void BG_SaberStartTransAnim(int clientNum, saber_styles_t saberAnimLevel, weapon
     }
 }
 
+bool PM_RunningAnim(animNumber_t anim);
+bool PM_WalkingAnim(animNumber_t anim);
+
+// the speed of a half's animation in frames per 50 ms, as the movement code's timers count it (BG_SetAnimFinal): the
+// legs' runs and walks faster with rage or force speed, the torso with rage; a saber's transitions by the style, the
+// sabers and a broken arm (BG_SaberStartTransAnim)
+static float BG_G2AnimSpeed(const bgG2AnimState_t& st, const animation_t& anim, animNumber_t animNum, bool legs)
+{
+    const bool rage = (st.forcePowersActive & Bit(forcePowers_t::FP_RAGE)) != 0;
+    float scale = 1.0f;
+    if (legs) {
+        if (PM_RunningAnim(animNum) || PM_WalkingAnim(animNum)) {
+            if (rage) {
+                scale = 1.3f;
+            }
+            else if (st.forcePowersActive & Bit(forcePowers_t::FP_SPEED)) {
+                scale = 1.7f;
+            }
+        }
+    }
+    else if (rage) {
+        scale = 1.7f;
+    }
+    float speed = 50.0f / anim.frameLerp;
+    speed *= scale;
+    BG_SaberStartTransAnim(st.clientNum, st.saberStyle, st.weapon, animNum, &speed, st.brokenLimbs);
+    return speed;
+}
+
+// the frame a bone is at at `time`, false when it plays nothing
+static bool BG_G2BoneFrame(void* ghoul2, const char* bone, int time, float* frame)
+{
+    int startFrame = 0, endFrame = 0;
+    boneFlags_t flags = boneFlags_t::BONE_NONE;
+    float speed = 0.0f;
+    return trap->G2API_GetBoneAnim(ghoul2, bone, time, frame, &startFrame, &endFrame, &flags, &speed, nullptr, 0);
+}
+
+// one half set when its animation, its restart or its speed changed (BG_G2UpdateAnims), at animTime, or at speedTime for
+// its speed alone; other the other half, otherGoesOn whether it goes on with what it plays at this update
+static void BG_G2AnimPart(void* ghoul2, const bgG2AnimState_t& st, bool legs, bgG2AnimPart_t& part, const bgG2AnimPart_t& other, bool otherGoesOn, int animTime,
+                          int speedTime, bool animBlend)
+{
+    const animNumber_t animNum = legs ? st.legsAnim : st.torsoAnim;
+    const bool flip = legs ? st.legsFlip : st.torsoFlip;
+    const animation_t& anim = (*bgAllAnims[st.localAnimIndex].anims)[animNum];
+    const float speed = BG_G2AnimSpeed(st, anim, animNum, legs);
+    if (part.speed != 0.0f && part.anim == animNum && part.flip == flip && part.speed == speed) {
+        return;
+    }
+    const bool speedAlone = part.speed != 0.0f && part.anim == animNum && part.flip == flip;
+    const int time = speedAlone ? (speedTime > part.time ? speedTime : part.time) : animTime;
+
+    const char* const bone = legs ? "model_root" : "lower_lumbar";
+    boneFlags_t flags = anim.loopFrames != -1 ? boneFlags_t::BONE_ANIM_OVERRIDE_LOOP : boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE;
+    // none into or out of a death, longer for a flip
+    const int blendTime = animBlend ? BG_AnimBlendTime(part.anim, animNum) : 0;
+    if (blendTime) {
+        flags |= boneFlags_t::BONE_ANIM_BLEND;
+    }
+    int firstFrame, lastFrame;
+    if (speed < 0) { // backwards: from its last frame down to its first, Ghoul2 stopping one frame above the end frame given
+        lastFrame = anim.firstFrame - 1;
+        firstFrame = anim.firstFrame + anim.numFrames - 1;
+    }
+    else {
+        firstFrame = anim.firstFrame;
+        lastFrame = anim.firstFrame + anim.numFrames;
+    }
+
+    // where it begins: at its first frame after a restart, after nothing or for an animation played backwards; at the
+    // other half's frame when it plays this animation already, from no later than this time; at its own frame when only
+    // its speed changed
+    float beginFrame = -1.0f;
+    if (part.speed != 0.0f && part.flip == flip && speed > 0) {
+        float frame = 0.0f;
+        if (part.anim != animNum) {
+            if (otherGoesOn && other.speed != 0.0f && other.anim == animNum && other.time <= time &&
+                BG_G2BoneFrame(ghoul2, legs ? "lower_lumbar" : "model_root", time, &frame)) {
+                beginFrame = frame;
+            }
+        }
+        else if (BG_G2BoneFrame(ghoul2, bone, time, &frame)) {
+            beginFrame = frame;
+        }
+        if (beginFrame < firstFrame || beginFrame > lastFrame) {
+            beginFrame = -1.0f;
+        }
+    }
+
+    trap->G2API_SetBoneAnim(ghoul2, 0, bone, firstFrame, lastFrame, flags, speed, time, beginFrame, blendTime);
+    if (!legs && st.localAnimIndex <= 1) { // only the humanoids have the motion bone
+        trap->G2API_SetBoneAnim(ghoul2, 0, "Motion", firstFrame, lastFrame, flags, speed, time, beginFrame, blendTime);
+    }
+
+#if 0 // disabled for now: a broken arm's bones (the arm broken, the other supporting it), removed when healed
+    if (st.localAnimIndex <= 1 && (st.brokenLimbs & Bit(brokenLimb_t::BROKENLIMB_LARM)) != 0) { // broken left arm
+        const animation_t& armAnim = (*bgAllAnims[st.localAnimIndex].anims)[animNumber_t::BOTH_DEAD21];
+        const boneFlags_t armFlags = animBlend ? boneFlags_t::BONE_ANIM_OVERRIDE_LOOP | boneFlags_t::BONE_ANIM_BLEND : boneFlags_t::BONE_ANIM_OVERRIDE_LOOP;
+        trap->G2API_SetBoneAnim(ghoul2, 0, "lhumerus", armAnim.firstFrame, armAnim.firstFrame + armAnim.numFrames, armFlags, 50.0f / armAnim.frameLerp, time,
+                                -1, blendTime);
+    }
+    else if (st.localAnimIndex <= 1 && (st.brokenLimbs & Bit(brokenLimb_t::BROKENLIMB_RARM)) != 0) { // broken right arm
+        const saberInfo_t* const secondSaber = BG_MySaber(st.clientNum, 1);
+        // only put the arm in a broken pose if the anim is such that we want to allow it
+        if ((st.weapon != weapon_t::WP_SABER || BG_SaberStanceAnim(animNum) || PM_RunningAnim(animNum)) && st.torsoAnim == animNum &&
+            (!secondSaber || !secondSaber->model[0] || st.weapon != weapon_t::WP_SABER)) {
+            if (st.weapon == weapon_t::WP_MELEE || st.weapon == weapon_t::WP_SABER ||
+                st.weapon == weapon_t::WP_BRYAR_PISTOL) { // don't affect this arm if holding a gun, just make the other arm support it
+                const animation_t& armAnim = (*bgAllAnims[st.localAnimIndex].anims)[animNumber_t::BOTH_ATTACK2];
+                // no blend on the broken arm
+                trap->G2API_SetBoneAnim(ghoul2, 0, "rhumerus", armAnim.firstFrame + armAnim.numFrames, armAnim.firstFrame + armAnim.numFrames,
+                                        boneFlags_t::BONE_ANIM_OVERRIDE_LOOP, 50.0f / armAnim.frameLerp, time, -1, 0);
+            }
+            else { // we want to keep the broken bone updated for some cases
+                trap->G2API_SetBoneAnim(ghoul2, 0, "rhumerus", firstFrame, lastFrame, flags, speed, time, beginFrame, blendTime);
+            }
+
+            if (animNum != animNumber_t::BOTH_MELEE1 && animNum != animNumber_t::BOTH_MELEE2 &&
+                (animNum == animNumber_t::TORSO_WEAPONREADY2 || animNum == animNumber_t::BOTH_ATTACK2 || st.weapon < weapon_t::WP_BRYAR_PISTOL)) {
+                // now set the left arm to "support" the right one
+                const animation_t& armAnim = (*bgAllAnims[st.localAnimIndex].anims)[animNumber_t::BOTH_STAND2];
+                const boneFlags_t armFlags =
+                    animBlend ? boneFlags_t::BONE_ANIM_OVERRIDE_LOOP | boneFlags_t::BONE_ANIM_BLEND : boneFlags_t::BONE_ANIM_OVERRIDE_LOOP;
+                trap->G2API_SetBoneAnim(ghoul2, 0, "lhumerus", armAnim.firstFrame, armAnim.firstFrame + armAnim.numFrames, armFlags,
+                                        50.0f / armAnim.frameLerp, time, -1, 150);
+            }
+            else { // we want to keep the support bone updated for some cases
+                trap->G2API_SetBoneAnim(ghoul2, 0, "lhumerus", firstFrame, lastFrame, flags, speed, time, beginFrame, blendTime);
+            }
+        }
+        else if (st.torsoAnim == animNum) { // otherwise, keep it set to the same as the torso
+            trap->G2API_SetBoneAnim(ghoul2, 0, "rhumerus", firstFrame, lastFrame, flags, speed, time, beginFrame, blendTime);
+            trap->G2API_SetBoneAnim(ghoul2, 0, "lhumerus", firstFrame, lastFrame, flags, speed, time, beginFrame, blendTime);
+        }
+    }
+    else { // healed: the arms' bones removed so that they can be set again (the right arm's with its support), none when unset
+        float armFrame = 0.0f;
+        const bool right = BG_G2BoneFrame(ghoul2, "rhumerus", time, &armFrame);
+        const bool left = BG_G2BoneFrame(ghoul2, "lhumerus", time, &armFrame);
+        // don't remove bones that you've added as bolts unless you want to invalidate your bolt index
+        if (right) {
+            trap->G2API_SetBoneAnim(ghoul2, 0, "rhumerus", 0, 1, boneFlags_t::BONE_NONE, 0, time, -1, 0);
+            trap->G2API_RemoveBone(ghoul2, "rhumerus", 0);
+        }
+        if (left) {
+            trap->G2API_SetBoneAnim(ghoul2, 0, "lhumerus", 0, 1, boneFlags_t::BONE_NONE, 0, time, -1, 0);
+            trap->G2API_RemoveBone(ghoul2, "lhumerus", 0);
+        }
+    }
+#endif
+    part.anim = animNum;
+    part.flip = flip;
+    part.speed = speed;
+    part.time = time;
+}
+
+void BG_G2UpdateAnims(void* ghoul2, bgG2Anims_t* played, const bgG2AnimState_t& st, int legsTime, int torsoTime, int speedTime, int lockTime, bool animBlend)
+{
+    if (st.lockFrame) {
+        if (played->lockFrame != st.lockFrame) {
+            const boneFlags_t flags = boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND;
+            for (const char* bone : {"model_root", "lower_lumbar", "Motion"}) {
+                trap->G2API_SetBoneAnim(ghoul2, 0, bone, st.lockFrame, st.lockFrame + 1, flags, 1.0f, lockTime, -1, SABER_LOCK_BLEND_TIME);
+            }
+            played->lockFrame = st.lockFrame;
+        }
+        played->legs.speed = played->torso.speed = 0.0f; // set again when the lock ends
+        return;
+    }
+    played->lockFrame = 0;
+
+    // a model that is not a humanoid may lack an animation
+    const auto lacks = [&st](animNumber_t animNum) {
+        const animation_t& anim = (*bgAllAnims[st.localAnimIndex].anims)[animNum];
+        return st.localAnimIndex > 1 && anim.firstFrame == 0 && anim.numFrames == 0;
+    };
+    if (!lacks(st.legsAnim)) {
+        const bool torsoGoesOn = played->torso.speed != 0.0f && played->torso.anim == st.torsoAnim && played->torso.flip == st.torsoFlip;
+        BG_G2AnimPart(ghoul2, st, true, played->legs, played->torso, torsoGoesOn, legsTime, speedTime, animBlend);
+    }
+    if (st.vehicle || st.noLumbar || lacks(st.torsoAnim)) {
+        return;
+    }
+    BG_G2AnimPart(ghoul2, st, false, played->torso, played->legs, true, torsoTime, speedTime, animBlend);
+}
+
 /*
 -------------------------
 PM_SetAnimFinal

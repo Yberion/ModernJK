@@ -1464,7 +1464,7 @@ void EWeb_SetBoneAnim(gentity_t* eweb, int startFrame, int endFrame)
     // now set the animation on the server ghoul2 instance.
     assert(eweb->ghoul2);
     trap->G2API_SetBoneAnim(eweb->ghoul2, 0, "model_root", startFrame, endFrame, (boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND), 1.0f,
-                            level.time, -1, 100);
+                            level.tickTime, -1, 100);
 }
 
 // fire a shot off

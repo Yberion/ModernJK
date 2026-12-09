@@ -1642,13 +1642,13 @@ static bool SV_G2API_SetSkin(void* ghoul2, int modelIndex, qhandle_t customSkin,
     return re->G2API_SetSkin(g2, modelIndex, customSkin, renderSkin);
 }
 
-static void SV_G2API_CollisionDetect(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int /*frameNumber*/, int entNum,
+static void SV_G2API_CollisionDetect(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
                                      vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, float fRadius)
 {
     if (!ghoul2)
         return;
-    re->G2API_CollisionDetect(collRecMap, *((CGhoul2Info_v*)ghoul2), angles, position, sv.time, entNum, rayStart, rayEnd, scale, G2VertSpaceServer, traceFlags,
-                              fRadius);
+    re->G2API_CollisionDetect(collRecMap, *((CGhoul2Info_v*)ghoul2), angles, position, frameNumber, entNum, rayStart, rayEnd, scale, G2VertSpaceServer,
+                              traceFlags, fRadius);
 }
 
 static void SV_G2API_CleanGhoul2Models(void** ghoul2Ptr)
@@ -1669,11 +1669,11 @@ static bool SV_G2API_SetBoneAngles(void* ghoul2, int modelIndex, const char* bon
 }
 
 static bool SV_G2API_SetBoneAnim(void* ghoul2, const int modelIndex, const char* boneName, const int startFrame, const int endFrame, const boneFlags_t flags,
-                                 const float animSpeed, const int /*currentTime*/, const float setFrame, const int blendTime)
+                                 const float animSpeed, const int currentTime, const float setFrame, const int blendTime)
 {
     if (!ghoul2)
         return false;
-    return re->G2API_SetBoneAnim(*((CGhoul2Info_v*)ghoul2), modelIndex, boneName, startFrame, endFrame, flags, animSpeed, sv.time, setFrame, blendTime);
+    return re->G2API_SetBoneAnim(*((CGhoul2Info_v*)ghoul2), modelIndex, boneName, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime);
 }
 
 static bool SV_G2API_GetBoneAnim(void* ghoul2, const char* boneName, const int /*currentTime*/, float* currentFrame, int* startFrame, int* endFrame,
@@ -1721,6 +1721,13 @@ static void SV_G2API_DuplicateGhoul2Instance(void* g2From, void** g2To)
     if (!g2From || !g2To)
         return;
     re->G2API_DuplicateGhoul2Instance(*((CGhoul2Info_v*)g2From), (CGhoul2Info_v**)g2To);
+}
+
+static bool SV_G2API_CopyGhoul2Pose(void* g2From, void* g2To)
+{
+    if (!g2From || !g2To)
+        return false;
+    return re->G2API_CopyGhoul2Pose(*((CGhoul2Info_v*)g2From), *((CGhoul2Info_v*)g2To));
 }
 
 static bool SV_G2API_HasGhoul2ModelOnIndex(void* ghlInfo, int modelIndex)
@@ -2247,6 +2254,7 @@ void SV_BindGame(void)
         gi.G2API_CopyGhoul2Instance = SV_G2API_CopyGhoul2Instance;
         gi.G2API_CopySpecificGhoul2Model = SV_G2API_CopySpecificGhoul2Model;
         gi.G2API_DuplicateGhoul2Instance = SV_G2API_DuplicateGhoul2Instance;
+        gi.G2API_CopyGhoul2Pose = SV_G2API_CopyGhoul2Pose;
         gi.G2API_HasGhoul2ModelOnIndex = SV_G2API_HasGhoul2ModelOnIndex;
         gi.G2API_RemoveGhoul2Model = SV_G2API_RemoveGhoul2Model;
         gi.G2API_RemoveGhoul2Models = SV_G2API_RemoveGhoul2Models;

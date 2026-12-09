@@ -601,6 +601,7 @@ refexport_t* GetRefAPI(int apiVersion, refimport_t* rimp)
     re.G2API_DetachG2Model = G2API_DetachG2Model;
     re.G2API_DoesBoneExist = G2API_DoesBoneExist;
     re.G2API_DuplicateGhoul2Instance = G2API_DuplicateGhoul2Instance;
+    re.G2API_CopyGhoul2Pose = G2API_CopyGhoul2Pose;
     re.G2API_FreeSaveBuffer = G2API_FreeSaveBuffer;
     re.G2API_GetAnimFileName = G2API_GetAnimFileName;
     re.G2API_GetAnimFileNameIndex = G2API_GetAnimFileNameIndex;

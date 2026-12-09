@@ -7870,7 +7870,7 @@ static void BG_UpdateSpineCorrection(bgSpineCorrection_t& correction, const enti
 
 static void BG_G2ClientSpineAngles(void* ghoul2, int motionBolt, vec3_t cent_lerpOrigin, vec3_t cent_lerpAngles, entityState_t* cent, int time,
                                    vec3_t viewAngles, animNumber_t ciLegs, animNumber_t ciTorso, const vec3_t angles, vec3_t thoracicAngles, vec3_t ulAngles,
-                                   vec3_t llAngles, vec3_t modelScale, float* tPitchAngle, float* tYawAngle, int* corrTime,
+                                   vec3_t llAngles, vec3_t modelScale, const float* tPitchAngle, float* tYawAngle, int* corrTime,
                                    bgSpineCorrection_t* spineCorrection, int poseTime, bool animBlend)
 {
     bool doCorr = false;
@@ -8056,19 +8056,180 @@ bool BG_InRoll2(entityState_t* es)
 }
 
 extern bool BG_SaberLockBreakAnim(animNumber_t anim); // bg_panimate.cpp
-void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int time, vec3_t cent_lerpOrigin, vec3_t cent_lerpAngles, matrix3_t legs,
-                       vec3_t legsAngles, bool* tYawing, bool* tPitching, bool* lYawing, float* tYawAngle, float* tPitchAngle, float* lYawAngle, int frametime,
-                       vec3_t turAngles, vec3_t modelScale, animNumber_t ciLegs, animNumber_t ciTorso, int* corrTime, vec3_t lookAngles, vec3_t lastHeadAngles,
-                       int lookTime, entityState_t* emplaced, int* crazySmoothFactor, bgSpineCorrection_t* spineCorrection, int poseTime, bool animBlend)
+
+// the pause after which the swings start again from the view (the server's FRAMETIME, g_local.h)
+constexpr int SWING_RESTART_MSEC = 100;
+
+void BG_G2PlayerSwing(entityState_t* cent, const vec3_t cent_lerpOrigin, const vec3_t cent_lerpAngles, const entityState_t* emplaced, bool* tYawing,
+                      bool* tPitching, bool* lYawing, float* tPitchAngle, float* lYawAngle, int frametime);
+
+bool BG_G2PlayerSwingTo(bgPlayerSwing_t* swing, entityState_t* cent, const vec3_t origin, const vec3_t viewAngles, const entityState_t* emplaced, int time)
 {
-    int adddir = 0;
-    static int dir;
+    const entityFlags_t teleport = cent->eFlags & entityFlags_t::EF_TELEPORT_BIT;
+    int frametime = time - swing->time;
+    const bool restart = !swing->time || frametime < 0 || frametime > SWING_RESTART_MSEC || teleport != swing->teleport;
+    if (restart) {
+        swing->legsYaw = viewAngles[YAW];
+        swing->torsoPitch = cent->eType == entityType_t::ET_NPC ? 0.0f : viewAngles[PITCH];
+        swing->legsYawing = swing->torsoYawing = swing->torsoPitching = false;
+        frametime = TICK_MSEC;
+    }
+    swing->time = time;
+    swing->teleport = teleport;
+    BG_G2PlayerSwing(cent, origin, viewAngles, emplaced, &swing->torsoYawing, &swing->torsoPitching, &swing->legsYawing, &swing->torsoPitch, &swing->legsYaw,
+                     frametime);
+    return restart;
+}
+
+// Whether a player's angles are given rather than swung: a vehicle or its rider, a saber lock's frame, a lock's break.
+static bool BG_G2PlayerAnglesGiven(const entityState_t* cent)
+{
+    return cent->m_iVehicleNum || cent->forceFrame || BG_SaberLockBreakAnim(ES_LegsAnim(*cent)) || BG_SaberLockBreakAnim(ES_TorsoAnim(*cent));
+}
+
+// The legs' yaw and the torso's pitch swung over frametime milliseconds towards the movement's direction and the view
+// (the torso's yaw follows the view at once, in BG_G2PlayerAngles): the server swings them at each tick, the client at
+// each snapshot's tick for the other players and at each frame for its own.
+void BG_G2PlayerSwing(entityState_t* cent, const vec3_t cent_lerpOrigin, const vec3_t cent_lerpAngles, const entityState_t* emplaced, bool* tYawing,
+                      bool* tPitching, bool* lYawing, float* tPitchAngle, float* lYawAngle, int frametime)
+{
+    if (BG_G2PlayerAnglesGiven(cent)) {
+        return;
+    }
+
+    vec3_t headAngles, velocity, velPos, velAng;
+    VectorCopy(cent_lerpAngles, headAngles);
+    headAngles[YAW] = AngleMod(headAngles[YAW]);
+
+    // allow yaw to drift a bit
+    if (((ES_LegsAnim(*cent)) != animNumber_t::BOTH_STAND1) || (ES_TorsoAnim(*cent)) != WeaponReadyAnim[cent->weapon]) {
+        // if not standing still, always point all in the same direction
+        // cent->pe.torso.yawing = true;	// always center
+        *tYawing = true;
+        // cent->pe.torso.pitching = true;	// always center
+        *tPitching = true;
+        // cent->pe.legs.yawing = true;	// always center
+        *lYawing = true;
+    }
+
+    // adjust legs for movement dir
+    int dir;
+    if (Any(cent->eFlags & entityFlags_t::EF_DEAD)) {
+        // don't let dead bodies twitch
+        dir = 0;
+    }
+    else {
+        dir = cent->angles2[YAW];
+        if (dir < 0 || dir > 7) {
+            Q_Error(errorParm_t::ERR_DROP, "Bad player movement angle ({})", dir);
+        }
+    }
+
+    // --------- pitch -------------
+
+    VectorCopy(cent->pos.trDelta, velocity);
+
+    if (BG_InRoll2(cent)) { // don't affect angles based on vel then
+        VectorClear(velocity);
+    }
+    else if (cent->weapon == weapon_t::WP_SABER && BG_SaberInSpecial(cent->saberMove)) {
+        VectorClear(velocity);
+    }
+
+    VectorNormalize(velocity);
+
+    // only show a fraction of the pitch angle in the torso
+    float dest;
+    if (headAngles[PITCH] > 180) {
+        dest = (-360 + headAngles[PITCH]) * 0.75;
+    }
+    else {
+        dest = headAngles[PITCH] * 0.75;
+    }
+
+    if (cent->m_iVehicleNum) { // swing instantly on vehicles
+        *tPitchAngle = dest;
+    }
+    else {
+        BG_SwingAngles(dest, 15, 30, 0.1f, tPitchAngle, tPitching, frametime);
+    }
+
+    // rww - crazy velocity-based leg angle calculation
+    float legsYaw = headAngles[YAW];
+    velPos[0] = cent_lerpOrigin[0] + velocity[0];
+    velPos[1] = cent_lerpOrigin[1] + velocity[1];
+    velPos[2] = cent_lerpOrigin[2]; // + velocity[2];
+
+    // below 1 unit per second on the ground the movement code itself takes the player as stopped (PM_Friction), and the
+    // velocity left by a push against a wall or a player (a few hundredths of a unit per second, sideways) is not a
+    // direction to turn the legs to (OpenJK rounded the velocity to whole units, which hid it)
+    if (cent->groundEntityNum == ENTITYNUM_NONE || cent->forceFrame || (cent->weapon == weapon_t::WP_EMPLACED_GUN && emplaced) ||
+        cent->pos.trDelta[0] * cent->pos.trDelta[0] + cent->pos.trDelta[1] * cent->pos.trDelta[1] <
+            1.0f) { // off the ground, no direction-based leg angles (same if in saberlock)
+        VectorCopy(cent_lerpOrigin, velPos);
+    }
+
+    VectorSubtract(cent_lerpOrigin, velPos, velAng);
+
+    if (!VectorCompare(velAng, vec3_origin)) {
+        float degrees_negative, degrees_positive, dif;
+        bool adddir;
+
+        vectoangles(velAng, velAng);
+
+        if (velAng[YAW] <= legsYaw) {
+            degrees_negative = (legsYaw - velAng[YAW]);
+            degrees_positive = (360 - legsYaw) + velAng[YAW];
+        }
+        else {
+            degrees_negative = legsYaw + (360 - velAng[YAW]);
+            degrees_positive = (velAng[YAW] - legsYaw);
+        }
+
+        if (degrees_negative < degrees_positive) {
+            dif = degrees_negative;
+            adddir = false;
+        }
+        else {
+            dif = degrees_positive;
+            adddir = true;
+        }
+
+        if (dif > 90) {
+            dif = (180 - dif);
+        }
+
+        if (dif > 60) {
+            dif = 60;
+        }
+
+        // Slight hack for when playing is running backward
+        if (dir == 3 || dir == 5) {
+            dif = -dif;
+        }
+
+        if (adddir) {
+            legsYaw -= dif;
+        }
+        else {
+            legsYaw += dif;
+        }
+    }
+
+    if (cent->m_iVehicleNum) { // swing instantly on vehicles
+        *lYawAngle = legsYaw;
+    }
+    else {
+        BG_SwingAngles(legsYaw, /*40*/ 0, 90, 0.65f, lYawAngle, lYawing, frametime);
+    }
+}
+void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int time, vec3_t cent_lerpOrigin, vec3_t cent_lerpAngles, matrix3_t legs,
+                       vec3_t legsAngles, float* tYawAngle, const float* tPitchAngle, const float* lYawAngle, vec3_t turAngles, vec3_t modelScale,
+                       animNumber_t ciLegs, animNumber_t ciTorso, int* corrTime, vec3_t lookAngles, vec3_t lastHeadAngles, int lookTime,
+                       entityState_t* emplaced, int* crazySmoothFactor, bgSpineCorrection_t* spineCorrection, int poseTime, bool animBlend)
+{
     static int i;
     //	static int			movementOffsets[8] = { 0, 22, 45, -22, 0, 22, -45, -22 };
-    float degrees_negative = 0;
-    float degrees_positive = 0;
-    static float dif;
-    static float dest;
     static float speed; //, speed_dif, speed_desired;
     static const float lookSpeed = 1.5f;
 #ifdef BONE_BASED_LEG_ANGLES
@@ -8078,12 +8239,10 @@ void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int ti
     static vec3_t neckAngles;
     static vec3_t velocity;
     static vec3_t torsoAngles, headAngles;
-    static vec3_t velPos, velAng;
     static vec3_t ulAngles, llAngles, viewAngles, angles, thoracicAngles = {0, 0, 0};
     static vec3_t headClampMinAngles = {-25, -55, -10}, headClampMaxAngles = {50, 50, 10};
 
-    if (cent->m_iVehicleNum || cent->forceFrame || BG_SaberLockBreakAnim(ES_LegsAnim(*cent)) ||
-        BG_SaberLockBreakAnim(ES_TorsoAnim(*cent))) { // a vehicle or riding a vehicle - in either case we don't need to be in here
+    if (BG_G2PlayerAnglesGiven(cent)) { // a vehicle or riding a vehicle - in either case we don't need to be in here
         vec3_t forcedAngles;
 
         VectorClear(forcedAngles);
@@ -8118,29 +8277,6 @@ void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int ti
     VectorClear(torsoAngles);
     // --------- yaw -------------
 
-    // allow yaw to drift a bit
-    if (((ES_LegsAnim(*cent)) != animNumber_t::BOTH_STAND1) || (ES_TorsoAnim(*cent)) != WeaponReadyAnim[cent->weapon]) {
-        // if not standing still, always point all in the same direction
-        // cent->pe.torso.yawing = true;	// always center
-        *tYawing = true;
-        // cent->pe.torso.pitching = true;	// always center
-        *tPitching = true;
-        // cent->pe.legs.yawing = true;	// always center
-        *lYawing = true;
-    }
-
-    // adjust legs for movement dir
-    if (Any(cent->eFlags & entityFlags_t::EF_DEAD)) {
-        // don't let dead bodies twitch
-        dir = 0;
-    }
-    else {
-        dir = cent->angles2[YAW];
-        if (dir < 0 || dir > 7) {
-            Q_Error(errorParm_t::ERR_DROP, "Bad player movement angle ({})", dir);
-        }
-    }
-
     torsoAngles[YAW] = headAngles[YAW];
 
     // for now, turn torso instantly and let the legs swing to follow
@@ -8163,20 +8299,7 @@ void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int ti
         torsoAngles[YAW] = headAngles[YAW];
     }
 
-    // only show a fraction of the pitch angle in the torso
-    if (headAngles[PITCH] > 180) {
-        dest = (-360 + headAngles[PITCH]) * 0.75;
-    }
-    else {
-        dest = headAngles[PITCH] * 0.75;
-    }
-
-    if (cent->m_iVehicleNum) { // swing instantly on vehicles
-        *tPitchAngle = dest;
-    }
-    else {
-        BG_SwingAngles(dest, 15, 30, 0.1f, tPitchAngle, tPitching, frametime);
-    }
+    // only a fraction of the pitch angle in the torso, swung (BG_G2PlayerSwing)
     torsoAngles[PITCH] = *tPitchAngle;
 
     // --------- roll -------------
@@ -8197,71 +8320,7 @@ void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int ti
 
     // legsAngles[YAW] = headAngles[YAW] + (movementOffsets[ dir ]*speed_dif);
 
-    // rww - crazy velocity-based leg angle calculation
-    legsAngles[YAW] = headAngles[YAW];
-    velPos[0] = cent_lerpOrigin[0] + velocity[0];
-    velPos[1] = cent_lerpOrigin[1] + velocity[1];
-    velPos[2] = cent_lerpOrigin[2]; // + velocity[2];
-
-    // below 1 unit per second on the ground the movement code itself takes the player as stopped (PM_Friction), and the
-    // velocity left by a push against a wall or a player (a few hundredths of a unit per second, sideways) is not a
-    // direction to turn the legs to (OpenJK rounded the velocity to whole units, which hid it)
-    if (cent->groundEntityNum == ENTITYNUM_NONE || cent->forceFrame || (cent->weapon == weapon_t::WP_EMPLACED_GUN && emplaced) ||
-        cent->pos.trDelta[0] * cent->pos.trDelta[0] + cent->pos.trDelta[1] * cent->pos.trDelta[1] <
-            1.0f) { // off the ground, no direction-based leg angles (same if in saberlock)
-        VectorCopy(cent_lerpOrigin, velPos);
-    }
-
-    VectorSubtract(cent_lerpOrigin, velPos, velAng);
-
-    if (!VectorCompare(velAng, vec3_origin)) {
-        vectoangles(velAng, velAng);
-
-        if (velAng[YAW] <= legsAngles[YAW]) {
-            degrees_negative = (legsAngles[YAW] - velAng[YAW]);
-            degrees_positive = (360 - legsAngles[YAW]) + velAng[YAW];
-        }
-        else {
-            degrees_negative = legsAngles[YAW] + (360 - velAng[YAW]);
-            degrees_positive = (velAng[YAW] - legsAngles[YAW]);
-        }
-
-        if (degrees_negative < degrees_positive) {
-            dif = degrees_negative;
-            adddir = 0;
-        }
-        else {
-            dif = degrees_positive;
-            adddir = 1;
-        }
-
-        if (dif > 90) {
-            dif = (180 - dif);
-        }
-
-        if (dif > 60) {
-            dif = 60;
-        }
-
-        // Slight hack for when playing is running backward
-        if (dir == 3 || dir == 5) {
-            dif = -dif;
-        }
-
-        if (adddir) {
-            legsAngles[YAW] -= dif;
-        }
-        else {
-            legsAngles[YAW] += dif;
-        }
-    }
-
-    if (cent->m_iVehicleNum) { // swing instantly on vehicles
-        *lYawAngle = legsAngles[YAW];
-    }
-    else {
-        BG_SwingAngles(legsAngles[YAW], /*40*/ 0, 90, 0.65f, lYawAngle, lYawing, frametime);
-    }
+    // turned towards the movement's direction, swung (BG_G2PlayerSwing)
     legsAngles[YAW] = *lYawAngle;
 
     /*
@@ -8371,8 +8430,9 @@ void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int ti
             trap->G2API_SetBoneAngles(ghoul2, 0, "thoracic", facingAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
                                       orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0, time);
 
-            // Now we want the head angled toward where we are facing
-            VectorSet(facingAngles, 0.0f, dif, 0.0f);
+            // Now we want the head angled toward where we are facing: by the legs' turn towards the movement, none at a mounted
+            // gun (BG_G2PlayerSwing), where the code before took the last turn computed, another player's
+            VectorSet(facingAngles, 0.0f, 0.0f, 0.0f);
             VectorScale(facingAngles, 0.6f, facingAngles);
             trap->G2API_SetBoneAngles(ghoul2, 0, "cervical", facingAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
                                       orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0, time);

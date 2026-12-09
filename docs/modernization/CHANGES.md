@@ -51,7 +51,9 @@ This page lists every change of the branch, with its reason and what it gives. T
 34. **The single player's models checked**: a model's file a pk3 brings to Jedi Academy's or Jedi Outcast's single player is checked whole before the game reads it, as in the multiplayer: a broken one no longer crashes the game or corrupts its memory, the character appears with the game's fallback model; the game's calls to the models were given millions of random sequences, and eleven defects they found are fixed, among them a ragdoll that could write into freed memory (section [66](#66-the-single-players-models-files-and-calls-checked)).
 35. **The collision and Ghoul2 audited**: the two libraries the traces and the models' hits use were read again against the C++ Core Guidelines; ten old defects fixed, among them a map's brush a player could pass through when its sides were in another order, a place the games took as blocked a rounding before it, and an animation played backwards that stopped two frames short; the games play the same (section [67](#67-the-collision-and-ghoul2-audited)).
 36. **Your player predicted against the server's world**: the client predicts your moves against the other players where the server's newest state has them, not where the last frame drew them, the lifts moving as the server moves them, a saber lock's view, the saber styles and a duel's countdown as the server runs them; at 25 ms each way and in contact with the others, the largest error of what you see of your own player is 3 to 6 units where it was 7 to 12 (section [68](#68-your-player-predicted-against-the-servers-world)).
-37. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+37. **The other players drawn as the server poses them**: their animations, legs and torso, and so their blades, are drawn as the server poses them for its hits, at the same tick and the same at every frame rate: at 125 frames per second and 25 ms each way, a blade's tip drawn 1.8 units from the server's on average and 9 in one frame of a hundred, where it was 4.3 and 54; a head turned to you looks where the server turns it, no longer to where your prediction has you (section [69](#69-the-other-players-drawn-as-the-server-poses-them)).
+38. **The saber's hits judged where the bodies were, the blends without a jump**: each tick of a blade's sweep meets the bodies where they were at that tick, no longer where they are up to 40 ms later (13 to 16 % of the contacts judged otherwise); every animation's blend starts from the pose it leaves, in the three games (a blade jumped up to 100 units when a swing bounced); the thrown saber hits where it is, the NPCs are posed after they move; Ghoul2's test skins only the surfaces a sweep may reach, 4 to 5 % of the server's tick saved (section [70](#70-the-sabers-hits-at-each-tick-the-blends-from-the-pose-they-leave)).
+39. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -97,6 +99,8 @@ The client side is OpenJK with its defaults (`cl_maxpackets 63`, `cl_timeNudge 0
 | The command at the server | run when it arrives, but dated in the player's own past | the same | run at its tick, about 4 ms after it arrives over the internet (4.1 ms measured on the VPS), the same at 100, 125, 144 and 333 frames per second with a server on the same machine (3.0 to 3.9 ms, where the build before section 45 kept 7.4 to 8.3 ms with its Windows server) | [3](#3-commands-made-at-the-start-of-the-tick), [45](#45-the-main-loops-wait-and-the-packets-arrival) |
 | From your movement on the server to the snapshot that shows it | the next server frame: 25 ms | 12.5 ms | none: the snapshot of the same tick | [1](#1-server-tick-of-100-hz-with-the-rules-of-the-game-at-20-hz) |
 | Length of a movement step | a drawn frame: 8 ms at 125 frames per second, 3 ms at 333 | the same | 10 ms for everyone | [2](#2-one-command-per-tick) |
+| Your own player put right where the prediction did not follow the server's rules: your view in a saber lock, a lock's break, a private duel's countdown, a lift starting or stopping under you | a round trip later, when the server's snapshot comes back: until then the view follows the mouse, your player in the opponent's break animation, a jump made then undone, your player off the lift by its move (5 units) | the same | none: predicted by the server's rules (the view in a lock still off at 7 ticks a minute of locks, 29 before); what the server alone decides (a lock's start, its push) still a round trip later | [68](#68-your-player-predicted-against-the-servers-world) |
+| Another player's animation started, as drawn | at the first frame that draws the snapshot holding it: 0 to 8 ms after the server's tick at 125 frames per second, 0 to 3 ms at 333 | the same | at the tick the snapshot gives, the server's, at every frame rate | [69](#69-the-other-players-drawn-as-the-server-poses-them) |
 | A decision of the game (a saber hit, damage, a block) | at the next server frame: 25 ms | 12.5 ms, at a rate the game was not tuned on | at the next 20 Hz instant: 25 ms, as the base game | [1](#1-server-tick-of-100-hz-with-the-rules-of-the-game-at-20-hz) |
 | Where the server's blade is when a decision of the game judges it | the skeleton of the frame before, placed where the player is now and up to 70 units ahead along its velocity, the animation started at the frame after the command: 50 to 90 ms behind the command | the same with frames of 25 ms (not measured) | the pose of the tick, the animation started at the tick of the command, the blade where the clients draw it | [54](#54-the-sabers-path-from-the-animation-at-every-tick-the-players-order-gone) |
 | The ping shown | counted in server frames: steps of 50 ms | steps of 25 ms | the real round trip, to the millisecond | [7](#7-ping-measured-in-real-time) |
@@ -1184,6 +1188,7 @@ Added cvars, all for debugging or measuring:
 | `sv_netcodecMaxBytes` | server | the largest message the server codes (0: 49,152 bytes), to test what happens to larger ones (section 19) |
 | `cl_debugInterpForce`, `cl_debugInterpDelay` | client, cheat-protected | force a display delay (section 4) |
 | `cg_testChase` | client, cheat-protected, default 0 | an aid of the measuring sessions: the view turned at each frame to the nearest other living player or NPC, so that a scripted player meets the bots (`docs/modernization/tools/predict/prediction_session.sh`) |
+| `com_demoAllSnapshots` | engine (multiplayer), cheat-protected, default 0 | a demo recorded with every snapshot, where it keeps one in two (section 14's size), so that a measure of the drawing plays each snapshot at its time (section 69) |
 | `net_delaysim`, `net_jittersim` | engine (multiplayer), default 0 | a latency on a listen server, to measure the prediction and the interpolation on one machine: the milliseconds each packet between the local client and the local server takes, each way, and up to how many more at random, the order kept; the packets dated when they come, as a datagram (a game over the network is not delayed) |
 | `s_muteWhenUnfocused` | client, archived, default 1 | the sound muted while the window has not the focus (section 33) |
 | `s_reverb` | client, archived, default 1 | the reverb of the zones; 0 switches it off, the walls and the water still muffling (section 34) |
@@ -1199,8 +1204,8 @@ Added commands. The statistics commands print their counters since the previous 
 | `svnetstats` | server | the server's CPU time: the server frames and, within them, the game frames, the bots, the players' commands and the snapshots sent, each with its count, mean and largest time, the frames longer than a tick and the share of one core. Then for each client: messages, bytes per message, messages sent raw, snapshots without a base, snapshots cut to fit, the base's age; the ping; server commands sent and repeated, by cause; client packets, bytes per packet, packets not decoded or dropped above the packet rate, commands per packet, packets lost on the way and the length of each run of losses; how much the time a snapshot leaves changes against the game clock; the ticks run with and without the player's command, the late commands, the mean and lowest input margin |
 | `netstats` | client | messages lost on the way and not decoded, bytes per message, snapshots without a base, the base's age; the display delay, the jitter of the arrivals, the frames drawn past the newest snapshot; the command clock (how far ahead of the drawn time, the mean and lowest input margin the server reported); client packets sent, bytes per packet, packets coded without a base |
 | `predictmiss` | client (cgame) | writes `predictmiss.txt`: every difference between the predicted player state and the server's (section 6); the position misses of the first prediction of each tick too, the one the player saw first, over the whole horizon of the prediction; the ticks in a saber lock, on a mover and in a private duel's countdown with their misses; with `cg_predictShadow 1` (cheat), a second prediction of each frame with a change being measured, compared on the same ticks (section 68) |
-| `posetruth` | server (game module) | writes `posetruth.txt` until called again: at each tick, each player's and NPC's pose as the server poses it for its saber's traces (origin, view angles, animations and their frames, the legs' and torso's turns, each blade) |
-| `posedrawn` | client (cgame) | writes `posedrawn.txt` until called again: each other player's and NPC's pose as each frame draws it; `docs/modernization/tools/predict/pose_cmp.py` compares it with `posetruth.txt` |
+| `posetruth` | server (game module) | writes `posetruth.txt` until called again: at each tick, each player's and NPC's pose as the server poses it for its saber's traces (origin, view angles, animations and their frames and loop lengths, the legs' and torso's turns, each blade, the yaw to a look target) |
+| `posedrawn` | client (cgame) | writes `posedrawn.txt` until called again: each other player's and NPC's pose as each frame draws it; `docs/modernization/tools/predict/pose_cmp.py` compares it with `posetruth.txt` (a looping animation's frames modulo its length), `pose_causes.py` sorts the blade's errors by cause, `pose_halves.py` gives a half's frames by animation, `blend_pop.py` the blade's jump at each change of animation, `pose_demo.sh` plays a demo at a fixed frame time writing it (section 69) |
 | `gamestats` | server (game module) | combat statistics: saber swings, wounds, damage, blocks, parries, locks; projectiles blocked, force damage, deaths; for each force power the starts, the periodic events and the time held; the health taken and the deaths by cause, the shots by weapon and fire mode, the saber attacks started, bounced or deflected by style, the special saber moves started by move; during a scenario, what each bot did by role (health and force given and taken, the instants off the ground, knocked down, mind tricked and in a saber lock, the distance moved, the end place) and what they added to the scores (each role's score and captures, the red and blue team scores) |
 | `scenario` | server (game module), cheat | `scenario saber <repetitions> <fast\|medium\|strong\|dual\|staff> <mode> [distance]` (the modes `idle`, `attack` and the special moves: `throw`, `lock`, `kata`, `back`, `backcrouch`, `jump`, `lunge`, `cartwheel`, `backflip`, `kick`, `airkick`, `rollstab`, `stabdown`), `scenario force <repetitions> <power> [level] [distance] [the defender's level]`, `scenario weapon <repetitions> <weapon number> <0\|1\|2> [distance]`, `scenario turret <repetitions> <g2\|hoth> [distance]`, `scenario off`, with the options `hold=`, `rep=`, `pickup=` (a holocron or the Jedi Master's saber in front of the attacker, which walks onto it first) and `target=ally` (the attacker's teammate as the target) (the syntax in full at the top of `game/g_scenario.cpp`): two or three bots that are not spectators, placed face to face and reset every 2 s, play a fixed script of commands timed in milliseconds; `gamestats` is printed at the end. With `scenario_trace <n>` the two bots' state at every 20 Hz instant and every health loss are printed for the first n repetitions. Every reset puts the bots back in a state that does not depend on what came before |
 
@@ -2826,5 +2831,82 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | the movement code's model | the local player's always | none for a model that is not a humanoid, as the server |
 
 The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) section 8, decisions 7 and 12 to 20.
+
+</details>
+
+### 69. The other players drawn as the server poses them
+
+**Before.** The server judges a saber's hits on each player's model as it poses it at each tick; the client drew the same players with its own rules: an animation started at the first frame that drew it, 0 to 8 ms after the server's tick by the frame's phase; the legs' yaw and the torso's pitch swung by the frame's length from the client's own last pose; a torso joining the legs' run taken up at the legs' frame where the server restarted it, the speeds of rage, force speed and the saber's transitions each side its own. So the blades you saw were not the server's: at 125 frames per second, 4.3 units off at the tip on average and 54 in one frame of a hundred (`mp/duel1`), different again at another frame rate.
+
+**Now.** One function poses the models' animations for both sides (`BG_G2UpdateAnims`), each change started at the server's tick, which the snapshot that first shows it gives; the legs' and the torso's turns swung at each snapshot's tick by the server's rule and drawn between the two ticks; a half taking up the other's frame only when the other already plays the animation and goes on with it, on the server too; the speeds of the movement code's timers on both sides. A head turned to a target looks where the server turns it: the target where this frame draws it, and you where the server has you at that time, not where your prediction has you.
+
+**Why.** What you see of another player is what the server judges, at every frame rate (plan step 33, part 4).
+
+**Gain.** Measured by `posetruth` and `posedrawn` (the server's pose and the drawn one at the same times), 25 ms each way, 125 frames per second, 40 s of bots, the same demo played at 10, 8, 7 and 3 ms a frame for the frame rates. **Cost**: none in the bytes; the client keeps each player's change ticks.
+
+| fix | before | now |
+|---|---|---|
+| a blade's tip as drawn against the server's (`mp/duel1`, mean, p99) | 4.3, 54 units | 1.8, 9 |
+| the same, `mp/ffa3` (players coming into view: their animations' start not sent, plan step 13) | 3.9, 50 | 2.5, 36 |
+| the same at 10, 8, 7 and 3 ms a frame (mean) | 3.9, 4.6, 4.6, 4.3 | 1.7, 1.7, 1.8, 1.7 |
+| the legs' yaw (p99) | 7.5 to 10 degrees | 0.001 |
+| a torso joining the run after a swing (`BOTH_RUN2`) | 1,126 of 3,075 frames off, 2.6 frames on average | on the legs' frame |
+| a wall run's flip ending | frozen on its last frame for its whole length | played |
+| the strong style's transitions | the legs on the client 1.5 times faster than on the server | the same speed |
+| the client with a broken arm on a humanoid | its animations set again at every frame | once |
+| a head turned to you (the yaw, mean, p99) | 3.9 and 2.1 degrees off, up to 21 | 0.000 and 0.06, 1.2 |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the bones' animations | the server's `G_UpdateClientAnims` and the cgame's `CG_SetLerpFrameAnimation`, each its own rules | `BG_G2UpdateAnims` (`bg_panimate.cpp`), called by both with the change's time: on the client the snapshot's (`legsAnimTime`, `torsoAnimTime`, `animSpeedTime`, `forceFrameTime`, `cg_snapshot.cpp`) |
+| the swings | `BG_G2PlayerAngles` by `cg.frametime` on the client | `BG_G2PlayerSwingTo` at each snapshot's tick, its state kept per entity, the frame drawn between two ticks |
+| the client's reads of a bone's frame | at Ghoul2's clock whatever time was given | at the time given (`cl_cgameapi.cpp`) |
+| a saber lock's frame | set again by the server at every tick with its blend (cut after a tick) | set when it changes, the halves set again after it |
+| the broken arm's bones | two disabled copies | one in the shared function, disabled, compiling |
+| a mounted gun's head | turned by the last legs' turn computed, another player's | by none |
+| `cg_debugAnim` | the legs' animation printed as the torso's | right |
+| a look target's place | its `lerpOrigin` as the drawing order left it; you at your prediction | `CG_LookTargetOrigin`: at this frame's time; you from your snapshots |
+
+The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) section 9, decisions 21 to 28, 31 to 33, 38.
+
+</details>
+
+### 70. The saber's hits at each tick, the blends from the pose they leave
+
+**Before.** The server traces each blade along its path at each tick between two 20 Hz instants, but it tested every piece of that path against the bodies where they stood at the instant, up to 40 ms after the piece: a blade swept through empty air where a running player would be later counted as a hit, a blade that crossed a player where it was missed. Every animation change with a blend started from a frame mirrored within its frame (Raven's code, in the three games), so that the model and its blade jumped by up to a frame (100 units at a swing that bounces) before blending. A saber lock's blend started a tick after the lock was decided; the thrown saber was traced 50 ms ahead of where it was; an NPC was posed before it moved in the tick.
+
+**Now.** Each tick of a blade's path meets the bodies as they were at that tick: their places, angles and poses kept for the ticks between two instants, near a blade only, the bodies moved there for the pieces of path that may meet them. A blend starts from the pose it leaves. A lock's blend starts at the tick that decided it, the thrown saber is traced where it is, the NPCs move before they are posed. Ghoul2's test of a body skins only the surfaces a sweep may reach, bounded by their bones before.
+
+**Why.** Every hit judged on what happened at its tick in the server's world, the same for every player whatever their ping (no rewind to what anyone saw); the models' animations without a jump (plan step 33, part 4).
+
+**Gain.** See the table: the paired comparison traced both rules on the same pieces of path (16 bots, 60 s, seed 5); the free games of 16 saber bots (3 maps, 10 seeds, 3 minutes) against the code without the change. **Cost**: the server's tick, 16 bots, against the commit before part 4: `mp/ffa3` 101.8 to 117.4 µs (+15.3 %), `mp/ctf5` 107.3 to 121.3 (+13.0 %), `mp/ffa2` 103.5 to 110.3 (+6.6 %), of which the lazy skinning saves 4 to 5 %; the server's memory 45 to 59 MB (the poses kept); none in the bytes.
+
+| fix | before | now |
+|---|---|---|
+| a blade meeting a body (`mp/ffa3` and `mp/duel1`, 1,392 and 2,366 contacts) | 92 and 197 hits where the body would be later, 91 and 184 contacts missed where it was | each at its tick |
+| the balance (wounds, damage, deaths a minute) | 270.2, 4,654, 30.2 | 270.2, 4,644, 30.2 |
+| a blade at a change of animation (the jump across a change, p99, largest) | 16.5, 94.6 units (the server's poses) | 5.3, 10.3 |
+| a saber lock's start, the drawn blade against the server's | 50 to 105 units off over its first 150 ms | 0 to 4 |
+| the thrown saber | traced 20 to 25 units ahead along its flight, 40 degrees ahead in its spin | where it is |
+| an NPC's pose | a tick behind its snapshot (the drawn NPC fitting best 10 ms later) | its tick |
+| Ghoul2's test of the bodies | every surface skinned, 93 % never reached by a sweep | the reached ones; the server's tick -4.0 to -4.9 % |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| a sub-step's bodies | at the instant | `WP_RewindBodies`: those whose box meets the sub-step's sweep, at its tick or at the instant, moved to their place and pose of the tick (a copy of the Ghoul2 instance with its skeleton kept at each tick when another's blade is near, `G2API_CopyGhoul2Pose`, `G2_CopyPose`), one without a pose then taken out; the Ghoul2 test at the time the body was posed at (`SV_G2API_CollisionDetect` takes the time given) |
+| the merged sub-steps (decision 111 of plan step 24) | merged where the path is straight | the same, split back into their ticks where a body may meet them |
+| a blend's source frame | `AnimationBetween(int(blendFrame), fraction, blendOldFrame)`: the fraction on the earlier frame | the fraction on the following frame, as the animation's own frames (`skeleton.cpp`, the three games); `test/ghoul2` checks a blend's first pose |
+| a lock's start | the bones set at the next pose with its time | `saberLockStartTick`: from the tick that decided it; `SV_G2API_SetBoneAnim` takes the time given, `GAME_API_VERSION` 8 |
+| the thrown saber | `level.tickTime + 50` | `level.tickTime` |
+| the NPCs' thinks | in the entities' loop, after the poses | a pass before the poses (`G_RunFrame`) |
+| the skinning for the traces | every surface at once | `G2_PrepareTraceSurface`: a surface bounded by its bones' boxes moved by their matrices (`ghoul2::BoxVerticesByBone`, `ghoul2::BoundSurfaceByBones`), skinned by `G2_SweepSurface` at the first sweep that may reach that bound; the gore and the surfaces whose weights are not convex at once; `test/ghoul2` checks the bound holds every vertex; `REF_API_VERSION` 16 |
+
+The golden: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) sections 3.16 to 3.20. The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) section 9, decisions 22, 26, 27, 34 to 37, 39 to 41.
 
 </details>

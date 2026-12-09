@@ -2457,7 +2457,7 @@ extern void RunEmplacedWeapon( gentity_t *ent, usercmd_t **ucmd );
             if (meansOfDeath == meansOfDeath_t::MOD_SABER ||
                 (meansOfDeath == meansOfDeath_t::MOD_MELEE && G_HeavyMelee(attacker))) // saber or heavy melee (claws)
             { // update the anim on the actual skeleton (so bolt point will reflect the correct position) and then check for dismem
-                G_UpdateClientAnims(self, 1.0f);
+                G_UpdateClientAnims(self);
                 G_CheckForDismemberment(self, attacker, self->pos1, damage, *anim, false);
             }
         }

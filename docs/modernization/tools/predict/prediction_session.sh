@@ -6,7 +6,7 @@
 # folder's base: predictmiss.txt (docs/modernization/tools/predict/ps_fields.sh names its fields), posetruth.txt and
 # posedrawn.txt (docs/modernization/tools/predict/pose_cmp.py compares them).
 # Usage: prediction_session.sh <bin folder> <home folder> [delay ms each way, 25] [jitter ms, 0] [frames per second, 125]
-#        [seconds of play, 40] [map, mp/ffa3] [bots, 8]; EXTRA="<cvar> <value>;..." sets more once the map runs; BOTNAMES="<name> ..." the bots; GAMETYPE the game type (0); SETUP="<command>;..." run before the measure; MOVES=lift or duel
+#        [seconds of play, 40] [map, mp/ffa3] [bots, 8]; EXTRA="<cvar> <value>;..." sets more once the map runs; BOTNAMES="<name> ..." the bots; GAMETYPE the game type (0); SETUP="<command>;..." run before the measure; MOVES=lift, duel or slope
 set -u
 BIN=$1
 HOME_DIR=$2
@@ -66,6 +66,11 @@ frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
 			echo "+moveleft"; echo "wait $(frames 150)"; echo "-moveleft"; echo "wait $(frames 400)"
 			echo "+moveright"; echo "wait $(frames 150)"; echo "-moveright"; echo "wait $(frames 400)"
 			echo "+moveup"; echo "+forward"; echo "wait $(frames 50)"; echo "-moveup"; echo "-forward"; echo "wait $(frames 500)"
+			continue
+		fi
+		if [ "${MOVES:-}" = slope ]; then # standing in place, turning by a quarter of a turn: the slope's animations
+			echo "+right"; echo "wait $(frames 650)"; echo "-right"; echo "wait $(frames 950)"
+			echo "+right"; echo "wait $(frames 650)"; echo "-right"; echo "wait $(frames 950)"
 			continue
 		fi
 		if [ "${MOVES:-}" = duel ]; then # with cg_testChase 1 and bot_honorableduelacceptance 1: the saber put away, a bot accepts

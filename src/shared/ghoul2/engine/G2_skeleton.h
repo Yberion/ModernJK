@@ -346,6 +346,11 @@ void UnCompressBone(float mat[3][4], int iBoneIndex, const mdxaHeader_t* pMDXAHe
 // animates the bone no more (its flags cleared), its frames not given
 bool G2_TimingModel(boneInfo_t& bone, int currentTime, int numFramesInFile, int& currentFrame, int& newFrame, float& lerp);
 
+// a model copied into another kept for a past tick (the server's saber tests a body as posed then), with its
+// skeleton as last constructed: its overrides, bolts and surfaces and its bone cache (the copy's own cache object kept),
+// so that the copy constructed at the same time and root gives the same bones without evaluating them again
+void G2_CopyPose(CGhoul2Info& to, const CGhoul2Info& from);
+
 // a model's skeleton constructed for a time and a root matrix: its bones evaluated when first asked
 void G2_TransformGhoulBones(boneInfo_v& rootBoneList, mdxaBone_t& rootMatrix, CGhoul2Info& ghoul2, int time, bool smooth = true);
 
