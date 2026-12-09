@@ -2300,6 +2300,39 @@ static void CG_TestChase(void)
     }
 }
 
+// TMP33: cg_testOrbit "<x> <y> <radius>" or "<x1> <y1> <x2> <y2> <radius>" (cheat), an aid of the vehicles' sessions: the
+// view's yaw turned at each frame along a circle, or a track of two half circles joined by straights, clockwise, so that a
+// scripted pilot holding forward drives around it
+static void CG_TestOrbit(void)
+{
+    float v[5];
+    const int n = sscanf(cg_testOrbit.string, "%f %f %f %f %f", &v[0], &v[1], &v[2], &v[3], &v[4]);
+    if (n == 3) {
+        v[4] = v[2];
+        v[2] = v[0];
+        v[3] = v[1];
+    }
+    else if (n != 5) {
+        return;
+    }
+    const float r = v[4];
+    const float* p = cg.predictedPlayerState.m_iVehicleNum ? cg.predictedVehicleState.origin : cg.predictedPlayerState.origin;
+    // the nearest point of the segment between the two centres
+    const float sx = v[2] - v[0], sy = v[3] - v[1];
+    const float len2 = sx * sx + sy * sy;
+    const float t = len2 > 0.0f ? Com_Clamp(0.0f, 1.0f, ((p[0] - v[0]) * sx + (p[1] - v[1]) * sy) / len2) : 0.0f;
+    const float dx = p[0] - (v[0] + t * sx), dy = p[1] - (v[1] + t * sy);
+    const float d = sqrtf(dx * dx + dy * dy);
+    if (d < 1.0f || r <= 0.0f) {
+        return;
+    }
+    const float rx = dx / d, ry = dy / d;                          // outward
+    const float k = Com_Clamp(-1.0f, 1.0f, (d - r) / (0.25f * r)); // toward the track
+    const float vx = ry - k * rx, vy = -rx - k * ry;               // the clockwise tangent, bent toward the track
+    vec3_t angles = {0.0f, RAD2DEG(atan2f(vy, vx)), 0.0f};
+    trap->SetClientForceAngle(cg.time + 1000, angles);
+}
+
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, bool demoPlayback)
 {
     int inwater;
@@ -2509,6 +2542,9 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, bool demoPlayb
     CG_AddViewWeapon(&cg.predictedPlayerState);
     if (cg_testChase.integer) {
         CG_TestChase();
+    }
+    if (cg_testOrbit.string[0]) {
+        CG_TestOrbit();
     }
 
     if (!cg.hyperspace) {

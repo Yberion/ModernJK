@@ -1359,8 +1359,7 @@ void BG_GetVehicleSkinName(char* skinname, int len)
 #if defined(_GAME) || defined(_CGAME)
 // so cgame can assign the function pointer for the vehicle attachment without having to
 // bother with all the other funcs that don't really exist cgame-side.
-extern int BG_GetTime(void);
-void AttachRidersGeneric(Vehicle_t* pVeh)
+void AttachRidersGeneric(Vehicle_t* pVeh, int time)
 {
     // If we have a pilot, attach him to the driver tag.
     if (pVeh->m_pPilot) {
@@ -1375,8 +1374,12 @@ void AttachRidersGeneric(Vehicle_t* pVeh)
         VectorSet(yawOnlyAngles, 0, parent->playerState->viewangles[YAW], 0);
 
         // Get the driver tag.
-        trap->G2API_GetBoltMatrix(parent->ghoul2, 0, crotchBolt, &boltMatrix, yawOnlyAngles, parent->playerState->origin, BG_GetTime(), nullptr,
-                                  parent->modelScale);
+#ifdef _GAME // the server evaluates its bolts at the tick's time unless asked for another
+        trap->G2API_GetBoltMatrixAtTime(parent->ghoul2, 0, crotchBolt, &boltMatrix, yawOnlyAngles, parent->playerState->origin, time, nullptr,
+                                        parent->modelScale);
+#else
+        trap->G2API_GetBoltMatrix(parent->ghoul2, 0, crotchBolt, &boltMatrix, yawOnlyAngles, parent->playerState->origin, time, nullptr, parent->modelScale);
+#endif
         BG_GiveMeVectorFromMatrix(&boltMatrix, orientations_t::ORIGIN, pilot->playerState->origin);
     }
 }

@@ -1920,6 +1920,7 @@ bool BG_OutOfMemory(void);
 void BG_BLADE_ActivateTrail(bladeInfo_t* blade, float duration);
 void BG_BLADE_DeactivateTrail(bladeInfo_t* blade, float duration);
 void BG_SaberStyleForSabers(playerState_t* ps, saberInfo_t* saber, int siegeClass, gametype_t gametype); // bg_saberLoad.cpp
+void BG_VehicleMoveCmd(usercmd_t* cmd, const usercmd_t& vehicleCmd, buttonFlags_t pilotButtons);         // bg_pmove.cpp
 void BG_SI_Activate(saberInfo_t* saber);
 void BG_SI_Deactivate(saberInfo_t* saber);
 void BG_SI_BladeActivate(saberInfo_t* saber, int iBlade, bool bActive);

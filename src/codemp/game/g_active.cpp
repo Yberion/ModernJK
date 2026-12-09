@@ -2602,17 +2602,9 @@ void ClientThink_real(gentity_t* ent)
                     msec = 100;
                 }
 
-                memcpy(&pmove.cmd, &ent->m_pVehicle->m_ucmd, sizeof(usercmd_t));
-
-                // no veh can strafe
-                pmove.cmd.rightmove = 0;
-                // no crouching or jumping!
-                pmove.cmd.upmove = 0;
-
-                // NOTE: button presses were getting lost!
+                // no veh can strafe, no crouching or jumping; NOTE: button presses were getting lost!
                 assert(g_entities[ent->m_pVehicle->m_pPilot->s.number].client);
-                pmove.cmd.buttons = (g_entities[ent->m_pVehicle->m_pPilot->s.number].client->pers.cmd.buttons &
-                                     (buttonFlags_t::BUTTON_ATTACK | buttonFlags_t::BUTTON_ALT_ATTACK));
+                BG_VehicleMoveCmd(&pmove.cmd, ent->m_pVehicle->m_ucmd, g_entities[ent->m_pVehicle->m_pPilot->s.number].client->pers.cmd.buttons);
             }
             if (ent->m_pVehicle->m_pVehicleInfo->type == vehicleType_t::VH_WALKER) {
                 if (ent->client->ps.groundEntityNum != ENTITYNUM_NONE) { // ATST crushes anything underneath it

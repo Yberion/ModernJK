@@ -2,7 +2,7 @@
 
 The reference counts of the scripted bot scenarios (plan steps 14 and 20; [../../progress/step-20-scenarios.md](../../progress/step-20-scenarios.md)), in one place: what the two files hold, how to run and compare them, and every difference between them with its reason. Any difference not listed here is a bug until it is explained.
 
-State: 20 November 2026, plan step 20 part 10b; the golden of the day since then changed by plan step 24 (sections 3.5 to 3.15, last on 6 December 2026; at that step's end, 8 December 2026, `golden: SAME` with clang and MSVC on Windows and GCC 15 on Linux) and plan step 33 part 4 (sections 3.16 to 3.20, 8 December 2026) and part 3 (sections 3.21 and 3.22, 9 December 2026). 302 scenarios, 15 lines each, 4,530 lines per file.
+State: 20 November 2026, plan step 20 part 10b; the golden of the day since then changed by plan step 24 (sections 3.5 to 3.15, last on 6 December 2026; at that step's end, 8 December 2026, `golden: SAME` with clang and MSVC on Windows and GCC 15 on Linux) and plan step 33 part 4 (sections 3.16 to 3.20, 8 December 2026), part 3 (sections 3.21 and 3.22, 9 December 2026) and part 2 (section 3.23, 9 December 2026). 302 scenarios, 15 lines each, 4,530 lines per file.
 
 ## 1. The two files
 
@@ -293,6 +293,10 @@ and `siege_vehicle_atst_vehicle_ride_512_rep5000` (the defender's distance moved
 ### 3.22 The missiles and the items moved at each tick (plan step 33 part 3: decision 44)
 
 126 lines in 74 scenarios (9 December 2026; the same section): the game module of section 3.21 with the missiles and the items on the 20 Hz instants gives its run; two runs the same bytes. Every scenario that fires a missile or drops an object changes, no other: over them, missiles' hits 765 (766), the health taken 34,123 (37,680), deaths 49 (50). A missile now meets the targets where they are at each tick; the bounces are judged at the tick (`saber_fast_attack`'s `EV_GRENADE_BOUNCE` 38 to 42, a dropped saber); the homing rocket of `weapon_11_1` meets the right leg at every repetition (the left hand 46 times and the left leg once), its hit after the repetition's last count of the health (the health lost 0 (2,830)); `weapon_12_0_256_hold100` (the thermal detonator bouncing) 1,380 (1,978), `weapon_10_1` 1,461 (1,635), `weapon_14_0` 5,760 (5,520). The free games of 16 bots with every weapon and power: deaths a minute 29.1 to 29.4 (± 0.8).
+
+### 3.23 A vehicle's rider attached at its command's time (plan step 33 part 2: decision 57)
+
+12 lines in 2 scenarios (9 December 2026; [../../progress/step-33-prediction.md](../../progress/step-33-prediction.md) section 12.4), both the AT-ST's: `vehicle_atst_vehicle_ride_512_rep5000` (the attacker's distance moved 37,513 to 37,756, aboard 24,453 to 24,690 over 48 repetitions) and `vehicle_atst_vehicle_destroy_640_rep6000` (its distance moved 41,451 to 41,455, its end place against the start 1,152 576 to 1,200 720, aboard 22,478 to 22,693; the health its death takes, `MOD_SUICIDE`, 504,384 to 504,720 and 40,843 to 41,078). The pilot is placed on the driver bolt of the AT-ST's skeleton evaluated at its command's time (`G2API_GetBoltMatrixAtTime`), where the server evaluated it at the tick that ran the command, as the client predicts it; the AT-ST walks, so the bolt moves with its step. A game module with the rider attached at the tick that runs the command, the rest of the part the same, gives the run before (the same bytes); the turbo timed by the command's time (decision 52) changes no scenario (none uses a turbo or runs two commands in one frame). The swoop's and the X-wing's scenarios are unchanged.
 
 ## 4. Names given twice
 

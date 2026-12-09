@@ -1127,6 +1127,138 @@ static const playerState_t* CG_PredictedAt(int commandTime)
     return (cg_predicted[slot].valid && cg_predicted[slot].ps.commandTime == commandTime) ? &cg_predicted[slot].ps : nullptr;
 }
 
+// for predictmiss: the state of the vehicle the local player pilots, predicted for each of the player's command times
+static struct {
+    playerState_t ps;
+    int commandTime; // the player's
+    bool valid;
+    // the first prediction of the tick (from the oldest snapshot): its place, the command time it started from
+    bool firstSet;
+    vec3_t firstOrigin;
+    int firstFrom;
+} cg_predictedVehicle[PREDICTED_STATES];
+
+// The vehicle's own state the movement code keeps outside the player state (Vehicle_t: its impacts' debounce, its turbo's
+// time, its flags, its angular velocity...), which the server does not send: kept at each predicted tick, the one of the
+// snapshot's tick put back at the start of each prediction, so that a tick played again starts from it
+static struct {
+    Vehicle_t vehicle;
+    int commandTime; // the player's
+    int vehicleNum;
+    bool valid;
+} cg_keptVehicle[PREDICTED_STATES];
+
+// The piloted vehicle is drawn from its predicted state, which starts from the newest snapshot, ahead of the drawn one: its
+// animations' changes are dated by the snapshots its prediction starts from, the first that holds each (the server starts
+// them at that tick); the snapshots' transition, which compares the drawn states, would not see them
+static struct {
+    int legs, torso, speed, lock; // the changes' ticks of the snapshot the prediction starts from
+} cg_vehicleBaseAnimTimes;
+
+static void CG_PilotedVehicleAnimTimes(const snapshot_t* base)
+{
+    static int lastVehicle = -1;
+    static int lastTime;
+    static playerState_t last;
+    auto& times = cg_vehicleBaseAnimTimes;
+    centity_t* veh = &cg_entities[base->ps.m_iVehicleNum];
+    const playerState_t& vps = base->vps;
+
+    if (base->serverTime != lastTime) {
+        if (lastVehicle != base->ps.m_iVehicleNum || base->serverTime < lastTime) {
+            times = {base->serverTime, base->serverTime, base->serverTime, base->serverTime};
+        }
+        else {
+            if (vps.legsAnim != last.legsAnim || vps.legsFlip != last.legsFlip) {
+                times.legs = base->serverTime;
+            }
+            if (vps.torsoAnim != last.torsoAnim || vps.torsoFlip != last.torsoFlip) {
+                times.torso = base->serverTime;
+            }
+            if (vps.fd.forcePowersActive != last.fd.forcePowersActive || vps.fd.saberAnimLevel != last.fd.saberAnimLevel || vps.weapon != last.weapon ||
+                vps.brokenLimbs != last.brokenLimbs) {
+                times.speed = base->serverTime;
+            }
+            if (vps.saberLockFrame != last.saberLockFrame) {
+                times.lock = base->serverTime;
+            }
+        }
+        lastVehicle = base->ps.m_iVehicleNum;
+        lastTime = base->serverTime;
+        last = vps;
+    }
+    // the drawing's, which this prediction's own changes move on
+    veh->legsAnimTime = times.legs;
+    veh->torsoAnimTime = times.torso;
+    veh->animSpeedTime = times.speed;
+    veh->forceFrameTime = times.lock;
+}
+
+// The piloted vehicle's skeleton posed for a predicted tick as the server poses it: the animations of the state before
+// the tick (the server poses its models after their moves, the rider attached in the move on the last pose), each started
+// at the tick that changed it, blended as the server blends; a prediction starts from the skeleton as the last frame left
+// it, which the frame's drawing then takes on
+struct vehiclePose_t {
+    bgG2Anims_t played;
+    int legsTime, torsoTime, speedTime, lockTime;
+    bool started;
+};
+
+static void CG_PoseVehicleTick(centity_t* veh, vehiclePose_t* pose, const playerState_t& vps)
+{
+    if (!veh->ghoul2) {
+        return;
+    }
+    const bgG2AnimState_t st = {veh->currentState.number,
+                                veh->localAnimIndex,
+                                veh->noLumbar,
+                                true,
+                                vps.legsAnim,
+                                vps.torsoAnim,
+                                vps.legsFlip,
+                                vps.torsoFlip,
+                                vps.saberLockFrame,
+                                vps.fd.forcePowersActive,
+                                vps.weapon,
+                                vps.fd.saberAnimLevel,
+                                vps.brokenLimbs};
+    BG_G2UpdateAnims(veh->ghoul2, &pose->played, st, pose->legsTime, pose->torsoTime, pose->speedTime, pose->lockTime, cg_animBlend.integer != 0);
+    pose->started = true;
+}
+
+static void CG_KeepVehicle(const centity_t* veh, int commandTime)
+{
+    auto& kept = cg_keptVehicle[(unsigned)commandTime / TICK_MSEC % PREDICTED_STATES];
+    kept.vehicle = *veh->m_pVehicle;
+    kept.commandTime = commandTime;
+    kept.vehicleNum = veh->currentState.number;
+    kept.valid = true;
+}
+
+static void CG_PutBackVehicle(centity_t* veh, int commandTime)
+{
+    const auto& kept = cg_keptVehicle[(unsigned)commandTime / TICK_MSEC % PREDICTED_STATES];
+    if (kept.valid && kept.commandTime == commandTime && kept.vehicleNum == veh->currentState.number) {
+        *veh->m_pVehicle = kept.vehicle;
+    }
+}
+
+static void CG_RecordPredictedVehicle(const playerState_t* vps, int commandTime, int from)
+{
+    auto& predicted = cg_predictedVehicle[(unsigned)commandTime / TICK_MSEC % PREDICTED_STATES];
+    if (!predicted.valid || predicted.commandTime != commandTime) {
+        predicted.firstSet = false;
+    }
+    predicted.ps = *vps;
+    predicted.commandTime = commandTime;
+    predicted.valid = true;
+    if (!predicted.firstSet) {
+        predicted.firstSet = true;
+        VectorCopy(vps->origin, predicted.firstOrigin);
+        predicted.firstFrom = from;
+    }
+}
+
 static int CG_ShownAnim(animNumber_t anim, bool flip)
 {
     return std::to_underlying(anim) | (flip ? 0x10000 : 0);
@@ -1512,6 +1644,112 @@ static void CG_CountPredictMiss(const playerState_t* base)
     }
 }
 
+// predictmiss for the vehicle the local player pilots: its predicted state against the snapshot's (vps) at the player's
+// command time, word by word as the player's, its place and its orientation (vehOrientation)
+constexpr int VEHICLE_MISS_DETAILS = 30;
+constexpr int VEHICLE_MISS_TICKS = 2000;
+static struct {
+    int checked, differing, otherTime; // otherTime: the snapshot's vehicle at another command time than the player
+    int origin, orient;
+    float originSum, originMax, orientMax;
+    int firstChecked, firstTicks, firstOrigin; // the first prediction of each tick: its distance from its snapshot in ticks
+    float firstOriginSum, firstOriginMax;
+    int ticks; // the ticks whose first prediction is off, each with what the server had (vtick lines)
+    struct {
+        int time, from;
+        float first, last, speed, predictedSpeed;
+        usercmd_t cmd;
+        entityFlags_t eFlags, predictedEFlags;
+    } tick[VEHICLE_MISS_TICKS];
+    int count[PS_WORDS], predicted[PS_WORDS], server[PS_WORDS];
+    bool set[PS_WORDS];
+    int details;
+    struct {
+        playerState_t predicted, server;
+        usercmd_t cmd;
+        float d;
+    } detail[VEHICLE_MISS_DETAILS];
+} cg_vehicleMiss;
+
+static void CG_CountVehicleMiss(const playerState_t* base, int commandTime)
+{
+    static int lastBase = -1;
+    const unsigned slot = (unsigned)commandTime / TICK_MSEC % PREDICTED_STATES;
+    const auto& predicted = cg_predictedVehicle[slot];
+    int a[PS_WORDS], b[PS_WORDS];
+    bool any = false;
+
+    if (!cg_predictMiss.on || commandTime == lastBase || !predicted.valid || predicted.commandTime != commandTime) {
+        return;
+    }
+    lastBase = commandTime;
+    if (base->commandTime != commandTime) {
+        cg_vehicleMiss.otherTime++;
+    }
+    memcpy(a, &predicted.ps, sizeof(a));
+    memcpy(b, base, sizeof(b));
+    for (size_t i = 0; i < PS_WORDS; i++) {
+        if (b[i]) {
+            cg_vehicleMiss.set[i] = true;
+        }
+        if (!CG_PredictMissWordsEqual(i, a[i], b[i])) {
+            cg_vehicleMiss.count[i]++;
+            cg_vehicleMiss.predicted[i] = a[i];
+            cg_vehicleMiss.server[i] = b[i];
+            if (cg_vehicleMiss.set[i] && i != offsetof(playerState_t, entityEventSequence) / 4) {
+                any = true;
+            }
+        }
+    }
+    cg_vehicleMiss.checked++;
+    if (any) {
+        cg_vehicleMiss.differing++;
+    }
+    const float d = Distance(predicted.ps.origin, base->origin);
+    if (d > 0.0f) {
+        cg_vehicleMiss.origin++;
+        cg_vehicleMiss.originSum += d;
+        cg_vehicleMiss.originMax = std::max(cg_vehicleMiss.originMax, d);
+        if (cg_vehicleMiss.details < VEHICLE_MISS_DETAILS) {
+            auto& m = cg_vehicleMiss.detail[cg_vehicleMiss.details++];
+            m.predicted = predicted.ps;
+            m.server = *base;
+            m.cmd = cg_predicted[slot].cmd;
+            m.d = d;
+        }
+    }
+    if (predicted.firstSet) {
+        const float first = Distance(predicted.firstOrigin, base->origin);
+        cg_vehicleMiss.firstChecked++;
+        cg_vehicleMiss.firstTicks += (commandTime - predicted.firstFrom) / TICK_MSEC;
+        if (first > 0.0f) {
+            cg_vehicleMiss.firstOrigin++;
+            cg_vehicleMiss.firstOriginSum += first;
+            cg_vehicleMiss.firstOriginMax = std::max(cg_vehicleMiss.firstOriginMax, first);
+            if (cg_vehicleMiss.ticks < VEHICLE_MISS_TICKS) {
+                auto& t = cg_vehicleMiss.tick[cg_vehicleMiss.ticks++];
+                t.time = commandTime;
+                t.from = predicted.firstFrom;
+                t.first = first;
+                t.last = d;
+                t.speed = base->speed;
+                t.predictedSpeed = predicted.ps.speed;
+                t.cmd = cg_predicted[slot].cmd;
+                t.eFlags = base->eFlags;
+                t.predictedEFlags = predicted.ps.eFlags;
+            }
+        }
+    }
+    float orient = 0.0f;
+    for (int k = 0; k < 3; k++) {
+        orient = std::max(orient, fabsf(AngleSubtract(predicted.ps.vehOrientation[k], base->vehOrientation[k])));
+    }
+    if (orient > 0.0f) {
+        cg_vehicleMiss.orient++;
+        cg_vehicleMiss.orientMax = std::max(cg_vehicleMiss.orientMax, orient);
+    }
+}
+
 static void CG_PredictMissLine(fileHandle_t f, const char* line)
 {
     trap->FS_Write(line, strlen(line), f);
@@ -1622,6 +1860,62 @@ static void CG_WritePredictMiss(fileHandle_t f)
             }
         }
     }
+    if (!cg_vehicleMiss.checked) {
+        return;
+    }
+    Q_FormatTo(line, "vehicle: {} ticks compared, {} with a difference in a field the server sets, {} with the vehicle at another command time\n",
+               cg_vehicleMiss.checked, cg_vehicleMiss.differing, cg_vehicleMiss.otherTime);
+    CG_PredictMissLine(f, line);
+    Q_FormatTo(line, "vehicle: position: {} ticks, mean {:.2f} units, max {:.2f}; orientation: {} ticks, max {:.3f} degrees\n", cg_vehicleMiss.origin,
+               cg_vehicleMiss.origin ? cg_vehicleMiss.originSum / cg_vehicleMiss.origin : 0.0f, cg_vehicleMiss.originMax, cg_vehicleMiss.orient,
+               cg_vehicleMiss.orientMax);
+    CG_PredictMissLine(f, line);
+    Q_FormatTo(line,
+               "vehicle: the first prediction of each tick: {} ticks compared, {:.2f} ticks from its snapshot on average; position: {} ticks, mean {:.2f} "
+               "units, max {:.2f}\n",
+               cg_vehicleMiss.firstChecked, cg_vehicleMiss.firstChecked ? (float)cg_vehicleMiss.firstTicks / cg_vehicleMiss.firstChecked : 0.0f,
+               cg_vehicleMiss.firstOrigin, cg_vehicleMiss.firstOrigin ? cg_vehicleMiss.firstOriginSum / cg_vehicleMiss.firstOrigin : 0.0f,
+               cg_vehicleMiss.firstOriginMax);
+    CG_PredictMissLine(f, line);
+    for (i = 0; i < PS_WORDS; i++) {
+        if (cg_vehicleMiss.count[i]) {
+            float fp, fs;
+
+            memcpy(&fp, &cg_vehicleMiss.predicted[i], 4);
+            memcpy(&fs, &cg_vehicleMiss.server[i], 4);
+            Q_FormatTo(line, "vehicle field {:4} {:6}  {} ({:g})  {} ({:g}){}\n", (int)(i * 4), cg_vehicleMiss.count[i], cg_vehicleMiss.predicted[i], fp,
+                       cg_vehicleMiss.server[i], fs, cg_vehicleMiss.set[i] ? "" : "  never set by the server");
+            CG_PredictMissLine(f, line);
+        }
+    }
+    for (n = 0; n < cg_vehicleMiss.ticks; n++) { // tick, from, first and last distance, the server's and the predicted speed, the command, eFlags
+        const auto& t = cg_vehicleMiss.tick[n];
+        Q_FormatTo(line, "vtick {} {} {:.2f} {:.2f} {:.1f} {:.1f} {} {} {} {:x} {:x} {:x}\n", t.time, t.from, t.first, t.last, t.speed, t.predictedSpeed,
+                   t.cmd.forwardmove, t.cmd.rightmove, t.cmd.upmove, t.cmd.buttons, t.eFlags, t.predictedEFlags);
+        CG_PredictMissLine(f, line);
+    }
+    for (n = 0; n < cg_vehicleMiss.details; n++) {
+        const auto& m = cg_vehicleMiss.detail[n];
+        int a[PS_WORDS], b[PS_WORDS];
+
+        Q_FormatTo(line, "vehicle miss {}: tick {}, {:.2f} units ({:.2f} {:.2f} {:.2f}); command {} {} {} buttons {:x}; speed {:.1f} server {:.1f}\n", n,
+                   m.server.commandTime, m.d, m.predicted.origin[0] - m.server.origin[0], m.predicted.origin[1] - m.server.origin[1],
+                   m.predicted.origin[2] - m.server.origin[2], m.cmd.forwardmove, m.cmd.rightmove, m.cmd.upmove, m.cmd.buttons, m.predicted.speed,
+                   m.server.speed);
+        CG_PredictMissLine(f, line);
+        memcpy(a, &m.predicted, sizeof(a));
+        memcpy(b, &m.server, sizeof(b));
+        for (i = 0; i < PS_WORDS; i++) {
+            if (!CG_PredictMissWordsEqual(i, a[i], b[i]) && cg_vehicleMiss.set[i]) {
+                float fp, fs;
+
+                memcpy(&fp, &a[i], 4);
+                memcpy(&fs, &b[i], 4);
+                Q_FormatTo(line, "  vdiff {:4}  {} ({:g})  {} ({:g})\n", (int)(i * 4), a[i], fp, b[i], fs);
+                CG_PredictMissLine(f, line);
+            }
+        }
+    }
 }
 
 void CG_PredictMiss_f(void)
@@ -1650,6 +1944,7 @@ void CG_PredictMiss_f(void)
         }
     }
     memset(&cg_predictMiss, 0, sizeof(cg_predictMiss));
+    memset(&cg_vehicleMiss, 0, sizeof(cg_vehicleMiss));
     cg_predictMiss.on = true;
 }
 
@@ -1931,6 +2226,7 @@ void CG_PredictPlayerState(void)
         cg.predictedPlayerState = base->ps;
         if (CG_Piloting(base->ps.m_iVehicleNum)) {
             cg.predictedVehicleState = base->vps;
+            CG_PilotedVehicleAnimTimes(base);
         }
         cg.physicsTime = base->serverTime;
         CG_BuildPredictSolids(base);
@@ -1940,16 +2236,21 @@ void CG_PredictPlayerState(void)
         cg.predictedPlayerState = cg.snap->ps;
         if (CG_Piloting(cg.snap->ps.m_iVehicleNum)) {
             cg.predictedVehicleState = cg.snap->vps;
+            CG_PilotedVehicleAnimTimes(cg.snap);
         }
         cg.physicsTime = cg.snap->serverTime;
         CG_BuildPredictSolids(cg.snap);
     }
     CG_CheckPredictedAnims(&cg.predictedPlayerState);
     CG_CountPredictMiss(&cg.predictedPlayerState);
+    if (CG_Piloting(cg.predictedPlayerState.m_iVehicleNum)) {
+        CG_CountVehicleMiss(&cg.predictedVehicleState, cg.predictedPlayerState.commandTime);
+    }
     CG_CarryUnsentFields(&cg.predictedPlayerState);
     CG_RecordPredicted(&cg.predictedPlayerState);
     baseTime = cg.predictedPlayerState.commandTime;
     const playerState_t shadowBase = cg.predictedPlayerState; // TMP33
+    vehiclePose_t vehiclePose = {};                           // the piloted vehicle's skeleton for each predicted tick
     const int shadowPhysicsTime = cg.physicsTime;             // the movers of the snapshot the prediction starts from
 
     CG_FillSendStates();
@@ -1961,6 +2262,16 @@ void CG_PredictPlayerState(void)
         // use the player command time, because we are running with the player cmds (this is even the case
         // on the server)
         cg.predictedVehicleState.commandTime = cg.predictedPlayerState.commandTime;
+        if (cg_entities[cg.predictedPlayerState.m_iVehicleNum].m_pVehicle) {
+            CG_PutBackVehicle(&cg_entities[cg.predictedPlayerState.m_iVehicleNum], cg.predictedPlayerState.commandTime);
+        }
+        const centity_t* vehCent = &cg_entities[cg.predictedPlayerState.m_iVehicleNum];
+        vehiclePose = {};
+        vehiclePose.played = vehCent->g2Anims;
+        vehiclePose.legsTime = cg_vehicleBaseAnimTimes.legs; // not the drawing's, which the last prediction moved ahead
+        vehiclePose.torsoTime = cg_vehicleBaseAnimTimes.torso;
+        vehiclePose.speedTime = cg_vehicleBaseAnimTimes.speed;
+        vehiclePose.lockTime = cg_vehicleBaseAnimTimes.lock;
     }
 
     // run cmds; one more turn after the newest command only checks the prediction error. The check compares the state
@@ -2134,11 +2445,7 @@ void CG_PredictPlayerState(void)
                 cg_vehPmove.ps = &cg.predictedVehicleState;
                 cg_vehPmove.animations = bgAllAnims[veh->localAnimIndex].anims;
 
-                memcpy(&cg_vehPmove.cmd, &veh->m_pVehicle->m_ucmd, sizeof(usercmd_t));
-                /*
-                cg_vehPmove.cmd.rightmove = 0; //no vehicle can move right/left
-                cg_vehPmove.cmd.upmove = 0; //no vehicle can move up/down
-                */
+                BG_VehicleMoveCmd(&cg_vehPmove.cmd, veh->m_pVehicle->m_ucmd, cg_pmove.cmd.buttons); // as the server's
 
                 cg_vehPmove.gametype = cgs.gametype;
                 cg_vehPmove.ghoul2 = veh->ghoul2;
@@ -2182,7 +2489,15 @@ void CG_PredictPlayerState(void)
                 // update boarding value sent from server. boarding is not predicted, but no big deal
                 veh->m_pVehicle->m_iBoarding = cg.predictedVehicleState.vehBoarding;
 
+                const animNumber_t legsBefore = cg.predictedVehicleState.legsAnim;
+                const bool flipBefore = cg.predictedVehicleState.legsFlip;
+                CG_PoseVehicleTick(veh, &vehiclePose, cg.predictedVehicleState);
                 Pmove(&cg_vehPmove);
+                if ((cg.predictedVehicleState.legsAnim != legsBefore || cg.predictedVehicleState.legsFlip != flipBefore)) {
+                    veh->legsAnimTime = cg_vehPmove.cmd.serverTime; // the server starts it at this tick's pose
+                    vehiclePose.legsTime = cg_vehPmove.cmd.serverTime;
+                }
+                CG_KeepVehicle(veh, cg.predictedPlayerState.commandTime);
                 /*
                 if ( !cg_paused.integer )
                 {
@@ -2205,11 +2520,17 @@ void CG_PredictPlayerState(void)
         CG_TouchTriggerPrediction();
         CG_PredictMoverTick(CG_Piloting(cg.predictedPlayerState.m_iVehicleNum) ? &cg.predictedVehicleState : &cg.predictedPlayerState, cg_pmove.cmd.serverTime);
         CG_RecordPredictedMove(&cg_pmove, baseTime);
+        if (CG_Piloting(cg.predictedPlayerState.m_iVehicleNum)) {
+            CG_RecordPredictedVehicle(&cg.predictedVehicleState, cg.predictedPlayerState.commandTime, baseTime);
+        }
 
         // check for predictable events that changed from previous predictions
         // CG_CheckChangedPredictableEvents(&cg.predictedPlayerState);
     }
     cg_clipPredicting = false;
+    if (vehiclePose.started) { // the skeleton as the prediction left it, for the frame's drawing
+        cg_entities[cg.predictedPlayerState.m_iVehicleNum].g2Anims = vehiclePose.played;
+    }
 
     // TMP33: the shadow prediction, the same commands from the same state with the candidate rules (not on a vehicle,
     // whose state the movement code keeps outside the player state)

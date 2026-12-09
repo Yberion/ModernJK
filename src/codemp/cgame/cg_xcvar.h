@@ -131,6 +131,7 @@ XCVAR_DEF(cg_stats, "0", nullptr, cvarFlags_t::CVAR_NONE)
 XCVAR_DEF(cg_teamChatBeep, "1", nullptr, cvarFlags_t::CVAR_ARCHIVE)
 XCVAR_DEF(cg_teamChatsOnly, "0", nullptr, cvarFlags_t::CVAR_ARCHIVE)
 XCVAR_DEF(cg_testChase, "0", nullptr, cvarFlags_t::CVAR_CHEAT)
+XCVAR_DEF(cg_testOrbit, "", nullptr, cvarFlags_t::CVAR_CHEAT) // TMP33
 XCVAR_DEF(cg_thirdPerson, "0", nullptr, cvarFlags_t::CVAR_ARCHIVE)
 XCVAR_DEF(cg_thirdPersonAlpha, "1.0", nullptr, cvarFlags_t::CVAR_CHEAT)
 XCVAR_DEF(cg_thirdPersonAngle, "0", nullptr, cvarFlags_t::CVAR_ARCHIVE)

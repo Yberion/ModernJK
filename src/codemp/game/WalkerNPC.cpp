@@ -28,6 +28,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "bg_public.h"
 #include "bg_vehicles.h"
 
+extern void BG_SetAnim(playerState_t* ps, animSet_t* animations, setAnimParts_t setAnimParts, animNumber_t anim, setAnimFlags_t setAnimFlags);
+
 #ifdef _GAME // we only want a few of these functions for BG
 
 extern float DotToSpot(vec3_t spot, vec3_t from, vec3_t fromAngles);
@@ -286,18 +288,22 @@ static void ProcessOrientCommands(Vehicle_t* pVeh)
     /********************************************************************************/
 }
 
-#ifdef _GAME // back to our game-only functions
-// This function makes sure that the vehicle is properly animated.
+// This function makes sure that the vehicle is properly animated; on both sides, the client's in its prediction of the
+// vehicle it pilots
 static void AnimateVehicle(Vehicle_t* pVeh)
 {
     animNumber_t Anim = animNumber_t::BOTH_STAND1;
-    int iBlend = 300;
+    [[maybe_unused]] int iBlend = 300; // the server's only
     setAnimFlags_t iFlags = setAnimFlags_t::SETANIM_FLAG_NORMAL;
-    gentity_t* parent = (gentity_t*)pVeh->m_pParentEntity;
+    bgEntity_t* parent = pVeh->m_pParentEntity;
     float fSpeedPercToMax;
 
     // We're dead (boarding is reused here so I don't have to make another variable :-).
-    if (parent->health <= 0) {
+#ifdef _GAME
+    if (((gentity_t*)parent)->health <= 0) {
+#else
+    if (parent->playerState->stats[statIndex_t::STAT_HEALTH] <= 0) {
+#endif
         /*
         if ( pVeh->m_iBoarding != -999 )	// Animate the death just once!
         {
@@ -327,7 +333,7 @@ static void AnimateVehicle(Vehicle_t* pVeh)
 
     // Percentage of maximum speed relative to current speed.
     // float fSpeed = VectorLength( client->ps.velocity );
-    fSpeedPercToMax = parent->client->ps.speed / pVeh->m_pVehicleInfo->speedMax;
+    fSpeedPercToMax = parent->playerState->speed / pVeh->m_pVehicleInfo->speedMax;
 
     // If we're moving...
     if (fSpeedPercToMax > 0.0f) // fSpeedPercToMax >= 0.85f )
@@ -388,7 +394,7 @@ static void AnimateVehicle(Vehicle_t* pVeh)
             // Every once in a while buck or do a different idle...
             iFlags = setAnimFlags_t::SETANIM_FLAG_NORMAL | setAnimFlags_t::SETANIM_FLAG_RESTART | setAnimFlags_t::SETANIM_FLAG_HOLD;
             iBlend = 600;
-            if (parent->client->ps.m_iVehicleNum) { // occupado
+            if (parent->playerState->m_iVehicleNum) { // occupado
                 Anim = animNumber_t::BOTH_STAND1;
             }
             else { // wide open for you, baby
@@ -397,22 +403,25 @@ static void AnimateVehicle(Vehicle_t* pVeh)
         }
     }
 
-    Vehicle_SetAnim(parent, setAnimParts_t::SETANIM_LEGS, Anim, iFlags, iBlend);
+#ifdef _GAME
+    Vehicle_SetAnim((gentity_t*)parent, setAnimParts_t::SETANIM_LEGS, Anim, iFlags, iBlend);
+#else
+    BG_SetAnim(parent->playerState, bgAllAnims[parent->localAnimIndex].anims, setAnimParts_t::SETANIM_LEGS, Anim, iFlags);
+#endif
 }
 
 // rwwFIXMEFIXME: This is all going to have to be predicted I think, or it will feel awful
 // and lagged
-#endif //_GAME
 
 #ifndef _GAME
-void AttachRidersGeneric(Vehicle_t* pVeh);
+void AttachRidersGeneric(Vehicle_t* pVeh, int time);
 #endif
 
 // on the client this function will only set up the process command funcs
 void G_SetWalkerVehicleFunctions(vehicleInfo_t* pVehInfo)
 {
-#ifdef _GAME
     pVehInfo->AnimateVehicle = AnimateVehicle;
+#ifdef _GAME
     //	pVehInfo->AnimateRiders				=		AnimateRiders;
     //	pVehInfo->ValidateBoard				=		ValidateBoard;
     //	pVehInfo->SetParent					=		SetParent;

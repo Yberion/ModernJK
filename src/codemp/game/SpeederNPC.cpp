@@ -105,12 +105,8 @@ static void ProcessMoveCommands(Vehicle_t* pVeh)
     }
     speedIdleDec = pVeh->m_pVehicleInfo->decelIdle * pVeh->m_fTimeModifier;
 
-#ifdef _GAME
-    curTime = level.time;
-#elif _CGAME
     // FIXME: pass in ucmd?  Not sure if this is reliable...
-    curTime = pm->cmd.serverTime;
-#endif
+    curTime = pm->cmd.serverTime; // the command's time on both sides, the server's as the prediction's
 
     if ( (pVeh->m_pPilot /*&& (pilotPS->weapon == weapon_t::WP_NONE || pilotPS->weapon == weapon_t::WP_MELEE )*/ &&
 		Any(pVeh->m_ucmd.buttons & buttonFlags_t::BUTTON_ALT_ATTACK) && pVeh->m_pVehicleInfo->turboSpeed)
@@ -590,7 +586,7 @@ void AnimateRiders(Vehicle_t* pVeh)
 }
 
 #ifndef _GAME
-void AttachRidersGeneric(Vehicle_t* pVeh);
+void AttachRidersGeneric(Vehicle_t* pVeh, int time);
 #endif
 
 void G_SetSpeederVehicleFunctions(vehicleInfo_t* pVehInfo)

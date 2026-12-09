@@ -32,7 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2.h>
 #include <shared/rd-common/mdx_format.h>
 
-inline constexpr int GAME_API_VERSION = 8;
+inline constexpr int GAME_API_VERSION = 9;
 
 enum class itemType_t;                     // bg_public.h
 enum class variableType_t;                 // icarus/Q3_Registers.h
@@ -712,6 +712,9 @@ typedef struct gameImport_s {
     void (*G2API_CopySpecificGhoul2Model)(void* g2From, int modelFrom, void* g2To, int modelTo);
     void (*G2API_DuplicateGhoul2Instance)(void* g2From, void** g2To);
     bool (*G2API_CopyGhoul2Pose)(void* g2From, void* g2To); // an instance's pose copied into another of the same models
+    // a bolt evaluated at the time given, not the tick's: a vehicle's rider attached at its command's time, as the clients predict it
+    bool (*G2API_GetBoltMatrixAtTime)(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
+                                      const int time, qhandle_t* modelList, vec3_t scale);
     bool (*G2API_HasGhoul2ModelOnIndex)(void* ghlInfo, int modelIndex);
     bool (*G2API_RemoveGhoul2Model)(void* ghlInfo, int modelIndex);
     bool (*G2API_RemoveGhoul2Models)(void* ghlInfo);

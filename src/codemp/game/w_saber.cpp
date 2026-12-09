@@ -7760,7 +7760,7 @@ void WP_SaberBladesInstant(gentity_t* self)
 }
 
 // posetruth (server command): writes posetruth.txt, in the game folder of the home path, with the pose of every player
-// and NPC as the server poses it at each tick (WP_SaberPose): its origin, view angles, animations and their frames, the
+// and NPC as the server poses it at each tick (WP_SaberPose): its origin, view angles (a vehicle's orientation), animations and their frames, the
 // legs' and torso's turns, each blade's sample; the cgame's command posedrawn writes what a client draws, and
 // docs/modernization/tools/predict/pose_cmp.py compares the two. A second call closes the file.
 static fileHandle_t g_poseTruth;
@@ -7797,10 +7797,12 @@ void WP_PoseTruth(gentity_t* self)
         trap->G2API_GetBoneAnim(self->ghoul2, bones[i], level.tickTime, &frame[i], &startFrame, &endFrame, &flags, &speed, nullptr, 0);
         loopFrames[i] = Any(flags & boneFlags_t::BONE_ANIM_OVERRIDE_LOOP) ? abs(endFrame - startFrame) : 0;
     }
+    // a vehicle's angles are its orientation, which it collides with and the clients draw, not its view angles
+    const float* const angles = self->s.NPC_class == class_t::CLASS_VEHICLE && self->m_pVehicle ? client->ps.vehOrientation : client->ps.viewangles;
     WP_PoseTruthWrite(Q_Format("p {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {} {}\n", level.tickTime, self->s.number,
                                std::to_underlying(client->ps.legsAnim), std::to_underlying(client->ps.torsoAnim), frame[0], frame[1], client->ps.origin[0],
-                               client->ps.origin[1], client->ps.origin[2], client->ps.viewangles[PITCH], client->ps.viewangles[YAW], client->poseSwing.legsYaw,
-                               client->poseTorsoYaw, client->poseSwing.torsoPitch, loopFrames[0], loopFrames[1]));
+                               client->ps.origin[1], client->ps.origin[2], angles[PITCH], angles[YAW], client->poseSwing.legsYaw, client->poseTorsoYaw,
+                               client->poseSwing.torsoPitch, loopFrames[0], loopFrames[1]));
     if (client->ps.hasLookTarget) { // the head turned to a target (G_G2PlayerAngles): the yaw to it
         vec3_t look;
         VectorSubtract(g_entities[client->ps.lookTarget].r.currentOrigin, client->ps.origin, look);

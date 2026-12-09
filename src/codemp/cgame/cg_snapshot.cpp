@@ -74,17 +74,19 @@ static void CG_TransitionEntity(centity_t* cent)
 {
     const entityState_t& from = cent->currentState;
     const entityState_t& to = cent->nextState;
-    if (!cent->interpolate || to.legsAnim != from.legsAnim || to.legsFlip != from.legsFlip) {
+    // the piloted vehicle's changes are dated by its prediction (CG_PilotedVehicleAnimTimes): its drawn state is predicted
+    const bool piloted = cent->currentState.number == cg.predictedPlayerState.m_iVehicleNum && to.owner == cg.predictedPlayerState.clientNum;
+    if (!piloted && (!cent->interpolate || to.legsAnim != from.legsAnim || to.legsFlip != from.legsFlip)) {
         cent->legsAnimTime = cg.snap->serverTime;
     }
-    if (!cent->interpolate || to.torsoAnim != from.torsoAnim || to.torsoFlip != from.torsoFlip) {
+    if (!piloted && (!cent->interpolate || to.torsoAnim != from.torsoAnim || to.torsoFlip != from.torsoFlip)) {
         cent->torsoAnimTime = cg.snap->serverTime;
     }
-    if (!cent->interpolate || to.forcePowersActive != from.forcePowersActive || to.fireflag != from.fireflag || to.weapon != from.weapon ||
-        to.brokenLimbs != from.brokenLimbs) {
+    if (!piloted && (!cent->interpolate || to.forcePowersActive != from.forcePowersActive || to.fireflag != from.fireflag || to.weapon != from.weapon ||
+                     to.brokenLimbs != from.brokenLimbs)) {
         cent->animSpeedTime = cg.snap->serverTime;
     }
-    if (!cent->interpolate || to.forceFrame != from.forceFrame) {
+    if (!piloted && (!cent->interpolate || to.forceFrame != from.forceFrame)) {
         cent->forceFrameTime = cg.snap->serverTime;
     }
     if (cent->nextSwing.time == cg.snap->serverTime) { // swung when the snapshot came (CG_SetNextSnap)

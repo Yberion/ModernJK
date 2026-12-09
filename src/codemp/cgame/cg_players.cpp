@@ -7418,7 +7418,7 @@ void CG_Player(centity_t* cent)
 
                 // Now do the attach
                 VectorCopy(veh->lerpAngles, veh->playerState->viewangles);
-                veh->m_pVehicle->m_pVehicleInfo->AttachRiders(veh->m_pVehicle);
+                veh->m_pVehicle->m_pVehicleInfo->AttachRiders(veh->m_pVehicle, cg.time);
 
                 // copy the "playerstate origin" to the lerpOrigin since that's what we use to display
                 VectorCopy(cent->playerState->origin, cent->lerpOrigin);

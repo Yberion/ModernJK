@@ -10,7 +10,7 @@ What earlier steps did on the client, not redone here: step 14's part 6 (the oth
 |---|---|---|
 | 0 | the survey with sources; the inventory (every client function that computes again what the server computes, every `_GAME`/`_CGAME` block of the shared code classed as intended, a difference or a defect); the measuring tools (what the client draws of the others against the server's state, a latency simulator); the starting measure; the decisions | ✅ done (8 December 2026): decisions 7 to 10, the VM validations ALL OK, `golden: SAME` |
 | 1 | the local player's prediction: the movement code's inputs, the player state, the predicted events, the animations, the correction of an error (`cg.predictedError`) | ✅ done (8 December 2026): decisions 7 and 11 to 20, `golden: SAME`, the VM validations ALL OK: section 8 |
-| 2 | the movers and the vehicles | ⏳ planned |
+| 2 | the movers and the vehicles | ✅ done (9 December 2026): decisions 51 to 61, the golden written again (section 12.4), the VM validations ALL OK, section 12 |
 | 3 | the other entities: their places, angles, trajectories by type, the missiles, the events' entities, a missing snapshot | ✅ done (9 December 2026): decisions 42 to 48, the golden written again (section 10.3), the VM validations ALL OK, section 10 |
 | 4 | the other players: their animations, the legs' and torso's yaw, the saber's blade as drawn against the server's pose; step 24's decisions 115 and 116 | ✅ done (8 December 2026): decisions 21 to 41, the golden written again (section 9.9), the VM validations ALL OK, section 9 |
 | 5 | the clocks and the delays (the decisions of 14 and 15 November 2026 kept unless a new fact is measured: whole milliseconds, the drawn delay not equalised) | ⏳ planned |
@@ -107,6 +107,26 @@ Decided after part 3 (9 December 2026), after a dying player's blade's measure (
 
 49. **A dying player's blade drawn off from the snapshot that shows the death**, as the server has none from that tick (no trace, no sample, the saber's box empty): its length 0 at once (`CG_Player`), in place of a retraction begun in the death's first pose that the next snapshot cuts.
 50. **The frame drawn on the tick of an animation the traces set** (a death, a bounce, a parry) left counted by `pose_cmp.py` and `big_tips.py`, written in section 7: `posetruth` writes a tick's pose before the tick's traces, the frame drawn at that tick shows the snapshot built after them.
+
+Decided at part 2 (9 December 2026), after its starting measure (section 12.1):
+
+51. **The vehicle's fields the client keeps to itself put back between two predictions** (`Vehicle_t`: the impacts' debounce `m_iHitDebounce`, the turbo's `m_iTurboTime`, the flags `m_ulFlags`, the others the reading finds): saved at each predicted tick and those of the snapshot's tick restored at the start of each prediction, no byte; then sent in the vehicle's state with plan step 13's format change (decision 5), exact whatever the client predicted before.
+52. **The turbo timed by the command's time on both sides** (`ProcessMoveCommands`, `ProcessOrientCommands`: the server's `level.time` where the client has `cmd.serverTime`, the speeders, the fighters and the animals): each pilot's turbo by its own commands; the vehicles' scenarios measured for the golden.
+53. **The vehicle's command (finding 6) measured on a fighter first**, then decided: the server's has neither the strafe nor the jump, the client's has them; no effect on a swoop.
+54. **The other vehicles measured before the corrections are written**: a walker (the AT-ST), an animal (the tauntaun), a fighter, and a vehicle on a mover in a demo (finding 13).
+55. **`posetruth` writes a vehicle's orientation** (`vehOrientation`, the angles the server collides with) in place of its view angles, which the client does not draw.
+56. **A player's wall flip drawn 5 units off in height** (seen in part 2's scenario, `BOTH_WALL_FLIP_LEFT`) looked at after part 2's decisions.
+
+Decided at part 2 (9 December 2026), after the other vehicles' measure (section 12.2):
+
+57. **The rider's place from the vehicle's pose at the tick** (row R9): the vehicles' animations through the shared function of part 4 (`BG_G2UpdateAnims`), the driver bolt evaluated at the tick's time on both sides, in place of `level.time` and `cg.time`.
+58. **The vehicle's animation run in the prediction of the piloted vehicle** (`AnimateVehicle`, rows A4 and W3), which the rider's place follows (decision 57).
+59. **A fighter's gravity by the server's rule in the shared code** (row F14), measured once a fighter flies in a session.
+60. **A fighter's session on `mp/siege_korriban` in siege**, as the golden's scenario where the bots' X-wing flies, the player in a team; before decision 53.
+
+Decided at part 2 (9 December 2026), after the fighter's flight (section 12.2):
+
+61. **The vehicle's command given to the movement code the same on both sides** (finding 6): the client's without the strafe and the jump, the attack buttons only, as the server's (`ClientThink_real`); no difference measured on a swoop or a fighter, the same rule on both sides (as decision 20).
 
 ## 3. The measuring tools (part 0, 8 December 2026)
 
@@ -225,7 +245,7 @@ Read, not a difference: `cg_saberClientVisualCompensation` (`CG_AddSaberBlade`) 
 
 ## 7. How to resume
 
-Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Part 4 is done and committed (section 9, decisions 21 to 41, the VM validations ALL OK; decision 29 with plan step 13). Part 3 is done and committed (section 10, decisions 42 to 48, the VM validations ALL OK; decision 48 with plan step 13). A dying player's blade is measured and decided (section 11, decisions 49 and 50). Next: parts 2, 5 and 6 (decision 9). The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
+Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Part 4 is done and committed (section 9, decisions 21 to 41, the VM validations ALL OK; decision 29 with plan step 13). Part 3 is done and committed (section 10, decisions 42 to 48, the VM validations ALL OK; decision 48 with plan step 13). A dying player's blade is measured and decided (section 11, decisions 49 and 50). Part 2 is done and committed (section 12, decisions 51 to 61, the VM validations ALL OK; a game import added, `GAME_API_VERSION` 9). Next: parts 5 and 6 (decision 9). The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
 
 - Build: `ninja -C build/windows-clang-release` (the cgame's target is `bin/cgamex86_64.dll`), the scenarios `bash docs/modernization/tools/gamestats/scenarios.sh <prefix> <jampgamex86_64.dll>`.
 - A session: `bash docs/modernization/tools/predict/prediction_session.sh <bin folder> <home folder> 25 0 125 40 mp/duel1 4`, with `EXTRA="cg_predictShadow 1"` for the paired measure; then `<home>/base/predictmiss.txt` and `python docs/modernization/tools/predict/pose_cmp.py <home>/base/posetruth.txt <home>/base/posedrawn.txt`.
@@ -241,6 +261,13 @@ Part 4's recipes (section 9; the reference demos and their server poses are not 
 - the force powers: `EXTRA="...;g_forcePowerDisable 0"` (the bots use speed and rage);
 - a golden difference: each change behind a temporary switch, a game module built per switch (`BUILD=<folder>` for a change in the engine: a dedicated server built aside), `scenarios.sh <prefix> <dll>` per module, then `scenario_poses.sh` on a changed scenario (its line of `scenarios.sh`'s cases; `BUILD_A`, `BUILD_B` an engine per run) with the module of the day and the one with the change off.
 
+Part 2's recipes (section 12):
+
+- the vehicles: the single player's `t2_trip` loaded in the multiplayer (`mp` map argument `t2_trip`, game type 0, no bots), steered by `cg_testOrbit` along a track of two half circles (`"-6848 -20064 -3584 -20064 700"`) or a circle (`"-5000 -20150 600"` for the X-wing), `MOVES=ride` (`RIDE_ALT=0` no alternate attack, `RIDE_STRAFE=1` a strafe, `RIDE_UP=1` the jump held each round's first second); `probeopen` finds room for another track (a top view of where a box stands free, by the game's collision);
+- boarding, each vehicle by its `SETUP`: the map's swoop at the start: `sv_saberswitch;+lookdown;-lookdown;+use;-use;+lookup;-lookup` with `cl_pitchspeed 200`; the AT-ST: `setviewpos -6000 -19500 1700 0;echo settle;echo settle;npc spawn vehicle atst_vehicle;setviewpos -5760 -19500 1700 0;echo settle;echo settle;+use;-use` (spawned on the player, it has no contents until the player is moved clear); the tauntaun: `...;sv_saberswitch;npc spawn vehicle tauntaun;setviewpos -5720 -19500.8 1500 0;echo settle;echo settle;+lookdown;-lookdown;+use;-use;+lookup;-lookup` with `cl_pitchspeed 82` (its box 16 units each way, 32 high: used looking down at 70 degrees); the X-wing, spawned at the top of a jump (on the ground it does not take off): `setviewpos -4328 -20576 1600 0;echo settle;echo settle;+moveup!;wait 250;npc spawn vehicle x-wing;-moveup;+back;echo w;-back;+lookdown;-lookdown;+use;-use;+lookup;-lookup;echo board;echo board;echo board` with `cl_pitchspeed 140` (the session script's `SETUP` takes `wait <ms>` and a command ending with `!`, followed by no wait);
+- the measures: `predictmiss.txt`'s `vehicle` lines (the vehicle's last and first prediction, its fields, a `vtick` line for each tick its first prediction is off), `python docs/modernization/tools/predict/vehicle_miss_runs.py <predictmiss.txt>` (those ticks by cause), `ent_pose.py <truth> <drawn> <entity>...` (an entity's drawn place and yaw, the other players' vehicles); a pair of sessions in parallel on the same steered path for a switch's A/B (the laps the same); `docs/modernization/tools/collision/big_movers.py` (the movers wide enough to carry a vehicle);
+- the other players' vehicles: `BOTNAMES="Jedi Reborn" MOVES=watch SETUP="team spectator;follow 1;scenario vehicle 10 swoop_mp ride rep=4000"` on `mp/ffa3` with 2 bots (the scenario's swoop drives only with `rep=4000`).
+
 Part 3's recipes (section 10):
 
 - the entities drawn against the server's: every session also writes `enttruth.txt` and `entdrawn.txt`; `python -I docs/modernization/tools/predict/ent_cmp.py <home>/base/enttruth.txt <home>/base/entdrawn.txt src/codemp/game/bg_public.h` (the places by type, the missiles past what stops them, the explosions, the new missiles);
@@ -255,13 +282,13 @@ The findings of section 5.3 at part 4's end:
 |---|---|
 | 1 (the other players where the last frame drew them), 2 (the solid list's states) | ✅ decision 7 |
 | 3 (the saber lock's view), 4 (the other players' states for the movement code), 5 (the items) | ✅ decisions 14, 12, 16 |
-| 6 (the vehicle's command) | part 2 |
-| 7 (the server's think before the move) | ✅ the saber styles and a duel's countdown (decisions 17, 18); in space (`inSpaceIndex`, not sent) with decision 5; the use button in a vehicle, part 2 |
+| 6 (the vehicle's command) | ✅ decision 61 (part 2) |
+| 7 (the server's think before the move) | ✅ the saber styles and a duel's countdown (decisions 17, 18); in space (`inSpaceIndex`, not sent) with decision 5; the use button debounced in a vehicle left (not measured in part 2) |
 | 8 (the movers drawn between the server's instants), 9 (the missiles drawn past their impact) | ✅ decisions 42, 43 and 44 (part 3) |
 | 16 (a missile drawn past a change of its trajectory), 17 (the local player's missiles a round trip late), 18 (a lost snapshot's swings) | ✅ decisions 43 and 44; 45 (left); 46 (part 3) |
 | 10 (the animations started at the frame's time), 11 (the turns advanced by the frame's length), 15 (a look target's drawn place) | ✅ decisions 24, 25, 38 |
 | 12 (the movers at the snapshot's instant for every predicted tick) | ✅ decision 15 |
-| 13 (the piloted vehicle drawn without the mover's carry) | part 2 |
+| 13 (the piloted vehicle drawn without the mover's carry) | ✅ gone since part 3 (read in part 2, section 12.2) |
 | 14 (the movement code's model for a model that is not a humanoid) | ✅ decision 20 |
 
 The shared code's blocks (section 5.2): the movement code's computable defects done (decisions 12, 19); the vehicles' rows (boarding, firing, impacts, the camera of a homing lock, `Vehicle_t` not put back) in part 2; a breakable glass (its material not sent) with decision 5; `g_debugMelee`'s grapple left (a debug setting, off by default). A saber lock's push (`saberLockHits`) with decision 11.
@@ -279,7 +306,7 @@ Sessions (`docs/modernization/tools/predict/prediction_session.sh <bin folder> <
 
 After part 3's commit and before part 2 (decided 9 December 2026): a dying player's blade, measured on purpose (section 11): the server's hits never use it; drawn off from the death's snapshot since decision 49.
 
-Part 2's leads (section 6, decision 9): the vehicle's command (finding 6), the piloted vehicle drawn without the mover's carry (finding 13), the vehicles' rows of section 5.2 (boarding, firing, impacts, the camera of a homing lock, the client's `Vehicle_t` not put back between two predictions, the use button debounced in a vehicle), the survey's moving platforms predicted on every machine (Fusion). Since part 3 the server moves the movers at each tick and the prediction with them (decisions 42 and 15, `CG_PredictMoverTick`); not measured by part 3: a turning mover (none on the maps' paths), a bouncing missile, a game full of shots (the server's tick), a burst of losses. Left for plan step 13 (decision 5): decision 29 (the animations' start of a player coming into the snapshots, the largest drawn error left on `mp/ffa3`), decision 11 (a saber lock's push, so that the break the local player's prediction gives the opponent is the server's: drawn for 30 to 70 ms otherwise, section 9.7), decision 48 (a missile's box). All listed in plan step 13 with what earlier steps left it (the force power levels, a breakable's data, `inSpaceIndex`, the fields the retraining gives tables to). Measuring aids still marked `TMP33`: the second prediction (`cg_predictShadow`, decision 8) and `com_demoAllSnapshots` (section 3), decided at the audit.
+Part 2's leads (section 6, decision 9; the part done, section 12): the vehicle's command (finding 6), the piloted vehicle drawn without the mover's carry (finding 13), the vehicles' rows of section 5.2 (boarding, firing, impacts, the camera of a homing lock, the client's `Vehicle_t` not put back between two predictions, the use button debounced in a vehicle), the survey's moving platforms predicted on every machine (Fusion). Since part 3 the server moves the movers at each tick and the prediction with them (decisions 42 and 15, `CG_PredictMoverTick`); not measured by part 3: a turning mover (none on the maps' paths), a bouncing missile, a game full of shots (the server's tick), a burst of losses. Left for plan step 13 (decision 5): decision 29 (the animations' start of a player coming into the snapshots, the largest drawn error left on `mp/ffa3`), decision 11 (a saber lock's push, so that the break the local player's prediction gives the opponent is the server's: drawn for 30 to 70 ms otherwise, section 9.7), decision 48 (a missile's box). All listed in plan step 13 with what earlier steps left it (the force power levels, a breakable's data, `inSpaceIndex`, the fields the retraining gives tables to). Measuring aids still marked `TMP33`: the second prediction (`cg_predictShadow`, decision 8) and `com_demoAllSnapshots` (section 3), decided at the audit.
 
 ## 8. Part 1: the local player's prediction ✅ (8 December 2026)
 
@@ -568,5 +595,94 @@ Measured on purpose after part 3 (section 7): four sessions of `prediction_sessi
 - **Decision 49 written** (`CG_Player`, `src/codemp/cgame/cg_players.cpp`): the blade's length 0 at once while the snapshot shows the death with the saber. Measured on the 240 s demo without loss, played by the cgame before and after at 8 ms a frame: the blades drawn inside the deaths 37 to 0, every other line of `posedrawn` the same; the blades compared 139,351 to 139,343 frames, the tip's mean 1.994 to 1.990 units, p99 8.45 to 8.43, the largest 100.1 to 90.3. Before, in game: on `mp/duel1` a Reborn killed while walking back crouched (the 240 s session, player 4 at 108,200 ms) has its blade jump for two frames into the first pose of the fall, 80 units from where the server last traced it, then vanish; after: the blade is gone from the fall's first frame, with the saber's off sound the server plays at the death.
 - **Decision 50**: the frame on the tick of an animation the traces set is counted by the tools; written in section 7's recipes.
 - Not measured: the NPCs' deaths; `broadsword 1` (the client's ragdoll; `posedrawn` writes the animations' frames, not the ragdoll's bones); a death with the saber in flight.
-- The cgame alone changed: the scenarios not run (no server code changed). clang-format 23 on the changed file.
+- The cgame alone changed: the scenarios not run (no server code changed). clang-format 23 on the changed file. Built with clang on Windows only: no VM build for a change of two lines (decided 9 December 2026).
 - [../CHANGES.md](../CHANGES.md) section 69.
+
+## 12. Part 2: the movers and the vehicles ✅ (9 December 2026)
+
+### 12.1 The starting measure
+
+The tools added: `predictmiss` compares the vehicle the local player pilots, its last prediction (a tick from the server's state) and its first (from the oldest snapshot) against the snapshot's vehicle state (`vps`), word by word, its place and orientation, with a `vtick` line for each tick whose first prediction is off (the tick, the distances, the server's and the predicted speed, the command, the turbo flag); `ps_fields.sh` names the vehicle's fields; the session script's `MOVES=ride` (forward held, a brake every other round, the alternate attack otherwise: a speeder's turbo; `RIDE_ALT=0` none, `RIDE_STRAFE=1` a strafe in its place); `TMP33` aids: `cg_testOrbit` (the view's yaw turned along a circle or a track of two half circles, so that a scripted pilot drives around it) and the server command `probeopen` (a top view of where a box stands free, by the game's collision, to find room for a track).
+
+The sessions: the single player's `t2_trip` loaded in the multiplayer (its `info_player_start` is a deathmatch spawn), the map's swoop at the start boarded (`+lookdown`, `+use` with `cl_pitchspeed 200`), the saber off for the turbo (`sv_saberswitch`), steered along a track of two half circles of 700 units joined by straights (`cg_testOrbit "-6848 -20064 -3584 -20064 700"`, the free area found by `probeopen`), 25 ms each way, 125 frames per second, 40 s. The maps' smaller areas (`mp/ffa3`, `mp/siege_desert`, `mp/siege_hoth`) left the swoop against walls; a swoop spawned by `npc spawn vehicle` was stuck in the geometry at some places.
+
+| the piloted swoop | ticks off | largest (units) |
+|---|---|---|
+| the last prediction | 21 of 3,840 | 2.2 (a turbo's end) |
+| the first prediction (6 ticks from its snapshot) | 192 of 3,840 | 44.9 |
+| of which after an impact on a wall | 153 | 35 |
+| of which at a turbo's start | 15 | 44.9 |
+| of which at a turbo's end | 14 | 15.4 (the last prediction 2.2) |
+| of which while braking | 10 | 5.5 |
+
+- The impacts: the server multiplies a speeder's speed by the tick's length (0.01) at each contact with a wall (`PM_VehicleImpact`, `bg_slidemove.cpp`), at most once every 200 ms (`m_iHitDebounce`, not sent, not put back between two predictions): a tick played again skips the impact that an earlier prediction set the debounce for.
+- The turbo: its time (`m_iTurboTime`) is neither sent nor put back (the vehicles' inventory, row R3), and the server times it with `level.time` where the client has the command's time (rows S4, F18, A3): the turbo's jump to its speed missed by a tick played again, its end a tick apart.
+- The brake: the speed held at -6 at every tick while braking is the slide brake (`VEH_SLIDEBREAKING` in `m_ulFlags`, row R4: the speed set to 0 at each tick, then the idle deceleration), not put back between two predictions either (decision 51); the other brakes drift 0.08 to 0.46 units over 5 ticks.
+- The vehicle's command (finding 6, `RIDE_STRAFE=1`): the server's has neither the strafe nor the jump, the client's has them; no effect on a swoop (the last prediction 20 ticks off, 0.25 units at most; the speeder's code does not read the strafe); a fighter reads the jump.
+- The other players' vehicles (`scenario vehicle 10 swoop_mp ride rep=4000` on `mp/ffa3`, 2 bots, the player following one): drawn where the server has them (p99 0.001 units). The yaw `posetruth` writes for a vehicle is its view angles, not its orientation, which the client draws (decision 55). The scenario's swoop drives only with `rep=4000`: its drive starts at 2 s, the default repetition's length.
+- Seen, not of this part: a bot's wall flip (`BOTH_WALL_FLIP_LEFT`) drawn 5 units off in height for 9 to 28 frames (decision 56).
+- Not measured yet: a walker, an animal, a fighter, a vehicle on a mover (decision 54).
+
+### 12.2 The other vehicles (decision 54, 9 December 2026)
+
+The same track on `t2_trip`, 25 ms each way, 125 frames per second, 40 s. A vehicle spawned by `npc spawn vehicle` 64 units in front of the player overlaps it when its box is wider (the AT-ST's ±80 at its spawn, the X-wing's ±230) and stays without contents until the player leaves it: the player is moved clear (`setviewpos` again, the throw of 400 units a second stopping it on the vehicle's side), then uses it.
+
+| vehicle | the vehicle's last prediction | its first prediction | the pilot's last prediction | the pilot's first |
+|---|---|---|---|---|
+| AT-ST (walker), `RIDE_ALT=0` | 0 of 3,840 ticks off | 0 | 3,835 ticks, mean 15.8 units, largest 25.2 | 3,835, mean 12.8, largest 22.1 |
+| tauntaun (animal), the turbo | 18 ticks, 1.1 at most (a turbo's end) | 33 ticks, 8.3 at most (a turbo's start and end) | 3,830 ticks, mean 2.4, largest 13.1 | 3,830, mean 3.2, largest 14.7 |
+| X-wing (fighter), at rest | the gravity at every tick (the client's 0, the server's 200) | | | |
+| X-wing in flight, `RIDE_UP=1` | 360 of 484 ticks, 0.09 at most | 389 ticks, mean 0.06, 1.64 at most | | |
+
+- The pilot on a walker or an animal (the vehicles' inventory, row R9): its place is the vehicle's driver bolt (`AttachRidersGeneric`), evaluated on each side's own Ghoul2 animation of the vehicle at its own clock (the server's `level.time`, the client's `cg.time`, the same for every tick played again): the view, which follows the pilot's predicted place, is 16 units from the server's on a walking AT-ST at every tick.
+- The tauntaun's animation differs at 11 ticks (row A4: `AnimateVehicle` runs on the server only); its turbo as the swoop's (rows A3, R3).
+- The X-wing: spawned on the ground (`npc spawn` 64 units in front, at the player's height, the floor sought 24 units below) it does not take off; spawned at the top of a jump it does (found by hand): the session jumps (`+moveup!;wait 250;npc spawn vehicle x-wing`, the session script's `wait <ms>` and `!`), backs off, stands on it and uses it looking down, then `RIDE_UP=1` holds the jump the first second of each round (the take-off inside the measure). At rest its gravity differs at every tick (row F14: the server sets a fighter's gravity on a planet below its idle speed, the client keeps 0). In flight (484 ticks, up to 3,045 units high and 4,000 units a second, about 5 s before it hits the map): the last prediction 360 ticks off, 0.09 units at most; the first 389 ticks, mean 0.06, largest 1.64; the gravity differs at 95 ticks (the server's 2, the client's 0), the turbo flag at 4.
+- The vehicle's command (finding 6, decision 53): the jump held in flight gives no difference beyond the gravity's (the last prediction 0.09 units at most): the server's fighter reads the pilot's command (`m_ucmd`), not the stripped one; no effect on a swoop either (section 12.1).
+- A vehicle on a mover (finding 13): since part 3 the player's state and the vehicle's, drawn without prediction (a demo, a followed player), are both interpolated between the two snapshots around the frame (`CG_InterpolatePlayerState`, `CG_InterpolateVehiclePlayerState`), neither carried by a mover: the difference read in part 0 is gone (read, not measured: the only mover of the maps wide enough for a swoop, `mp/ffa5`'s lift (216 by 216 units, a train stopping 3 s at each of its three floors), runs in a closed shaft that a swoop does not fit in).
+
+### 12.3 Decisions 51, 52, 59 and 61 written, decision 57 begun (9 December 2026)
+
+Each behind a `TMP33` switch, measured by two sessions in parallel on the same scripted path (the steering makes the laps the same), 25 ms each way, 125 frames per second, 40 s:
+
+| decision | session | before | after |
+|---|---|---|---|
+| 51, the vehicle's own state kept at each predicted tick and the snapshot's tick's put back (`cg_predictVehicleKeep`) | the swoop | the first prediction 152 of 3,839 ticks off (the impacts 120, a turbo's start 15, its end 17), 44.9 units at most | 14 of 3,840 (a turbo's end), 15.4 at most |
+| 52, the turbo timed by the command's time on the server (`g_vehicleCmdTime`) | the swoop, 20 ms of jitter | the first prediction 15 ticks off, 23.8 at most; the last 4 ticks, 6.5 at most | 0 and 0 |
+| 59, a fighter's gravity by the server's rule on both sides (`cg_predictFighterGravity`) | the X-wing's take-off and flight | the last prediction 194 of 309 ticks off, the first 214 (0.50 at most), the gravity at 95 | 1 of 409, 6 (0.43 at most), 1 |
+| 61, the vehicle's command the same on both sides (`BG_VehicleMoveCmd`) | | | the server's code moved into the shared function, unchanged |
+
+- Decision 51: the whole `Vehicle_t` is kept (a copy at each predicted tick, `CG_KeepVehicle`), the fields the prediction sets before each move (its orientation's pointer, its removed surfaces, its command, its boarding) set again as before; a kept copy is used only for the same vehicle and the same tick.
+- Decision 52: with no jitter the server's logic clock and the commands' times fall the same for the turbo (the swoop's sessions without jitter: 0 tick off either way); two commands run in one server frame share `level.time` and their turbo ends a tick apart from the client's.
+- Decision 59: the fighter in space is taken as over a planet by the client (`shortcut` in `FighterNPC.cpp`: `inSpaceIndex` not sent; plan step 13 lists it).
+- Decision 57, the driver bolt at the command's time on both sides (`AttachRiders` given the time; `g_riderTick`, `cg_riderTick`): the pilot on the AT-ST 16.3 to 15.8 units on average at the last prediction, 13.4 to 12.8 at the first: the bolt's time is not the cause. The pilot's offset follows the AT-ST's walk (2 to 15 units through a step): the vehicle's animation is set on the server only (`AnimateVehicle`, decision 58) and the client's skeleton is animated by its drawing, not posed at each predicted tick; the rider's place needs both on the client, a pose at each predicted tick before the rider is attached.
+- Decision 57, the piloted vehicle's animations dated by the snapshots its prediction starts from (`CG_PilotedVehicleAnimTimes`; the snapshots' transition no longer dates them, `CG_TransitionEntity`): the piloted vehicle is drawn from its predicted state, which starts from the newest snapshot, ahead of the drawn one, so the transition compared two states that already held each change and kept the time of an older one: the AT-ST's walk drawn 4.8 frames ahead of the server's at every frame. With the bolt at the command's time, the pilot on the AT-ST: the last prediction 15.8 to 0.21 units on average (25.2 to 1.1 at most), the first 12.8 to 4.0 (22.1 to 14.6).
+- Decision 58, first measured: `AnimateVehicle` run in the prediction of the piloted walker alone improved the pilot's first prediction (3.70 to 0.32 units) and degraded its last (0.31 to 4.13): the skeleton was posed once a frame, for the newest predicted state. Logs of the vehicle's root frame and the pilot's place at each command on both sides (`g_vehPoseLog`, `cg_vehPoseLog`, `TMP33`) then showed the cause: the frames the same, the pilot's place different from one frame to the next for the same tick from the same snapshot: the client's `G2API_GetBoltMatrix` evaluated every bolt at the frame's Ghoul2 clock, whatever time it was given (`CL_G2API_GetBoltMatrix`, `cl_cgameapi.cpp`), as `G2API_GetBoneFrame` before part 4; and the server evaluates its bolts at the tick it runs (`sv.time`), the tick a command is run at, which depends on when it arrives.
+- Written: the client's bolts at the time given (the three `CL_G2API_GetBoltMatrix` calls; the cgame's other calls give `cg.time`, the clock's own value: unchanged), which the movement code's feet on a slope also take (the command's time); the server's rider at its command's time (`G2API_GetBoltMatrixAtTime`, a game import, `GAME_API_VERSION` 9); the skeleton of the piloted vehicle posed at each predicted tick from the state before it (`CG_PoseVehicleTick`), from the skeleton the last frame left, its changes started at their ticks (the snapshot's ticks kept apart from the drawing's, which the prediction moves on); the walker's and the animal's animations, and the animal's rider's, shared (`AnimateVehicle`, `AnimateRiders`; the boarding's start left to the server, the animal's turbo by the command's time as decision 52).
+- Measured (the same paths, the switches off and on):
+
+| | the pilot's last prediction | its first |
+|---|---|---|
+| AT-ST, the part's start | 15.8 units on average, 25.2 at most | 12.8, 22.1 |
+| AT-ST, decisions 57 and 58 | 0.78, 2.8 | 0.78, 2.8 |
+| tauntaun, the part's start | 2.4, 13.1 | 3.2, 14.7 |
+| tauntaun, the animations not predicted | 1.36, 10.0 (3,832 ticks) | 1.41, 12.1 |
+| tauntaun, decisions 57 and 58 | 0.42, 4.1 (857 ticks) | 0.39, 2.3 (886 ticks) |
+| swoop, decisions 51, 52, 57, 58 | 0 tick off | 0 |
+
+  The player on foot on `mp/ffa3`'s slope (the case of decision 36, the client's feet bolts now at the command's time): the ticks with an animation only off 2 to 1 of 3,821.
+
+### 12.4 The golden and the tick (9 December 2026)
+
+- The scenarios (`scenarios.sh`, clang, this machine): 12 lines in 2 scenarios differ from the golden, both the AT-ST's (`vehicle_atst_vehicle_ride`, `vehicle_atst_vehicle_destroy`): the pilot's distance moved aboard (24,453 to 24,690 units over 48 repetitions in the ride, 22,478 to 22,693 in the destroy), its end place, the health its death takes in the destroy (`MOD_SUICIDE` 504,384 to 504,720): the rider attached at its command's time (decision 57). A game module with `g_riderTick` 0 gives the golden, the same bytes; with `g_vehicleCmdTime` 0 as well, the same (no scenario turbos or runs two commands in a frame).
+- The server's tick (`tick_windows.sh`, 16 saber bots, the lowest of three rounds, the virtual machines off, against the part's base commit built in a worktree, `E:/Git/jka/ModernJK_p2ref`): `mp/ffa3` 117.5 to 117.8 µs (+0.3 %), `mp/ctf5` 124.5 to 125.3 (+0.6 %), `mp/ffa2` 112.3 to 112.2 (-0.1 %); the same games on both builds (the statistics' hashes); the bots' games hold no vehicle. The three rounds took 111 s.
+
+### 12.5 The part's end (9 December 2026)
+
+- Decisions 51, 52, 57, 58, 59 and 61 kept, their switches removed; `cg_testOrbit` and `probeopen` kept as measuring aids marked `TMP33`, decided at the audit (part 7) with `cg_predictShadow` and `com_demoAllSnapshots`; the vehicles' pose logs used for decision 58 removed.
+- The final build's sessions (section 12.1's paths, 25 ms each way, 125 frames per second, 40 s): the swoop with 20 ms of jitter, the vehicle 0 tick off at its last and first prediction, its pilot 0; the AT-ST, the vehicle 0, its pilot 0.77 units on average at both, 2.8 at most; the tauntaun, the vehicle 0, its pilot 0.42 and 0.40 on average (857 and 876 ticks of 3,839), 4.1 and 2.3 at most; the X-wing's flight, the vehicle 0 in 308 ticks.
+- The player on foot (`mp/duel1`, 4 bots, three pairs of sessions, the engine before and after the client's bolts at the time given): the first prediction 298 to 397 ticks off before, 251 to 497 after (7.7 to 15.2 units at most before, 12.6 to 17.0 after): within one build's spread between games; the slope's animation-only ticks 2 to 1 of 3,821 (section 12.3).
+- Left, not measured or not predicted: a vehicle's boarding and exits (the server's alone: the client keeps predicting the pilot aboard until a snapshot shows the exit, the X-wing's crash in section 12.5's session up to 110 units at its first prediction), its firing and the camera of a homing lock, the use button debounced in a vehicle, a fighter's wings and gears (`AnimateVehicle` of the fighters, visual), the passengers' bolts (the server's tick), a fighter in space (`inSpaceIndex`, plan step 13).
+- The golden written again (section 12.4; [../tools/gamestats/GOLDEN.md](../tools/gamestats/GOLDEN.md) section 3.23); the server's tick within its spread (section 12.4).
+- clang-format 23 on every changed file; no library with clang-tidy as errors touched.
+- The VM validations ALL OK (9 December 2026): GCC 15 and Clang 23 on Linux, MSVC on Windows, every preset's build and `ctest` (23 of 23).
+- [../CHANGES.md](../CHANGES.md) section 72.

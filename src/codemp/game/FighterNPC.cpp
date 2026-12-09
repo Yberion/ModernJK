@@ -611,59 +611,64 @@ static void ProcessMoveCommands(Vehicle_t* pVeh)
         parentPS->speed = speedMin;
     }
 
-#ifdef _GAME                                            // FIXME: get working in game and cgame
-    if ((pVeh->m_vOrientation[PITCH] * 0.1f) > 10.0f) { // pitched downward, increase speed more and more based on our tilt
-        if (FighterIsInSpace((gentity_t*)parent)) {     // in space, do nothing with speed base on pitch...
-        }
-        else {
-            // really should only do this when on a planet
-            float mult = pVeh->m_vOrientation[PITCH] * 0.1f;
-            if (mult < 1.0f) {
-                mult = 1.0f;
+#ifdef _GAME
+    const bool inSpace = FighterIsInSpace((gentity_t*)parent);
+#else
+    // shortcut: the client is not sent whether a fighter is in space (the server's inSpaceIndex): over a planet, until the
+    // entity state carries it
+    const bool inSpace = false;
+#endif
+    {
+        if ((pVeh->m_vOrientation[PITCH] * 0.1f) > 10.0f) { // pitched downward, increase speed more and more based on our tilt
+            if (inSpace) {                                  // in space, do nothing with speed base on pitch...
             }
-            parentPS->speed = PredictedAngularDecrement(mult, pVeh->m_fTimeModifier * 10.0f, parentPS->speed);
+            else {
+                // really should only do this when on a planet
+                float mult = pVeh->m_vOrientation[PITCH] * 0.1f;
+                if (mult < 1.0f) {
+                    mult = 1.0f;
+                }
+                parentPS->speed = PredictedAngularDecrement(mult, pVeh->m_fTimeModifier * 10.0f, parentPS->speed);
+            }
         }
-    }
 
-    if (Any(pVeh->m_iRemovedSurfaces) || parentPS->electrifyTime >= curTime) { // going down
-        if (FighterIsInSpace((gentity_t*)parent)) {                            // we're in a valid trigger_space brush
-            // simulate randomness
-            if (!(parent->s.number & 3)) { // even multiple of 3, don't do anything
-                parentPS->gravity = 0;
+        if (Any(pVeh->m_iRemovedSurfaces) || parentPS->electrifyTime >= curTime) { // going down
+            if (inSpace) {                                                         // we're in a valid trigger_space brush
+                // simulate randomness
+                if (!(parent->s.number & 3)) { // even multiple of 3, don't do anything
+                    parentPS->gravity = 0;
+                }
+                else if (!(parent->s.number & 2)) { // even multiple of 2, go up
+                    parentPS->gravity = -500.0f;
+                    parentPS->velocity[2] = 80.0f;
+                }
+                else { // odd number, go down
+                    parentPS->gravity = 500.0f;
+                    parentPS->velocity[2] = -80.0f;
+                }
             }
-            else if (!(parent->s.number & 2)) { // even multiple of 2, go up
-                parentPS->gravity = -500.0f;
-                parentPS->velocity[2] = 80.0f;
-            }
-            else { // odd number, go down
+            else { // over a planet
                 parentPS->gravity = 500.0f;
                 parentPS->velocity[2] = -80.0f;
             }
         }
-        else { // over a planet
-            parentPS->gravity = 500.0f;
-            parentPS->velocity[2] = -80.0f;
+        else if (FighterSuspended(pVeh, parentPS)) {
+            parentPS->gravity = 0;
         }
-    }
-    else if (FighterSuspended(pVeh, parentPS)) {
-        parentPS->gravity = 0;
-    }
-    else if ((!parentPS->speed || parentPS->speed < speedIdle) && pVeh->m_ucmd.upmove <= 0) { // slowing down or stopped and not trying to take off
-        if (FighterIsInSpace((gentity_t*)parent)) {                                           // we're in space, stopping doesn't make us drift downward
-            if (FighterOverValidLandingSurface(pVeh)) { // well, there's something below us to land on, so go ahead and lower us down to it
+        else if ((!parentPS->speed || parentPS->speed < speedIdle) && pVeh->m_ucmd.upmove <= 0) { // slowing down or stopped and not trying to take off
+            if (inSpace) {                                                                        // we're in space, stopping doesn't make us drift downward
+                if (FighterOverValidLandingSurface(pVeh)) { // well, there's something below us to land on, so go ahead and lower us down to it
+                    parentPS->gravity = (speedIdle - parentPS->speed) / 4;
+                }
+            }
+            else { // over a planet
                 parentPS->gravity = (speedIdle - parentPS->speed) / 4;
             }
         }
-        else { // over a planet
-            parentPS->gravity = (speedIdle - parentPS->speed) / 4;
+        else {
+            parentPS->gravity = 0;
         }
     }
-    else {
-        parentPS->gravity = 0;
-    }
-#else // FIXME: get above checks working in game and cgame
-    parentPS->gravity = 0;
-#endif
 
     /********************************************************************************/
     /*	END Here is where we move the vehicle (forward or back or whatever). END	*/
@@ -1088,12 +1093,8 @@ static void ProcessOrientCommands(Vehicle_t* pVeh)
     float curRoll = 0.0f;
     bool isDead = false;
     bool isLandingOrLanded = false;
-#ifdef _GAME
-    int curTime = level.time;
-#elif _CGAME
     // FIXME: pass in ucmd?  Not sure if this is reliable...
-    int curTime = pm->cmd.serverTime;
-#endif
+    int curTime = pm->cmd.serverTime; // the command's time on both sides, the server's as the prediction's
 
     bgEntity_t* rider = nullptr;
     if (parent->s.owner != ENTITYNUM_NONE) {
@@ -1490,7 +1491,7 @@ static void AnimateRiders(Vehicle_t* pVeh) {}
 #endif // game-only
 
 #ifdef _CGAME
-void AttachRidersGeneric(Vehicle_t* pVeh);
+void AttachRidersGeneric(Vehicle_t* pVeh, int time);
 #endif
 
 void G_SetFighterVehicleFunctions(vehicleInfo_t* pVehInfo)

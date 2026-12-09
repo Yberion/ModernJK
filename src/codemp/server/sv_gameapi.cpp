@@ -1606,6 +1606,14 @@ static bool SV_G2API_GetBoltMatrix(void* ghoul2, const int modelIndex, const int
     return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, sv.time, modelList, scale);
 }
 
+static bool SV_G2API_GetBoltMatrixAtTime(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
+                                         const vec3_t position, const int time, qhandle_t* modelList, vec3_t scale)
+{
+    if (!ghoul2)
+        return false;
+    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, time, modelList, scale);
+}
+
 static bool SV_G2API_GetBoltMatrix_NoReconstruct(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
                                                  const vec3_t position, const int /*frameNum*/, qhandle_t* modelList, vec3_t scale)
 {
@@ -2255,6 +2263,7 @@ void SV_BindGame(void)
         gi.G2API_CopySpecificGhoul2Model = SV_G2API_CopySpecificGhoul2Model;
         gi.G2API_DuplicateGhoul2Instance = SV_G2API_DuplicateGhoul2Instance;
         gi.G2API_CopyGhoul2Pose = SV_G2API_CopyGhoul2Pose;
+        gi.G2API_GetBoltMatrixAtTime = SV_G2API_GetBoltMatrixAtTime;
         gi.G2API_HasGhoul2ModelOnIndex = SV_G2API_HasGhoul2ModelOnIndex;
         gi.G2API_RemoveGhoul2Model = SV_G2API_RemoveGhoul2Model;
         gi.G2API_RemoveGhoul2Models = SV_G2API_RemoveGhoul2Models;

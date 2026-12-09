@@ -27,6 +27,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "bg_public.h"
 #include "bg_vehicles.h"
 
+extern void BG_SetAnim(playerState_t* ps, animSet_t* animations, setAnimParts_t setAnimParts, animNumber_t anim, setAnimFlags_t setAnimFlags);
+
 #ifdef _GAME // we only want a few of these functions for BG
 
 extern float DotToSpot(vec3_t spot, vec3_t from, vec3_t fromAngles);
@@ -119,12 +121,8 @@ static void ProcessMoveCommands(Vehicle_t* pVeh)
     bgEntity_t* parent = pVeh->m_pParentEntity;
     playerState_t* parentPS = parent->playerState;
 
-#ifdef _GAME
-    curTime = level.time;
-#elif defined(_CGAME)
     // FIXME: pass in ucmd?  Not sure if this is reliable...
-    curTime = pm->cmd.serverTime;
-#endif
+    curTime = pm->cmd.serverTime; // the command's time on both sides, the server's as the prediction's
 
     speedIdleDec = pVeh->m_pVehicleInfo->decelIdle * pVeh->m_fTimeModifier;
     speedMax = pVeh->m_pVehicleInfo->speedMax;
@@ -315,18 +313,37 @@ void AnimalProcessOri(Vehicle_t* pVeh)
     ProcessOrientCommands(pVeh);
 }
 
-#ifdef _GAME // back to our game-only functions
+// The time an animal's turbo is compared with: its command's, as the prediction's
+static int AnimalAnimTime()
+{
+    return pm->cmd.serverTime;
+}
+
+// An animation set on a vehicle or a rider, on the server through its entity, in the prediction on its predicted state
+static void AnimalSetAnim(bgEntity_t* ent, setAnimParts_t setAnimParts, animNumber_t anim, setAnimFlags_t setAnimFlags, [[maybe_unused]] int iBlend)
+{
+#ifdef _GAME
+    Vehicle_SetAnim((gentity_t*)ent, setAnimParts, anim, setAnimFlags, iBlend);
+#else
+    BG_SetAnim(ent->playerState, bgAllAnims[ent->localAnimIndex].anims, setAnimParts, anim, setAnimFlags);
+#endif
+}
+
+// on both sides, the client's in its prediction of the animal it rides
 static void AnimateVehicle(Vehicle_t* pVeh)
 {
     animNumber_t Anim = animNumber_t::BOTH_VT_IDLE;
     int iBlend = 300;
     setAnimFlags_t iFlags = setAnimFlags_t::SETANIM_FLAG_NORMAL;
-    gentity_t* pilot = (gentity_t*)pVeh->m_pPilot;
-    gentity_t* parent = (gentity_t*)pVeh->m_pParentEntity;
+    bgEntity_t* parent = pVeh->m_pParentEntity;
     float fSpeedPercToMax;
 
     // We're dead (boarding is reused here so I don't have to make another variable :-).
-    if (parent->health <= 0) {
+#ifdef _GAME
+    if (((gentity_t*)parent)->health <= 0) {
+#else
+    if (parent->playerState->stats[statIndex_t::STAT_HEALTH] <= 0) {
+#endif
         /*
         if ( pVeh->m_iBoarding != -999 )	// Animate the death just once!
         {
@@ -341,9 +358,9 @@ static void AnimateVehicle(Vehicle_t* pVeh)
     }
 
     // If they're bucking, play the animation and leave...
-    if (parent->client->ps.legsAnim == animNumber_t::BOTH_VT_BUCK) {
+    if (parent->playerState->legsAnim == animNumber_t::BOTH_VT_BUCK) {
         // Done with animation? Erase the flag.
-        if (parent->client->ps.legsTimer <= 0) {
+        if (parent->playerState->legsTimer <= 0) {
             pVeh->m_ulFlags &= ~vehFlags_t::VEH_BUCKING;
         }
         else {
@@ -354,12 +371,14 @@ static void AnimateVehicle(Vehicle_t* pVeh)
         iFlags = setAnimFlags_t::SETANIM_FLAG_OVERRIDE | setAnimFlags_t::SETANIM_FLAG_HOLD;
         Anim = animNumber_t::BOTH_VT_BUCK;
         iBlend = 500;
-        Vehicle_SetAnim(parent, setAnimParts_t::SETANIM_LEGS, animNumber_t::BOTH_VT_BUCK, iFlags, iBlend);
+        AnimalSetAnim(parent, setAnimParts_t::SETANIM_LEGS, animNumber_t::BOTH_VT_BUCK, iFlags, iBlend);
         return;
     }
 
+#ifdef _GAME // the boarding is not predicted (the client has the snapshot's boarding flag only)
     // Boarding animation.
     if (pVeh->m_iBoarding != 0) {
+        gentity_t* pilot = (gentity_t*)pVeh->m_pPilot;
         // We've just started boarding, set the amount of time it will take to finish boarding.
         if (pVeh->m_iBoarding < 0) {
             int iAnimLen;
@@ -384,7 +403,7 @@ static void AnimateVehicle(Vehicle_t* pVeh)
             // TODO: But what if he's killed? Should the animation remain persistant???
             iFlags = setAnimFlags_t::SETANIM_FLAG_OVERRIDE | setAnimFlags_t::SETANIM_FLAG_HOLD;
 
-            Vehicle_SetAnim(parent, setAnimParts_t::SETANIM_LEGS, Anim, iFlags, iBlend);
+            Vehicle_SetAnim((gentity_t*)parent, setAnimParts_t::SETANIM_LEGS, Anim, iFlags, iBlend);
             if (pilot) {
                 Vehicle_SetAnim(pilot, setAnimParts_t::SETANIM_BOTH, Anim, iFlags, iBlend);
             }
@@ -395,10 +414,11 @@ static void AnimateVehicle(Vehicle_t* pVeh)
             pVeh->m_iBoarding = 0;
         }
     }
+#endif
 
     // Percentage of maximum speed relative to current speed.
     // float fSpeed = VectorLength( client->ps.velocity );
-    fSpeedPercToMax = parent->client->ps.speed / pVeh->m_pVehicleInfo->speedMax;
+    fSpeedPercToMax = parent->playerState->speed / pVeh->m_pVehicleInfo->speedMax;
 
     // Going in reverse...
     if (fSpeedPercToMax < -0.01f) {
@@ -406,7 +426,7 @@ static void AnimateVehicle(Vehicle_t* pVeh)
         iBlend = 600;
     }
     else {
-        bool Turbo = (fSpeedPercToMax > 0.0f && level.time < pVeh->m_iTurboTime);
+        bool Turbo = (fSpeedPercToMax > 0.0f && AnimalAnimTime() < pVeh->m_iTurboTime);
         bool Walking = (fSpeedPercToMax > 0.0f && (Any(pVeh->m_ucmd.buttons & buttonFlags_t::BUTTON_WALKING) || fSpeedPercToMax <= 0.275f));
         bool Running = (fSpeedPercToMax > 0.275f);
 
@@ -425,7 +445,7 @@ static void AnimateVehicle(Vehicle_t* pVeh)
             Anim = (Walking) ? (animNumber_t::BOTH_VT_WALK_FWD) : ((Running) ? (animNumber_t::BOTH_VT_RUN_FWD) : (animNumber_t::BOTH_VT_IDLE1));
         }
     }
-    Vehicle_SetAnim(parent, setAnimParts_t::SETANIM_LEGS, Anim, iFlags, iBlend);
+    AnimalSetAnim(parent, setAnimParts_t::SETANIM_LEGS, Anim, iFlags, iBlend);
 }
 
 // rwwFIXMEFIXME: This is all going to have to be predicted I think, or it will feel awful
@@ -436,8 +456,8 @@ static void AnimateRiders(Vehicle_t* pVeh)
     animNumber_t Anim = animNumber_t::BOTH_VT_IDLE;
     int iBlend = 500;
     setAnimFlags_t iFlags = setAnimFlags_t::SETANIM_FLAG_NORMAL;
-    gentity_t* pilot = (gentity_t*)pVeh->m_pPilot;
-    gentity_t* parent = (gentity_t*)pVeh->m_pParentEntity;
+    bgEntity_t* pilot = pVeh->m_pPilot;
+    bgEntity_t* parent = pVeh->m_pParentEntity;
     playerState_t* pilotPS;
     float fSpeedPercToMax;
 
@@ -449,7 +469,7 @@ static void AnimateRiders(Vehicle_t* pVeh)
     }
 
     // Percentage of maximum speed relative to current speed.
-    fSpeedPercToMax = parent->client->ps.speed / pVeh->m_pVehicleInfo->speedMax;
+    fSpeedPercToMax = parent->playerState->speed / pVeh->m_pVehicleInfo->speedMax;
 
     // Going in reverse...
     if (0) {
@@ -461,7 +481,7 @@ static void AnimateRiders(Vehicle_t* pVeh)
         bool Attacking = (HasWeapon && !!Any(pVeh->m_ucmd.buttons & buttonFlags_t::BUTTON_ATTACK));
         bool Right = (pVeh->m_ucmd.rightmove > 0);
         bool Left = (pVeh->m_ucmd.rightmove < 0);
-        bool Turbo = (fSpeedPercToMax > 0.0f && level.time < pVeh->m_iTurboTime);
+        bool Turbo = (fSpeedPercToMax > 0.0f && AnimalAnimTime() < pVeh->m_iTurboTime);
         bool Walking = (fSpeedPercToMax > 0.0f && (Any(pVeh->m_ucmd.buttons & buttonFlags_t::BUTTON_WALKING) || fSpeedPercToMax <= 0.275f));
         bool Running = (fSpeedPercToMax > 0.275f);
         EWeaponPose WeaponPose = EWeaponPose::WPOSE_NONE;
@@ -591,20 +611,19 @@ static void AnimateRiders(Vehicle_t* pVeh)
         } // No Special Moves
     }
 
-    Vehicle_SetAnim(pilot, setAnimParts_t::SETANIM_BOTH, Anim, iFlags, iBlend);
+    AnimalSetAnim(pilot, setAnimParts_t::SETANIM_BOTH, Anim, iFlags, iBlend);
 }
-#endif //_GAME
 
 #ifdef _CGAME
-void AttachRidersGeneric(Vehicle_t* pVeh);
+void AttachRidersGeneric(Vehicle_t* pVeh, int time);
 #endif
 
 // on the client this function will only set up the process command funcs
 void G_SetAnimalVehicleFunctions(vehicleInfo_t* pVehInfo)
 {
-#ifdef _GAME
     pVehInfo->AnimateVehicle = AnimateVehicle;
     pVehInfo->AnimateRiders = AnimateRiders;
+#ifdef _GAME
     //	pVehInfo->ValidateBoard				=		ValidateBoard;
     //	pVehInfo->SetParent					=		SetParent;
     //	pVehInfo->SetPilot					=		SetPilot;

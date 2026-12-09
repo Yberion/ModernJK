@@ -624,6 +624,41 @@ int svcmdcmp(const void* a, const void* b)
     return Q_stricmp((const char*)a, ((svcmd_t*)b)->name);
 }
 
+// TMP33: probeopen <x0> <y0> <x1> <y1> <step> <z top> <z bottom>: a top view of where a box of 96 by 96 units stands free
+// 48 units above the ground (# blocked, . free, a space no ground), rows from y1 down to y0
+static void Svcmd_ProbeOpen_f(void)
+{
+    float v[7];
+    for (int i = 0; i < 7; i++) {
+        char arg[64];
+        trap->Argv(i + 1, arg, sizeof(arg));
+        v[i] = atof(arg);
+    }
+    const vec3_t mins = {-48.0f, -48.0f, -16.0f}, maxs = {48.0f, 48.0f, 16.0f};
+    for (float y = v[3]; y >= v[1]; y -= v[4]) {
+        char row[2048];
+        Q_FormatTo(row, "{:6} ", static_cast<int>(y));
+        size_t n = strlen(row);
+        for (float x = v[0]; x <= v[2]; x += v[4]) {
+            trace_t tr;
+            const vec3_t top = {x, y, v[5]}, bottom = {x, y, v[6]};
+            trap->Trace(&tr, top, nullptr, nullptr, bottom, ENTITYNUM_NONE, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE);
+            if (n + 2 >= sizeof(row)) {
+                break;
+            }
+            if (tr.fraction >= 1.0f || tr.startsolid) {
+                row[n++] = ' ';
+                continue;
+            }
+            const vec3_t at = {x, y, tr.endpos[2] + 48.0f};
+            trap->Trace(&tr, at, mins, maxs, at, ENTITYNUM_NONE, MASK_PLAYERSOLID, g2TraceFlags_t::G2TRFLAG_NONE);
+            row[n++] = tr.startsolid || tr.allsolid ? '#' : '.';
+        }
+        row[n] = 0;
+        Q_Println("{}", row);
+    }
+}
+
 svcmd_t svcmds[] = {
     {"addbot", Svcmd_AddBot_f, false},
     {"addip", Svcmd_AddIP_f, false},
@@ -635,6 +670,7 @@ svcmd_t svcmds[] = {
     {"gamestats", Svcmd_GameStats_f, false},
     {"listip", Svcmd_ListIP_f, false},
     {"posetruth", Svcmd_PoseTruth_f, false},
+    {"probeopen", Svcmd_ProbeOpen_f, false}, // TMP33
     {"removeip", Svcmd_RemoveIP_f, false},
     {"say", Svcmd_Say_f, true},
     {"scenario", Svcmd_Scenario_f, false},

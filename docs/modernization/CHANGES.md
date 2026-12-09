@@ -2954,3 +2954,44 @@ The golden: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) sections 3.16
 The golden: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) sections 3.21 and 3.22. The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) section 10, decisions 42 to 48.
 
 </details>
+
+### 72. Your vehicle predicted as the server moves it
+
+**Before.** The client predicts the vehicle you pilot from its last snapshot, but the vehicle keeps a state of its own that the server does not send (the time of its last impact, its turbo's time, its flags) and the client did not put back when it played its ticks again: after a wall, at a turbo or a hard brake, it predicted another move than the server's, which the next snapshot corrected (up to 45 units on a swoop). The server timed a turbo by its own clock, the client by the command's. On a walking AT-ST or a running tauntaun you sit on the vehicle's skeleton: the client evaluated it at the frame's clock with the walk started at another time, the server at the tick that ran your command, so your view was 16 units from where the server had you at every tick on a walking AT-ST. A fighter's gravity on a planet was computed by the server only.
+
+**Now.** Before each prediction the client puts back the vehicle's own state of the snapshot's tick; both sides time the turbo by the command; the vehicle's and its rider's animations are computed in the prediction as the server computes them, the vehicle's skeleton posed at each predicted tick, and you are placed on it at your command's time on both sides; a fighter's gravity follows the same rule on both sides; the vehicle reads the same command on both sides.
+
+**Why.** What you see from a vehicle is where the server has you (plan step 33, part 2).
+
+**Gain.** Measured by `predictmiss` (the vehicle you pilot and you against the server's at each tick), 25 ms each way, 125 frames per second, 40 s on a steered track. **Cost**: the server's tick within its spread (16 saber bots, no vehicle: `mp/ffa3` +0.3 %, `mp/ctf5` +0.6 %, `mp/ffa2` -0.1 %); none in the bytes; the client keeps a copy of the vehicle's state for each predicted tick.
+
+| fix | before | now |
+|---|---|---|
+| a swoop's prediction after hitting a wall | 153 ticks off in 40 s, 35 units at most | none |
+| a swoop's turbo starting | 45 units off | none |
+| a swoop's turbo ending, 20 ms of jitter | up to 6.5 units off, even a tick from the server's state | none |
+| a swoop's hard brake (the slide brake) | 5.5 units off | none |
+| a tauntaun's turbo | 8.3 units off | none |
+| your place on a walking AT-ST (mean, largest) | 15.8, 25.2 units | 0.78, 2.8 |
+| your place on a running tauntaun (mean, largest) | 2.4, 13.1 units | 0.42, 4.1 |
+| a fighter's gravity over a planet | wrong at 95 of 309 ticks of flight | right (1 tick at the take-off) |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the vehicle's own state (`Vehicle_t`: `m_iHitDebounce`, `m_iTurboTime`, `m_ulFlags`...) | left as the last prediction left it | kept at each predicted tick, the snapshot's tick's put back (`CG_KeepVehicle`, `CG_PutBackVehicle`); sent with plan step 13 |
+| the turbo's clock (`ProcessMoveCommands`, `ProcessOrientCommands` of the speeders, the fighters, the animals; the animal's turbo animation) | the server's `level.time` | the command's time on both sides |
+| the vehicle's animations | `AnimateVehicle` and `AnimateRiders` on the server only | shared for the walkers and the animals, run in the prediction of the piloted vehicle |
+| the piloted vehicle's skeleton | posed by the drawing once a frame, its changes dated by the snapshots' transition, which compared two states already holding them | posed at each predicted tick from the state before it (`CG_PoseVehicleTick`), its changes dated by the snapshots the prediction starts from (`CG_PilotedVehicleAnimTimes`) |
+| the rider's place | the driver bolt at the server's tick, the client's frame | at the command's time: `AttachRiders` given the time, the server's `G2API_GetBoltMatrixAtTime` (a game import, `GAME_API_VERSION` 9) |
+| the client's bolts (`CL_G2API_GetBoltMatrix`) | at the frame's Ghoul2 clock whatever time asked | at the time asked (a rider, the movement code's feet on a slope); the drawing asks the frame's time, unchanged |
+| a fighter's gravity | the server's rule, the client 0 | the rule on both sides (`FighterNPC.cpp`); a fighter in space taken as over a planet by the client until plan step 13 sends `inSpaceIndex` |
+| the vehicle's command | the server's without the strafe and the jump, the attack buttons only; the client's whole | `BG_VehicleMoveCmd` on both sides |
+| `posetruth` | a vehicle's view angles | its orientation (`vehOrientation`) |
+| the measuring tools | | `predictmiss`'s vehicle lines (`vtick`), the session script's `MOVES=ride` and `SETUP`'s `wait`, `cg_testOrbit`, `probeopen` (`TMP33`), [`vehicle_miss_runs.py`](tools/predict/vehicle_miss_runs.py), [`ent_pose.py`](tools/predict/ent_pose.py), [`big_movers.py`](tools/collision/big_movers.py) |
+
+The golden: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) section 3.23. The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) section 12, decisions 51 to 61.
+
+</details>

@@ -1604,14 +1604,14 @@ static bool UpdateRider(Vehicle_t* pVeh, bgEntity_t* pRider, usercmd_t* pUmcd)
 }
 
 // generic vehicle function we care about over there
-extern void AttachRidersGeneric(Vehicle_t* pVeh);
+extern void AttachRidersGeneric(Vehicle_t* pVeh, int time);
 
 // Attachs all the riders of this vehicle to their appropriate tag (*driver, *pass1, *pass2, whatever...).
-static void AttachRiders(Vehicle_t* pVeh)
+static void AttachRiders(Vehicle_t* pVeh, int time)
 {
     int i = 0;
 
-    AttachRidersGeneric(pVeh);
+    AttachRidersGeneric(pVeh, time);
 
     if (pVeh->m_pPilot) {
         gentity_t* parent = (gentity_t*)pVeh->m_pParentEntity;

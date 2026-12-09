@@ -454,12 +454,13 @@ static bool CL_G2API_HaveWeGhoul2Models(void* ghoul2)
     return re->G2API_HaveWeGhoul2Models(*((CGhoul2Info_v*)ghoul2));
 }
 
+// A bolt evaluated at the time given (the drawing's, or a predicted command's: a rider, the feet on a slope), as a bone's frame is
 static bool CL_G2API_GetBoltMatrix(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
                                    const int frameNum, qhandle_t* modelList, vec3_t scale)
 {
     if (!ghoul2)
         return false;
-    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, re->G2API_GetTime(frameNum), modelList, scale);
+    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale);
 }
 
 static bool CL_G2API_GetBoltMatrix_NoReconstruct(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
@@ -468,7 +469,7 @@ static bool CL_G2API_GetBoltMatrix_NoReconstruct(void* ghoul2, const int modelIn
     if (!ghoul2)
         return false;
     re->G2API_BoltMatrixReconstruction(false);
-    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, re->G2API_GetTime(frameNum), modelList, scale);
+    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale);
 }
 
 static bool CL_G2API_GetBoltMatrix_NoRecNoRot(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
@@ -478,7 +479,7 @@ static bool CL_G2API_GetBoltMatrix_NoRecNoRot(void* ghoul2, const int modelIndex
         return false;
     // Intentionally not setting bolt matrix reconstruction state per original code comments
     re->G2API_BoltMatrixSPMethod(true);
-    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, re->G2API_GetTime(frameNum), modelList, scale);
+    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale);
 }
 
 static int CL_G2API_InitGhoul2Model(void** ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,

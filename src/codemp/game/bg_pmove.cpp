@@ -592,6 +592,16 @@ static void PM_SetVehicleAngles(vec3_t normal)
     }
 }
 
+// The command a vehicle's movement step reads, on the server (ClientThink_real) and in the cgame's prediction: its
+// pilot's (the vehicle's copy), without the strafe nor the jump, with the attack buttons only of the pilot's own command
+void BG_VehicleMoveCmd(usercmd_t* cmd, const usercmd_t& vehicleCmd, buttonFlags_t pilotButtons)
+{
+    *cmd = vehicleCmd;
+    cmd->rightmove = 0;
+    cmd->upmove = 0;
+    cmd->buttons = pilotButtons & (buttonFlags_t::BUTTON_ATTACK | buttonFlags_t::BUTTON_ALT_ATTACK);
+}
+
 void BG_VehicleTurnRateForSpeed(Vehicle_t* pVeh, float speed, float* mPitchOverride, float* mYawOverride)
 {
     if (pVeh && pVeh->m_pVehicleInfo) {
@@ -9739,6 +9749,16 @@ void PmoveSingle(pmove_t* pmove)
 #ifdef _GAME
             veh->m_pVehicle->m_pVehicleInfo->Update(veh->m_pVehicle, &veh->m_pVehicle->m_ucmd);
             veh->m_pVehicle->m_pVehicleInfo->Animate(veh->m_pVehicle);
+#else
+            // the vehicle's and its rider's animations as the server's Animate sets them
+            if (veh->m_pVehicle->m_pPilot && veh->m_pVehicle->m_pVehicleInfo->AnimateRiders) {
+                veh->m_pVehicle->m_pVehicleInfo->AnimateRiders(veh->m_pVehicle);
+            }
+            if (veh->m_pVehicle->m_pVehicleInfo->AnimateVehicle) {
+                veh->m_pVehicle->m_pVehicleInfo->AnimateVehicle(veh->m_pVehicle);
+            }
+#endif
+#ifdef _GAME
 
             veh->m_pVehicle->m_pVehicleInfo->UpdateRider(veh->m_pVehicle, self, &veh->m_pVehicle->m_ucmd);
             // update the passengers
@@ -9911,8 +9931,8 @@ void PmoveSingle(pmove_t* pmove)
 
         // this could be kind of "inefficient" because it's called after every passenger pmove too.
         // Maybe instead of AttachRiders we should have each rider call attach for himself?
-        if (veh->m_pVehicle && veh->ghoul2) {
-            veh->m_pVehicle->m_pVehicleInfo->AttachRiders(veh->m_pVehicle);
+        if (veh->m_pVehicle && veh->ghoul2) { // the driver bolt where the vehicle is posed at the command's tick, on both sides
+            veh->m_pVehicle->m_pVehicleInfo->AttachRiders(veh->m_pVehicle, pm->cmd.serverTime);
         }
     }
 

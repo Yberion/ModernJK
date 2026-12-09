@@ -37,6 +37,14 @@ if [ -n "$1" ]; then
 	awk 'NR == FNR { name[$1] = $2; next }
 	     /^  diff +[0-9]+ / { rest = $0; sub(/^  diff +[0-9]+ +/, "", rest); printf "  %-34s %s\n", name[$2], rest; next }
 	     /^miss |^  start/ { print }' "$T/fields.txt" "$1"
+	# the vehicle the local player pilots, when there is one
+	grep '^vehicle:' "$1"
+	awk 'NR == FNR { name[$1] = $2; next }
+	     /^vehicle field +[0-9]+ / { rest = $0; sub(/^vehicle field +[0-9]+ +[0-9]+ +/, "", rest); printf "vehicle %-28s %6d  %s\n", name[$3], $4, rest }' \
+		"$T/fields.txt" "$1" | sort -k3,3nr
+	awk 'NR == FNR { name[$1] = $2; next }
+	     /^  vdiff +[0-9]+ / { rest = $0; sub(/^  vdiff +[0-9]+ +/, "", rest); printf "  %-34s %s\n", name[$2], rest; next }
+	     /^vehicle miss / { print }' "$T/fields.txt" "$1"
 else
 	cat "$T/fields.txt"
 fi

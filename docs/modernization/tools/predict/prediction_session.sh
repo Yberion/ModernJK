@@ -7,7 +7,7 @@
 # fields), posetruth.txt and posedrawn.txt (docs/modernization/tools/predict/pose_cmp.py compares them), enttruth.txt and
 # entdrawn.txt (docs/modernization/tools/predict/ent_cmp.py compares them).
 # Usage: prediction_session.sh <bin folder> <home folder> [delay ms each way, 25] [jitter ms, 0] [frames per second, 125]
-#        [seconds of play, 40] [map, mp/ffa3] [bots, 8]; EXTRA="<cvar> <value>;..." sets more once the map runs; BOTNAMES="<name> ..." the bots; GAMETYPE the game type (0); SETUP="<command>;..." run before the measure; MOVES=lift, duel, slope, shoot or watch; WEAPONS=1 every weapon and force power
+#        [seconds of play, 40] [map, mp/ffa3] [bots, 8]; EXTRA="<cvar> <value>;..." sets more once the map runs; BOTNAMES="<name> ..." the bots; GAMETYPE the game type (0); SETUP="<command>;..." run before the measure; MOVES=lift, duel, slope, shoot, watch or ride; WEAPONS=1 every weapon and force power
 set -u
 BIN=$1
 HOME_DIR=$2
@@ -59,9 +59,15 @@ frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
 	read -ra names <<< "${BOTNAMES:-Reborn Jedi Reborn Desann Reborn Tavion Jedi Alora Cultist Reborn Jedi Reborn Cultist Reborn Jedi Cultist}"
 	for (( i = 0; i < BOTS; i++ )); do echo "addbot ${names[i % ${#names[@]}]} 4"; done
 	echo "wait $(frames 3000)"
-	# SETUP: console commands once the bots are in, separated by ";" (setviewpos onto a mover)
+	# SETUP: console commands once the bots are in, separated by ";" (setviewpos onto a mover), each followed by 500 ms;
+	# "wait <ms>" waits that long instead, a command ending with "!" is not followed by a wait (a jump, then a spawn at
+	# its top: "+moveup!;wait 250;npc spawn vehicle x-wing")
 	IFS=';' read -ra setup <<< "${SETUP:-}"
-	for c in "${setup[@]}"; do echo "$c"; echo "wait $(frames 500)"; done
+	for c in "${setup[@]}"; do
+		if [[ "$c" =~ ^wait\ ([0-9]+)$ ]]; then echo "wait $(frames "${BASH_REMATCH[1]}")"
+		elif [[ "$c" == *! ]]; then echo "${c%!}"
+		else echo "$c"; echo "wait $(frames 500)"; fi
+	done
 	echo "predictmiss"
 	echo "posetruth"
 	echo "posedrawn"
@@ -90,6 +96,27 @@ frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
 			echo "+moveright"; echo "wait $(frames 800)"; echo "-moveright"
 			echo "+forward"; echo "wait $(frames 800)"; echo "-forward"
 			echo "+back"; echo "wait $(frames 800)"; echo "-back"; echo "-attack"
+			continue
+		fi
+		if [ "${MOVES:-}" = ride ]; then # a vehicle boarded by SETUP, steered by cg_testOrbit: forward held; a brake every other round, the
+			# alternate attack otherwise (a speeder's turbo; RIDE_ALT=0 none, RIDE_STRAFE=1 a strafe to the right in its place;
+			# RIDE_UP=1 the jump held the first second of each round)
+			echo "+forward"
+			if [ "${RIDE_UP:-0}" = 1 ]; then # the jump held 1 s with forward: a fighter's take-off and climb
+				echo "+moveup"; echo "wait $(frames 1000)"; echo "-moveup"; echo "wait $(frames 600)"
+			else
+				echo "wait $(frames 1600)"
+			fi
+			if (( r % 2 )); then
+				echo "-forward"; echo "+back"; echo "wait $(frames 400)"; echo "-back"; echo "+forward"; echo "wait $(frames 1200)"
+			elif [ "${RIDE_STRAFE:-0}" = 1 ]; then
+				echo "+moveright"; echo "wait $(frames 1000)"; echo "-moveright"; echo "wait $(frames 600)"
+			elif [ "${RIDE_ALT:-1}" = 1 ]; then
+				echo "+altattack"; echo "wait $(frames 200)"; echo "-altattack"; echo "wait $(frames 1400)"
+			else
+				echo "wait $(frames 1600)"
+			fi
+			echo "-forward"
 			continue
 		fi
 		if [ "${MOVES:-}" = duel ]; then # with cg_testChase 1 and bot_honorableduelacceptance 1: the saber put away, a bot accepts

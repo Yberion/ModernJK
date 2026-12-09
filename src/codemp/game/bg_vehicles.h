@@ -355,7 +355,7 @@ typedef struct vehicleInfo_s {
     void (*ProcessOrientCommands)(Vehicle_t* pVeh);
 
     // Attachs all the riders of this vehicle to their appropriate position/tag (*driver, *pass1, *pass2, whatever...).
-    void (*AttachRiders)(Vehicle_t* pVeh);
+    void (*AttachRiders)(Vehicle_t* pVeh, int time); // time: the vehicle's pose's, its driver bolt evaluated then
 
     // Make someone invisible and un-collidable.
     void (*Ghost)(Vehicle_t* pVeh, bgEntity_t* pEnt);
