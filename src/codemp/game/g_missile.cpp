@@ -82,7 +82,7 @@ void G_ReflectMissile(gentity_t* ent, gentity_t* missile, vec3_t forward)
 
     VectorNormalize(bounce_dir);
     VectorScale(bounce_dir, speed, missile->s.pos.trDelta);
-    missile->s.pos.trTime = level.time; // move a bit on the very first frame
+    missile->s.pos.trTime = level.tickTime; // move a bit on the very first frame
     VectorCopy(missile->r.currentOrigin, missile->s.pos.trBase);
     if (missile->s.weapon != weapon_t::WP_SABER && missile->s.weapon != weapon_t::G2_MODEL_PART) { // you are mine, now!
         missile->r.ownerNum = ent->s.number;
@@ -122,7 +122,7 @@ void G_DeflectMissile(gentity_t* ent, gentity_t* missile, vec3_t forward)
 
     VectorNormalize(bounce_dir);
     VectorScale(bounce_dir, speed, missile->s.pos.trDelta);
-    missile->s.pos.trTime = level.time; // move a bit on the very first frame
+    missile->s.pos.trTime = level.tickTime; // move a bit on the very first frame
     VectorCopy(missile->r.currentOrigin, missile->s.pos.trBase);
     if (missile->s.weapon != weapon_t::WP_SABER && missile->s.weapon != weapon_t::G2_MODEL_PART) { // you are mine, now!
         missile->r.ownerNum = ent->s.number;
@@ -146,7 +146,7 @@ void G_BounceMissile(gentity_t* ent, trace_t* trace)
     int hitTime;
 
     // reflect the velocity on the trace plane
-    hitTime = level.previousTime + (level.time - level.previousTime) * trace->fraction;
+    hitTime = level.previousTickTime + (level.tickTime - level.previousTickTime) * trace->fraction;
     BG_EvaluateTrajectoryDelta(&ent->s.pos, hitTime, velocity);
     dot = DotProduct(velocity, trace->plane.normal);
     VectorMA(velocity, -2 * dot, trace->plane.normal, ent->s.pos.trDelta);
@@ -184,7 +184,7 @@ void G_BounceMissile(gentity_t* ent, trace_t* trace)
 
     VectorAdd(ent->r.currentOrigin, trace->plane.normal, ent->r.currentOrigin);
     VectorCopy(ent->r.currentOrigin, ent->s.pos.trBase);
-    ent->s.pos.trTime = level.time;
+    ent->s.pos.trTime = level.tickTime;
 
     if (ent->bounceCount != -5) {
         ent->bounceCount--;
@@ -203,7 +203,7 @@ void G_ExplodeMissile(gentity_t* ent)
     vec3_t dir;
     vec3_t origin;
 
-    BG_EvaluateTrajectory(&ent->s.pos, level.time, origin);
+    BG_EvaluateTrajectory(&ent->s.pos, level.tickTime, origin);
     G_SetOrigin(ent, origin);
 
     // we don't have a valid direction, so just point straight up
@@ -574,7 +574,7 @@ void G_MissileImpact(gentity_t* ent, trace_t* trace)
                 g_entities[ent->r.ownerNum].client->accuracy_hits++;
                 hitClient = true;
             }
-            BG_EvaluateTrajectoryDelta(&ent->s.pos, level.time, velocity);
+            BG_EvaluateTrajectoryDelta(&ent->s.pos, level.tickTime, velocity);
             if (VectorLength(velocity) == 0) {
                 velocity[2] = 1; // stepped on a grenade
             }
@@ -712,19 +712,16 @@ void G_RunMissile(gentity_t* ent)
     int passent;
     bool isKnockedSaber = false;
 
-    if (!G_GRID20_STEP) { // missiles move on the 20 Hz instants, with the logic clock, as at sv_fps 20 (g_local.h): their hits
-                          // depend on the step (a trace that starts in a player's box hits it without testing the model, and one that leaves
-                          // it reports no model surface), so per-tick steps would change the hits, their locations and the damage
-        return;
-    }
-
+    // a missile moves at each tick, its place at the tick's time, its trace over the tick against the targets of that tick
+    // (the players' models posed at each tick, WP_SaberPose), so that the clients' drawing on its trajectory is at most a
+    // tick from it; its think on the 20 Hz instants (G_RunThink, the logic clock)
     if (ent->neverFree && ent->s.weapon == weapon_t::WP_SABER && Any(ent->flags & gentityFlags_t::FL_BOUNCE_HALF)) {
         isKnockedSaber = true;
         ent->s.pos.trType = trType_t::TR_GRAVITY;
     }
 
     // get current position
-    BG_EvaluateTrajectory(&ent->s.pos, level.time, origin);
+    BG_EvaluateTrajectory(&ent->s.pos, level.tickTime, origin);
 
     // if this missile bounced off an invulnerability sphere
     if (ent->target_ent) {
@@ -765,7 +762,10 @@ void G_RunMissile(gentity_t* ent)
         trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, origin, passent, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
     }
 
-    if (tr.startsolid || tr.allsolid) {
+    // a trace that starts in the box of an entity whose model it tests and touches the model on its path meets the model
+    // there, as one that enters the box: the box only holds the model (the trace keeps its start in the box, startsolid)
+    const bool modelContact = d_projectileGhoul2Collision.integer && tr.fraction < 1.0f && tr.entityNum < ENTITYNUM_WORLD && g_entities[tr.entityNum].ghoul2;
+    if ((tr.startsolid || tr.allsolid) && !modelContact) {
         // make sure the tr.entityNum is set to the entity we're stuck in
         trap->Trace(&tr, ent->r.currentOrigin, ent->r.mins, ent->r.maxs, ent->r.currentOrigin, passent, ent->clipmask, g2TraceFlags_t::G2TRFLAG_NONE);
         tr.fraction = 0;
@@ -858,7 +858,7 @@ void G_RunMissile(gentity_t* ent)
             (tr.entityNum < MAX_CLIENTS || g_entities[tr.entityNum].s.eType == entityType_t::ET_NPC)) { // player or NPC, try making a mark on him
             // copy current pos to s.origin, and current projected traj to origin2
             VectorCopy(ent->r.currentOrigin, ent->s.origin);
-            BG_EvaluateTrajectory(&ent->s.pos, level.time, ent->s.origin2);
+            BG_EvaluateTrajectory(&ent->s.pos, level.tickTime, ent->s.origin2);
 
             if (VectorCompare(ent->s.origin, ent->s.origin2)) {
                 ent->s.origin2[2] += 2.0f; // whatever, at least it won't mess up.
@@ -888,14 +888,14 @@ passthrough:
         if (ent->s.groundEntityNum == ENTITYNUM_WORLD) {
             ent->s.pos.trType = trType_t::TR_LINEAR;
             VectorClear(ent->s.pos.trDelta);
-            ent->s.pos.trTime = level.time;
+            ent->s.pos.trTime = level.tickTime;
 
             VectorCopy(groundSpot, ent->s.pos.trBase);
             VectorCopy(groundSpot, ent->r.currentOrigin);
 
             if (ent->s.apos.trType != trType_t::TR_STATIONARY) {
                 ent->s.apos.trType = trType_t::TR_STATIONARY;
-                ent->s.apos.trTime = level.time;
+                ent->s.apos.trTime = level.tickTime;
 
                 ent->s.apos.trBase[ROLL] = 0;
                 ent->s.apos.trBase[PITCH] = 0;

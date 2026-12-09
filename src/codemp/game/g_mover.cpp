@@ -442,14 +442,19 @@ void G_MoverTeam(gentity_t* ent)
 
     obstacle = nullptr;
 
+    // moved and pushing at each tick, its place at the tick's time, so that the clients' drawing on its trajectory is at
+    // most a tick from it; the end of a move and a blocked mover's effect on the 20 Hz instants, as at sv_fps 20
+    const int time = level.tickTime;
+    const int previousTime = level.previousTickTime;
+
     // make sure all team slaves can move before commiting
     // any moves or calling any think functions
     // if the move is blocked, all moved objects will be backed out
     pushed_p = pushed;
     for (part = ent; part; part = part->teamchain) {
         // get current position
-        BG_EvaluateTrajectory(&part->s.pos, level.time, origin);
-        BG_EvaluateTrajectory(&part->s.apos, level.time, angles);
+        BG_EvaluateTrajectory(&part->s.pos, time, origin);
+        BG_EvaluateTrajectory(&part->s.apos, time, angles);
         VectorSubtract(origin, part->r.currentOrigin, move);
         VectorSubtract(angles, part->r.currentAngles, amove);
         if (!VectorCompare(move, vec3_origin) || !VectorCompare(amove, vec3_origin)) { // actually moved
@@ -462,20 +467,23 @@ void G_MoverTeam(gentity_t* ent)
     if (part) {
         // go back to the previous position
         for (part = ent; part; part = part->teamchain) {
-            part->s.pos.trTime += level.time - level.previousTime;
-            part->s.apos.trTime += level.time - level.previousTime;
-            BG_EvaluateTrajectory(&part->s.pos, level.time, part->r.currentOrigin);
-            BG_EvaluateTrajectory(&part->s.apos, level.time, part->r.currentAngles);
+            part->s.pos.trTime += time - previousTime;
+            part->s.apos.trTime += time - previousTime;
+            BG_EvaluateTrajectory(&part->s.pos, time, part->r.currentOrigin);
+            BG_EvaluateTrajectory(&part->s.apos, time, part->r.currentAngles);
             trap->LinkEntity((sharedEntity_t*)part);
         }
 
         // if the pusher has a "blocked" function, call it
-        if (ent->blocked) {
+        if (ent->blocked && G_GRID20_STEP) {
             ent->blocked(ent, obstacle);
         }
         return;
     }
 
+    if (!G_GRID20_STEP) {
+        return;
+    }
     // the move succeeded
     for (part = ent; part; part = part->teamchain) {
         // call the reached function if time is at or past end point
@@ -497,10 +505,6 @@ G_RunMover
 */
 void G_RunMover(gentity_t* ent)
 {
-    if (!G_GRID20_STEP) {
-        return; // movers move, push, crush and think on the 20 Hz instants, as at sv_fps 20 (g_local.h)
-    }
-
     // if not a team captain, don't do anything, because
     // the captain will handle everything
     if (Any(ent->flags & gentityFlags_t::FL_TEAMSLAVE)) {
@@ -512,8 +516,10 @@ void G_RunMover(gentity_t* ent)
         G_MoverTeam(ent);
     }
 
-    // check think function
-    G_RunThink(ent);
+    // check think function: on the 20 Hz instants, as at sv_fps 20 (g_local.h)
+    if (G_GRID20_STEP) {
+        G_RunThink(ent);
+    }
 }
 
 /*

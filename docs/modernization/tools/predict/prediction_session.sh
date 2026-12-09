@@ -2,11 +2,12 @@
 # A scripted multiplayer session for the measures of the prediction and the interpolation: a listen server on a map with
 # saber bots, the player running, strafing, jumping, turning and attacking among them, the packets delayed on the loopback
 # (net_delaysim each way, net_jittersim at random), the client silent and its window not taking the focus. Over the
-# scripted part the cgame's predictmiss, the server's posetruth and the cgame's posedrawn write their files, in the home
-# folder's base: predictmiss.txt (docs/modernization/tools/predict/ps_fields.sh names its fields), posetruth.txt and
-# posedrawn.txt (docs/modernization/tools/predict/pose_cmp.py compares them).
+# scripted part the cgame's predictmiss, the server's posetruth and enttruth and the cgame's posedrawn and entdrawn write
+# their files, in the home folder's base: predictmiss.txt (docs/modernization/tools/predict/ps_fields.sh names its
+# fields), posetruth.txt and posedrawn.txt (docs/modernization/tools/predict/pose_cmp.py compares them), enttruth.txt and
+# entdrawn.txt (docs/modernization/tools/predict/ent_cmp.py compares them).
 # Usage: prediction_session.sh <bin folder> <home folder> [delay ms each way, 25] [jitter ms, 0] [frames per second, 125]
-#        [seconds of play, 40] [map, mp/ffa3] [bots, 8]; EXTRA="<cvar> <value>;..." sets more once the map runs; BOTNAMES="<name> ..." the bots; GAMETYPE the game type (0); SETUP="<command>;..." run before the measure; MOVES=lift, duel or slope
+#        [seconds of play, 40] [map, mp/ffa3] [bots, 8]; EXTRA="<cvar> <value>;..." sets more once the map runs; BOTNAMES="<name> ..." the bots; GAMETYPE the game type (0); SETUP="<command>;..." run before the measure; MOVES=lift, duel, slope, shoot or watch; WEAPONS=1 every weapon and force power
 set -u
 BIN=$1
 HOME_DIR=$2
@@ -33,8 +34,13 @@ frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
 	echo "set g_gametype ${GAMETYPE:-0}" # GAMETYPE: 3 for a duel, where every clash may lock the sabers
 	echo "set fraglimit 0"
 	echo "set timelimit 0"
-	echo "set g_weaponDisable 524279"
-	echo "set g_forcePowerDisable 163837"
+	if [ "${WEAPONS:-}" = 1 ]; then # the missiles: the bots shoot with what they pick up
+		echo "set g_weaponDisable 0"
+		echo "set g_forcePowerDisable 0"
+	else
+		echo "set g_weaponDisable 524279"
+		echo "set g_forcePowerDisable 163837"
+	fi
 	echo "set g_saberLocking 0"
 	echo "set g_privateDuel 0"
 	echo "set com_debugSeed 7"
@@ -59,6 +65,8 @@ frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
 	echo "predictmiss"
 	echo "posetruth"
 	echo "posedrawn"
+	echo "enttruth"
+	echo "entdrawn"
 	# one round of moves lasts 3.2 s; MOVES=lift: short jumps and steps that come back, to stay on a mover
 	for (( r = 0; r < SECONDS_PLAY * 10 / 32; r++ )); do
 		if [ "${MOVES:-}" = lift ]; then
@@ -71,6 +79,17 @@ frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
 		if [ "${MOVES:-}" = slope ]; then # standing in place, turning by a quarter of a turn: the slope's animations
 			echo "+right"; echo "wait $(frames 650)"; echo "-right"; echo "wait $(frames 950)"
 			echo "+right"; echo "wait $(frames 650)"; echo "-right"; echo "wait $(frames 950)"
+			continue
+		fi
+		if [ "${MOVES:-}" = watch ]; then # no move: a spectator following a bot (SETUP "team spectator;follow 1"), a scenario
+			echo "wait $(frames 3200)"
+			continue
+		fi
+		if [ "${MOVES:-}" = shoot ]; then # a weapon given by SETUP ("give all;weapon 5"), cg_testChase 1: the attack held, strafing
+			echo "+attack"; echo "+moveleft"; echo "wait $(frames 800)"; echo "-moveleft"
+			echo "+moveright"; echo "wait $(frames 800)"; echo "-moveright"
+			echo "+forward"; echo "wait $(frames 800)"; echo "-forward"
+			echo "+back"; echo "wait $(frames 800)"; echo "-back"; echo "-attack"
 			continue
 		fi
 		if [ "${MOVES:-}" = duel ]; then # with cg_testChase 1 and bot_honorableduelacceptance 1: the saber put away, a bot accepts
@@ -90,6 +109,8 @@ frames() { echo $(( $1 * FPS / 500 > 0 ? $1 * FPS / 500 : 1 )); }
 	echo "predictmiss"
 	echo "posetruth"
 	echo "posedrawn"
+	echo "enttruth"
+	echo "entdrawn"
 	echo "wait $(frames 500)"
 	echo "quit"
 } > "$HOME_DIR/base/session.cfg"

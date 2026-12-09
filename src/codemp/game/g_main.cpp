@@ -2735,6 +2735,49 @@ static bool G_SaberPosesEntity(const gentity_t* ent)
     return ent->s.eType == entityType_t::ET_NPC;
 }
 
+// enttruth (server command): writes enttruth.txt, in the game folder of the home path, with every entity sent to the
+// clients that is neither a player nor an NPC (posetruth writes those) and that moves or carries an event, as the server
+// has it at the end of each tick, when the snapshot is built: its place and angles for the hits (r.currentOrigin,
+// r.currentAngles), its owner, its weapon, its trajectory's type, its event and its trajectory's start time; the cgame's command entdrawn writes what a client
+// draws, and docs/modernization/tools/predict/ent_cmp.py compares the two. A second call closes the file.
+static fileHandle_t g_entTruth;
+
+void Svcmd_EntTruth_f(void)
+{
+    if (g_entTruth) {
+        trap->FS_Close(g_entTruth);
+        g_entTruth = 0;
+        Q_Println("enttruth: enttruth.txt closed");
+        return;
+    }
+    trap->FS_Open("enttruth.txt", &g_entTruth, fsMode_t::FS_WRITE);
+    Q_Println("{}", g_entTruth ? "enttruth: writing enttruth.txt" : "enttruth: could not write enttruth.txt");
+}
+
+static void G_EntTruth()
+{
+    if (!g_entTruth) {
+        return;
+    }
+    for (int i = MAX_CLIENTS; i < level.num_entities; i++) {
+        const gentity_t* const ent = &g_entities[i];
+        if (!ent->inuse || !ent->r.linked || Any(ent->r.svFlags & svFlags_t::SVF_NOCLIENT) || ent->s.eType == entityType_t::ET_NPC) {
+            continue;
+        }
+        const bool eventEntity = ent->s.eType >= entityType_t::ET_EVENTS;
+        const entity_event_t event = BG_UnpackEvent(eventEntity ? BG_EventEntityEvent(ent->s.eType) : ent->s.event);
+        if (ent->s.pos.trType == trType_t::TR_STATIONARY && ent->s.apos.trType == trType_t::TR_STATIONARY && event == entity_event_t::EV_NONE) {
+            continue;
+        }
+        const formatText_t line =
+            Q_Format("t {} {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {} {} {}\n", level.tickTime, i,
+                     std::to_underlying(eventEntity ? entityType_t::ET_EVENTS : ent->s.eType), ent->r.ownerNum, std::to_underlying(ent->s.weapon),
+                     ent->r.currentOrigin[0], ent->r.currentOrigin[1], ent->r.currentOrigin[2], ent->r.currentAngles[0], ent->r.currentAngles[1],
+                     ent->r.currentAngles[2], std::to_underlying(ent->s.pos.trType), std::to_underlying(event), ent->s.pos.trTime);
+        trap->FS_Write(line.c_str(), static_cast<int>(line.size()), g_entTruth);
+    }
+}
+
 void G_RunFrame(int levelTime)
 {
     int i;
@@ -2819,6 +2862,7 @@ void G_RunFrame(int levelTime)
     }
 
     level.framenum++;
+    level.previousTickTime = level.tickTime;
     level.tickTime = levelTime;
     level.previousTime = level.time;
     level.time = levelTime / 50 * 50; // the logic clock: the last 20 Hz instant (g_local.h)
@@ -3243,6 +3287,8 @@ void G_RunFrame(int levelTime)
 #ifdef _G_FRAME_PERFANAL
     iTimer_Queues = trap->PrecisionTimer_End(timer_Queues);
 #endif
+
+    G_EntTruth(); // the command enttruth
 
 #ifdef _G_FRAME_PERFANAL
     Q_Println("---------------\nItemRun: {}\nROFF: {}\nClientEndframe: {}\nGameChecks: {}\nQueues: {}\n---------------", iTimer_ItemRun, iTimer_ROFF,

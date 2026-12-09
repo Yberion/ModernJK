@@ -1829,6 +1829,9 @@ struct bgPlayerSwing_t {
     entityFlags_t teleport;
 };
 
+// the pause after which the swings start again from the view (the server's FRAMETIME, g_local.h)
+inline constexpr int SWING_RESTART_MSEC = 100;
+
 // The swings at the tick `time`, from those of the tick they were swung to: started again from the view (an NPC's
 // torso level) at the first, after a teleport or after a pause longer than 100 ms, then swung over one tick; the server
 // swings each player at each tick, the client each other player at each snapshot's tick. true when started again.

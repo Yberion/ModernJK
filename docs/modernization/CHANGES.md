@@ -1,6 +1,6 @@
 # What this branch changes compared with OpenJK
 
-Last update: 8 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 67).
+Last update: 9 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 67).
 
 This page lists every change of the branch, with its reason and what it gives. The work follows the goals stated in the [README](README.md): no loss of precision, no compatibility constraint, as few network settings as possible, a netcode other JKA forks can reuse, Windows and Linux. The measurements in full, and the history of each change, are in the step documents of [progress/](progress/README.md).
 
@@ -53,7 +53,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 36. **Your player predicted against the server's world**: the client predicts your moves against the other players where the server's newest state has them, not where the last frame drew them, the lifts moving as the server moves them, a saber lock's view, the saber styles and a duel's countdown as the server runs them; at 25 ms each way and in contact with the others, the largest error of what you see of your own player is 3 to 6 units where it was 7 to 12 (section [68](#68-your-player-predicted-against-the-servers-world)).
 37. **The other players drawn as the server poses them**: their animations, legs and torso, and so their blades, are drawn as the server poses them for its hits, at the same tick and the same at every frame rate: at 125 frames per second and 25 ms each way, a blade's tip drawn 1.8 units from the server's on average and 9 in one frame of a hundred, where it was 4.3 and 54; a head turned to you looks where the server turns it, no longer to where your prediction has you (section [69](#69-the-other-players-drawn-as-the-server-poses-them)).
 38. **The saber's hits judged where the bodies were, the blends without a jump**: each tick of a blade's sweep meets the bodies where they were at that tick, no longer where they are up to 40 ms later (13 to 16 % of the contacts judged otherwise); every animation's blend starts from the pose it leaves, in the three games (a blade jumped up to 100 units when a swing bounced); the thrown saber hits where it is, the NPCs are posed after they move; Ghoul2's test skins only the surfaces a sweep may reach, 4 to 5 % of the server's tick saved (section [70](#70-the-sabers-hits-at-each-tick-the-blends-from-the-pose-they-leave)).
-39. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+39. **The doors, lifts and missiles where the server has them**: the server moves them 100 times a second, so they are drawn at most a tick from where it tests them (a lift at 500 units a second 4 units off at most, where it was 24; a blaster bolt 18, where it was 110); a missile is drawn stopped at the wall it hits, no longer through it until its explosion, and a missile that starts its step inside a player's box hits where it touches the model (section [71](#71-the-doors-lifts-missiles-and-objects-where-the-server-has-them)).
+40. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -101,6 +102,8 @@ The client side is OpenJK with its defaults (`cl_maxpackets 63`, `cl_timeNudge 0
 | Length of a movement step | a drawn frame: 8 ms at 125 frames per second, 3 ms at 333 | the same | 10 ms for everyone | [2](#2-one-command-per-tick) |
 | Your own player put right where the prediction did not follow the server's rules: your view in a saber lock, a lock's break, a private duel's countdown, a lift starting or stopping under you | a round trip later, when the server's snapshot comes back: until then the view follows the mouse, your player in the opponent's break animation, a jump made then undone, your player off the lift by its move (5 units) | the same | none: predicted by the server's rules (the view in a lock still off at 7 ticks a minute of locks, 29 before); what the server alone decides (a lock's start, its push) still a round trip later | [68](#68-your-player-predicted-against-the-servers-world) |
 | Another player's animation started, as drawn | at the first frame that draws the snapshot holding it: 0 to 8 ms after the server's tick at 125 frames per second, 0 to 3 ms at 333 | the same | at the tick the snapshot gives, the server's, at every frame rate | [69](#69-the-other-players-drawn-as-the-server-poses-them) |
+| A door, a lift or a missile as drawn, against where the server has it | up to a server frame of its move: 50 ms (computed) | 25 ms | at most a tick: 10 ms (a lift at 500 units a second 4 units off at most, a blaster bolt 18: measured) | [71](#71-the-doors-lifts-missiles-and-objects-where-the-server-has-them) |
+| A missile that hits a wall, as drawn | through the wall until the snapshot of its explosion: up to 50 ms (45 ms measured with this branch's first rule) | up to 25 ms | stopped at the wall | [71](#71-the-doors-lifts-missiles-and-objects-where-the-server-has-them) |
 | A decision of the game (a saber hit, damage, a block) | at the next server frame: 25 ms | 12.5 ms, at a rate the game was not tuned on | at the next 20 Hz instant: 25 ms, as the base game | [1](#1-server-tick-of-100-hz-with-the-rules-of-the-game-at-20-hz) |
 | Where the server's blade is when a decision of the game judges it | the skeleton of the frame before, placed where the player is now and up to 70 units ahead along its velocity, the animation started at the frame after the command: 50 to 90 ms behind the command | the same with frames of 25 ms (not measured) | the pose of the tick, the animation started at the tick of the command, the blade where the clients draw it | [54](#54-the-sabers-path-from-the-animation-at-every-tick-the-players-order-gone) |
 | The ping shown | counted in server frames: steps of 50 ms | steps of 25 ms | the real round trip, to the millisecond | [7](#7-ping-measured-in-real-time) |
@@ -2908,5 +2911,44 @@ The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) secti
 | the skinning for the traces | every surface at once | `G2_PrepareTraceSurface`: a surface bounded by its bones' boxes moved by their matrices (`ghoul2::BoxVerticesByBone`, `ghoul2::BoundSurfaceByBones`), skinned by `G2_SweepSurface` at the first sweep that may reach that bound; the gore and the surfaces whose weights are not convex at once; `test/ghoul2` checks the bound holds every vertex; `REF_API_VERSION` 16 |
 
 The golden: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) sections 3.16 to 3.20. The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) section 9, decisions 22, 26, 27, 34 to 37, 39 to 41.
+
+</details>
+
+### 71. The doors, lifts, missiles and objects where the server has them
+
+**Before.** OpenJK moves the doors, the lifts, the missiles and the dropped objects at each server frame, 50 ms apart at the base game's 20 Hz (25 at its default 40), while the client draws them on their trajectories at the frame's time: between two server frames a lift is drawn up to a frame of its move from where the server has it, a missile up to a frame of its flight ahead of where the server tests it. A missile is drawn on past the wall or the body it hits until the snapshot of its explosion comes, and past a saber that deflects it, then jumps back. A missile whose step starts inside a player's box and touches the model on its path hits the box where it starts, the model's place not taken.
+
+**Now.** The server moves the doors, the lifts, the missiles and the objects at each tick, 100 times a second; what the game decides about them (a door that opens, a missile's think, an object at rest) stays on its 20 Hz instants. Drawn on their trajectories, they are at most a tick from where the server has them. A missile is drawn stopped at the first wall or door its path meets, where the server's next step stops it; a missile's step that starts inside a player's box hits where it touches the model. The other players' legs and torso turn by a step for each tick of a lost snapshot, as the server turns them.
+
+**Why.** What you see of the world is where the server tests it, and a missile hits the model where it touches it (plan step 33, part 3).
+
+**Gain.** Measured by `enttruth` and `entdrawn` (the server's entities at each tick and the drawn ones at the same times), 25 ms each way, 125 frames per second, 40 s of bots, a scripted player shooting and a scenario's shots. **Cost**: the server's tick, 16 saber bots, against the code before the part: `mp/ffa3` 116.9 to 119.1 µs (+1.9 %), `mp/ctf5` 121.3 to 124.9 (+3.0 %), `mp/ffa2` 109.7 to 112.7 (+2.7 %), the doors and the lift of `mp/ffa3` +3.2 % alone; none in the bytes.
+
+| fix | before | now |
+|---|---|---|
+| a lift at 500 units a second, drawn against the server's place (mean, largest) | 11.2, 24 units (this branch's first rule) | 1.8, 4 |
+| a blaster bolt (mean, p99) | 48, 110 units | 9.1, 18 |
+| a rocket (mean, p99) | 18.7, 43 units | 3.6, 7.2 |
+| a rocket drawn past a wall (mean, largest) | 21, 38 units, 35 rockets of 37 | 2.6, 5.4, 11 of 31 |
+| a blaster bolt drawn into a body (a scenario's 58 hits) | 55 units on average, 76 at most, every bolt | 0.8, 19 bolts of 58 |
+| a bolt deflected by a saber | drawn 61 units past the saber, then back | 5.6 at most |
+| a missile starting its step inside a player's box | hits the box where it starts | hits the model where it touches it (6 scenarios at 20 Hz, the same hits, 11 points of damage less in 3,207) |
+| the other players' turns across a lost snapshot (5 % of loss, frames with the torso's pitch off by more than 0.2 degree) | 302 and 544 | 239 and 448 |
+| a dropped saber or a limb | 492 to 770 bounces a game | 183 to 281: comes to rest sooner |
+| the balance with every weapon (deaths a minute, 30 games of 16 bots) | 29.1 | 29.4 (± 0.8) |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the movers | `G_RunMover` on the instants (`G_GRID20_STEP`), `G_MoverTeam` at `level.time` | `G_MoverTeam` at each tick at `level.tickTime`, a blocked mover backed up by a tick (`level.previousTickTime`); `blocked`, `reached` and the think on the instants; the cgame's `CG_MoverTime` and `CG_CarryWithMover` removed, the prediction moving them at each tick (`CG_PredictMoverTick`) |
+| the missiles and the items | `G_RunMissile` and `G_RunItem` on the instants at `level.time` | at each tick at `level.tickTime`; the bounces (`G_BounceMissile`, `G_BounceItem`), the deflections (`G_ReflectMissile`, `G_DeflectMissile`), a limb at rest and an item falling off an edge start their trajectories again at the tick; the thinks on the instants |
+| a missile's trace that starts in a box | `startsolid`: a second trace without the model's test, the hit at the start | the model's contact when the trace touches the model of the entity it tests (`G_RunMissile`) |
+| a drawn missile | its trajectory at the frame's time | `CG_MissileStop`: a point traced from the server's place at the snapshot's tick against the world and the movers; the missile's box with plan step 13 (decision 48) |
+| a lost snapshot's swings | one step of 20 ms | a step for each tick of the gap (`CG_SetNextSnap`); `SWING_RESTART_MSEC` in `bg_public.h` |
+| the measuring tools | | `enttruth` (`g_main.cpp`), `entdrawn` (`cg_ents.cpp`), [`ent_cmp.py`](tools/predict/ent_cmp.py), `net_losssim` (`net_chan.cpp`), the session script's `WEAPONS=1`, `MOVES=shoot` and `MOVES=watch` |
+
+The golden: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) sections 3.21 and 3.22. The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) section 10, decisions 42 to 48.
 
 </details>

@@ -629,6 +629,7 @@ svcmd_t svcmds[] = {
     {"addip", Svcmd_AddIP_f, false},
     {"botlist", Svcmd_BotList_f, false},
     {"entitylist", Svcmd_EntityList_f, false},
+    {"enttruth", Svcmd_EntTruth_f, false},
     {"forceteam", Svcmd_ForceTeam_f, false},
     {"game_memory", Svcmd_GameMem_f, false},
     {"gamestats", Svcmd_GameStats_f, false},

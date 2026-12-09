@@ -2,7 +2,7 @@
 
 The reference counts of the scripted bot scenarios (plan steps 14 and 20; [../../progress/step-20-scenarios.md](../../progress/step-20-scenarios.md)), in one place: what the two files hold, how to run and compare them, and every difference between them with its reason. Any difference not listed here is a bug until it is explained.
 
-State: 20 November 2026, plan step 20 part 10b; the golden of the day since then changed by plan step 24 (sections 3.5 to 3.15, last on 6 December 2026; at that step's end, 8 December 2026, `golden: SAME` with clang and MSVC on Windows and GCC 15 on Linux) and plan step 33 part 4 (sections 3.16 to 3.20, 8 December 2026). 302 scenarios, 15 lines each, 4,530 lines per file.
+State: 20 November 2026, plan step 20 part 10b; the golden of the day since then changed by plan step 24 (sections 3.5 to 3.15, last on 6 December 2026; at that step's end, 8 December 2026, `golden: SAME` with clang and MSVC on Windows and GCC 15 on Linux) and plan step 33 part 4 (sections 3.16 to 3.20, 8 December 2026) and part 3 (sections 3.21 and 3.22, 9 December 2026). 302 scenarios, 15 lines each, 4,530 lines per file.
 
 ## 1. The two files
 
@@ -285,6 +285,14 @@ and `siege_vehicle_atst_vehicle_ride_512_rep5000` (the defender's distance moved
 ### 3.20 Each sub-step tests the bodies at its tick (plan step 33 part 4: decision 40)
 
 166 lines in 52 saber scenarios (8 December 2026; the same section): the game module of section 3.19 with the bodies at the instant gives its run. A blade's sub-step now meets a body where it was at the sub-step's tick, no longer where it is at the instant: over the scenarios' saber lines, wounds 5,650, damage 98,371 and saber against saber 3,018 (6,494, 101,248 and 2,573), the idle and attacked defenders no longer met where they would be up to 40 ms later and met where they were (the free games of 16 saber bots: wounds, damage and deaths a minute within 0.2 %). The bodies' skinning made lazy (decision 41) changes none: the scenarios the same bytes with the two engines.
+
+### 3.21 A missile's trace that starts in a box judged by the model (plan step 33 part 3: decision 47)
+
+17 lines in 6 scenarios (9 December 2026; [../../progress/step-33-prediction.md](../../progress/step-33-prediction.md) section 10.2): the game module of the day before decision 47, the missiles on the 20 Hz instants, gave the run before (golden: SAME). A missile whose trace starts in a player's or an NPC's box and touches its model on its path now meets the model there, where it met the box at its start without the model's test: the NPC stormtroopers' bolts (`npc_stormtrooper_128_rep6000`, the defender's health lost 464 (474); `force_grip_3_128_npcstormtrooper_rep4000`, 211 (215)), `weapon_5_1` (2,491 (2,488)), the AT-ST's shots (`siege_vehicle_atst_vehicle_ride_512_rep5000`), `weapon_8_0` and `weapon_10_1`: the same 184 hits, their places the model's. The movers moved at each tick (decision 42): no scenario moves a mover, golden: SAME.
+
+### 3.22 The missiles and the items moved at each tick (plan step 33 part 3: decision 44)
+
+126 lines in 74 scenarios (9 December 2026; the same section): the game module of section 3.21 with the missiles and the items on the 20 Hz instants gives its run; two runs the same bytes. Every scenario that fires a missile or drops an object changes, no other: over them, missiles' hits 765 (766), the health taken 34,123 (37,680), deaths 49 (50). A missile now meets the targets where they are at each tick; the bounces are judged at the tick (`saber_fast_attack`'s `EV_GRENADE_BOUNCE` 38 to 42, a dropped saber); the homing rocket of `weapon_11_1` meets the right leg at every repetition (the left hand 46 times and the left leg once), its hit after the repetition's last count of the health (the health lost 0 (2,830)); `weapon_12_0_256_hold100` (the thermal detonator bouncing) 1,380 (1,978), `weapon_10_1` 1,461 (1,635), `weapon_14_0` 5,760 (5,520). The free games of 16 bots with every weapon and power: deaths a minute 29.1 to 29.4 (± 0.8).
 
 ## 4. Names given twice
 

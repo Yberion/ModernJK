@@ -8057,9 +8057,6 @@ bool BG_InRoll2(entityState_t* es)
 
 extern bool BG_SaberLockBreakAnim(animNumber_t anim); // bg_panimate.cpp
 
-// the pause after which the swings start again from the view (the server's FRAMETIME, g_local.h)
-constexpr int SWING_RESTART_MSEC = 100;
-
 void BG_G2PlayerSwing(entityState_t* cent, const vec3_t cent_lerpOrigin, const vec3_t cent_lerpAngles, const entityState_t* emplaced, bool* tYawing,
                       bool* tPitching, bool* lYawing, float* tPitchAngle, float* lYawAngle, int frametime);
 

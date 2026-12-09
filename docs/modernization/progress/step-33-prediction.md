@@ -11,7 +11,7 @@ What earlier steps did on the client, not redone here: step 14's part 6 (the oth
 | 0 | the survey with sources; the inventory (every client function that computes again what the server computes, every `_GAME`/`_CGAME` block of the shared code classed as intended, a difference or a defect); the measuring tools (what the client draws of the others against the server's state, a latency simulator); the starting measure; the decisions | ✅ done (8 December 2026): decisions 7 to 10, the VM validations ALL OK, `golden: SAME` |
 | 1 | the local player's prediction: the movement code's inputs, the player state, the predicted events, the animations, the correction of an error (`cg.predictedError`) | ✅ done (8 December 2026): decisions 7 and 11 to 20, `golden: SAME`, the VM validations ALL OK: section 8 |
 | 2 | the movers and the vehicles | ⏳ planned |
-| 3 | the other entities: their places, angles, trajectories by type, the missiles, the events' entities, a missing snapshot | ⏳ planned |
+| 3 | the other entities: their places, angles, trajectories by type, the missiles, the events' entities, a missing snapshot | ✅ done (9 December 2026): decisions 42 to 48, the golden written again (section 10.3), the VM validations ALL OK, section 10 |
 | 4 | the other players: their animations, the legs' and torso's yaw, the saber's blade as drawn against the server's pose; step 24's decisions 115 and 116 | ✅ done (8 December 2026): decisions 21 to 41, the golden written again (section 9.9), the VM validations ALL OK, section 9 |
 | 5 | the clocks and the delays (the decisions of 14 and 15 November 2026 kept unless a new fact is measured: whole milliseconds, the drawn delay not equalised) | ⏳ planned |
 | 6 | the single player (Jedi Academy and Jedi Outcast: the same prediction through `Pmove` in the cgame, a server at 20 Hz), with the same tools | ⏳ planned |
@@ -90,6 +90,19 @@ Decided at part 4 (8 December 2026), after section 9.8:
 40. **Each sub-step of a blade's path tests the bodies as they were at its tick** (step 24's decision 115): the bodies near a blade kept at each tick between two instants (place, angles, pose) and moved there for the sub-steps that may meet them; the damage still applied at the instant; optimized as far as kept exact (section 9.9).
 41. **Ghoul2's test skins a surface only when a sweep may reach it**: its bound from its bones before it is skinned (section 9.9); the same contacts.
 
+Decided at part 3 (9 December 2026), after its starting measure (section 10.1); each built behind a switch and measured before it is kept:
+
+42. **The movers moved at each tick on the server**: their place at the tick's time and their push at each tick; their thinks, the end of a move (`reached`) and a blocked mover's effect (`blocked`) on the 20 Hz instants as before; the prediction moves them at each tick (decision 15 at each tick); the client still draws them on their trajectory, then at most a tick from the server's place (finding 8).
+43. **A missile drawn stopped at the first wall or mover its path meets** since the server's last instant, until the snapshot that holds its explosion or its new trajectory: the client traces the path with the server's collision code against the world and the movers, not the players (finding 9).
+44. **The missiles and the items moved at each tick on the server**, their traces over each tick against the targets of that tick, if it is not too costly: its tick, the golden and the balance measured before it is kept.
+45. **The local player's missiles left drawn from the server's snapshots** (finding 17): not predicted.
+46. **A lost snapshot: the other players' swings take a step for each tick of the gap** from the next snapshot's state, as the server takes one at each tick (finding 18); kept only if measured better at `net_losssim 5`. The change a lost snapshot held still starts at the next snapshot's tick (decision 29 gives its tick with plan step 13).
+
+Decided at part 3 (9 December 2026), after section 10.2:
+
+47. **A missile's trace that starts in the box of an entity whose model it tests is judged by the model**: `G_RunMissile` takes its contact with the model on its path, as for a trace that enters the box, in place of a contact with the box at its start (`startsolid`) without the model's test; on the 20 Hz instants too (a missile starting in a box: a shot at point blank, a slow missile's step ending in a box); then decision 44 measured again.
+48. **A missile's box in the entity state, with plan step 13's format change** (decision 5): the client traces the drawn missile's stop (decision 43) with the server's box, for every missile (the weapons', the NPCs', the vehicles'), sent once when the missile appears; a point until then.
+
 ## 3. The measuring tools (part 0, 8 December 2026)
 
 - **The latency simulator**: `net_delaysim` (milliseconds each loopback packet takes, each way) and `net_jittersim` (up to that many more at random, from a stream of its own so that the engine's draws stay as they are; the order kept), in `src/codemp/qcommon/net_chan.cpp`. A delayed packet is dated when its delay ends, as the receive thread dates a datagram, so the clocks (the input margin, the command clock) see a real latency; the loopback's ring holds 64 packets instead of 16 (the packets in flight). Off by default, and then nothing changes. A listen server only: a datagram over UDP is not delayed (no measure needs it; a real network is the VPS).
@@ -101,6 +114,7 @@ Decided at part 4 (8 December 2026), after section 9.8:
 - Added in part 4 (8 December 2026): `posetruth` ends each pose's line with the legs' and the torso's loop lengths, and `pose_cmp.py` compares a looping animation's frames modulo it, across the loop's end between two ticks too (a frame drawn just before the end and the server's just after it counted the loop's whole length: 25.8 frames for a delay of 0.16); [../tools/predict/pose_demo.sh](../tools/predict/pose_demo.sh) plays a demo at a fixed frame time (`fixedtime`) and writes `posedrawn.txt` over it, `CGAME=<dll>` with another build's cgame, `EXTRA` more settings (decision 21); the demo is recorded by `prediction_session.sh` with `SETUP="record <name>"` and `com_demoAllSnapshots 1` (a cheat setting, `TMP33`, `src/codemp/qcommon/demo_record.cpp`): a demo keeps one snapshot in two otherwise (plan step 14, 15 November 2026, for the file's size), which it plays interpolated over 20 ms, an animation's change then shown up to a tick late (98 of 9,132 frames). [../tools/predict/pose_causes.py](../tools/predict/pose_causes.py) sorts the blade's errors by what else differs in the frame and splits the frames by the players' entries into the snapshots; [../tools/predict/pose_halves.py](../tools/predict/pose_halves.py) gives a half's frame errors by animation (the names read from `anims.h`); [../tools/gamestats/scenario_poses.sh](../tools/gamestats/scenario_poses.sh) runs one scenario's server with two game modules writing their poses and prints the first that differ.
 - Added in part 4 (8 December 2026, sections 9.6 to 9.8): [../tools/predict/blend_pop.py](../tools/predict/blend_pop.py) gives the blade's jump at each change of a player's torso animation in a `posetruth.txt` or a `posedrawn.txt` (the tip's move across the change against its moves before and after); the session script's `MOVES=slope`; [../tools/predict/contact_move.py](../tools/predict/contact_move.py) how far a body met by a blade had moved between the contact and the instant it is tested at; [../tools/gamestats/free_games.sh](../tools/gamestats/free_games.sh) the free games of 16 saber bots for the balance.
 - Found on the way: a `wait` of the command buffer counts half frames on a client, which runs the buffer twice per frame (`Com_Frame`, before the server's frame and before the client's), as Quake 3 did; the session script counts with it, the engine is unchanged.
+- Added in part 3 (9 December 2026, section 10): **`enttruth`** (a server command, `src/codemp/game/g_main.cpp`) writes at the end of each tick, when the snapshot is built, every entity sent to the clients that is neither a player nor an NPC and that moves or carries an event: its place and angles for the hits (`r.currentOrigin`, `r.currentAngles`), its owner, weapon, trajectory's type and start time, its event; **`entdrawn`** (a cgame command, `src/codemp/cgame/cg_ents.cpp`) writes the same entities as each frame draws them and every event the cgame plays, the local player's predicted ones included; [../tools/predict/ent_cmp.py](../tools/predict/ent_cmp.py) compares a drawn frame with the server's state at the last tick before it, by type (the movers' angles too), measures how far and how long a missile is drawn past its impact and past each change of its trajectory, the explosion's place and time, and when a new missile is first drawn (the local player's from its predicted shot); a saber in flight is left to `pose_cmp.py` (its hits are its blades'). **`net_losssim`** (`src/codemp/qcommon/net_chan.cpp`, beside `net_delaysim`): the percentage of the loopback's packets lost, each way, from a stream of its own (`net_dropsim` acts on UDP datagrams only). The session script's `WEAPONS=1` (every weapon and force power), `MOVES=shoot` (a weapon given by `SETUP`, the attack held while strafing) and `MOVES=watch` (no move, for a spectator following a scenario's bot).
 
 ## 4. The starting measure (8 December 2026, clang, this machine)
 
@@ -206,7 +220,7 @@ Read, not a difference: `cg_saberClientVisualCompensation` (`CG_AddSaberBlade`) 
 
 ## 7. How to resume
 
-Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Part 4 is done (section 9, decisions 21 to 41; decision 29 with plan step 13); then parts 3, 2, 5 and 6 (decision 9). The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
+Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Part 4 is done and committed (section 9, decisions 21 to 41, the VM validations ALL OK; decision 29 with plan step 13). Part 3 is done and committed (section 10, decisions 42 to 48, the VM validations ALL OK; decision 48 with plan step 13). Next: a dying player's blade (below), then parts 2, 5 and 6 (decision 9). The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
 
 - Build: `ninja -C build/windows-clang-release` (the cgame's target is `bin/cgamex86_64.dll`), the scenarios `bash docs/modernization/tools/gamestats/scenarios.sh <prefix> <jampgamex86_64.dll>`.
 - A session: `bash docs/modernization/tools/predict/prediction_session.sh <bin folder> <home folder> 25 0 125 40 mp/duel1 4`, with `EXTRA="cg_predictShadow 1"` for the paired measure; then `<home>/base/predictmiss.txt` and `python docs/modernization/tools/predict/pose_cmp.py <home>/base/posetruth.txt <home>/base/posedrawn.txt`.
@@ -220,6 +234,14 @@ Part 4's recipes (section 9; the reference demos and their server poses are not 
 - the force powers: `EXTRA="...;g_forcePowerDisable 0"` (the bots use speed and rage);
 - a golden difference: each change behind a temporary switch, a game module built per switch (`BUILD=<folder>` for a change in the engine: a dedicated server built aside), `scenarios.sh <prefix> <dll>` per module, then `scenario_poses.sh` on a changed scenario (its line of `scenarios.sh`'s cases; `BUILD_A`, `BUILD_B` an engine per run) with the module of the day and the one with the change off.
 
+Part 3's recipes (section 10):
+
+- the entities drawn against the server's: every session also writes `enttruth.txt` and `entdrawn.txt`; `python -I docs/modernization/tools/predict/ent_cmp.py <home>/base/enttruth.txt <home>/base/entdrawn.txt src/codemp/game/bg_public.h` (the places by type, the missiles past what stops them, the explosions, the new missiles);
+- the missiles: `WEAPONS=1 MOVES=shoot SETUP="give all;weapon <n>" EXTRA="cg_testChase 1"` on `mp/duel1` with 4 bots (the console's weapon number is the weapon's minus 2: 3 the blaster, 5 the bowcaster, 9 the rocket launcher; 10, the thermal detonator, threw nothing); shots into a body: `WEAPONS=1 MOVES=watch BOTNAMES="Jedi Reborn" SETUP="team spectator;follow 1;scenario weapon 30 5 0 500"` on `mp/ffa3` with 2 bots;
+- a lost snapshot: `EXTRA="net_losssim 5"` (the loopback's packets lost, each way); the jitter: the session's fourth argument (`net_jittersim`);
+- a server change's tick and golden: a game module built per variant with the default changed (`g_xcvar.h`), `tick_windows.sh` with `REF_BIN` and `NEW_BIN` folders holding `modernjkded.x86_64.exe` and the module, `PREMAP="g_weaponDisable 0;g_forcePowerDisable 0"` for the weapons; the part's base commit built in a worktree (`git worktree add --detach`, `cmake --preset windows-clang-release`, then only `bin/modernjkded.x86_64.exe` and `bin/jampgamex86_64.dll`); the free games with the weapons: `PREMAP=... free_games.sh` and `fg_cmp.py`;
+- a defect's cause in the game module: a temporary print, the scenario alone (`BUILD=<bin> GAMESTATS_DIR=<folder> SEED=1 FAST=1 MAP=mp/ffa3 GAMETYPE=0 BOTS="Jedi Reborn" SCENARIO="weapon 48 11 1" PREMAP=... gamestats_windows.sh 1 "<tag>|<dll>"`); the scenarios' hit locations are in their statistics (`hit location statistics`).
+
 The findings of section 5.3 at part 4's end:
 
 | finding | state |
@@ -228,7 +250,8 @@ The findings of section 5.3 at part 4's end:
 | 3 (the saber lock's view), 4 (the other players' states for the movement code), 5 (the items) | ✅ decisions 14, 12, 16 |
 | 6 (the vehicle's command) | part 2 |
 | 7 (the server's think before the move) | ✅ the saber styles and a duel's countdown (decisions 17, 18); in space (`inSpaceIndex`, not sent) with decision 5; the use button in a vehicle, part 2 |
-| 8 (the movers drawn between the server's instants), 9 (the missiles drawn past their impact) | part 3 |
+| 8 (the movers drawn between the server's instants), 9 (the missiles drawn past their impact) | ✅ decisions 42, 43 and 44 (part 3) |
+| 16 (a missile drawn past a change of its trajectory), 17 (the local player's missiles a round trip late), 18 (a lost snapshot's swings) | ✅ decisions 43 and 44; 45 (left); 46 (part 3) |
 | 10 (the animations started at the frame's time), 11 (the turns advanced by the frame's length), 15 (a look target's drawn place) | ✅ decisions 24, 25, 38 |
 | 12 (the movers at the snapshot's instant for every predicted tick) | ✅ decision 15 |
 | 13 (the piloted vehicle drawn without the mover's carry) | part 2 |
@@ -247,7 +270,9 @@ Sessions (`docs/modernization/tools/predict/prediction_session.sh <bin folder> <
 - a `wait` counts half frames on a client (the command buffer runs twice per frame): the script counts with it;
 - `docs/modernization/tools/predict/ps_fields.sh <predictmiss.txt>` puts the fields' names; `pose_cmp.py <posetruth.txt> <posedrawn.txt>` compares the poses.
 
-Part 3's leads (section 6, decision 9): the other entities as drawn against the server's (their places, angles and trajectories by type): finding 8 (the movers drawn between the server's 20 Hz instants, up to 50 ms of their move from where the server has them for a shot), finding 9 (the missiles drawn past their impact until the explosion's snapshot comes), a missing snapshot measured with loss and jitter (`net_jittersim`; a real network is the VPS); `posetruth` and `posedrawn` cover the players and the NPCs only, so the entities need a tool of the same kind first. Left by part 4 for plan step 13 (decision 5): decision 29 (the animations' start of a player coming into the snapshots, the largest drawn error left on `mp/ffa3`), decision 11 (a saber lock's push, so that the break the local player's prediction gives the opponent is the server's: drawn for 30 to 70 ms otherwise, section 9.7). Measuring aids still marked `TMP33`: the second prediction (`cg_predictShadow`, decision 8) and `com_demoAllSnapshots` (section 3), decided at the audit.
+Next, after part 3's commit and before part 2 (decided 9 December 2026): a dying player's blade drawn away from the server's pose (section 10.3: in one death, the death animation drawn a tick before the server's, then the tip more than 50 units off for 307 frames, the death animation and the body). A measure on purpose (deaths in a recorded demo, `posetruth` and `posedrawn`), the cause (the client's ragdoll, the dead player's saber, not read yet), whether the server's hits use that blade, then the decisions.
+
+Part 2's leads (section 6, decision 9): the vehicle's command (finding 6), the piloted vehicle drawn without the mover's carry (finding 13), the vehicles' rows of section 5.2 (boarding, firing, impacts, the camera of a homing lock, the client's `Vehicle_t` not put back between two predictions, the use button debounced in a vehicle), the survey's moving platforms predicted on every machine (Fusion). Since part 3 the server moves the movers at each tick and the prediction with them (decisions 42 and 15, `CG_PredictMoverTick`); not measured by part 3: a turning mover (none on the maps' paths), a bouncing missile, a game full of shots (the server's tick), a burst of losses. Left for plan step 13 (decision 5): decision 29 (the animations' start of a player coming into the snapshots, the largest drawn error left on `mp/ffa3`), decision 11 (a saber lock's push, so that the break the local player's prediction gives the opponent is the server's: drawn for 30 to 70 ms otherwise, section 9.7), decision 48 (a missile's box). All listed in plan step 13 with what earlier steps left it (the force power levels, a breakable's data, `inSpaceIndex`, the fields the retraining gives tables to). Measuring aids still marked `TMP33`: the second prediction (`cg_predictShadow`, decision 8) and `com_demoAllSnapshots` (section 3), decided at the audit.
 
 ## 8. Part 1: the local player's prediction ✅ (8 December 2026)
 
@@ -427,3 +452,93 @@ Read: the client keeps the broken arms it last applied (`ci->brokenLimbs`) only 
 - clang-tidy of `modernjk_ghoul2` at zero (two findings fixed: `Q_fabsf` for `std::fabs`, a weight's range refusing a NaN); clang-format 23 on every changed file.
 - The VM validations ALL OK (9 December 2026): GCC 15 and Clang 23 on Linux, MSVC on Windows, every preset's build and `ctest` (23 of 23).
 - [../CHANGES.md](../CHANGES.md) sections 69 and 70.
+
+## 10. Part 3: the other entities ⏳ (9 December 2026)
+
+### 10.1 The starting measure
+
+Sessions of `prediction_session.sh`, 25 ms each way, 125 frames per second, 40 s, clang, this machine; the tools of section 3 (`enttruth`, `entdrawn`, `ent_cmp.py`, `net_losssim`). The missiles come from the scripted player, given a weapon (`WEAPONS=1 MOVES=shoot SETUP="give all;weapon <n>" EXTRA="cg_testChase 1"`, 4 saber bots on `mp/duel1`; the console's `weapon` number is the weapon's minus 2: `weapon 3` the blaster, `weapon 9` the rocket launcher), and from a scenario's attacker shooting its defender (`scenario weapon 30 5 0 500` on `mp/ffa3`, the client a spectator following it, `MOVES=watch`).
+
+The server moves the movers, the missiles and the items on its 20 Hz instants only (`G_RunMover`, `G_RunMissile`, `G_RunItem`); the client draws them on their trajectory at the drawing time (`CG_CalcEntityLerpPositions`). The drawn places against the server's at the last tick before each frame (units):
+
+| entities, session | frames | mean | p95 | p99 | largest | their largest speed (units a second) |
+|---|---|---|---|---|---|---|
+| the lift of `mp/ffa3` (`MOVES=lift`) | 92 | 11.2 | 23.0 | 24.0 | 24.0 | 500 |
+| the movers of `mp/ffa3`, 8 bots | 107 | 3.4 | 14.1 | 17.3 | 18.8 | 392 |
+| the movers of `mp/duel1` | 4,793 | 0.64 | 1.67 | 1.92 | 2.0 | 42 |
+| blaster bolts | 1,552 | 48.0 | 105.8 | 110.4 | 110.4 | 2,300 |
+| bowcaster bolts | 1,004 | 27.5 | 62.6 | 73.4 | 78.6 | 1,637 |
+| rockets | 4,750 | 18.7 | 41.4 | 43.2 | 44.2 | 900 |
+| items dropped, falling | 62 | 4.6 | 9.6 | 11.4 | 11.4 | 230 |
+| bodies | 15,434 | 0.000 | 0.000 | 0.000 | 0.000 | |
+
+The movers' angles: no turning mover met (0.000). The bodies are boxes for the server's traces (no Ghoul2 instance, `CopyToBodyQue`), so their angles are not compared.
+
+The missiles drawn past what stops or turns them, until the snapshot that holds it (finding 9):
+
+| session | impacts | drawn past | the largest distance past each (mean, p95, largest) | for (ms: mean, p95, largest) |
+|---|---|---|---|---|
+| blaster, the scripted player | 11 | 9 | 83.6, 105.8, 105.8 | 36.1, 45.8, 45.8 |
+| blaster, the scenario (bolts into the defender's body) | 58 | 58 | 55.0, 75.5, 75.5 | 23.7, 32.6, 32.6 |
+| rockets, the scripted player | 40 | 38 | 21.0, 36.0, 38.3 | 22.8, 39.4, 42.0 |
+
+A bolt deflected by a saber (one seen, free play): drawn on its old path 60.6 units past the saber, then back at the deflection's snapshot. The explosion is drawn at the server's impact point (0.000 units), 3 to 4 ms after the impact's tick on average (the drawn delay), 9 at most.
+
+The new missiles: another player's is first drawn 2 to 4 ms after the tick that launched it on average, 3 to 8 units from the launch point (its trajectory at the drawing time). The local player's own is first drawn 70 to 92 ms after its predicted shot on average (four sessions: 70 over 26 bolts, 92 over 6, 80 over 31 rockets, 72 over 42): a round trip, the input's margin and the drawn delay, while the predicted shot plays its sound and its muzzle flash at once; a bolt then appears about 160 units from the muzzle, a rocket about 65.
+
+A missing snapshot (the players, `pose_cmp.py` and `pose_causes.py`; `mp/duel1`, 4 bots):
+
+| session | origin p99 (units) | the tip (mean, p99) | frames of an animation begun while drawn with a half off by more than 0.3 frame | legs' yaw off by more than 1 degree | torso's pitch off by more than 0.2 degree |
+|---|---|---|---|---|---|
+| no loss | 0.001 | 1.90, 8.04 | 0 of 18,450 | 2 | 0 |
+| `net_losssim 5` | 0.053 | 1.88, 12.15 | 151 of 18,464 | 125 | 661 |
+| `net_jittersim 20` | 0.001 | 2.56, 50.1 | 12 of 17,658 | 2 | 2 |
+
+- A lost snapshot: the player is drawn between the two snapshots around it, 20 ms apart, so its place barely moves off the server's (p99 0.05 units); its pose does: a change the lost snapshot held is started at the next one's tick, 10 ms late, and the legs' and torso's swings (decision 25, a step at each snapshot's tick) take one step of 20 ms from the next snapshot's state where the server took two of 10 ms.
+- The jitter (up to 20 ms more, the order kept): no change while drawn (the tip p99 7.59 over the frames of an animation begun while drawn); the session's larger p99 comes from players coming into the snapshots after a death (688 frames, decision 29's case).
+
+Not measured: a turning mover (none on these maps' paths), a bouncing missile (the session with the thermal detonator threw none), a burst of losses (`net_losssim` loses each packet independently).
+
+New findings (numbered after section 5.3's):
+
+| # | where | the server | the client | measured |
+|---|---|---|---|---|
+| 16 | the missiles' trajectories (`CG_CalcEntityLerpPositions`) | changes a missile's trajectory at an instant (a saber's deflection, a bounce, a homing rocket's turn) from its place there | draws the old trajectory until the snapshot that holds the new one, past the turning place, then jumps back | one deflection: 60.6 units |
+| 17 | the local player's missiles | creates the missile at the tick of the command that fires | draws it from the snapshot that first holds it, a round trip and the drawn delay after the predicted shot | 70 to 92 ms at 25 ms each way |
+| 18 | a lost snapshot (`CG_PlayerAnimation`, `CG_G2PlayerAngles`) | swings the legs and the torso at each tick from its state there | starts a change the lost snapshot held at the next snapshot's tick; swings the legs and the torso in one step of 20 ms from the next snapshot's state (`BG_G2PlayerSwingTo`) | 151, 125 and 661 frames of 18,464 at 5 % loss |
+
+### 10.2 Decisions 42, 43 and 46 written, decision 44 measured (9 December 2026)
+
+- **Decision 42** (`G_MoverTeam`, `G_RunMover`, `src/codemp/game/g_mover.cpp`): the movers move and push at each tick, their place at the tick's time; their thinks, the end of a move (`reached`) and a blocked mover's effect (`blocked`) stay on the 20 Hz instants; a blocked mover backs up by a tick (`level.previousTickTime`). The prediction moves them at each tick (`CG_PredictMoverTick`, `src/codemp/cgame/cg_predict.cpp`); `CG_MoverTime` and `CG_CarryWithMover` removed (an entity standing on a mover is where its snapshot has it). Measured: the lift of `mp/ffa3` drawn 1.8 units from the server's place on average, 4.0 at most (11.2 and 24.0 before); `predictmiss` on it: none; `golden: SAME` (no scenario moves a mover).
+- **Decision 43** (`CG_MissileStop`, `src/codemp/cgame/cg_ents.cpp`): a point traced from the server's last place of the missile (its trajectory at the server's last 20 Hz instant before the snapshot) to its drawn place, against the world and the movers (`CONTENTS_SOLID`, `CONTENTS_TERRAIN`). Measured (impacts away from a body, `EV_MISSILE_MISS` and `EV_MISSILE_MISS_METAL`): blaster bolts drawn past them 5 times of 39 (7 of 9 before), the 5 on a bot parrying them (the server's miss on a player, which the client does not test); rockets 4.9 units past a wall on average, 18.7 at most (21.2 and 38.3 before): the point traced against the rocket's box of 3 units, at a grazing angle (a missile's box is not sent).
+- **Decision 46** (`CG_SetNextSnap`, `src/codemp/cgame/cg_snapshot.cpp`): measured paired, the cgame swinging both rules in the same session and `posedrawn` writing the other rule's (removed since), two sessions at `net_losssim 5`: the torso's pitch off by more than 0.2 degree at 302 to 239 and 544 to 448 frames (p99 0.48 to 0.29, 1.00 to 0.85 degree), the legs' yaw off by more than 1 degree at 94 to 103 and 65 to 64 frames: better on the torso, the same on the legs; kept. `SWING_RESTART_MSEC` moved to `src/codemp/game/bg_public.h`: the client starts the swings again after a long gap, as the server.
+- **Decision 44** built behind `g_tickMissiles` (`TMP33`): the missiles and the items move at each tick (`G_RunMissile`, `G_RunItem`), their trajectories evaluated and started again at the tick's time (`G_ObjectTime`: the bounces, the deflections by a saber, a limb come to rest, an item falling off an edge). Measured with decision 43: blaster bolts drawn 9.3 units from the server's place on average, p99 20.7 (51.6 and 110.4 at 20 Hz), 3.6 units past a body (68); rockets 3.7, p99 8.1 (21.3 and 43.2), 2.4 units past a wall (4.8 at most). The golden: every scenario that fires a missile changes, no other (a dropped saber's or a limb's bounces at a tick: `saber_fast_attack`'s `EV_GRENADE_BOUNCE` 38 to 42). A defect found: a step of 10 ms may end in a player's box short of its model, and the next step's trace starts in the box: `G_RunMissile` takes a trace starting in a box as a contact (`startsolid`) without the model's test. The homing rocket (`weapon_11_1` and its variants) then kills the defender at every repetition (100 damage, 48 deaths) where it took 70 (a leg's hit, no death): 49 traces starting in the defender's box at each tick, none on the instants. The free games of 16 bots with every weapon and power (30 games each): the missiles' hits on a body 258 to 168, their other impacts 555 to 541, the bounces 13,173 to 8,404 (not explained yet), deaths a minute 29.4 to 28.4 (± 0.8). Not kept as it is; the server's tick not measured yet.
+- Found on the way, there before: the shooter's own rocket's blast mispredicted, 5 to 15 ticks of the first prediction off by up to 18 to 31 units in the rocket sessions, before and after decision 42.
+- **Decision 47** written (`G_RunMissile`, `src/codemp/game/g_missile.cpp`): a trace that touches the model of an entity whose model it tests is a contact with the model, whether it starts in the entity's box or not (the merge keeps the start in the box, `startsolid`, when the model is touched); a start in a box whose model the trace misses was already no contact (`TraceMerge::Restore`). On the 20 Hz instants the scenarios change where a missile started in a box and touched the model on its path (the NPC stormtroopers' bolts, the AT-ST's, `weapon_5_1`, `weapon_8_0`, `weapon_10_1`): the same hits (184), 11 points of 3,207 less damage, the hits' places the model's rather than the box's start. With `g_tickMissiles 1` against the same at 20 Hz: the homing rockets' variants no longer kill (`weapon_11_1_256_*`: the same statistics at both steps); `weapon_11_1`'s rocket meets the right leg at every repetition (the left hand at 20 Hz), its hit at the repetition's end, after the scenario's last count of the health. The free games with every weapon (30 each, 47 written): deaths a minute 29.1 to 29.4 (± 0.8), wounds +2.1 %, within their errors; the missiles too few there to measure them (41 rockets, 10 flechette shots in 30 games). `mp/ffa3`'s crushings by a mover: 73 deaths with the movers on the instants, 71 at each tick (decision 42).
+
+### 10.3 The part's end (9 December 2026)
+
+- Decision 44 kept after the server's tick (below): `g_tickMissiles` removed, the missiles and the items moved at each tick (`G_RunMissile`, `G_RunItem` at the tick's time, `level.previousTickTime` for a bounce's instant); the client's stop (decision 43) traces from the server's place at the snapshot's tick.
+- The golden written again: decisions 47 (17 lines in 6 scenarios) and 44 (126 lines in 74 scenarios), each turned off giving the run before it ([../tools/gamestats/GOLDEN.md](../tools/gamestats/GOLDEN.md) sections 3.21 and 3.22); decision 42 `golden: SAME`; two runs the same bytes.
+- The starting measure again (section 10.1's sessions, 25 ms each way, 125 frames per second, 40 s):
+
+| entities, session | the drawn place against the server's (mean, p99, units) | before the part |
+|---|---|---|
+| the lift of `mp/ffa3` (500 units a second) | 1.8, 4.0 | 11.2, 24.0 |
+| the movers of `mp/duel1` (42 units a second) | 0.11, 0.33 | 0.64, 1.92 |
+| blaster bolts | 9.1, 18.4 | 48.0, 110.4 |
+| rockets | 3.6, 7.2 | 18.7, 43.2 |
+| items dropped, falling | 0.57, 1.9 | 4.6, 11.4 |
+| bodies | 0.000 | 0.000 |
+
+| missiles drawn past what stops them | the largest distance past each (mean, largest, units) | before the part |
+|---|---|---|
+| rockets at a wall (31 impacts, 11 past) | 2.6, 5.4 | 21.2, 38.3 (35 of 37 past) |
+| blaster bolts into a body (the scenario, 58 impacts, 19 past) | 0.8, 0.8 | 55.0, 75.5 (58 of 58) |
+| blaster bolts elsewhere (the scripted player, 11 impacts, 2 past: a bot parrying) | 10.8, 18.4 | 79.7, 101.7 (7 of 9) |
+
+  The explosions at the server's impact point, 3 ms after its tick on average (0.7 in the scenario); the local player's own missiles first drawn 72 to 77 ms after the predicted shot (decision 45: not predicted). The other players (`mp/duel1`, 4 bots): the place p99 0.001 units, the legs' yaw and the torso's pitch p99 0.001 degree, the tip 2.05 on average and 7.9 at p99 over the animations begun while drawn (1.91 and 8.1 in section 10.1's reference); at `net_losssim 5` the legs' yaw p99 0.48 and the torso's pitch p99 0.50 degree. Seen there, not of this part: a dying player's blade, drawn in the death animation and on the body while the server's pose differs (307 frames off by more than 50 units at the tip in one death; looked at after this part's commit, before part 2, section 7); the players coming into the snapshots (decision 29).
+- The server's tick (`tick_windows.sh`, 16 saber bots, the lowest of three rounds, against the part's base commit built in a worktree): `mp/ffa3` 116.9 to 119.1 µs (+1.9 %), `mp/ctf5` 121.3 to 124.9 (+3.0 %), `mp/ffa2` 109.7 to 112.7 (+2.7 %). Separately: decision 42 alone and the rest of the part, with the missiles on the instants, `mp/ffa3` +3.2 % (the lift and the doors moved and pushing at each tick), `mp/ctf5` +0.2 %, `mp/ffa2` +0.4 % (the same game); decision 44 alone with every weapon and power, -1.4, -1.3 and -1.7 % (the dropped sabers and limbs come to rest sooner: 492 to 770 bounces a game on the instants, 183 to 281 at each tick); the bots' games hold few missiles (1 to 86 impacts a game), a game full of shots is not measured.
+- clang-format 23 on every changed file; no library with clang-tidy as errors touched.
+- The VM validations ALL OK (9 December 2026): GCC 15 and Clang 23 on Linux, MSVC on Windows, every preset's build and `ctest` (23 of 23).
+- [../CHANGES.md](../CHANGES.md) section 71.

@@ -1229,6 +1229,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
         DEBUGNAME("ZEROEVENT");
         return;
     }
+    CG_EntDrawnEvent(cent, event, position); // the command entdrawn
 
     clientNum = es->clientNum;
     if (clientNum < 0 || clientNum >= MAX_CLIENTS) {

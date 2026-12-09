@@ -3497,14 +3497,12 @@ static void CG_LookTargetOrigin(int number, vec3_t out)
     if (number == cg.snap->ps.clientNum) {
         vec3_t current;
         VectorCopy(cg.snap->ps.origin, current);
-        CG_CarryWithMover(current, cg.snap->ps.groundEntityNum, cg.snap->serverTime);
         if (!cg.nextSnap) {
             VectorCopy(current, out);
             return;
         }
         vec3_t next;
         VectorCopy(cg.nextSnap->ps.origin, next);
-        CG_CarryWithMover(next, cg.nextSnap->ps.groundEntityNum, cg.nextSnap->serverTime);
         for (int i = 0; i < 3; i++) {
             out[i] = current[i] + cg.frameInterpolation * (next[i] - current[i]);
         }

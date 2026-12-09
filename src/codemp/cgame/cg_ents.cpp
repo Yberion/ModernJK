@@ -2767,17 +2767,6 @@ void CG_AdjustPositionForMover(const vec3_t in, int moverNum, int fromTime, int 
     VectorAdd(in, deltaOrigin, out);
 }
 
-// An entity standing on a mover is moved with it by the server on the 20 Hz instants only (CG_MoverTime), so a
-// snapshot holds a position that steps every 50 ms while the mover is drawn along its trajectory: the position is
-// carried from the last instant to the snapshot's time, and the entity rides the mover as it is drawn
-void CG_CarryWithMover(vec3_t origin, int moverNum, int serverTime)
-{
-    vec3_t delta;
-
-    CG_MoverMove(moverNum, CG_MoverTime(serverTime), serverTime, delta);
-    VectorAdd(origin, delta, origin);
-}
-
 /*
 =============================
 CG_InterpolateEntityPosition
@@ -2802,9 +2791,6 @@ static void CG_InterpolateEntityPosition(centity_t* cent)
     BG_EvaluateTrajectory(&cent->currentState.pos, cg.snap->serverTime, current);
     BG_EvaluateTrajectory(&cent->nextState.pos, cg.nextSnap->serverTime, next);
 
-    CG_CarryWithMover(current, cent->currentState.groundEntityNum, cg.snap->serverTime);
-    CG_CarryWithMover(next, cent->nextState.groundEntityNum, cg.nextSnap->serverTime);
-
     cent->lerpOrigin[0] = current[0] + f * (next[0] - current[0]);
     cent->lerpOrigin[1] = current[1] + f * (next[1] - current[1]);
     cent->lerpOrigin[2] = current[2] + f * (next[2] - current[2]);
@@ -2815,6 +2801,28 @@ static void CG_InterpolateEntityPosition(centity_t* cent)
     cent->lerpAngles[0] = LerpAngle(current[0], next[0], f);
     cent->lerpAngles[1] = LerpAngle(current[1], next[1], f);
     cent->lerpAngles[2] = LerpAngle(current[2], next[2], f);
+}
+
+// A missile drawn stopped where its path since the server last moved it meets a wall or a mover.
+// The server moves a missile at each tick (G_RunMissile), tracing from its place at the last one; drawn on its trajectory
+// at the frame's time, it would pass through what the server's next trace stops or turns it at, until the snapshot that
+// holds the explosion or the new trajectory comes. The players are not tested (where the server has them at
+// its next instant is not known yet), and a point is traced (the missile's box is not sent).
+static void CG_MissileStop(centity_t* cent)
+{
+    const trajectory_t& pos = cent->currentState.pos;
+    const int from = Q_max(cg.snap->serverTime, pos.trTime); // the server's place of it at the snapshot's tick
+    if (cg.time <= from) {
+        return;
+    }
+    vec3_t start;
+    BG_EvaluateTrajectory(&pos, from, start);
+    trace_t tr;
+    CG_Trace(&tr, start, vec3_origin, vec3_origin, cent->lerpOrigin, cent->currentState.number,
+             contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_TERRAIN);
+    if (tr.fraction < 1.0f && !tr.startsolid) {
+        VectorCopy(tr.endpos, cent->lerpOrigin);
+    }
 }
 
 /*
@@ -2866,6 +2874,9 @@ void CG_CalcEntityLerpPositions(centity_t* cent)
         // just use the current frame and evaluate as best we can
         BG_EvaluateTrajectory(&cent->currentState.pos, cg.time, cent->lerpOrigin);
         BG_EvaluateTrajectory(&cent->currentState.apos, cg.time, cent->lerpAngles);
+        if (cent->currentState.eType == entityType_t::ET_MISSILE) {
+            CG_MissileStop(cent);
+        }
     }
 
 #if 0
@@ -2937,8 +2948,8 @@ void CG_CalcEntityLerpPositions(centity_t* cent)
     if (cent->currentState.number != cg.clientNum) {
         vec3_t delta;
 
-        // from where the server has the mover (CG_MoverTime), for a spectator too
-        CG_MoverMove(cent->currentState.groundEntityNum, CG_MoverTime(cg.snap->serverTime), cg.time, delta);
+        // from where the server has the mover at the snapshot's tick, for a spectator too
+        CG_MoverMove(cent->currentState.groundEntityNum, cg.snap->serverTime, cg.time, delta);
         VectorAdd(cent->lerpOrigin, delta, cent->lerpOrigin);
     }
 }
@@ -3003,6 +3014,50 @@ static void CG_FX(centity_t* cent)
     }
 }
 
+// entdrawn (console command): writes entdrawn.txt, in the game folder of the home path, with every entity drawn that is
+// neither a player nor an NPC (posedrawn writes those) and that moves, as each frame draws it (its place and angles at
+// cg.time), and every event the cgame plays, the local player's predicted ones included (its time, the snapshot's, the
+// entity, the event, the place); the server writes its own entities at each tick with its command enttruth, and
+// docs/modernization/tools/predict/ent_cmp.py compares the two. A second call closes the file.
+static fileHandle_t cg_entDrawn;
+
+void CG_EntDrawn_f(void)
+{
+    if (cg_entDrawn) {
+        trap->FS_Close(cg_entDrawn);
+        cg_entDrawn = 0;
+        Q_Println("entdrawn: entdrawn.txt closed");
+        return;
+    }
+    trap->FS_Open("entdrawn.txt", &cg_entDrawn, fsMode_t::FS_WRITE);
+    Q_Println("{}", cg_entDrawn ? "entdrawn: writing entdrawn.txt" : "entdrawn: could not write entdrawn.txt");
+}
+
+static void CG_EntDrawnWrite(const formatText_t& line)
+{
+    trap->FS_Write(line.c_str(), static_cast<int>(line.size()), cg_entDrawn);
+}
+
+static void CG_EntDrawnEntity(const centity_t* cent)
+{
+    const entityState_t& s = cent->currentState;
+    if (!cg_entDrawn || s.eType == entityType_t::ET_PLAYER || s.eType == entityType_t::ET_NPC ||
+        (s.pos.trType == trType_t::TR_STATIONARY && s.apos.trType == trType_t::TR_STATIONARY)) {
+        return;
+    }
+    CG_EntDrawnWrite(Q_Format("d {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", cg.time, s.number, std::to_underlying(s.eType), cent->lerpOrigin[0],
+                              cent->lerpOrigin[1], cent->lerpOrigin[2], cent->lerpAngles[0], cent->lerpAngles[1], cent->lerpAngles[2]));
+}
+
+void CG_EntDrawnEvent(const centity_t* cent, entity_event_t event, const vec3_t position)
+{
+    if (!cg_entDrawn) {
+        return;
+    }
+    CG_EntDrawnWrite(Q_Format("e {} {} {} {} {:.3f} {:.3f} {:.3f}\n", cg.time, cg.snap ? cg.snap->serverTime : 0, cent->currentState.number,
+                              std::to_underlying(event), position[0], position[1], position[2]));
+}
+
 /*
 ===============
 CG_AddCEntity
@@ -3034,6 +3089,7 @@ static void CG_AddCEntity(centity_t* cent)
 
     // calculate the current origin
     CG_CalcEntityLerpPositions(cent);
+    CG_EntDrawnEntity(cent); // the command entdrawn
 
     // add automatic effects
     CG_EntityEffects(cent);

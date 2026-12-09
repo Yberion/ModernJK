@@ -263,8 +263,15 @@ static void CG_SetNextSnap(snapshot_t* snap)
         memcpy(&cent->nextState, es, sizeof(entityState_t));
         // cent->nextState = *es;
 
-        // a player's or an NPC's swings at this snapshot's tick, from those at the current one's
+        // a player's or an NPC's swings at this snapshot's tick, from those at the current one's: a step at each tick of a
+        // gap (a lost snapshot) from this snapshot's state, as the server swings at each tick; after a gap longer than the
+        // restart's pause they start again
         cent->nextSwing = cent->swing;
+        if (cent->swing.time && snap->serverTime - cent->swing.time <= SWING_RESTART_MSEC) {
+            for (int t = cent->swing.time + TICK_MSEC; t < snap->serverTime; t += TICK_MSEC) {
+                CG_PlayerSwingAt(cent, &cent->nextSwing, &cent->nextState, t);
+            }
+        }
         CG_PlayerSwingAt(cent, &cent->nextSwing, &cent->nextState, snap->serverTime);
 
         // if this frame is a teleport, or the entity wasn't in the

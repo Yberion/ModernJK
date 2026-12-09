@@ -2873,7 +2873,7 @@ void G_BounceItem(gentity_t* ent, trace_t* trace)
     int hitTime;
 
     // reflect the velocity on the trace plane
-    hitTime = level.previousTime + (level.time - level.previousTime) * trace->fraction;
+    hitTime = level.previousTickTime + (level.tickTime - level.previousTickTime) * trace->fraction;
     BG_EvaluateTrajectoryDelta(&ent->s.pos, hitTime, velocity);
     dot = DotProduct(velocity, trace->plane.normal);
     VectorMA(velocity, -2 * dot, trace->plane.normal, ent->s.pos.trDelta);
@@ -2899,7 +2899,7 @@ void G_BounceItem(gentity_t* ent, trace_t* trace)
 
     VectorAdd(ent->r.currentOrigin, trace->plane.normal, ent->r.currentOrigin);
     VectorCopy(ent->r.currentOrigin, ent->s.pos.trBase);
-    ent->s.pos.trTime = level.time;
+    ent->s.pos.trTime = level.tickTime;
 
     if (ent->s.eType == entityType_t::ET_HOLOCRON ||
         (ent->s.shouldtarget && ent->s.eType == entityType_t::ET_GENERAL && ent->physicsObject)) { // holocrons and sentry guns
@@ -2922,15 +2922,12 @@ void G_RunItem(gentity_t* ent)
     contentsFlags_t contents;
     contentsFlags_t mask;
 
-    if (!G_GRID20_STEP) {
-        return; // items move and think on the 20 Hz instants, as at sv_fps 20 (g_local.h)
-    }
-
+    // an item moves at each tick, as a missile (G_RunMissile); its think on the 20 Hz instants (G_RunThink)
     // if groundentity has been set to ENTITYNUM_NONE, it may have been pushed off an edge
     if (ent->s.groundEntityNum == ENTITYNUM_NONE) {
         if (ent->s.pos.trType != trType_t::TR_GRAVITY) {
             ent->s.pos.trType = trType_t::TR_GRAVITY;
-            ent->s.pos.trTime = level.time;
+            ent->s.pos.trTime = level.tickTime;
         }
     }
 
@@ -2941,7 +2938,7 @@ void G_RunItem(gentity_t* ent)
     }
 
     // get current position
-    BG_EvaluateTrajectory(&ent->s.pos, level.time, origin);
+    BG_EvaluateTrajectory(&ent->s.pos, level.tickTime, origin);
 
     // trace a line from the previous position to the current position
     if (Any(ent->clipmask)) {

@@ -59,9 +59,10 @@ inline constexpr int FRAMETIME = 100; // msec
 // Two clocks. The game module was tuned on the 50 ms frames of sv_fps 20; the server ticks at 100 Hz,
 // and every 20 Hz instant (a multiple of 50 ms) is a tick. level.time is the logic clock: the last 20 Hz instant, which
 // all game code reads (timers, thinks, damage, user commands), so it keeps the timing of sv_fps 20. level.tickTime is the
-// tick's time, read only for the bots' command times and the sanity clamp of a command's time. The logic tuned on 50 ms
-// frames (thinks, force powers, the saber, pain, missiles, movers, items, the bots' AI) runs on the frames where
-// G_GRID20_STEP is true.
+// tick's time, read for the bots' command times, the sanity clamp of a command's time and the movers' places. The logic
+// tuned on 50 ms frames (thinks, force powers, the saber, pain, missiles, the movers' thinks and ends of moves, the
+// missiles' and items' thinks, the bots' AI) runs on the frames where G_GRID20_STEP is true; the movers, the missiles
+// and the items move at each tick (G_MoverTeam, G_RunMissile, G_RunItem).
 #define G_GRID20_STEP (level.logicFrame)
 inline constexpr int CARNAGE_REWARD_TIME = 3000;
 inline constexpr int REWARD_SPRITE_TIME = 2000;
@@ -932,10 +933,11 @@ typedef struct level_locals_s {
     int maxclients;
 
     int framenum;
-    int time;         // in msec: the logic clock, the last 20 Hz instant
-    int previousTime; // so movers can back up when blocked: the logic clock's previous instant
-    int tickTime;     // the tick's time: the bots' command times, the clamp of a command's time
-    bool logicFrame;  // this frame is a 20 Hz instant: the logic clock moved (G_GRID20_STEP)
+    int time;             // in msec: the logic clock, the last 20 Hz instant
+    int previousTime;     // so movers can back up when blocked: the logic clock's previous instant
+    int tickTime;         // the tick's time: the bots' command times, the clamp of a command's time
+    int previousTickTime; // the previous tick's: a blocked mover backs up by a tick, a bounce's instant
+    bool logicFrame;      // this frame is a 20 Hz instant: the logic clock moved (G_GRID20_STEP)
 
     int startTime; // level.time the map was started
 
@@ -1440,6 +1442,7 @@ void WP_SaberPose(gentity_t* self);
 void WP_SaberBladesInstant(gentity_t* self);
 void WP_PoseTruth(gentity_t* self); // the command posetruth
 void Svcmd_PoseTruth_f(void);
+void Svcmd_EntTruth_f(void);
 void WP_SaberResolveInstant(void);
 void WP_FreeBodyPoses(void);
 int WP_SaberCanBlock(gentity_t* self, vec3_t point, damageFlags_t dflags, meansOfDeath_t mod, bool projectile, int attackStr);

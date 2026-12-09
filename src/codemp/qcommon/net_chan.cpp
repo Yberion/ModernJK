@@ -57,9 +57,10 @@ cvar_t* showpackets;
 cvar_t* showdrop;
 cvar_t* qport;
 // a latency for the measures on a listen server: the milliseconds each loopback packet takes, each way, and up to how many
-// more at random (the order kept)
+// more at random (the order kept), and the percentage of them lost
 static cvar_t* net_delaysim;
 static cvar_t* net_jittersim;
+static cvar_t* net_losssim;
 
 static const EnumArray<const char*, netsrc_t, 2> netsrcString = {"client", "server"};
 
@@ -77,6 +78,7 @@ void Netchan_Init(int port)
     qport = Cvar_Get("net_qport", Q_Format("{}", port).c_str(), cvarFlags_t::CVAR_INIT);
     net_delaysim = Cvar_Get("net_delaysim", "0", cvarFlags_t::CVAR_TEMP);
     net_jittersim = Cvar_Get("net_jittersim", "0", cvarFlags_t::CVAR_TEMP);
+    net_losssim = Cvar_Get("net_losssim", "0", cvarFlags_t::CVAR_TEMP);
 }
 
 /*
@@ -529,6 +531,18 @@ void NET_SendLoopPacket(netsrc_t sock, int length, const void* data)
     static bool jitterSeeded = false;
 
     loop = &loopbacks[sock == netsrc_t::NS_CLIENT ? netsrc_t::NS_SERVER : netsrc_t::NS_CLIENT];
+
+    if (net_losssim && net_losssim->integer > 0) { // lost on the way, from a stream of its own as the jitter's
+        static qrand_t loss;
+        static bool lossSeeded = false;
+        if (!lossSeeded) {
+            Q_RandSeed(&loss, 2);
+            lossSeeded = true;
+        }
+        if (Q_RandInt(&loss, 1, 100) <= net_losssim->integer) {
+            return;
+        }
+    }
 
     int64_t arrival = 0;
     if (NET_LoopDelayed()) {

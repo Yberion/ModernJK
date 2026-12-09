@@ -164,13 +164,12 @@ void CG_BuildSolidList(void)
 // The prediction's world from the snapshot it starts from: its solid entities but the triggers and items, the local player
 // with the box of its last predicted move (a player's own snapshot does not hold it) and the map's permanent entities, as
 // the drawn list has them; in the order of their numbers, as the server tests them
-int CG_MoverTime(int serverTime);
 
 // The server's logic clock while it runs the command of a tick (level.time in ClientThink): the last 20 Hz instant before
 // the tick, G_RunFrame moving it on after the players' commands of the tick
 static int CG_LogicTime(int commandTime)
 {
-    return CG_MoverTime(commandTime - TICK_MSEC);
+    return (commandTime - TICK_MSEC) / 50 * 50;
 }
 
 // the entities' states in the snapshot the prediction starts from, by number (current while their stamp is the prediction's)
@@ -488,7 +487,6 @@ static void CG_InterpolatePlayerState(bool grabAngles)
     next = cg.nextSnap;
 
     *out = cg.snap->ps;
-    CG_CarryWithMover(out->origin, out->groundEntityNum, prev->serverTime); // standing on a mover
 
     // if we are still allowing local input, short circuit the view angles
     if (grabAngles) {
@@ -519,7 +517,6 @@ static void CG_InterpolatePlayerState(bool grabAngles)
     out->bobCycle = prev->ps.bobCycle + f * (i - prev->ps.bobCycle);
 
     VectorCopy(next->ps.origin, nextOrigin);
-    CG_CarryWithMover(nextOrigin, next->ps.groundEntityNum, next->serverTime);
     for (i = 0; i < 3; i++) {
         out->origin[i] = out->origin[i] + f * (nextOrigin[i] - out->origin[i]);
         if (!grabAngles) {
@@ -1213,15 +1210,6 @@ static snapshot_t* CG_SnapshotAhead(const snapshot_t* next)
     return &ahead;
 }
 
-// Where the server has its movers at a snapshot: it moves them on the 20 Hz instants of its tick only (the game's logic
-// clock, level.time, G_RunFrame), so between two instants a mover is where its trajectory was at the last
-// one. Placed at the snapshot's own time, a lift going down would be up to 25 units under the player standing on
-// it, and the prediction would let the player fall at every tick.
-int CG_MoverTime(int serverTime)
-{
-    return serverTime / 50 * 50;
-}
-
 // predictmiss (console command): for every snapshot whose command time the client had predicted,
 // compares the last prediction of that tick with the server's state, 32-bit word by word. A word that differs is a field
 // the server sets outside the shared movement code, or computes otherwise, or does not send (the snapshot then holds 0):
@@ -1489,7 +1477,7 @@ static void CG_CountPredictMiss(const playerState_t* base)
     if (Any(base->pm_flags & pmoveFlags_t::PMF_TIME_KNOCKBACK) || base->damageEvent != predicted->damageEvent) {
         cg_predictMiss.lastHit = base->commandTime;
     }
-    // a predicted state is carried by the movers as the server's (CG_PredictMoverInstant): compared as it is
+    // a predicted state is carried by the movers as the server's (CG_PredictMoverTick): compared as it is
     VectorCopy(predicted->origin, riding);
     CG_CountFirstPredictMiss(predicted, base);
     if (base->saberLockTime > base->commandTime) {
@@ -1691,12 +1679,12 @@ static void CG_InterpolateTicks(playerState_t* out, int current)
         !Any((prev->eFlags ^ out->eFlags) & entityFlags_t::EF_TELEPORT_BIT) &&
         prev->persistant[persEnum_t::PERS_SPAWN_COUNT] == out->persistant[persEnum_t::PERS_SPAWN_COUNT]) {
         const float f = (float)(cg.cmdTime - prev->commandTime) / TICK_MSEC;
-        // each tick's state is carried by the movers to its own tick's instant (CG_PredictMoverInstant): the earlier is
-        // brought to the newer's before the two are interpolated, else a rider would step back by a mover's move
+        // each tick's state is carried by the movers to its own tick (CG_PredictMoverTick): the earlier is brought to
+        // the newer's before the two are interpolated, else a rider would step back by a mover's move
         vec3_t from;
         VectorCopy(prev->origin, from);
         if (prev->groundEntityNum == out->groundEntityNum) {
-            CG_BaseMoverMove(out->groundEntityNum, CG_MoverTime(prev->commandTime), CG_MoverTime(out->commandTime), from);
+            CG_BaseMoverMove(out->groundEntityNum, prev->commandTime, out->commandTime, from);
         }
 
         for (i = 0; i < 3; i++) {
@@ -1751,12 +1739,11 @@ static void CG_BaseMoverMove(int ground, int fromTime, int toTime, vec3_t origin
     }
 }
 
-static void CG_PredictMoverInstant(playerState_t* ps, int commandTime)
+static void CG_PredictMoverTick(playerState_t* ps, int commandTime)
 {
-    const int moverTime = CG_MoverTime(commandTime);
-    if (moverTime != cg.physicsTime) {
-        CG_BaseMoverMove(ps->groundEntityNum, cg.physicsTime, moverTime, ps->origin);
-        cg.physicsTime = moverTime;
+    if (commandTime != cg.physicsTime) {
+        CG_BaseMoverMove(ps->groundEntityNum, cg.physicsTime, commandTime, ps->origin);
+        cg.physicsTime = commandTime;
     }
 }
 
@@ -1945,7 +1932,7 @@ void CG_PredictPlayerState(void)
         if (CG_Piloting(base->ps.m_iVehicleNum)) {
             cg.predictedVehicleState = base->vps;
         }
-        cg.physicsTime = CG_MoverTime(base->serverTime);
+        cg.physicsTime = base->serverTime;
         CG_BuildPredictSolids(base);
     }
     else {
@@ -1954,7 +1941,7 @@ void CG_PredictPlayerState(void)
         if (CG_Piloting(cg.snap->ps.m_iVehicleNum)) {
             cg.predictedVehicleState = cg.snap->vps;
         }
-        cg.physicsTime = CG_MoverTime(cg.snap->serverTime);
+        cg.physicsTime = cg.snap->serverTime;
         CG_BuildPredictSolids(cg.snap);
     }
     CG_CheckPredictedAnims(&cg.predictedPlayerState);
@@ -2216,8 +2203,7 @@ void CG_PredictPlayerState(void)
 
         // add push trigger movement effects
         CG_TouchTriggerPrediction();
-        CG_PredictMoverInstant(CG_Piloting(cg.predictedPlayerState.m_iVehicleNum) ? &cg.predictedVehicleState : &cg.predictedPlayerState,
-                               cg_pmove.cmd.serverTime);
+        CG_PredictMoverTick(CG_Piloting(cg.predictedPlayerState.m_iVehicleNum) ? &cg.predictedVehicleState : &cg.predictedPlayerState, cg_pmove.cmd.serverTime);
         CG_RecordPredictedMove(&cg_pmove, baseTime);
 
         // check for predictable events that changed from previous predictions
@@ -2248,7 +2234,7 @@ void CG_PredictPlayerState(void)
             CG_PreparePmove(pEnt, ci);
             Pmove(&cg_pmove);
             CG_TouchTriggerPrediction();
-            CG_PredictMoverInstant(&cg.predictedPlayerState, cg_pmove.cmd.serverTime);
+            CG_PredictMoverTick(&cg.predictedPlayerState, cg_pmove.cmd.serverTime);
             CG_RecordShadowMove(cg_pmove.ps, baseTime);
         }
         cg_clipPredicting = false;
