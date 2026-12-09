@@ -128,6 +128,10 @@ Decided at part 2 (9 December 2026), after the fighter's flight (section 12.2):
 
 61. **The vehicle's command given to the movement code the same on both sides** (finding 6): the client's without the strafe and the jump, the attack buttons only, as the server's (`ClientThink_real`); no difference measured on a swoop or a fighter, the same rule on both sides (as decision 20).
 
+Decided after part 2 (9 December 2026), after decision 56's measure (section 13):
+
+62. **The movers moved before the poses**: a pass of the movers after the NPCs' thinks and before the players' and NPCs' poses (as the NPCs' thinks, decision 39), so that a player or an NPC a mover pushes is posed, its blade sampled and its body tested where the snapshot sends it, and every trace of the tick meets the mover at its place of the tick, whatever the entities' numbers.
+
 ## 3. The measuring tools (part 0, 8 December 2026)
 
 - **The latency simulator**: `net_delaysim` (milliseconds each loopback packet takes, each way) and `net_jittersim` (up to that many more at random, from a stream of its own so that the engine's draws stay as they are; the order kept), in `src/codemp/qcommon/net_chan.cpp`. A delayed packet is dated when its delay ends, as the receive thread dates a datagram, so the clocks (the input margin, the command clock) see a real latency; the loopback's ring holds 64 packets instead of 16 (the packets in flight). Off by default, and then nothing changes. A listen server only: a datagram over UDP is not delayed (no measure needs it; a real network is the VPS).
@@ -245,7 +249,7 @@ Read, not a difference: `cg_saberClientVisualCompensation` (`CG_AddSaberBlade`) 
 
 ## 7. How to resume
 
-Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Part 4 is done and committed (section 9, decisions 21 to 41, the VM validations ALL OK; decision 29 with plan step 13). Part 3 is done and committed (section 10, decisions 42 to 48, the VM validations ALL OK; decision 48 with plan step 13). A dying player's blade is measured and decided (section 11, decisions 49 and 50). Part 2 is done and committed (section 12, decisions 51 to 61, the VM validations ALL OK; a game import added, `GAME_API_VERSION` 9). Next: parts 5 and 6 (decision 9). The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
+Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Part 4 is done and committed (section 9, decisions 21 to 41, the VM validations ALL OK; decision 29 with plan step 13). Part 3 is done and committed (section 10, decisions 42 to 48, the VM validations ALL OK; decision 48 with plan step 13). A dying player's blade is measured and decided (section 11, decisions 49 and 50). Part 2 is done and committed (section 12, decisions 51 to 61, the VM validations ALL OK; a game import added, `GAME_API_VERSION` 9). A player a mover pushes is measured and decided (section 13, decisions 56 and 62, the VM validations ALL OK). Next: parts 5 and 6 (decision 9). The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
 
 - Build: `ninja -C build/windows-clang-release` (the cgame's target is `bin/cgamex86_64.dll`), the scenarios `bash docs/modernization/tools/gamestats/scenarios.sh <prefix> <jampgamex86_64.dll>`.
 - A session: `bash docs/modernization/tools/predict/prediction_session.sh <bin folder> <home folder> 25 0 125 40 mp/duel1 4`, with `EXTRA="cg_predictShadow 1"` for the paired measure; then `<home>/base/predictmiss.txt` and `python docs/modernization/tools/predict/pose_cmp.py <home>/base/posetruth.txt <home>/base/posedrawn.txt`.
@@ -620,7 +624,7 @@ The sessions: the single player's `t2_trip` loaded in the multiplayer (its `info
 - The brake: the speed held at -6 at every tick while braking is the slide brake (`VEH_SLIDEBREAKING` in `m_ulFlags`, row R4: the speed set to 0 at each tick, then the idle deceleration), not put back between two predictions either (decision 51); the other brakes drift 0.08 to 0.46 units over 5 ticks.
 - The vehicle's command (finding 6, `RIDE_STRAFE=1`): the server's has neither the strafe nor the jump, the client's has them; no effect on a swoop (the last prediction 20 ticks off, 0.25 units at most; the speeder's code does not read the strafe); a fighter reads the jump.
 - The other players' vehicles (`scenario vehicle 10 swoop_mp ride rep=4000` on `mp/ffa3`, 2 bots, the player following one): drawn where the server has them (p99 0.001 units). The yaw `posetruth` writes for a vehicle is its view angles, not its orientation, which the client draws (decision 55). The scenario's swoop drives only with `rep=4000`: its drive starts at 2 s, the default repetition's length.
-- Seen, not of this part: a bot's wall flip (`BOTH_WALL_FLIP_LEFT`) drawn 5 units off in height for 9 to 28 frames (decision 56).
+- Seen, not of this part: a bot's wall flip (`BOTH_WALL_FLIP_LEFT`) drawn 5 units off in height for 9 to 28 frames (decision 56; section 13: a lift's push after the server's poses).
 - Not measured yet: a walker, an animal, a fighter, a vehicle on a mover (decision 54).
 
 ### 12.2 The other vehicles (decision 54, 9 December 2026)
@@ -686,3 +690,26 @@ Each behind a `TMP33` switch, measured by two sessions in parallel on the same s
 - clang-format 23 on every changed file; no library with clang-tidy as errors touched.
 - The VM validations ALL OK (9 December 2026): GCC 15 and Clang 23 on Linux, MSVC on Windows, every preset's build and `ctest` (23 of 23).
 - [../CHANGES.md](../CHANGES.md) section 72.
+
+## 13. A player a mover pushes ✅ (9 December 2026)
+
+Decision 56 measured on purpose after part 2's commit, on part 2's case (`BOTNAMES="Jedi Reborn" MOVES=watch SETUP="team spectator;follow 1;scenario vehicle 10 swoop_mp ride rep=4000"` on `mp/ffa3` with 2 bots, the player following one; 25 ms each way, 125 frames per second, 40 s), compared by `ent_pose.py`.
+
+- **The drawn place**: the defender (entity 2) drawn 5.000 units above the server's pose, in height alone, from the snapshot of the tick 18,640 until the scenario's reset 200 ms later, after a ramp of 0 to 5 over the tick before: the snapshots' places themselves, the other players being drawn between two snapshots (`TR_INTERPOLATE`). In this game the swoop's shots knocked the defender down (`BOTH_KNOCKDOWN1`) onto `mp/ffa3`'s lift (entity 91, 500 units a second); in part 2's session it was a wall flip (`BOTH_WALL_FLIP_LEFT`) on the same lift: 5 units above going up, below going down.
+- **The cause**, from a temporary log of the defender's `ps.origin` after its move, at `posetruth` and in `ClientEndFrame`: the same place after the move and at the pose (-13.736), 5 units higher in `ClientEndFrame` (-8.736). `G_RunFrame` posed the players and the NPCs (`WP_SaberPose`, then `posetruth`) before its entities' loop, where `G_RunMover` moved the lift and pushed the player (`G_MoverPush`); `ClientEndFrame` then built the entity state the snapshot sends from the pushed place. So a player a mover carries was posed, its blade sampled and traced and its body tested a tick's push away (the mover's speed × 10 ms) from where the snapshot sends it and every client draws it; the players' saber traces met the mover at its place of the tick before, and a missile met it at the tick before or at this tick by its entity number against the mover's. The client draws what the snapshot holds: nothing to change there.
+- **Decision 62 measured** behind a temporary switch, two sessions in parallel for each pair:
+
+| | the movers after the poses | the movers before the poses (decision 62) |
+|---|---|---|
+| the scenario: the defender's ticks posed away from the place its snapshot sends | 125 (105 at +5.0 units, 20 at -5.0) | 0 |
+| the scenario: its frames drawn more than 1 unit from the server's pose | 168 | 5 (the scenario's resets) |
+| `mp/ffa3`, 8 bots, 40 s: frames drawn 1 to 100 units from the server's pose (indicative: the bots' games differ between sessions) | 29, 22 of them in height alone (a bot on the lift 73, slowing: 1.1 to 1.9 units) | 3, none in height alone |
+| the local player on the lift (`MOVES=lift`): ticks whose position is mispredicted | 0 | 0 |
+| the scenarios (`scenarios.sh`) | `golden: SAME` | `golden: SAME` (no scenario has a player pushed by a mover) |
+
+- **Decision 62 written** (`G_RunFrame`, `src/codemp/game/g_main.cpp`): a pass of the movers (`G_RunMover`) after the NPCs' thinks and before the poses; a mover that comes during the frame moves in the entities' loop as before. A mover blocked by a player (`blocked`, on the 20 Hz instants) now acts before the tick's saber traces, no longer after. The local player's prediction is unchanged: the players' commands run before the frame, so the push still follows the move. The final build: the scenario's defender 5 frames off by more than 1 unit (the resets), the scenarios `golden: SAME`.
+- Not looked at: the entities a ROFF moves (`trap->ROFF_UpdateEntities`, after the entities' loop); the 3 frames of 1.1 to 3.8 units left in the bots' game (another cause). The single player with part 6.
+- The server's tick (`tick_windows.sh`, 16 saber bots, the lowest of three rounds, the virtual machines off, against part 2's commit: its game module, the same server): `mp/ffa3` 120.6 to 120.6 µs (+0.0 %), `mp/ctf5` 127.5 to 128.2 (+0.5 %), `mp/ffa2` 115.4 to 114.5 (-0.8 %), within its spread; the same games on `mp/ctf5` and `mp/ffa2`; on `mp/ffa3` (its doors and lifts) one wound of 3 damage less in 180 s (745 to 744), the same swings and deaths, each build playing its game again the same in the three rounds (the hit not located). The three rounds took 108 s.
+- clang-format 23 on the changed file; no library with clang-tidy as errors touched.
+- The VM validations ALL OK (9 December 2026): GCC 15 and Clang 23 on Linux, MSVC on Windows, every preset's build and `ctest` (23 of 23).
+- [../CHANGES.md](../CHANGES.md) section 71.

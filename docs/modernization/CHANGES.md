@@ -2918,17 +2918,18 @@ The golden: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) sections 3.16
 
 ### 71. The doors, lifts, missiles and objects where the server has them
 
-**Before.** OpenJK moves the doors, the lifts, the missiles and the dropped objects at each server frame, 50 ms apart at the base game's 20 Hz (25 at its default 40), while the client draws them on their trajectories at the frame's time: between two server frames a lift is drawn up to a frame of its move from where the server has it, a missile up to a frame of its flight ahead of where the server tests it. A missile is drawn on past the wall or the body it hits until the snapshot of its explosion comes, and past a saber that deflects it, then jumps back. A missile whose step starts inside a player's box and touches the model on its path hits the box where it starts, the model's place not taken.
+**Before.** OpenJK moves the doors, the lifts, the missiles and the dropped objects at each server frame, 50 ms apart at the base game's 20 Hz (25 at its default 40), while the client draws them on their trajectories at the frame's time: between two server frames a lift is drawn up to a frame of its move from where the server has it, a missile up to a frame of its flight ahead of where the server tests it. A missile is drawn on past the wall or the body it hits until the snapshot of its explosion comes, and past a saber that deflects it, then jumps back. A missile whose step starts inside a player's box and touches the model on its path hits the box where it starts, the model's place not taken. A player a lift carries is posed, its blade traced and its body tested before the lift's push of the frame: 5 units below where every client sees it on `mp/ffa3`'s lift going up, 5 above going down.
 
-**Now.** The server moves the doors, the lifts, the missiles and the objects at each tick, 100 times a second; what the game decides about them (a door that opens, a missile's think, an object at rest) stays on its 20 Hz instants. Drawn on their trajectories, they are at most a tick from where the server has them. A missile is drawn stopped at the first wall or door its path meets, where the server's next step stops it; a missile's step that starts inside a player's box hits where it touches the model. The other players' legs and torso turn by a step for each tick of a lost snapshot, as the server turns them.
+**Now.** The server moves the doors, the lifts, the missiles and the objects at each tick, 100 times a second; what the game decides about them (a door that opens, a missile's think, an object at rest) stays on its 20 Hz instants. Drawn on their trajectories, they are at most a tick from where the server has them. A missile is drawn stopped at the first wall or door its path meets, where the server's next step stops it; a missile's step that starts inside a player's box hits where it touches the model. The other players' legs and torso turn by a step for each tick of a lost snapshot, as the server turns them. The doors and lifts move before the players are posed: a player on a lift is posed and its hits traced where everyone sees it.
 
 **Why.** What you see of the world is where the server tests it, and a missile hits the model where it touches it (plan step 33, part 3).
 
-**Gain.** Measured by `enttruth` and `entdrawn` (the server's entities at each tick and the drawn ones at the same times), 25 ms each way, 125 frames per second, 40 s of bots, a scripted player shooting and a scenario's shots. **Cost**: the server's tick, 16 saber bots, against the code before the part: `mp/ffa3` 116.9 to 119.1 µs (+1.9 %), `mp/ctf5` 121.3 to 124.9 (+3.0 %), `mp/ffa2` 109.7 to 112.7 (+2.7 %), the doors and the lift of `mp/ffa3` +3.2 % alone; none in the bytes.
+**Gain.** Measured by `enttruth` and `entdrawn` (the server's entities at each tick and the drawn ones at the same times), 25 ms each way, 125 frames per second, 40 s of bots, a scripted player shooting and a scenario's shots. **Cost**: the server's tick, 16 saber bots, against the code before the part: `mp/ffa3` 116.9 to 119.1 µs (+1.9 %), `mp/ctf5` 121.3 to 124.9 (+3.0 %), `mp/ffa2` 109.7 to 112.7 (+2.7 %), the doors and the lift of `mp/ffa3` +3.2 % alone; the movers moved before the poses within the tick's spread (-0.8 to +0.5 %); none in the bytes.
 
 | fix | before | now |
 |---|---|---|
 | a lift at 500 units a second, drawn against the server's place (mean, largest) | 11.2, 24 units (this branch's first rule) | 1.8, 4 |
+| a player a lift carries at 500 units a second, the server's pose against where everyone sees it (a scenario's 40 s) | 5 units off at 125 ticks | where it is seen |
 | a blaster bolt (mean, p99) | 48, 110 units | 9.1, 18 |
 | a rocket (mean, p99) | 18.7, 43 units | 3.6, 7.2 |
 | a rocket drawn past a wall (mean, largest) | 21, 38 units, 35 rockets of 37 | 2.6, 5.4, 11 of 31 |
@@ -2945,13 +2946,14 @@ The golden: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) sections 3.16
 | | before | now |
 |---|---|---|
 | the movers | `G_RunMover` on the instants (`G_GRID20_STEP`), `G_MoverTeam` at `level.time` | `G_MoverTeam` at each tick at `level.tickTime`, a blocked mover backed up by a tick (`level.previousTickTime`); `blocked`, `reached` and the think on the instants; the cgame's `CG_MoverTime` and `CG_CarryWithMover` removed, the prediction moving them at each tick (`CG_PredictMoverTick`) |
+| the movers' place in the frame | `G_RunMover` in the entities' loop, after the poses (`WP_SaberPose`) and the players' saber traces | a pass before the poses, after the NPCs' thinks (`G_RunFrame`); a mover that comes during the frame moves in the loop |
 | the missiles and the items | `G_RunMissile` and `G_RunItem` on the instants at `level.time` | at each tick at `level.tickTime`; the bounces (`G_BounceMissile`, `G_BounceItem`), the deflections (`G_ReflectMissile`, `G_DeflectMissile`), a limb at rest and an item falling off an edge start their trajectories again at the tick; the thinks on the instants |
 | a missile's trace that starts in a box | `startsolid`: a second trace without the model's test, the hit at the start | the model's contact when the trace touches the model of the entity it tests (`G_RunMissile`) |
 | a drawn missile | its trajectory at the frame's time | `CG_MissileStop`: a point traced from the server's place at the snapshot's tick against the world and the movers; the missile's box with plan step 13 (decision 48) |
 | a lost snapshot's swings | one step of 20 ms | a step for each tick of the gap (`CG_SetNextSnap`); `SWING_RESTART_MSEC` in `bg_public.h` |
 | the measuring tools | | `enttruth` (`g_main.cpp`), `entdrawn` (`cg_ents.cpp`), [`ent_cmp.py`](tools/predict/ent_cmp.py), `net_losssim` (`net_chan.cpp`), the session script's `WEAPONS=1`, `MOVES=shoot` and `MOVES=watch` |
 
-The golden: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) sections 3.21 and 3.22. The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) section 10, decisions 42 to 48.
+The golden: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) sections 3.21 and 3.22. The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) section 10, decisions 42 to 48; a player a mover pushes: section 13, decision 62.
 
 </details>
 

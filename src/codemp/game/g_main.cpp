@@ -2930,6 +2930,18 @@ void G_RunFrame(int levelTime)
         }
         thoughtBeforePoses[i] = true;
     }
+    // the movers move before the poses too, after the NPCs as after the players' commands: a player or an NPC a mover
+    // pushes is posed, its blade sampled and its body tested where the snapshot sends it, not a tick's push away, and
+    // every trace of this tick meets the mover at its place of this tick, whatever the entities' numbers
+    bool movedBeforePoses[MAX_GENTITIES] = {};
+    for (i = 0; i < level.num_entities; i++) {
+        gentity_t* const mover = &g_entities[i];
+        if (!mover->inuse || mover->freeAfterEvent || (!mover->r.linked && mover->neverFree) || mover->s.eType != entityType_t::ET_MOVER) {
+            continue;
+        }
+        G_RunMover(mover);
+        movedBeforePoses[i] = true;
+    }
 
     // the players' and the NPCs' models posed at every tick, their blades sampled there (WP_SaberPose); at an instant every
     // blade and saber box placed before any player's traces (WP_SaberPositionUpdate, below), so that each trace meets the
@@ -3025,7 +3037,9 @@ void G_RunFrame(int levelTime)
         }
 
         if (ent->s.eType == entityType_t::ET_MOVER) {
-            G_RunMover(ent);
+            if (!movedBeforePoses[i]) { // a mover that came during this frame
+                G_RunMover(ent);
+            }
             continue;
         }
 
