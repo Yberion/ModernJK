@@ -8619,6 +8619,10 @@ stillDoSaber:
         // cent->saberLength = 0;
         BG_SI_SetDesiredLength(&ci->saber[0], 0, -1);
         BG_SI_SetDesiredLength(&ci->saber[1], 0, -1);
+        // off at once: the server neither traces nor places a dead player's blade from the tick of the death, and the
+        // death's snapshot still holds the saber, which the next one takes away
+        BG_SI_SetLength(&ci->saber[0], 0);
+        BG_SI_SetLength(&ci->saber[1], 0);
 
         drawPlayerSaber = true;
     }

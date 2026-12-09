@@ -2858,6 +2858,7 @@ The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) secti
 | the strong style's transitions | the legs on the client 1.5 times faster than on the server | the same speed |
 | the client with a broken arm on a humanoid | its animations set again at every frame | once |
 | a head turned to you (the yaw, mean, p99) | 3.9 and 2.1 degrees off, up to 21 | 0.000 and 0.06, 1.2 |
+| a dying player's blade (62 deaths) | drawn 1 to 4 frames in the first pose of the fall, up to 113 units from where the server last traced it, then gone | gone from the fall's first frame, as on the server, which neither traces nor places a dead player's blade |
 
 <details>
 <summary>Technical details</summary>
@@ -2872,8 +2873,9 @@ The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) secti
 | a mounted gun's head | turned by the last legs' turn computed, another player's | by none |
 | `cg_debugAnim` | the legs' animation printed as the torso's | right |
 | a look target's place | its `lerpOrigin` as the drawing order left it; you at your prediction | `CG_LookTargetOrigin`: at this frame's time; you from your snapshots |
+| a dead player's blade | a retraction begun while the death's snapshot holds the saber (`player_die`'s `s.weapon` rebuilt from the player state by `ClientEndFrame`), cut by the next snapshot | its length 0 at once (`CG_Player`); measured by [`death_cmp.py`](tools/predict/death_cmp.py) |
 
-The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) section 9, decisions 21 to 28, 31 to 33, 38.
+The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) section 9, decisions 21 to 28, 31 to 33, 38; a dying player's blade: section 11, decision 49.
 
 </details>
 
