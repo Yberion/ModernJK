@@ -253,7 +253,6 @@ vmCvar_t cg_gun_y;
 vmCvar_t cg_gun_z;
 vmCvar_t cg_debugSaber;
 vmCvar_t cg_debugEvents;
-vmCvar_t cg_errorDecay;
 vmCvar_t cg_addMarks;
 vmCvar_t cg_drawGun;
 vmCvar_t cg_autoswitch;
@@ -309,9 +308,6 @@ vmCvar_t cg_motionBoneComp;
 vmCvar_t cg_distributeMBCorrection;
 vmCvar_t cg_reliableAnimEvents;
 
-vmCvar_t cg_smoothPlayerPos;
-vmCvar_t cg_smoothPlayerPlat;
-vmCvar_t cg_smoothPlayerPlatAccel;
 vmCvar_t cg_g2Marks;
 vmCvar_t fx_expensivePhysics;
 vmCvar_t cg_debugHealthBars;
@@ -382,7 +378,6 @@ static cvarTable_t cvarTable[] = {
     {&cg_gun_z, "cg_gunZ", "0", cvarFlags_t::CVAR_ARCHIVE},
     {&cg_debugSaber, "cg_debugsaber", "0", cvarFlags_t::CVAR_CHEAT},
     {&cg_debugEvents, "cg_debugevents", "0", cvarFlags_t::CVAR_CHEAT},
-    {&cg_errorDecay, "cg_errordecay", "100", cvarFlags_t::CVAR_NONE},
 
     {&cg_drawBreath, "cg_drawBreath", "0", cvarFlags_t::CVAR_ARCHIVE}, // Added 11/07/02
     {&cg_roffdebug, "cg_roffdebug", "0"},
@@ -427,9 +422,6 @@ static cvarTable_t cvarTable[] = {
     {&cg_motionBoneComp, "cg_motionBoneComp", "2", cvarFlags_t::CVAR_NONE},
     {&cg_distributeMBCorrection, "cg_distributeMBCorrection", "1", cvarFlags_t::CVAR_NONE},
     {&cg_reliableAnimEvents, "cg_reliableAnimEvents", "1", cvarFlags_t::CVAR_ARCHIVE},
-    {&cg_smoothPlayerPos, "cg_smoothPlayerPos", "0.5", cvarFlags_t::CVAR_NONE},
-    {&cg_smoothPlayerPlat, "cg_smoothPlayerPlat", "0.75", cvarFlags_t::CVAR_NONE},
-    {&cg_smoothPlayerPlatAccel, "cg_smoothPlayerPlatAccel", "3.25", cvarFlags_t::CVAR_NONE},
     {&cg_g2Marks, "cg_g2Marks", "1", cvarFlags_t::CVAR_ARCHIVE},
     {&fx_expensivePhysics, "fx_expensivePhysics", "1", cvarFlags_t::CVAR_ARCHIVE},
     {&cg_debugHealthBars, "cg_debugHealthBars", "0", cvarFlags_t::CVAR_CHEAT},

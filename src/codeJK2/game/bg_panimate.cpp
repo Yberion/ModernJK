@@ -2159,7 +2159,7 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
     auto& animations = level.knownAnimFileSets[gent->client->clientInfo.animFileIndex].animations;
     float timeScaleMod = PM_GetTimeScaleMod(gent);
     float animSpeed, oldAnimSpeed;
-    int actualTime = (cg.time ? cg.time : level.time);
+    int actualTime = CG_AnimationStartTime(gent);
 
     if (gent && gent->client) { // lower offensive skill slows down the saber start attack animations
         PM_SaberStartTransAnim(gent->client->ps.saberAnimLevel, anim, &timeScaleMod, gent);

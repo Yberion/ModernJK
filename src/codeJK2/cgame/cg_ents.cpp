@@ -2201,3 +2201,9 @@ functionend:
     Q_Println("^3Type-specific notetrack error: {}", errMsg);
     return;
 }
+
+// Jedi Outcast keeps no permanent entities: the solid list is the snapshot's
+int CG_AddPermanentSolids(centity_t** solids, int count)
+{
+    return count;
+}

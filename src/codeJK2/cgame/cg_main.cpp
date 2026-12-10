@@ -244,7 +244,6 @@ vmCvar_t cg_debugAnim;
 vmCvar_t cg_debugSaber;
 vmCvar_t cg_debugPosition;
 vmCvar_t cg_debugEvents;
-vmCvar_t cg_errorDecay;
 vmCvar_t cg_noPlayerAnims;
 vmCvar_t cg_footsteps;
 vmCvar_t cg_addMarks;
@@ -309,10 +308,6 @@ vmCvar_t cg_turnAnims;
 vmCvar_t cg_motionBoneComp;
 vmCvar_t cg_reliableAnimSounds;
 
-vmCvar_t cg_smoothPlayerPos;
-vmCvar_t cg_smoothPlayerPlat;
-vmCvar_t cg_smoothPlayerPlatAccel;
-
 typedef struct {
     vmCvar_t* vmCvar;
     const char* cvarName;
@@ -372,7 +367,6 @@ static cvarTable_t cvarTable[] = {
     {&cg_debugSaber, "cg_debugsaber", "0", cvarFlags_t::CVAR_CHEAT},
     {&cg_debugPosition, "cg_debugposition", "0", cvarFlags_t::CVAR_CHEAT},
     {&cg_debugEvents, "cg_debugevents", "0", cvarFlags_t::CVAR_CHEAT},
-    {&cg_errorDecay, "cg_errordecay", "100", cvarFlags_t::CVAR_NONE},
     {&cg_noPlayerAnims, "cg_noplayeranims", "0", cvarFlags_t::CVAR_CHEAT},
     {&cg_footsteps, "cg_footsteps", "1", cvarFlags_t::CVAR_CHEAT},
 
@@ -418,9 +412,6 @@ static cvarTable_t cvarTable[] = {
     {&cg_turnAnims, "cg_turnAnims", "0", cvarFlags_t::CVAR_NONE},
     {&cg_motionBoneComp, "cg_motionBoneComp", "2", cvarFlags_t::CVAR_NONE},
     {&cg_reliableAnimSounds, "cg_reliableAnimSounds", "1", cvarFlags_t::CVAR_ARCHIVE},
-    {&cg_smoothPlayerPos, "cg_smoothPlayerPos", "0.5", cvarFlags_t::CVAR_NONE},
-    {&cg_smoothPlayerPlat, "cg_smoothPlayerPlat", "0.75", cvarFlags_t::CVAR_NONE},
-    {&cg_smoothPlayerPlatAccel, "cg_smoothPlayerPlatAccel", "3.25", cvarFlags_t::CVAR_NONE},
 };
 
 static const size_t cvarTableSize = ARRAY_LEN(cvarTable);

@@ -22,21 +22,17 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-// cg_predict.cpp -- this file generates cg.predicted_player_state by either
-// interpolating between snapshots from the server or locally predicting
-// ahead the client's movement
+// cg_predict.cpp -- the single player's local player and the cgame's traces, the same in Jedi Academy and Jedi Outcast
+// and compiled by each game module against its own headers (Jedi Outcast's from this tree, as its engine): the player
+// drawn as the game holds it (the cgame and the game are one module, the server runs the frame's command before the frame
+// is drawn), the traces against the entities by the server's rules. Each tree's own parts are small functions of the
+// same name in its cgame: CG_AddPermanentSolids (cg_ents.cpp), CG_VehicleModifyUCmd (cg_view.cpp).
 
-// this line must stay at top so the whole PCH thing works...
-#include "cg_headers.h"
-
-#include "cg_media.h"
-
-#include <game/g_vehicles.h>
+#include <cgame/cg_local.h>
+#include <game/g_local.h>
 #include <shared/qcommon/q_trace_merge.h>
 
 #include <algorithm>
-
-static pmove_t cg_pmove;
 
 static int cg_numSolidEntities;
 static centity_t* cg_solidEntities[MAX_ENTITIES_IN_SNAPSHOT];
@@ -52,20 +48,15 @@ efficient collision detection
 */
 void CG_BuildSolidList(void)
 {
-    int i;
-    centity_t* cent;
-    vec3_t difference;
-    float dsquared;
-
     cg_numSolidEntities = 0;
 
     if (!cg.snap) {
         return;
     }
 
-    for (i = 0; i < cg.snap->numEntities; i++) {
+    for (int i = 0; i < cg.snap->numEntities; i++) {
         if (cg.snap->entities[i].number < ENTITYNUM_WORLD) {
-            cent = &cg_entities[cg.snap->entities[i].number];
+            centity_t* cent = &cg_entities[cg.snap->entities[i].number];
 
             if (cent->gent != nullptr && cent->gent->s.solid) {
                 cg_solidEntities[cg_numSolidEntities] = cent;
@@ -73,25 +64,7 @@ void CG_BuildSolidList(void)
             }
         }
     }
-
-    dsquared = 5000 + 500;
-    dsquared *= dsquared;
-
-    for (i = 0; i < cg_numpermanents; i++) {
-        cent = cg_permanents[i];
-        VectorSubtract(cent->lerpOrigin, cg.snap->ps.origin, difference);
-        if (cent->currentState.eType == entityType_t::ET_TERRAIN ||
-            ((difference[0] * difference[0]) + (difference[1] * difference[1]) + (difference[2] * difference[2])) <= dsquared) {
-            cent->currentValid = true;
-            if (cent->nextState && cent->nextState->solid) {
-                cg_solidEntities[cg_numSolidEntities] = cent;
-                cg_numSolidEntities++;
-            }
-        }
-        else {
-            cent->currentValid = false;
-        }
-    }
+    cg_numSolidEntities = CG_AddPermanentSolids(cg_solidEntities, cg_numSolidEntities);
 
     // in the order of their numbers, as the server tests them (SV_ClipMoveToEntities)
     std::sort(cg_solidEntities, cg_solidEntities + cg_numSolidEntities,
@@ -111,18 +84,15 @@ of q_trace_merge.h, the contents of what the box starts in added to startContent
 static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, contentsFlags_t mask, trace_t* tr,
                                   contentsFlags_t* startContents)
 {
-    int i;
     trace_t trace;
-    entityState_t* ent;
     clipHandle_t cmodel;
     vec3_t bmins, bmaxs;
     vec3_t origin, angles;
-    centity_t* cent;
     TraceMerge<trace_t> merge(*tr, *startContents, false);
 
-    for (i = 0; i < cg_numSolidEntities; i++) {
-        cent = cg_solidEntities[i];
-        ent = &cent->currentState;
+    for (int i = 0; i < cg_numSolidEntities; i++) {
+        centity_t* cent = cg_solidEntities[i];
+        const entityState_t* ent = &cent->currentState;
 
         if (ent->number == skipNumber) {
             continue;
@@ -200,51 +170,15 @@ void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3
 /*
 ================
 CG_PointContents
+
+The server's (SV_PointContents): the world and every entity at its current place,
+the boxes with their entities' contents
 ================
 */
-
-#define USE_SV_PNT_CONTENTS (1)
-
-#if USE_SV_PNT_CONTENTS
 contentsFlags_t CG_PointContents(const vec3_t point, int passEntityNum)
 {
     return gi.pointcontents(point, passEntityNum);
 }
-#else
-contentsFlags_t CG_PointContents(const vec3_t point, int passEntityNum)
-{
-    int i;
-    entityState_t* ent;
-    centity_t* cent;
-    clipHandle_t cmodel;
-    contentsFlags_t contents;
-
-    contents = cgi_CM_PointContents(point, 0);
-
-    for (i = 0; i < cg_numSolidEntities; i++) {
-        cent = cg_solidEntities[i];
-
-        ent = &cent->currentState;
-
-        if (ent->number == passEntityNum) {
-            continue;
-        }
-
-        if (ent->solid != SOLID_BMODEL) { // special value for bmodel
-            continue;
-        }
-
-        cmodel = cgi_CM_InlineModel(ent->modelindex);
-        if (!cmodel) {
-            continue;
-        }
-
-        contents |= cgi_CM_TransformedPointContents(point, cmodel, ent->origin, ent->angles);
-    }
-
-    return contents;
-}
-#endif
 
 void CG_SetClientViewAngles(vec3_t angles, bool overrideViewEnt)
 {
@@ -263,7 +197,6 @@ void CG_SetClientViewAngles(vec3_t angles, bool overrideViewEnt)
 extern bool PM_AdjustAnglesToGripper(gentity_t* gent, usercmd_t* cmd);
 extern bool PM_AdjustAnglesForSpinningFlip(gentity_t* ent, usercmd_t* ucmd, bool anglesOnly);
 extern bool G_CheckClampUcmd(gentity_t* ent, usercmd_t* ucmd);
-extern Vehicle_t* G_IsRidingVehicle(gentity_t* ent);
 bool CG_CheckModifyUCmd(usercmd_t* cmd, vec3_t viewangles)
 {
     bool overridAngles = false;
@@ -279,23 +212,8 @@ bool CG_CheckModifyUCmd(usercmd_t* cmd, vec3_t viewangles)
         overridAngles = true;
         // CG_SetClientViewAngles( g_entities[cg.snap->ps.viewEntity].client->ps.viewangles, true );
     }
-    else if (G_IsRidingVehicle(&g_entities[0])) {
+    else if (CG_VehicleModifyUCmd(cmd)) {
         overridAngles = true;
-        /*
-        int vehIndex = g_entities[0].owner->client->ps.vehicleIndex;
-        if ( vehIndex != VEHICLE_NONE
-            && (vehicleData[vehIndex].type == vehicleType_t::VH_FIGHTER || (vehicleData[vehIndex].type == vehicleType_t::VH_SPEEDER )) )
-        {//in vehicle flight mode
-            float speed = VectorLength( cg.snap->ps.velocity );
-            if ( !speed || cg.snap->ps.groundEntityNum != ENTITYNUM_NONE )
-            {
-                cmd->rightmove = 0;
-                cmd->angles[PITCH] = 0;
-                cmd->angles[YAW] = ANGLE2SHORT( cg.snap->ps.viewangles[YAW] ) - cg.snap->ps.delta_angles[YAW];
-                CG_SetClientViewAngles( cg.snap->ps.viewangles, false );
-            }
-        }
-        */
     }
 
     if (g_entities[0].inuse && g_entities[0].client) {
@@ -347,395 +265,69 @@ bool CG_OnMovingPlat(playerState_t* ps)
     }
     return false;
 }
-/*
-========================
-CG_InterpolatePlayerState
 
-Generates cg.predicted_player_state by interpolating between
-cg.snap->player_state and cg.nextFrame->player_state
-========================
-*/
-void CG_InterpolatePlayerState(bool grabAngles)
+// the time an animation set now starts at: the player's newest command's, which its state is at and which the frame
+// draws it at (CL_Frame); the others' the last frame's
+int CG_AnimationStartTime(const gentity_t* gent)
 {
-    float f;
-    int i;
-    playerState_t* out;
-    snapshot_t *prev, *next;
-    bool skip = false;
-    vec3_t oldOrg;
-
-    out = &cg.predicted_player_state;
-    prev = cg.snap;
-    next = cg.nextSnap;
-
-    VectorCopy(out->origin, oldOrg);
-    *out = cg.snap->ps;
-
-    // if we are still allowing local input, short circuit the view angles
-    if (grabAngles) {
-        usercmd_t cmd;
-        int cmdNum;
-
-        cmdNum = cgi_GetCurrentCmdNumber();
-        cgi_GetUserCmd(cmdNum, &cmd);
-
-        skip = CG_CheckModifyUCmd(&cmd, out->viewangles);
-
-        if (!skip) {
-            // nullptr so that it doesn't execute a block of code that must be run from game
-            PM_UpdateViewAngles(out, &cmd, nullptr);
-        }
+    if (gent->s.number == 0 && gent->client && gent->client->usercmd.serverTime) {
+        return gent->client->usercmd.serverTime;
     }
-
-    // if the next frame is a teleport, we can't lerp to it
-    if (cg.nextFrameTeleport) {
-        return;
-    }
-
-    if (!(!next || next->serverTime <= prev->serverTime)) {
-
-        f = (float)(cg.time - prev->serverTime) / (next->serverTime - prev->serverTime);
-
-        i = next->ps.bobCycle;
-        if (i < prev->ps.bobCycle) {
-            i += 256; // handle wraparound
-        }
-        out->bobCycle = prev->ps.bobCycle + f * (i - prev->ps.bobCycle);
-
-        for (i = 0; i < 3; i++) {
-            out->origin[i] = prev->ps.origin[i] + f * (next->ps.origin[i] - prev->ps.origin[i]);
-            if (!grabAngles) {
-                out->viewangles[i] = LerpAngle(prev->ps.viewangles[i], next->ps.viewangles[i], f);
-            }
-            out->velocity[i] = prev->ps.velocity[i] + f * (next->ps.velocity[i] - prev->ps.velocity[i]);
-        }
-    }
-
-    bool onPlat = false;
-    centity_t* pent = nullptr;
-    if (out->groundEntityNum > 0) {
-        pent = &cg_entities[out->groundEntityNum];
-        if (pent->currentState.eType == entityType_t::ET_MOVER)
-
-        {
-            onPlat = true;
-        }
-    }
-
-    if (cg.validPPS && cg_smoothPlayerPos.value > 0.0f && cg_smoothPlayerPos.value < 1.0f && !onPlat) {
-        // 0 = no smoothing, 1 = no movement
-        for (i = 0; i < 3; i++) {
-            out->origin[i] = cg_smoothPlayerPos.value * (oldOrg[i] - out->origin[i]) + out->origin[i];
-        }
-    }
-    else if (onPlat && cg_smoothPlayerPlat.value > 0.0f && cg_smoothPlayerPlat.value < 1.0f) {
-        //		if (cg.frametime<150)
-        //		{
-        assert(pent);
-        vec3_t p1, p2, vel;
-        float lerpTime;
-
-        EvaluateTrajectory(&pent->currentState.pos, cg.snap->serverTime, p1);
-        if (cg.nextSnap && cg.nextSnap->serverTime > cg.snap->serverTime && pent->nextState) {
-            EvaluateTrajectory(&pent->nextState->pos, cg.nextSnap->serverTime, p2);
-            lerpTime = float(cg.nextSnap->serverTime - cg.snap->serverTime);
-        }
-        else {
-            EvaluateTrajectory(&pent->currentState.pos, cg.snap->serverTime + 50, p2);
-            lerpTime = 50.0f;
-        }
-
-        float accel = cg_smoothPlayerPlatAccel.value * cg.frametime / lerpTime;
-
-        if (accel > 20.0f) {
-            accel = 20.0f;
-        }
-
-        for (i = 0; i < 3; i++) {
-            vel[i] = accel * (p2[i] - p1[i]);
-        }
-
-        VectorAdd(out->origin, vel, out->origin);
-
-        if (cg.validPPS && cg_smoothPlayerPlat.value > 0.0f && cg_smoothPlayerPlat.value < 1.0f) {
-            // 0 = no smoothing, 1 = no movement
-            for (i = 0; i < 3; i++) {
-                out->origin[i] = cg_smoothPlayerPlat.value * (oldOrg[i] - out->origin[i]) + out->origin[i];
-            }
-        }
-        //		}
-    }
-}
-
-/*
-===================
-CG_TouchItem
-===================
-*/
-void CG_TouchItem(centity_t* cent)
-{
-    gitem_t* item;
-
-    // never pick an item up twice in a prediction
-    if (cent->miscTime == cg.time) {
-        return;
-    }
-
-    if (!BG_PlayerTouchesItem(&cg.predicted_player_state, &cent->currentState, cg.time)) {
-        return;
-    }
-
-    if (!BG_CanItemBeGrabbed(&cent->currentState, &cg.predicted_player_state)) {
-        return; // can't hold it
-    }
-
-    item = &bg_itemlist[ES_ItemNum(cent->currentState)];
-
-    // grab it
-    AddEventToPlayerstate(entity_event_t::EV_ITEM_PICKUP, cent->currentState.modelindex, &cg.predicted_player_state);
-
-    // remove it from the frame so it won't be drawn
-    cent->currentState.eFlags |= entityFlags_t::EF_NODRAW;
-
-    // don't touch it again this prediction
-    cent->miscTime = cg.time;
-
-    // if its a weapon, give them some predicted ammo so the autoswitch will work
-    if (item->giType == itemType_t::IT_WEAPON) {
-        const ammo_t ammotype = weaponData[GI_Weapon(*item)].ammoIndex;
-        cg.predicted_player_state.stats[statIndex_t::STAT_WEAPONS] |= Bit(GI_Weapon(*item));
-        if (!cg.predicted_player_state.ammo[ammotype]) {
-            cg.predicted_player_state.ammo[ammotype] = 1;
-        }
-    }
-}
-
-/*
-=========================
-CG_TouchTriggerPrediction
-
-Predict push triggers and items
-Only called for the last command
-=========================
-*/
-void CG_TouchTriggerPrediction(void)
-{
-    int i;
-    trace_t trace;
-    entityState_t* ent;
-    clipHandle_t cmodel;
-    centity_t* cent;
-    bool spectator;
-
-    // dead clients don't activate triggers
-    if (cg.predicted_player_state.stats[statIndex_t::STAT_HEALTH] <= 0) {
-        return;
-    }
-
-    spectator = (cg.predicted_player_state.pm_type == pmtype_t::PM_SPECTATOR);
-
-    if (cg.predicted_player_state.pm_type != pmtype_t::PM_NORMAL && !spectator) {
-        return;
-    }
-
-    for (i = 0; i < cg.snap->numEntities; i++) {
-        cent = &cg_entities[cg.snap->entities[i].number];
-        ent = &cent->currentState;
-
-        if (ent->eType == entityType_t::ET_ITEM && !spectator) {
-            CG_TouchItem(cent);
-            continue;
-        }
-
-        if (ent->eType != entityType_t::ET_PUSH_TRIGGER && ent->eType != entityType_t::ET_TELEPORT_TRIGGER) {
-            continue;
-        }
-
-        if (ent->solid != SOLID_BMODEL) {
-            continue;
-        }
-
-        cmodel = cgi_CM_InlineModel(ent->modelindex);
-        if (!cmodel) {
-            continue;
-        }
-
-        cgi_CM_BoxTrace(&trace, cg.predicted_player_state.origin, cg.predicted_player_state.origin, cg_pmove.mins, cg_pmove.maxs, cmodel,
-                        contentsFlags_t::CONTENTS_ALL);
-
-        if (!trace.startsolid) {
-            continue;
-        }
-
-        if (ent->eType == entityType_t::ET_TELEPORT_TRIGGER) {
-            cg.hyperspace = true;
-        }
-        else {
-            // we hit this push trigger
-            if (spectator) {
-                continue;
-            }
-
-            VectorCopy(ent->origin2, cg.predicted_player_state.velocity);
-        }
-    }
+    return cg.time ? cg.time : level.time;
 }
 
 /*
 =================
 CG_PredictPlayerState
 
-Generates cg.predicted_player_state for the current cg.time
-cg.predicted_player_state is guaranteed to be valid after exiting.
-
-For normal gameplay, it will be the result of predicted usercmd_t on
-top of the most recent playerState_t received from the server.
-
-Each new refdef will usually have exactly one new usercmd over the last,
-but we have to simulate all unacknowledged commands since the last snapshot
-received.  This means that on an internet connection, quite a few
-pmoves may be issued each frame.
-
-OPTIMIZE: don't re-simulate unless the newly arrived snapshot playerState_t
-differs from the predicted one.
-
-We detect prediction errors and allow them to be decayed off over several frames
-to ease the jerk.
+Generates cg.predicted_player_state for the current cg.time: the local player as the
+game holds it, which the cgame shares, after the newest command the server ran (the
+frame's own, made at cg.time and run before the frame is drawn: CL_Frame), with the
+view angles of the newest command. Its events and view changes are issued as the
+game makes them, at each frame, not when a snapshot comes.
 =================
 */
-extern bool player_locked;
 void CG_PredictPlayerState(void)
 {
-    int cmdNum, current;
-    playerState_t oldPlayerState;
+    static playerState_t lastGameState; // the game's state at the last frame, for the transitions
+    const gentity_t* const player = &g_entities[0];
+    playerState_t* const out = &cg.predicted_player_state;
 
-    cg.hyperspace = false; // will be set if touching a trigger_teleport
-
-    // if this is the first frame we must guarantee
-    // predicted_player_state is valid even if there is some
-    // other error condition
-    if (!cg.validPPS) {
-        cg.validPPS = true;
-        cg.predicted_player_state = cg.snap->ps;
-    }
-
-    if (1) // cg_timescale.value >= 1.0f )
-    {
-        // demo playback just copies the moves
-        /*
-        if ( Any(cg.snap->ps.pm_flags & PMF_FOLLOW) ) {
-            CG_InterpolatePlayerState( false );
-            return;
-        }
-        */
-
-        // non-predicting local movement will grab the latest angles
-        CG_InterpolatePlayerState(true);
+    if (!player->inuse || !player->client) { // not in the game yet: the snapshot's
+        *out = cg.snap->ps;
         return;
     }
+    *out = player->client->ps;
 
-    // prepare for pmove
-    // FIXME: is this bad???
-    cg_pmove.gent = nullptr;
-    cg_pmove.ps = &cg.predicted_player_state;
-    cg_pmove.trace = CG_Trace;
-    cg_pmove.pointcontents = CG_PointContents;
-    cg_pmove.tracemask = MASK_PLAYERSOLID;
-    cg_pmove.noFootsteps = false; //( cgs.dmflags & DF_NO_FOOTSTEPS ) > 0;
-
-    // save the state before the pmove so we can detect transitions
-    oldPlayerState = cg.predicted_player_state;
-
-    // if we are too far out of date, just freeze
-    cmdNum = cg.snap->cmdNum;
-    current = cgi_GetCurrentCmdNumber();
-
-    if (current - cmdNum >= CMD_BACKUP) {
-        return;
+    // the view angles of the newest command
+    usercmd_t cmd;
+    cgi_GetUserCmd(cgi_GetCurrentCmdNumber(), &cmd);
+    if (!CG_CheckModifyUCmd(&cmd, out->viewangles)) {
+        // nullptr so that it doesn't execute a block of code that must be run from game
+        PM_UpdateViewAngles(out, &cmd, nullptr);
     }
 
-    // get the most recent information we have
-    cg.predicted_player_state = cg.snap->ps;
-
-    // we should always be predicting at least one frame
-    if (cmdNum >= current) {
-        return;
-    }
-
-    // run cmds
-    do {
-        // check for a prediction error from last frame
-        // on a lan, this will often be the exact value
-        // from the snapshot, but on a wan we will have
-        // to predict several commands to get to the point
-        // we want to compare
-        if (cmdNum == current - 1) {
-            vec3_t delta;
-            float len;
-
-            if (cg.thisFrameTeleport) {
-                // a teleport will not cause an error decay
-                VectorClear(cg.predictedError);
-                cg.thisFrameTeleport = false;
-            }
-            else {
-                vec3_t adjusted;
-                CG_AdjustPositionForMover(cg.predicted_player_state.origin, cg.predicted_player_state.groundEntityNum, cg.oldTime, adjusted);
-
-                VectorSubtract(oldPlayerState.origin, adjusted, delta);
-                len = VectorLength(delta);
-                if (len > 0.1) {
-                    if (cg_errorDecay.integer) {
-                        int t;
-                        float f;
-
-                        t = cg.time - cg.predictedErrorTime;
-                        f = (cg_errorDecay.value - t) / cg_errorDecay.value;
-                        if (f < 0) {
-                            f = 0;
-                        }
-                        VectorScale(cg.predictedError, f, cg.predictedError);
-                    }
-                    else {
-                        VectorClear(cg.predictedError);
-                    }
-                    VectorAdd(delta, cg.predictedError, cg.predictedError);
-                    cg.predictedErrorTime = cg.oldTime;
-                }
+    // on a moving mover, which the server moves at its ticks and carries the player with (G_MoverPush) while the mover
+    // is drawn at cg.time from its trajectory (CG_CalcEntityLerpPositions): moved as far as the drawn mover is from the
+    // server's, so that the player stays where it stands on the drawn mover
+    if (out->groundEntityNum > 0 && out->groundEntityNum < ENTITYNUM_WORLD) {
+        const gentity_t* const mover = &g_entities[out->groundEntityNum];
+        if (mover->inuse && mover->s.eType == entityType_t::ET_MOVER && !Any(mover->s.eFlags & entityFlags_t::EF_BLOCKED_MOVER) &&
+            mover->s.pos.trType != trType_t::TR_STATIONARY) {
+            vec3_t server, drawn;
+            EvaluateTrajectory(&mover->s.pos, level.time, server);
+            EvaluateTrajectory(&mover->s.pos, cg.time, drawn);
+            for (int i = 0; i < 3; i++) {
+                out->origin[i] += drawn[i] - server[i];
             }
         }
+    }
 
-        // if the command can't be gotten because it is
-        // too far out of date, the frame is invalid
-        // this should never happen, because we check ranges at
-        // the top of the function
-        cmdNum++;
-        if (!cgi_GetUserCmd(cmdNum, &cg_pmove.cmd)) {
-            break;
-        }
-
-        gentity_t* ent = &g_entities[0]; // cheating and dirty, I know, but this is a SP game so prediction can cheat
-        if (player_locked || (ent && !ent->s.number && ent->aimDebounceTime > level.time) ||
-            (ent && ent->client && ent->client->ps.pm_time && Any(ent->client->ps.pm_flags & pmoveFlags_t::PMF_TIME_KNOCKBACK)) ||
-            (ent && ent->forcePushTime > level.time)) { // lock out player control unless dead
-            // VectorClear( cg_pmove.cmd.angles );
-            cg_pmove.cmd.forwardmove = 0;
-            cg_pmove.cmd.rightmove = 0;
-            cg_pmove.cmd.buttons = buttonFlags_t::BUTTON_NONE;
-            cg_pmove.cmd.upmove = 0;
-        }
-        CG_CheckModifyUCmd(&cg_pmove.cmd, nullptr);
-        // FIXME: prediction on clients in timescale results in jerky positional translation
-        Pmove(&cg_pmove);
-
-        // add push trigger movement effects
-        CG_TouchTriggerPrediction();
-
-    } while (cmdNum < current);
-
-    // adjust for the movement of the groundentity
-    CG_AdjustPositionForMover(cg.predicted_player_state.origin, cg.predicted_player_state.groundEntityNum, cg.time, cg.predicted_player_state.origin);
-
-    // fire events and other transition triggered things
-    CG_TransitionPlayerState(&cg.predicted_player_state, &oldPlayerState);
+    // fire events and other transition triggered things, from the game's state at the last frame
+    playerState_t gameState = player->client->ps;
+    if (cg.validPPS) {
+        CG_TransitionPlayerState(&gameState, &lastGameState);
+    }
+    cg.validPPS = true;
+    lastGameState = gameState;
 }

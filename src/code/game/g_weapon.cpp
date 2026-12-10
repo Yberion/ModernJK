@@ -427,6 +427,7 @@ bool LogAccuracyHit(gentity_t* target, gentity_t* attacker)
     return true;
 }
 
+void CG_SpDrawnShot(int ent, int age, const vec3_t muzzle, const vec3_t origin); // TMP73
 //---------------------------------------------------------
 void CalcMuzzlePoint(gentity_t* const ent, vec3_t forwardVec, vec3_t right, vec3_t up, vec3_t muzzlePoint, float lead_in)
 //---------------------------------------------------------
@@ -437,6 +438,7 @@ void CalcMuzzlePoint(gentity_t* const ent, vec3_t forwardVec, vec3_t right, vec3
     if (!lead_in) //&& ent->s.number != 0
     {             // Not players or melee
         if (ent->client) {
+            CG_SpDrawnShot(ent->s.number, level.time - ent->client->renderInfo.mPCalcTime, ent->client->renderInfo.muzzlePoint, ent->currentOrigin); // TMP73
             if (ent->client->renderInfo.mPCalcTime >= level.time - FRAMETIME * 2) { // Our muzz point was calced no more than 2 frames ago
                 VectorCopy(ent->client->renderInfo.muzzlePoint, muzzlePoint);
                 return;

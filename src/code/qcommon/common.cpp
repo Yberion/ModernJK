@@ -842,6 +842,29 @@ void Com_RunAndTimeServerPacket(netadr_t* evFrom, msg_t* buf)
 
 /*
 =================
+Com_RunServerPackets
+
+The packets the client sent the server since the events were run, run by the server
+at once: the frame's command, before the frame is drawn (CL_Frame)
+=================
+*/
+void Com_RunServerPackets(void)
+{
+    netadr_t evFrom;
+    byte bufData[MAX_MSGLEN];
+    msg_t buf;
+
+    MSG_Init(&buf, bufData, sizeof(bufData));
+    while (NET_GetLoopPacket(netsrc_t::NS_SERVER, &evFrom, &buf)) {
+        // if the server just shut down, flush the events
+        if (com_sv_running->integer) {
+            Com_RunAndTimeServerPacket(&evFrom, &buf);
+        }
+    }
+}
+
+/*
+=================
 Com_EventLoop
 
 Returns last event time

@@ -467,6 +467,7 @@ int Com_Filter(const char* filter, const char* name, int casesensitive);
 int Com_FilterPath(const char* filter, const char* name, int casesensitive);
 bool Com_SafeMode(void);
 void Com_RunAndTimeServerPacket(netadr_t* evFrom, msg_t* buf);
+void Com_RunServerPackets(void);
 
 void Com_StartupVariable(const char* match);
 // checks for and removes command line "+set var arg" constructs

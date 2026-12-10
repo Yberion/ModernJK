@@ -121,7 +121,6 @@ The transition point from snap to nextSnap has passed
 void CG_TransitionSnapshot(void)
 {
     centity_t* cent;
-    snapshot_t* oldFrame;
     int i;
 
     if (!cg.snap) {
@@ -141,7 +140,6 @@ void CG_TransitionSnapshot(void)
     }
 
     // move nextSnap to snap and do the transitions
-    oldFrame = cg.snap;
     cg.snap = cg.nextSnap;
 
     // sort out solid entities
@@ -158,14 +156,7 @@ void CG_TransitionSnapshot(void)
 
     cg.nextSnap = nullptr;
 
-    // check for playerstate transition events
-    if (oldFrame) {
-        // if we are not doing client side movement prediction for any
-        // reason, then the client events and view changes will be issued now
-        if (cg_timescale.value >= 1.0f) {
-            CG_TransitionPlayerState(&cg.snap->ps, &oldFrame->ps);
-        }
-    }
+    // the player's events and view changes are issued from the game's state at each frame (CG_PredictPlayerState)
 }
 
 /*

@@ -1516,21 +1516,6 @@ static bool CG_CalcViewValues(void)
         VectorCopy(ps->viewangles, cg.refdefViewAngles);
     }
 
-    // add error decay
-    if (cg_errorDecay.value > 0) {
-        int t;
-        float f;
-
-        t = cg.time - cg.predictedErrorTime;
-        f = (cg_errorDecay.value - t) / cg_errorDecay.value;
-        if (f > 0 && f < 1) {
-            VectorMA(cg.refdef.vieworg, f, cg.predictedError, cg.refdef.vieworg);
-        }
-        else {
-            cg.predictedErrorTime = 0;
-        }
-    }
-
     if ((cg.renderingThirdPerson || cg.snap->ps.weapon == weapon_t::WP_SABER || cg.snap->ps.weapon == weapon_t::WP_MELEE) && !cg.zoomMode && !viewEntIsCam) {
         // back away from character
         //		if ( cg_thirdPerson.integer == CG_CAM_ABOVE)
@@ -1597,10 +1582,6 @@ static bool CG_CalcViewValues(void)
     }
 
     AnglesToAxis(cg.refdefViewAngles, cg.refdef.viewaxis);
-
-    if (cg.hyperspace) {
-        cg.refdef.rdflags |= refdefFlags_t::RDF_NOWORLDMODEL | refdefFlags_t::RDF_HYPERSPACE;
-    }
 
     // field of view
     return CG_CalcFov();
@@ -1759,12 +1740,10 @@ static void CG_DrawSkyBoxPortal(void)
         cg.refdef.fov_y = fov_y;
     */
     // inherit fov and axis from whatever the player is doing (regular, camera overrides or zoomed, whatever)
-    if (!cg.hyperspace) {
-        CG_AddPacketEntities(true); // rww - There was no proper way to put real entities inside the portal view before.
-                                    // This will put specially flagged entities in the render.
-        // Add effects flagged to play only in portals
-        theFxScheduler.AddScheduledEffects(true);
-    }
+    CG_AddPacketEntities(true); // rww - There was no proper way to put real entities inside the portal view before.
+                                // This will put specially flagged entities in the render.
+    // Add effects flagged to play only in portals
+    theFxScheduler.AddScheduledEffects(true);
 
     cg.refdef.rdflags |= refdefFlags_t::RDF_SKYBOXPORTAL; // mark portal scene specialness
     cg.refdef.rdflags |= refdefFlags_t::RDF_DRAWSKYBOX;   // drawk portal skies
@@ -1821,6 +1800,83 @@ extern void CG_BuildSolidList(void);
 extern void CG_ClearHealthBarEnts(void);
 extern vec3_t serverViewOrg;
 static bool cg_rangedFogging = false; // so we know if we should go back to normal fog
+
+// TMP73 spdrawn: each frame, what is drawn against the server's state the cgame shares
+extern bool player_locked;
+static fileHandle_t cg_spDrawn;
+void CG_SpDrawn_f(void)
+{
+    if (cg_spDrawn) {
+        gi.FS_FCloseFile(cg_spDrawn);
+        cg_spDrawn = 0;
+        Q_Println("spdrawn: closed");
+        return;
+    }
+    gi.FS_FOpenFile("spdrawn.txt", &cg_spDrawn, fsMode_t::FS_WRITE);
+    Q_Println("spdrawn: {}", cg_spDrawn ? "writing spdrawn.txt" : "could not write spdrawn.txt");
+}
+static void CG_SpDrawnWrite(const formatText_t& line)
+{
+    gi.FS_Write(line.c_str(), static_cast<int>(line.size()), cg_spDrawn);
+}
+void CG_SpDrawnAnim(int ent, int actualTime, int cmdTime, int anim)
+{
+    if (cg_spDrawn) {
+        CG_SpDrawnWrite(Q_Format("a {} {} {} {} {} {}\n", cg.time, level.time, ent, actualTime, cmdTime, anim));
+    }
+}
+void CG_SpDrawnShot(int ent, int age, const vec3_t muzzle, const vec3_t origin)
+{
+    if (cg_spDrawn) {
+        CG_SpDrawnWrite(Q_Format("s {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", cg.time, level.time, ent, age, muzzle[0], muzzle[1], muzzle[2],
+                                 origin[0], origin[1], origin[2]));
+    }
+}
+static void CG_SpDrawnFrame(void)
+{
+    if (!cg_spDrawn || !cg.snap || !g_entities[0].client) {
+        return;
+    }
+    usercmd_t cmd = {};
+    cgi_GetUserCmd(cgi_GetCurrentCmdNumber(), &cmd);
+    const playerState_t& sps = g_entities[0].client->ps;
+    const float* d = cg.predicted_player_state.origin;
+    CG_SpDrawnWrite(Q_Format("f {} {} {} {} {} {:.4f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {} {} {} {} {:.1f} {:.1f} {} {} {} {}\n", cgi_Milliseconds(),
+                             cg.time, level.time, cg.snap->serverTime, cg.nextSnap ? cg.nextSnap->serverTime : -1, cg.frameInterpolation, d[0], d[1], d[2],
+                             sps.origin[0], sps.origin[1], sps.origin[2], sps.commandTime, cg.snap->ps.commandTime,
+                             cg.nextSnap ? cg.nextSnap->ps.commandTime : -1, cmd.serverTime, sps.velocity[0], sps.velocity[1], in_camera ? 1 : 0,
+                             player_locked ? 1 : 0, std::to_underlying(sps.pm_type), cmd.forwardmove));
+    for (int i = 0; i < cg.snap->numEntities; i++) {
+        const int num = cg.snap->entities[i].number;
+        const centity_t& cent = cg_entities[num];
+        const gentity_t* gent = cent.gent;
+        if (!gent || !gent->inuse) {
+            continue;
+        }
+        if (num != 0 && (gent->client || cent.currentState.eType == entityType_t::ET_MOVER)) {
+            CG_SpDrawnWrite(Q_Format("e {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", cg.time, num, gent->client ? 1 : 0, cent.lerpOrigin[0],
+                                     cent.lerpOrigin[1], cent.lerpOrigin[2], gent->currentOrigin[0], gent->currentOrigin[1], gent->currentOrigin[2]));
+        }
+    }
+    for (int num = 0; num < ENTITYNUM_WORLD; num++) {
+        const gentity_t* gent = &g_entities[num];
+        if (!gent->inuse || !gent->client || gent->client->renderInfo.mPCalcTime != cg.time) {
+            continue;
+        }
+        for (int s = 0; s < 2; s++) {
+            for (int b = 0; b < gent->client->ps.saber[s].numBlades; b++) {
+                const bladeInfo_t& blade = gent->client->ps.saber[s].blade[b];
+                if (blade.length <= 0) {
+                    continue;
+                }
+                CG_SpDrawnWrite(Q_Format("b {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f} {:.3f} {:.3f} {:.3f}\n", cg.time, num, s, b,
+                                         blade.muzzlePoint[0], blade.muzzlePoint[1], blade.muzzlePoint[2], blade.muzzleDir[0], blade.muzzleDir[1],
+                                         blade.muzzleDir[2], gent->client->ps.origin[0], gent->client->ps.origin[1], gent->client->ps.origin[2]));
+            }
+        }
+    }
+}
+
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
 {
     bool inwater = false;
@@ -1954,11 +2010,9 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
     }
 
     // build the render lists
-    if (!cg.hyperspace) {
-        CG_AddPacketEntities(false); // adter calcViewValues, so predicted player state is correct
-        CG_AddMarks();
-        CG_DrawMiscEnts();
-    }
+    CG_AddPacketEntities(false); // adter calcViewValues, so predicted player state is correct
+    CG_AddMarks();
+    CG_DrawMiscEnts();
 
     // check for opaque water
     //  this game does not have opaque water
@@ -2007,7 +2061,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
         }
     }
 
-    if (!cg.hyperspace && fx_freeze.integer < 2) {
+    if (fx_freeze.integer < 2) {
         // Add all effects
         theFxScheduler.AddScheduledEffects(false);
     }
@@ -2017,9 +2071,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
         CG_AddTestModel();
     }
 
-    if (!cg.hyperspace) {
-        CG_AddLocalEntities();
-    }
+    CG_AddLocalEntities();
 
     memcpy(cg.refdef.areamask, cg.snap->areamask, sizeof(cg.refdef.areamask));
 
@@ -2069,10 +2121,35 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
         // actually issue the rendering calls
         CG_DrawActive(stereoView);
     }
+    CG_SpDrawnFrame(); // TMP73
     /*
     if ( in_camera && !cg_skippingcin.integer )
     {
         Q_Println(S_COLOR_GREEN"ang: {}", vtos(cg.refdefViewAngles));
     }
     */
+}
+
+// riding a vehicle: the view angles are the game's, the vehicle steering them
+bool CG_VehicleModifyUCmd(usercmd_t* cmd)
+{
+    if (!G_IsRidingVehicle(&g_entities[0])) {
+        return false;
+    }
+    /*
+    int vehIndex = g_entities[0].owner->client->ps.vehicleIndex;
+    if ( vehIndex != VEHICLE_NONE
+        && (vehicleData[vehIndex].type == vehicleType_t::VH_FIGHTER || (vehicleData[vehIndex].type == vehicleType_t::VH_SPEEDER )) )
+    {//in vehicle flight mode
+        float speed = VectorLength( cg.snap->ps.velocity );
+        if ( !speed || cg.snap->ps.groundEntityNum != ENTITYNUM_NONE )
+        {
+            cmd->rightmove = 0;
+            cmd->angles[PITCH] = 0;
+            cmd->angles[YAW] = ANGLE2SHORT( cg.snap->ps.viewangles[YAW] ) - cg.snap->ps.delta_angles[YAW];
+            CG_SetClientViewAngles( cg.snap->ps.viewangles, false );
+        }
+    }
+    */
+    return true;
 }

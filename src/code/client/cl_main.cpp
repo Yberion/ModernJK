@@ -851,14 +851,14 @@ void CL_Frame(int msec, float fractionMsec)
     // drop the connection
     CL_CheckTimeout();
 
-    // send intentions now
+    // decide on the serverTime to render, then send intentions made at that time, which the server runs at once: the
+    // frame draws the player as the server moved it with the frame's own command (CG_PredictPlayerState)
+    CL_SetCGameTime();
     CL_SendCmd();
+    Com_RunServerPackets();
 
     // resend a connection request if necessary
     CL_CheckForResend();
-
-    // decide on the serverTime to render
-    CL_SetCGameTime();
 
     if (cl_pano->integer && cls.state == connstate_t::CA_ACTIVE) { // grab some panoramic shots
         int i = 1;

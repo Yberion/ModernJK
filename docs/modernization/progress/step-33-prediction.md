@@ -15,7 +15,7 @@ What earlier steps did on the client, not redone here: step 14's part 6 (the oth
 | 4 | the other players: their animations, the legs' and torso's yaw, the saber's blade as drawn against the server's pose; step 24's decisions 115 and 116 | ✅ done (8 December 2026): decisions 21 to 41, the golden written again (section 9.9), the VM validations ALL OK, section 9 |
 | 5 | the clocks and the delays (the decisions of 14 and 15 November 2026 kept unless a new fact is measured: whole milliseconds, the drawn delay not equalised) | ✅ done (9 December 2026): decisions 63 to 69 (the drawn delay and the whole milliseconds kept, measuring tools on a dedicated server, the command clock's breathing measured), `golden: SAME`, no VM validation (measuring tools only), section 14 |
 | 5b | the input read and the commands sent outside the frames' loop (decision 69): a survey with sources, a prototype measured | ✅ done (9 December 2026): the survey, the breathing measured on a player's machine and kept, no code changed (decisions 70 and 71), section 15 |
-| 6 | the single player (Jedi Academy and Jedi Outcast: the same prediction through `Pmove` in the cgame, a server at 20 Hz), with the same tools | ⏳ planned |
+| 6 | the single player (Jedi Academy and Jedi Outcast, a server at 20 Hz in the same process; read in part 6: no prediction, the local player interpolated between snapshots and smoothed), with the same tools | ⏳ in progress (10 December 2026): decisions 73 to 80, decisions 73, 74, 77, 78 and 80 written, section 17 |
 | 7 | the audit | ⏳ planned |
 | 8 | the step's end | ⏳ planned |
 
@@ -158,6 +158,20 @@ Decided after part 5b (9 December 2026), after the extrapolation's review (secti
 
 72. **The other players' extrapolation made right and kept off**: every defect the reading and the measures found corrected, precision and reactivity first, the drawing unchanged (a player held at its last place while no later snapshot is there).
 
+Decided at part 6 (10 December 2026), after its starting measure (section 17.2):
+
+73. **The single player's local player drawn as the game holds it**, the cgame and the game being one module: the player state after the newest command the server ran, in place of the interpolation between two snapshots and the smoothing at each frame (`cg_smoothPlayerPos`, `cg_smoothPlayerPlat`, `cg_smoothPlayerPlatAccel` removed, their purpose gone); on a moving mover, moved as far as the drawn mover is from the server's; its events and view changes issued from that state at each frame, no longer when a snapshot comes.
+74. **The command made at the frame's clock and run by the server before the frame is drawn** (`CL_Frame`), the player's animations started at its command's time.
+75. **The blades, the muzzles and the poses taken by the server from its own pose at its tick**, as the multiplayer does (`WP_SaberPose`), the animations started at the tick, the cgame drawing the poses and the places at the same time and no longer writing into the server's state.
+76. **The single player's world kept at 20 Hz in this step**, a plan step proposed for the single player's server at the multiplayer's tick, to study with a survey with sources and measures (the AI, ICARUS, the processor).
+77. **The single player's dead prediction removed** with decision 73: the `Pmove` loop behind `if (1)`, the triggers' and items' prediction, the prediction error's decay (`cg_errorDecay`), the predicted teleport (`cg.hyperspace`).
+78. **Jedi Outcast's `CG_SetClientViewAngles` written as Jedi Academy's**, in one function the two games share.
+79. **The measuring tools kept**, written once for the two games: the blades and the poses in the multiplayer's format (`posetruth`, `posedrawn`, read by `pose_cmp.py` as it is), the local player's delay and the other entities in lines of their own, the session script and its analysis in [../tools/predict/](../tools/predict/).
+
+Decided at part 6 (10 December 2026), after decisions 73, 74, 77 and 78 were written:
+
+80. **The code the two single players alone share in their tree, `src/code`**, which Jedi Outcast already builds from (its engine, `qcommon/q_shared.cpp`, `Rufl/hstring.cpp`, `ui/gameinfo.cpp`), compiled by each game module against its own headers; `src/shared` keeps only what the three games share (GUIDELINES section 6). The same for decision 75's pose and decision 79's tools.
+
 ## 3. The measuring tools (part 0, 8 December 2026)
 
 - **The latency simulator**: `net_delaysim` (milliseconds each loopback packet takes, each way) and `net_jittersim` (up to that many more at random, from a stream of its own so that the engine's draws stay as they are; the order kept), in `src/codemp/qcommon/net_chan.cpp`. A delayed packet is dated when its delay ends, as the receive thread dates a datagram, so the clocks (the input margin, the command clock) see a real latency; the loopback's ring holds 64 packets instead of 16 (the packets in flight). Off by default, and then nothing changes. A listen server only: a datagram over UDP is not delayed (no measure needs it; a real network is the VPS).
@@ -222,7 +236,7 @@ Better in every session, at every frame rate: the largest error of what the play
 | 3 | the snapshots' transition (`cgame/cg_snapshot.cpp`), the entities' places (`CG_CalcEntityLerpPositions`, `CG_InterpolateEntityPosition`), the missiles, movers, items and events' entities as drawn (`cgame/cg_ents.cpp`, `cgame/cg_event.cpp`) | `cg_snapshot.cpp` whole; the places' functions |
 | 4 | the other players' animations (`CG_PlayerAnimation`, `CG_RunLerpFrame`, `CG_SetLerpFrameAnimation`), their legs' and torso's turns (`CG_G2PlayerAngles` through `BG_G2PlayerAngles`), the blades (`CG_AddSaberBlade`), the thrown saber (`cgame/cg_players.cpp`), against the server's pose (`WP_SaberPose`, `game/w_saber.cpp`); step 24's decisions 115 and 116 | the animations' start and the turns' call |
 | 5 | the clocks (`CL_SetCGameTime`, `CL_AdjustTimeDelta`, `client/cl_cgame.cpp`), the commands (`CL_CreateNewCommands`, `CL_InputTick`, `client/cl_input.cpp`), `cg.time` | not read again (step 14 part 10 read them) |
-| 6 | the single player's `cgame/cg_predict.cpp` and its entities' places (`src/code`, `src/codeJK2`) | not read |
+| 6 | the single player's `cgame/cg_predict.cpp` and its entities' places (`src/code`, `src/codeJK2`) | read in part 6 (section 17.1) |
 
 ### 5.2 The shared code's blocks
 
@@ -277,7 +291,7 @@ Read, not a difference: `cg_saberClientVisualCompensation` (`CG_AddSaberBlade`) 
 
 ## 7. How to resume
 
-Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Part 4 is done and committed (section 9, decisions 21 to 41, the VM validations ALL OK; decision 29 with plan step 13). Part 3 is done and committed (section 10, decisions 42 to 48, the VM validations ALL OK; decision 48 with plan step 13). A dying player's blade is measured and decided (section 11, decisions 49 and 50). Part 2 is done and committed (section 12, decisions 51 to 61, the VM validations ALL OK; a game import added, `GAME_API_VERSION` 9). A player a mover pushes is measured and decided (section 13, decisions 56 and 62, the VM validations ALL OK). Part 5 is measured and decided (section 14, decisions 63 to 69; no VM validation, the engine's change a measuring tool off by default, decided 9 December 2026). Part 5b is done (section 15, decisions 70 and 71, no code changed). The other players' extrapolation reviewed, made right and kept off (section 16, decision 72). Next: part 6 (decision 9). The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
+Part 0 is done and committed (8 December 2026). Part 1 is done and committed (section 8, decisions 7 and 11 to 20, the VM validations ALL OK). Part 4 is done and committed (section 9, decisions 21 to 41, the VM validations ALL OK; decision 29 with plan step 13). Part 3 is done and committed (section 10, decisions 42 to 48, the VM validations ALL OK; decision 48 with plan step 13). A dying player's blade is measured and decided (section 11, decisions 49 and 50). Part 2 is done and committed (section 12, decisions 51 to 61, the VM validations ALL OK; a game import added, `GAME_API_VERSION` 9). A player a mover pushes is measured and decided (section 13, decisions 56 and 62, the VM validations ALL OK). Part 5 is measured and decided (section 14, decisions 63 to 69; no VM validation, the engine's change a measuring tool off by default, decided 9 December 2026). Part 5b is done (section 15, decisions 70 and 71, no code changed). The other players' extrapolation reviewed, made right and kept off (section 16, decision 72). Part 6 is in progress (section 17, decisions 73 to 80): decisions 73, 74, 77, 78 and 80 written, next decision 75, then 79; the measuring code still marked `TMP73` (`spdrawn`, the animations' and the shots' lines) until decision 79 replaces it. The second prediction (`cg_predictShadow 1`) measures each candidate on the same ticks: a candidate rule tests `cg_candidateRules` (set while it runs), its code marked `TMP33` until decided.
 
 - Build: `ninja -C build/windows-clang-release` (the cgame's target is `bin/cgamex86_64.dll`), the scenarios `bash docs/modernization/tools/gamestats/scenarios.sh <prefix> <jampgamex86_64.dll>`.
 - A session: `bash docs/modernization/tools/predict/prediction_session.sh <bin folder> <home folder> 25 0 125 40 mp/duel1 4`, with `EXTRA="cg_predictShadow 1"` for the paired measure; then `<home>/base/predictmiss.txt` and `python docs/modernization/tools/predict/pose_cmp.py <home>/base/posetruth.txt <home>/base/posedrawn.txt`.
@@ -842,3 +856,60 @@ Written (the drawing unchanged: the players held at their last place while no la
 - The drawn players unchanged: posetruth against posedrawn on the same session, the places p99 0.001 units (respawns apart); the scenarios `golden: SAME`; `ctest` 23 of 23; clang-format 23 on every changed file.
 - The VM validations ALL OK (10 December 2026): GCC 15 and Clang 23 on Linux, MSVC on Windows, every preset's build and `ctest` (23 of 23).
 - Measured on bots (they turn at most 300 degrees a second): a player turns faster, its angles' errors larger.
+
+## 17. Part 6: the single player ⏳ (10 December 2026)
+
+### 17.1 The code read
+
+The single player (Jedi Academy `src/code`, Jedi Outcast `src/codeJK2`) runs the server and the client in the same process, the game module and the cgame in one module sharing the game's entities and their Ghoul2 models; the server runs at 20 Hz (`sv_fps 20`); the two games follow the same rules below.
+
+| # | where | found |
+|---|---|---|
+| 1 | `CG_PredictPlayerState` (`cgame/cg_predict.cpp`) | no prediction: `if (1)` returns into `CG_InterpolatePlayerState` before the `Pmove` loop (Raven's); the local player interpolated between the two snapshots around `cg.time`, then smoothed at each frame (`cg_smoothPlayerPos 0.5`: half way from the last frame's place; on a mover `cg_smoothPlayerPlat 0.75` and a push along the mover's motion), so at a pace that depends on the frame rate |
+| 2 | `ClientThink` (`game/g_active.cpp`), `SV_UserMove`, `Com_Frame` | the server moves the player at each command it receives, at the command's time; the client made the command in its frame with the last frame's clock (`CL_SendCmd` before `CL_SetCGameTime`), the server ran it at the next frame's events |
+| 3 | `CL_SetCGameTime` (`client/cl_cgame.cpp`) | the drawn time kept just under the newest snapshot (Quake III's drift of +1 or -2 ms at each snapshot); the other entities drawn between two ticks |
+| 4 | `CG_AddSaberBlade` (`cgame/cg_players.cpp`), `WP_SaberDamageTrace` (`game/wp_saber.cpp`) | the server traces the blades the cgame drew: the cgame writes each drawn blade into the server's state (`muzzlePoint`, `muzzleDir`; Jedi Outcast's in `renderInfo`), the server's tick traces from the last tick's to the newest |
+| 5 | `CalcMuzzlePoint` (`game/g_weapon.cpp`) | a shot leaves the muzzle the drawing wrote if it is less than `FRAMETIME * 2` (200 ms) old, the comment saying "2 frames" |
+| 6 | `PM_SetAnimFinal` (`game/bg_panimate.cpp`) | the animations started at the last drawn frame's time (`cg.time`), the player's and the NPCs' |
+| 7 | `CG_SetClientViewAngles` (Jedi Outcast's `cgame/cg_predict.cpp`) | `viewangles[PITCH] = angles[i]` for the three axes (Raven's); its writes into the drawn state overwritten right after in `CG_CheckModifyUCmd`, no effect measured |
+| 8 | the movers (`CG_CalcEntityLerpPositions`, `cgame/cg_ents.cpp`) | drawn from the server's trajectory at `cg.time`, a stopped or blocked one at the server's place |
+
+Not differences from the server: the third person camera's damping (by time, `Q_powf(dampfactor, dtime)`); the movement code rounds no velocity (`SnapVector` commented out).
+
+### 17.2 The starting measure
+
+A temporary log (`spdrawn`, `TMP73`) writes at each frame the drawn local player against the game's player state, each NPC and mover drawn against the server's place, each drawn blade, each animation's start and each shot's muzzle; a scripted session, 30 s of play in real time, the player running, strafing, jumping, turning and attacking with the saber among three NPCs (an enemy with a saber, a stormtrooper, an ally), Jedi Academy on `t2_rancor` and Jedi Outcast on `yavin_swamp` (on `artus_detention` Kyle has no saber yet and `give all` gives the weapon without its model), the frames held (10.00, 8.00, 6.94 and 3.00 ms on average).
+
+| frames per second | the local player drawn, ms after its command was made (median), Jedi Academy, Jedi Outcast | drawn behind the server's place when running (mean, p99, units) |
+|---|---|---|
+| 100 | 65.5, 65.7 | 12.5, 20.3; 13.4, 23.4 |
+| 125 | 63.9, 64.1 | 12.1, 20.3; 14.3, 26.8 |
+| 144 | 62.3, 62.8 | 12.2, 21.2; 13.7, 24.7 |
+| 333 | 59.0, 59.3 | 12.2, 20.4; 13.9, 22.8 |
+
+| quantity | measured |
+|---|---|
+| the server ahead of the drawn time | 26 to 30 ms on average, 47 to 56 at most |
+| an NPC drawn behind the server's place, moving | Jedi Academy 5.8 to 7.1 units on average, p99 9.5 to 12.2; Jedi Outcast 3.6 to 5.5, p99 10 to 35, at most 62 |
+| the age of the blades a tick traces, at the tick | 56 ms (at most 60), at every frame rate |
+| the drawn blade's tip at 40 units between two ticks, from the straight path the server traces | the player's p95 8.2 to 10.8, p99 18 to 26 units; the NPCs' p95 3.6 to 5.5, p99 8.6 to 12.6 |
+| an NPC's animation's start against its place's tick | 51 to 60 ms before: its pose drawn about 56 ms ahead of its body |
+| the player's animation's start against its command | 6 to 9 ms after |
+| the shots' muzzles | 256 of 256 drawn 56 to 59 ms before the tick |
+| a mover (`t2_dpred`'s plat) drawn behind the server's place | 12.5 units on average, 30.8 at most (26 frames moving) |
+
+### 17.3 Decisions 73, 74, 77 and 78 written (10 December 2026)
+
+One file for the two games, `src/code/cgame/cg_predict.cpp`, compiled by each game module against its own headers (decision 80, GUIDELINES section 6; Jedi Outcast's `cgame/cg_predict.cpp` removed), each tree's own parts small functions of the same name in its cgame: `CG_AddPermanentSolids` (`cg_ents.cpp`: Jedi Academy's permanent entities in the solid list, none in Jedi Outcast), `CG_VehicleModifyUCmd` (`cg_view.cpp`: each game's vehicle rule for the command's angles):
+
+| | before | now |
+|---|---|---|
+| the local player drawn | between two snapshots, then smoothed | the game's player state after the newest command (`CG_PredictPlayerState`), the view angles of the newest command |
+| on a moving mover | the smoothing and a push along the mover | moved as far as the drawn mover is from the server's place (the server carries the player at its ticks, `G_MoverPush`) |
+| its events and view changes | at each snapshot (`CG_TransitionSnapshot`), two events at most between two snapshots (`MAX_PS_EVENTS`) | at each frame from the game's state |
+| the command | made with the last frame's clock, run at the next frame | made at the frame's clock, run before the frame is drawn (`CL_Frame`, `Com_RunServerPackets`) |
+| the player's animations | started at the last frame's time | at its command's time (`CG_AnimationStartTime`) |
+| the dead prediction | the `Pmove` loop behind `if (1)`, `CG_TouchTriggerPrediction`, `CG_TouchItem`, `cg.predictedError` and `cg_errorDecay`, `cg.hyperspace` | removed |
+| Jedi Outcast's `CG_SetClientViewAngles` | `viewangles[PITCH] = angles[i]` | the shared function, Jedi Academy's |
+
+Measured on the same sessions (Jedi Academy and Jedi Outcast, 100 to 333 frames per second): the local player drawn at the server's place to the hundredth (0.00 units) at every frame, its command's time the drawn time; drawn 0 ms after its command was made (median; one frame at p95), 59 to 66 before. On `t2_dpred`'s plat (`MOVES=plat`: onto the plat, off it, back onto it as it rises), the player's drawn height above the drawn plat against its standing height, 1,112 and 1,120 frames: before 1.03 units on average, 4.05 at p95, 21.27 at most, its step at each frame -3.34 to +1.80 units from the plat's; now 0.02 (the standing height's rounding) and 0.00. The player's events with `cg_debugevents 1`, 30 s of the same session: `EV_FIRE_WEAPON` 49 and 54, `EV_STEP` 26 and 43, `EV_JUMP` 6 and 9, `EV_FALL_SHORT` 8 and 7 (two games in real time, not the same play). The drawn time's step at each frame against the real time's (whole milliseconds): equal at 64.5 % of the frames at 125 frames per second, 85.7 % at 333, 1 ms more or 1 to 2 ms less otherwise (the drift at each snapshot, the whole millisecond of the real time's log): the whole scene moves with it, the player too since decision 73. `ctest` 23 of 23; clang-format 23 on every changed file.

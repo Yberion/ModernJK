@@ -2418,3 +2418,28 @@ functionend:
     Q_Println("^3Type-specific notetrack error: {}", errMsg);
     return;
 }
+
+// the permanent entities near the player (the terrain, the level's kept models) added to the solid list
+int CG_AddPermanentSolids(centity_t** solids, int count)
+{
+    vec3_t difference;
+    float dsquared = 5000 + 500;
+    dsquared *= dsquared;
+
+    for (int i = 0; i < cg_numpermanents; i++) {
+        centity_t* cent = cg_permanents[i];
+        VectorSubtract(cent->lerpOrigin, cg.snap->ps.origin, difference);
+        if (cent->currentState.eType == entityType_t::ET_TERRAIN ||
+            ((difference[0] * difference[0]) + (difference[1] * difference[1]) + (difference[2] * difference[2])) <= dsquared) {
+            cent->currentValid = true;
+            if (cent->nextState && cent->nextState->solid) {
+                solids[count] = cent;
+                count++;
+            }
+        }
+        else {
+            cent->currentValid = false;
+        }
+    }
+    return count;
+}

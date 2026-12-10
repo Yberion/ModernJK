@@ -292,11 +292,8 @@ typedef struct {
     bool renderingThirdPerson; // during deaths, chasecams, etc
 
     // prediction state
-    bool hyperspace; // true if prediction has hit a trigger_teleport
     playerState_t predicted_player_state;
     bool validPPS; // clear until the first call to CG_PredictPlayerState
-    int predictedErrorTime;
-    vec3_t predictedError;
 
     float stepChange; // for stair up smoothing
     int stepTime;
@@ -538,7 +535,6 @@ extern vmCvar_t cg_gun_y;
 extern vmCvar_t cg_gun_z;
 extern vmCvar_t cg_debugSaber;
 extern vmCvar_t cg_debugEvents;
-extern vmCvar_t cg_errorDecay;
 extern vmCvar_t cg_footsteps;
 extern vmCvar_t cg_addMarks;
 extern vmCvar_t cg_drawGun;
@@ -587,10 +583,6 @@ extern vmCvar_t cg_turnAnims;
 extern vmCvar_t cg_motionBoneComp;
 extern vmCvar_t cg_reliableAnimSounds;
 
-extern vmCvar_t cg_smoothPlayerPos;
-extern vmCvar_t cg_smoothPlayerPlat;
-extern vmCvar_t cg_smoothPlayerPlatAccel;
-
 extern vmCvar_t cg_speedTrail;
 extern vmCvar_t cg_fovViewmodel;
 extern vmCvar_t cg_fovViewmodelAdjust;
@@ -614,6 +606,7 @@ void CG_LoadMenus(const char* menuFile);
 //
 // cg_view.cpp
 //
+void CG_SpDrawn_f(void); // TMP73
 void CG_TestModel_f(void);
 void CG_TestModelNextFrame_f(void);
 void CG_TestModelPrevFrame_f(void);
@@ -711,6 +704,10 @@ contentsFlags_t CG_PointContents(const vec3_t point, int passEntityNum);
 void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int skipNumber, const contentsFlags_t mask,
               const EG2_Collision eG2TraceType = EG2_Collision::G2_NOCOLLIDE);
 void CG_PredictPlayerState(void);
+// the tree's own parts of cg_predict.cpp (code/cgame), in cg_ents.cpp and cg_view.cpp
+int CG_AddPermanentSolids(centity_t** solids, int count);
+bool CG_VehicleModifyUCmd(usercmd_t* cmd);
+int CG_AnimationStartTime(const gentity_t* gent);
 
 //
 // cg_events.c

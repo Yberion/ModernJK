@@ -31,6 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <game/wp_saber.h>
 #include <game/anims.h>
 #include <game/g_functions.h>
+#include <game/g_local.h> // TMP73
 
 constexpr contentsFlags_t MASK_CAMERACLIP = MASK_SOLID;
 constexpr int CAMERA_SIZE = 4;
@@ -1540,21 +1541,6 @@ static bool CG_CalcViewValues(void)
         VectorCopy(ps->viewangles, cg.refdefViewAngles);
     }
 
-    // add error decay
-    if (cg_errorDecay.value > 0) {
-        int t;
-        float f;
-
-        t = cg.time - cg.predictedErrorTime;
-        f = (cg_errorDecay.value - t) / cg_errorDecay.value;
-        if (f > 0 && f < 1) {
-            VectorMA(cg.refdef.vieworg, f, cg.predictedError, cg.refdef.vieworg);
-        }
-        else {
-            cg.predictedErrorTime = 0;
-        }
-    }
-
     if ((cg.renderingThirdPerson || cg.snap->ps.weapon == weapon_t::WP_SABER || cg.snap->ps.weapon == weapon_t::WP_MELEE) && !cg.zoomMode && !viewEntIsCam) {
         // back away from character
         //		if ( cg_thirdPerson.integer == CG_CAM_ABOVE)
@@ -1621,10 +1607,6 @@ static bool CG_CalcViewValues(void)
     }
 
     AnglesToAxis(cg.refdefViewAngles, cg.refdef.viewaxis);
-
-    if (cg.hyperspace) {
-        cg.refdef.rdflags |= refdefFlags_t::RDF_NOWORLDMODEL | refdefFlags_t::RDF_HYPERSPACE;
-    }
 
     // field of view
     return CG_CalcFov();
@@ -1797,10 +1779,8 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
     }
 
     // build the render lists
-    if (!cg.hyperspace) {
-        CG_AddPacketEntities(); // adter calcViewValues, so predicted player state is correct
-        CG_AddMarks();
-    }
+    CG_AddPacketEntities(); // adter calcViewValues, so predicted player state is correct
+    CG_AddMarks();
 
     // check for opaque water
     if (1) {
@@ -1846,19 +1826,15 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
         CG_AddViewWeapon(&g_entities[cg.snap->ps.viewEntity].client->ps); // HAX - because I wanted to --eez
     }
 
-    if (!cg.hyperspace) {
-        // Add all effects
-        theFxScheduler.AddScheduledEffects();
-    }
+    // Add all effects
+    theFxScheduler.AddScheduledEffects();
 
     // finish up the rest of the refdef
     if (cg.testModelEntity.hModel) {
         CG_AddTestModel();
     }
 
-    if (!cg.hyperspace) {
-        CG_AddLocalEntities();
-    }
+    CG_AddLocalEntities();
 
     cg.refdef.time = cg.time;
     memcpy(cg.refdef.areamask, cg.snap->areamask, sizeof(cg.refdef.areamask));
@@ -1889,10 +1865,85 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
         // actually issue the rendering calls
         CG_DrawActive(stereoView);
     }
+    CG_SpDrawnFrame(); // TMP73
     /*
     if ( in_camera && !cg_skippingcin.integer )
     {
         Q_Println(S_COLOR_GREEN"ang: {}", vtos(cg.refdefViewAngles));
     }
     */
+}
+
+extern void CG_SetClientViewAngles(vec3_t angles, bool overrideViewEnt);
+// in a vehicle's flight mode, stopped or on the ground: no strafe, no pitch, the yaw held
+bool CG_VehicleModifyUCmd(usercmd_t* cmd)
+{
+    if (cg.snap->ps.vehicleModel != 0) { // in vehicle flight mode
+        float speed = VectorLength(cg.snap->ps.velocity);
+        if (!speed || cg.snap->ps.groundEntityNum != ENTITYNUM_NONE) {
+            cmd->rightmove = 0;
+            cmd->angles[PITCH] = 0;
+            cmd->angles[YAW] = ANGLE2SHORT(cg.snap->ps.viewangles[YAW]) - cg.snap->ps.delta_angles[YAW];
+            CG_SetClientViewAngles(cg.snap->ps.viewangles, false);
+        }
+    }
+    return false;
+}
+
+// TMP73 spdrawn: each frame, what is drawn against the server's state the cgame shares
+extern bool in_camera;
+extern bool player_locked;
+static fileHandle_t cg_spDrawn;
+void CG_SpDrawn_f(void)
+{
+    if (cg_spDrawn) {
+        gi.FS_FCloseFile(cg_spDrawn);
+        cg_spDrawn = 0;
+        Q_Println("spdrawn: closed");
+        return;
+    }
+    gi.FS_FOpenFile("spdrawn.txt", &cg_spDrawn, fsMode_t::FS_WRITE);
+    Q_Println("spdrawn: {}", cg_spDrawn ? "writing spdrawn.txt" : "could not write spdrawn.txt");
+}
+static void CG_SpDrawnWrite(const formatText_t& line)
+{
+    gi.FS_Write(line.c_str(), static_cast<int>(line.size()), cg_spDrawn);
+}
+void CG_SpDrawnFrame(void)
+{
+    if (!cg_spDrawn || !cg.snap || !g_entities[0].client) {
+        return;
+    }
+    usercmd_t cmd = {};
+    cgi_GetUserCmd(cgi_GetCurrentCmdNumber(), &cmd);
+    const playerState_t& sps = g_entities[0].client->ps;
+    const float* d = cg.predicted_player_state.origin;
+    CG_SpDrawnWrite(Q_Format("f {} {} {} {} {} {:.4f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {} {} {} {} {:.1f} {:.1f} {} {} {} {}\n", cgi_Milliseconds(),
+                             cg.time, level.time, cg.snap->serverTime, cg.nextSnap ? cg.nextSnap->serverTime : -1, cg.frameInterpolation, d[0], d[1], d[2],
+                             sps.origin[0], sps.origin[1], sps.origin[2], sps.commandTime, cg.snap->ps.commandTime,
+                             cg.nextSnap ? cg.nextSnap->ps.commandTime : -1, cmd.serverTime, sps.velocity[0], sps.velocity[1], in_camera ? 1 : 0,
+                             player_locked ? 1 : 0, std::to_underlying(sps.pm_type), cmd.forwardmove));
+    for (int i = 0; i < cg.snap->numEntities; i++) {
+        const int num = cg.snap->entities[i].number;
+        const centity_t& cent = cg_entities[num];
+        const gentity_t* gent = cent.gent;
+        if (!gent || !gent->inuse) {
+            continue;
+        }
+        if (num != 0 && (gent->client || cent.currentState.eType == entityType_t::ET_MOVER)) {
+            CG_SpDrawnWrite(Q_Format("e {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", cg.time, num, gent->client ? 1 : 0, cent.lerpOrigin[0],
+                                     cent.lerpOrigin[1], cent.lerpOrigin[2], gent->currentOrigin[0], gent->currentOrigin[1], gent->currentOrigin[2]));
+        }
+    }
+    for (int num = 0; num < ENTITYNUM_WORLD; num++) {
+        const gentity_t* gent = &g_entities[num];
+        if (!gent->inuse || !gent->client || gent->client->renderInfo.mPCalcTime != cg.time || gent->client->ps.weapon != weapon_t::WP_SABER ||
+            gent->client->ps.saberLength <= 0) {
+            continue;
+        }
+        const renderInfo_t& ri = gent->client->renderInfo;
+        CG_SpDrawnWrite(Q_Format("b {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f} {:.3f} {:.3f} {:.3f}\n", cg.time, num, 0, 0, ri.muzzlePoint[0],
+                                 ri.muzzlePoint[1], ri.muzzlePoint[2], ri.muzzleDir[0], ri.muzzleDir[1], ri.muzzleDir[2], gent->client->ps.origin[0],
+                                 gent->client->ps.origin[1], gent->client->ps.origin[2]));
+    }
 }
