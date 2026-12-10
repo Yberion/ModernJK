@@ -1,0 +1,57 @@
+/*
+===========================================================================
+Copyright (C) 2026, ModernJK contributors
+
+This file is part of the ModernJK source code.
+
+ModernJK is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 2 as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; if not, see <http://www.gnu.org/licenses/>.
+===========================================================================
+*/
+
+// g_pose.h -- the poses the server gives the bodies, which the cgame draws: each body but the player's at each tick, the
+// player's at each of its commands, its turns (code/game/bg_turn.h) and the bones' angles they set kept for the last
+// ticks, so that a frame draws the body between the two poses around its time. The same in Jedi Academy and Jedi
+// Outcast, included by both games' modules as <code/game/g_pose.h> after their own headers; each game's own part is
+// CG_PoseBody (cgame/cg_players.cpp), its turns' rules.
+#pragma once
+
+inline constexpr int POSE_MAX_BONES = 8;   // the bones a body's turns set (cranium, cervical, thoracic, the lumbars)
+inline constexpr int POSE_RECORDS = 3;     // a frame's time is up to a tick and a frame behind the newest pose
+inline constexpr int POSE_FIRST_MSEC = 50; // a body's first pose turns as over a tick
+
+struct poseBone_t {
+    int bone;
+    vec3_t angles;
+    boneFlags_t flags;
+    orientations_t up, right, forward;
+};
+
+struct poseRecord_t {
+    int time;
+    vec3_t angles; // the model's orientation
+    int numBones;
+    poseBone_t bones[POSE_MAX_BONES];
+};
+
+// the time of the pose being made (0 when none) and the time it turns over
+int G_PoseTime();
+int G_PoseMsec();
+// every body but the player's posed at the tick (G_RunFrame); the player's at each command (ClientThink)
+void G_PoseBodies();
+void G_PosePlayer(gentity_t* player);
+// the pose of a body at a time, between the two poses around it: false when the body has none
+bool G_PoseAt(int entityNum, int time, poseRecord_t& out);
+
+// the game's own part: the body's turns at the pose's time over its msec, the bones set by BG_G2SetBoneAngles, its
+// model's orientation (its legs' axis) given back
+void CG_PoseBody(gentity_t* gent, vec3_t legs[3]);

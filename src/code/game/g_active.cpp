@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 #include "g_local.h"
+#include <code/game/g_pose.h>
 #include "g_functions.h"
 #include <cgame/cg_local.h>
 #include "Q3_Interface.h"
@@ -4828,6 +4829,9 @@ void ClientThink(int clientNum, usercmd_t* ucmd)
     //	if ( !g_syncronousClients->integer )
     {
         ClientThink_real(ent, ucmd);
+    }
+    if (ent->s.number == 0) { // the player posed at its command's time, which the cgame draws it at
+        G_PosePlayer(ent);
     }
 
     // If a vehicle, make sure to attach our driver and passengers here (after we pmove, which is done in Think_Real))

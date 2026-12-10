@@ -1832,6 +1832,18 @@ void CG_SpDrawnShot(int ent, int age, const vec3_t muzzle, const vec3_t origin)
                                  origin[0], origin[1], origin[2]));
     }
 }
+void CG_SpDrawnPose(int ent, int time, float yaw, float bone0, float bone1)
+{
+    if (cg_spDrawn) {
+        CG_SpDrawnWrite(Q_Format("q {} {} {} {:.3f} {:.3f} {:.3f}\n", cg.time, ent, time, yaw, bone0, bone1));
+    }
+}
+void CG_SpDrawnYaw(int ent, float view, float legs, float torsoYaw, float torsoPitch, float speed)
+{
+    if (cg_spDrawn) {
+        CG_SpDrawnWrite(Q_Format("y {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.1f}\n", cg.time, ent, view, legs, torsoYaw, torsoPitch, speed));
+    }
+}
 static void CG_SpDrawnFrame(void)
 {
     if (!cg_spDrawn || !cg.snap || !g_entities[0].client) {

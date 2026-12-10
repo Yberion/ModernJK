@@ -338,14 +338,6 @@ void PM_IKUpdate(gentity_t* ent)
     }
 }
 
-void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
-                        const orientations_t right, const orientations_t forward, qhandle_t* modelList)
-{
-    if (boneIndex != -1) {
-        gi.G2API_SetBoneAnglesIndex(&cent->gent->ghoul2[0], boneIndex, angles, flags, up, right, forward, modelList, 0, (cg.time ? cg.time : level.time));
-    }
-}
-
 constexpr int MAX_YAWSPEED_X_WING = 1;
 constexpr int MAX_PITCHSPEED_X_WING = 1;
 void PM_ScaleUcmd(playerState_t* ps, usercmd_t* cmd, gentity_t* gent)

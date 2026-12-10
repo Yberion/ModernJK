@@ -25,6 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_headers.h"
 
 #include "g_local.h"
+#include <code/game/g_pose.h>
 #include "g_functions.h"
 #include <cgame/cg_local.h>
 #include "Q3_Interface.h"
@@ -2641,6 +2642,9 @@ void ClientThink(int clientNum, usercmd_t* ucmd)
     //	if ( !g_syncronousClients->integer )
     {
         ClientThink_real(ent, ucmd);
+    }
+    if (ent->s.number == 0) { // the player posed at its command's time, which the cgame draws it at
+        G_PosePlayer(ent);
     }
     // ClientThink_real can end up freeing this ent, need to check
     if (restore_ucmd && ent->client) { // restore ucmd for later so NPC you're controlling can refer to them

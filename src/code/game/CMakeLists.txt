@@ -92,6 +92,7 @@ add_library(jagame MODULE
 	g_mover.cpp
 	g_nav.cpp
 	g_navigator.cpp
+	g_pose.cpp
 	g_navnew.cpp
 	g_object.cpp
 	g_objectives.cpp

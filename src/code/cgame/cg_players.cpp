@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 #include "cg_headers.h"
+#include <code/game/bg_turn.h>
 
 #define CG_PLAYERS_CPP
 #include "cg_media.h"
@@ -37,6 +38,7 @@ constexpr float LOOK_SWING_SCALE = 0.5f;
 constexpr float CG_SWINGSPEED = 0.3f;
 
 #include "animtable.h"
+#include <code/game/g_pose.h>
 
 extern bool WP_SaberBladeUseSecondBladeStyle(saberInfo_t* saber, int bladeNum);
 extern void WP_SaberSwingSound(gentity_t* ent, int saberNum, swingType_t swingType);
@@ -1468,7 +1470,7 @@ static bool CG_CheckLookTarget(centity_t* cent, vec3_t lookAngles, float* lookin
                     VectorCopy(lookCent->gent->client->renderInfo.eyePoint, lookOrg);
                 }
                 else if (lookCent->gent->s.pos.trType == trType_t::TR_INTERPOLATE) {
-                    VectorCopy(lookCent->lerpOrigin, lookOrg);
+                    VectorCopy(lookCent->gent->currentOrigin, lookOrg);
                 }
                 else if (lookCent->gent->inuse && !VectorCompare(lookCent->gent->currentOrigin, vec3_origin)) {
                     VectorCopy(lookCent->gent->currentOrigin, lookOrg);
@@ -1554,7 +1556,8 @@ static bool CG_AddHeadBob(centity_t* cent, vec3_t addTo)
 
     for (i = 0; i < 3; i++) {
         // Always try to move head angles towards our target
-        renderInfo->headBobAngles[i] += (renderInfo->targetHeadBobAngles[i] - renderInfo->headBobAngles[i]) * (cg.frametime / 150.0f);
+        renderInfo->headBobAngles[i] +=
+            (renderInfo->targetHeadBobAngles[i] - renderInfo->headBobAngles[i]) * BG_TurnFraction(1000.0f / TURN_REFERENCE_FPS / 150.0f, G_PoseMsec());
         if (addTo) {
             addTo[i] = AngleNormalize180(addTo[i] + AngleNormalize180(renderInfo->headBobAngles[i]));
         }
@@ -1601,16 +1604,7 @@ static bool CG_PlayerLegsYawFromMovement(centity_t* cent, const vec3_t velocity,
     }
     // lerp the legs angle to the new angle
     angleDiff = AngleDelta(cent->pe.legs.yawAngle, (*yaw + addAngle));
-    newAddAngle = angleDiff * cg.frameInterpolation * -1;
-    if (Q_fabsf(newAddAngle) > Q_fabsf(angleDiff)) {
-        newAddAngle = angleDiff * -1;
-    }
-    if (newAddAngle > turnRate) {
-        newAddAngle = turnRate;
-    }
-    else if (newAddAngle < -turnRate) {
-        newAddAngle = -turnRate;
-    }
+    newAddAngle = -BG_TurnCapped(angleDiff, turnRate, G_PoseMsec()); // by time (code/game/bg_turn.h)
     *yaw = cent->pe.legs.yawAngle + newAddAngle;
     // Now clamp
     angleDiff = AngleDelta(fwdAngle, *yaw);
@@ -1666,20 +1660,23 @@ static void CG_ATSTLegsYaw(centity_t* cent, vec3_t trailingLegsAngles)
         }
         else { // moving
             legAngleDiff = AngleSubtract(ATSTLegsYaw, cent->pe.legs.yawAngle);
-            // FIXME: framerate dependant!!!
+            // by time (code/game/bg_turn.h): beyond 50 degrees the excess caught up, under 5 a part of the way, between them
+            // 5 degrees a frame at the frames' mean part of the way
             if (legAngleDiff > 50) {
-                legAngleDiff -= 50;
+                legAngleDiff = (legAngleDiff - 50) * BG_TurnFraction(TURN_MEAN_INTERPOLATION, G_PoseMsec());
             }
             else if (legAngleDiff > 5) {
-                legAngleDiff = 5;
+                legAngleDiff = std::min(legAngleDiff, BG_TurnLimit(5.0f * TURN_MEAN_INTERPOLATION, G_PoseMsec()));
             }
             else if (legAngleDiff < -50) {
-                legAngleDiff += 50;
+                legAngleDiff = (legAngleDiff + 50) * BG_TurnFraction(TURN_MEAN_INTERPOLATION, G_PoseMsec());
             }
             else if (legAngleDiff < -5) {
-                legAngleDiff = -5;
+                legAngleDiff = std::max(legAngleDiff, -BG_TurnLimit(5.0f * TURN_MEAN_INTERPOLATION, G_PoseMsec()));
             }
-            legAngleDiff *= cg.frameInterpolation;
+            else {
+                legAngleDiff *= BG_TurnFraction(TURN_MEAN_INTERPOLATION, G_PoseMsec());
+            }
             VectorSet(trailingLegsAngles, 0, AngleNormalize180(cent->pe.legs.yawAngle + legAngleDiff), 0);
             cent->gent->client->renderInfo.legsYaw = trailingLegsAngles[YAW];
         }
@@ -1739,8 +1736,9 @@ static void CG_G2ClientSpineAngles(centity_t* cent, vec3_t viewAngles, const vec
 
     // the correction fades over the animations' blend instead of switching at once when the legs join the torso's animation
     // or leave it: the motion bone it compensates is blended over that time (q_spine_correction.h)
-    SpineCorrectionUpdateSinglePlayer(cent->spineCorrection, cent->spineLegsBlend, cent->spineTorsoBlend, *cent->gent, legsAnim, torsoAnim, doCorr, cg.time);
-    const float weight = SpineCorrectionWeight(cent->spineCorrection, cg.time);
+    SpineCorrectionUpdateSinglePlayer(cent->spineCorrection, cent->spineLegsBlend, cent->spineTorsoBlend, *cent->gent, legsAnim, torsoAnim, doCorr,
+                                      G_PoseTime());
+    const float weight = SpineCorrectionWeight(cent->spineCorrection, G_PoseTime());
 
     if (weight > 0.0f) { // FIXME: no need to do this if legs and torso on are same frame
         mdxaBone_t boltMatrix;
@@ -1760,13 +1758,13 @@ static void CG_G2ClientSpineAngles(centity_t* cent, vec3_t viewAngles, const vec
                 dummyHipsBolt = gi.G2API_AddBolt(&dummyGhoul2[0], "pelvis");
             }
 
-            gi.G2API_GetBoneAnimIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->lowerLumbarBone, cg.time, &upperFrame, &junk, &junk, &junkFlags,
-                                      &animSpeed, cgs.model_draw);
+            gi.G2API_GetBoneAnimIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->lowerLumbarBone, G_PoseTime(), &upperFrame, &junk, &junk,
+                                      &junkFlags, &animSpeed, cgs.model_draw);
             // set the dummyGhoul2 lower body to same frame as upper
-            gi.G2API_SetBoneAnimIndex(&dummyGhoul2[0], dummyRootBone, upperFrame, upperFrame, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 1, cg.time, upperFrame,
-                                      0);
+            gi.G2API_SetBoneAnimIndex(&dummyGhoul2[0], dummyRootBone, upperFrame, upperFrame, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 1, G_PoseTime(),
+                                      upperFrame, 0);
             // get the dummyGhoul2 lower_lumbar orientation
-            gi.G2API_GetBoltMatrix(dummyGhoul2, 0, dummyHipsBolt, &boltMatrix, vec3_origin, vec3_origin, cg.time, cgs.model_draw,
+            gi.G2API_GetBoltMatrix(dummyGhoul2, 0, dummyHipsBolt, &boltMatrix, vec3_origin, vec3_origin, G_PoseTime(), cgs.model_draw,
                                    cent->currentState.modelScale);
             gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Z, llFwd);
             gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, llRt);
@@ -1774,7 +1772,7 @@ static void CG_G2ClientSpineAngles(centity_t* cent, vec3_t viewAngles, const vec
             vectoangles(llRt, tempAng);
             destPAngles[ROLL] = -tempAng[PITCH];
             // get my lower_lumbar
-            gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->crotchBolt, &boltMatrix, vec3_origin, vec3_origin, cg.time,
+            gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->crotchBolt, &boltMatrix, vec3_origin, vec3_origin, G_PoseTime(),
                                    cgs.model_draw, cent->currentState.modelScale);
             gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Z, llFwd);
             gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, llRt);
@@ -1801,8 +1799,8 @@ static void CG_G2ClientSpineAngles(centity_t* cent, vec3_t viewAngles, const vec
             // adjust for motion offset
             vec3_t motionFwd, motionAngles;
 
-            gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->motionBolt, &boltMatrix, vec3_origin, cent->lerpOrigin, cg.time,
-                                   cgs.model_draw, cent->currentState.modelScale);
+            gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->motionBolt, &boltMatrix, vec3_origin, cent->lerpOrigin,
+                                   G_PoseTime(), cgs.model_draw, cent->currentState.modelScale);
             gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, motionFwd);
             vectoangles(motionFwd, motionAngles);
             if (cg_motionBoneComp.integer > 1) { // do roll, too
@@ -2020,8 +2018,8 @@ static void CG_G2ClientNeckAngles(centity_t* cent, const vec3_t lookAngles, vec3
             mdxaBone_t	boltMatrix;
             vec3_t		boltAngles;
 
-            gi.G2API_GetBoltMatrix( actor->ghoul2, actor->playerModel, actor->humerusRBone, &boltMatrix, vec3_origin, cent->lerpOrigin, cg.time, cgs.model_draw,
-        cent->currentState.modelScale ); gi.G2API_GiveMeVectorFromMatrix( boltMatrix, orientations_t::ORIGIN, actorPos );
+            gi.G2API_GetBoltMatrix( actor->ghoul2, actor->playerModel, actor->humerusRBone, &boltMatrix, vec3_origin, cent->lerpOrigin, G_PoseTime(),
+        cgs.model_draw, cent->currentState.modelScale ); gi.G2API_GiveMeVectorFromMatrix( boltMatrix, orientations_t::ORIGIN, actorPos );
 
             VectorSubtract(actorPos, actor->enemy->currentOrigin, toEnemy);
             toEnemyDistance = VectorNormalize(toEnemy);
@@ -2076,7 +2074,7 @@ static void CG_UpdateLookAngles(centity_t* cent, vec3_t lookAngles, float lookSp
     if (!cent || !cent->gent || !cent->gent->client) {
         return;
     }
-    if (cent->gent->client->renderInfo.lookingDebounceTime > cg.time) {
+    if (cent->gent->client->renderInfo.lookingDebounceTime > G_PoseTime()) {
         // clamp so don't get "Exorcist" effect
         if (lookAngles[PITCH] > maxPitch) {
             lookAngles[PITCH] = maxPitch;
@@ -2109,9 +2107,12 @@ static void CG_UpdateLookAngles(centity_t* cent, vec3_t lookAngles, float lookSp
         }
 
         if (VectorLengthSquared(lookAnglesDiff)) {
-            lookAngles[PITCH] = AngleNormalize180(oldLookAngles[PITCH] + (lookAnglesDiff[PITCH] * cg.frameInterpolation * lookSpeed));
-            lookAngles[YAW] = AngleNormalize180(oldLookAngles[YAW] + (lookAnglesDiff[YAW] * cg.frameInterpolation * lookSpeed));
-            lookAngles[ROLL] = AngleNormalize180(oldLookAngles[ROLL] + (lookAnglesDiff[ROLL] * cg.frameInterpolation * lookSpeed));
+            lookAngles[PITCH] =
+                AngleNormalize180(oldLookAngles[PITCH] + (lookAnglesDiff[PITCH] * BG_TurnFraction(TURN_MEAN_INTERPOLATION * lookSpeed, G_PoseMsec())));
+            lookAngles[YAW] =
+                AngleNormalize180(oldLookAngles[YAW] + (lookAnglesDiff[YAW] * BG_TurnFraction(TURN_MEAN_INTERPOLATION * lookSpeed, G_PoseMsec())));
+            lookAngles[ROLL] =
+                AngleNormalize180(oldLookAngles[ROLL] + (lookAnglesDiff[ROLL] * BG_TurnFraction(TURN_MEAN_INTERPOLATION * lookSpeed, G_PoseMsec())));
         }
     }
     // Remember current lookAngles next time
@@ -2135,6 +2136,7 @@ Handles seperate torso motion
 */
 extern std::optional<animNumber_t> PM_TurnAnimForLegsAnim(gentity_t* gent, animNumber_t anim);
 extern float PM_GetTimeScaleMod(gentity_t* gent);
+void CG_SpDrawnYaw(int ent, float view, float legs, float torsoYaw, float torsoPitch, float speed); // TMP73
 static void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
 {
     vec3_t headAngles, neckAngles, chestAngles, thoracicAngles = {0, 0, 0}; // legsAngles, torsoAngles,
@@ -2260,7 +2262,7 @@ static void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
                     vec3_t eDir, eAngles, lookFrom;
                     VectorCopy(cent->lerpOrigin, lookFrom);
                     lookFrom[2] += cent->gent->maxs[2] * 0.6f;
-                    VectorSubtract(cg_entities[cent->gent->enemy->s.number].lerpOrigin, lookFrom, eDir);
+                    VectorSubtract(cent->gent->enemy->currentOrigin, lookFrom, eDir);
                     vectoangles(eDir, eAngles);
                     viewAngles[PITCH] = AngleNormalize180(eAngles[0]);
                     if (cent->gent->client->ps.legsAnim == animNumber_t::BOTH_ATTACK2) { // swinging at something on the ground
@@ -2335,7 +2337,7 @@ static void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
                                 &cent->gent->ghoul2[cent->gent->playerModel], cent->gent->hipsBone, animations[*turnAnim].firstFrame,
                                 animations[*turnAnim].firstFrame + animations[*turnAnim].numFrames,
                                 boneFlags_t::BONE_ANIM_OVERRIDE_LOOP /*|boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE|boneFlags_t::BONE_ANIM_BLEND*/, animSpeed,
-                                cg.time, -1, 100);
+                                G_PoseTime(), -1, 100);
                         }
                     }
                     else {
@@ -2384,11 +2386,11 @@ static void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
         }
         else if (G_IsRidingVehicle(cent->gent)) { // riding a vehicle, get the vehicle's lerpAngles (which comes from m_vOrientation)
             cent->pe.legs.yawing = false;
-            cent->pe.legs.yawAngle = cg_entities[cent->gent->owner->s.number].lerpAngles[YAW];
+            cent->pe.legs.yawAngle = cent->gent->owner->s.apos.trBase[YAW];
             if (cent->gent->client) {
-                cent->gent->client->renderInfo.legsYaw = cg_entities[cent->gent->owner->s.number].lerpAngles[YAW];
+                cent->gent->client->renderInfo.legsYaw = cent->gent->owner->s.apos.trBase[YAW];
             }
-            AnglesToAxis(cg_entities[cent->gent->owner->s.number].lerpAngles, legs);
+            AnglesToAxis(cent->gent->owner->s.apos.trBase, legs);
         }
         else {
 
@@ -2462,13 +2464,13 @@ static void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
                 lookAngleSpeed = lookingSpeed;
             }
             else if (cent->gent->client->renderInfo.lookingDebounceTime >
-                     cg.time) { // Not looking, not talking, head is returning from a talking head bob, use talking speed
+                     G_PoseTime()) { // Not looking, not talking, head is returning from a talking head bob, use talking speed
                 lookAngleSpeed = LOOK_TALKING_SPEED;
             }
 
             if (looking || talking) { // want to keep doing this lerp behavior for a full second after stopped looking (so don't snap)
                 // we should have a relative look angle, normalized to 180
-                cent->gent->client->renderInfo.lookingDebounceTime = cg.time + 1000;
+                cent->gent->client->renderInfo.lookingDebounceTime = G_PoseTime() + 1000;
             }
             else {
                 // still have a relative look angle from above
@@ -2564,10 +2566,10 @@ static void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
                 looking = CG_CheckLookTarget(cent, lookAngles, &lookingSpeed);
                 lookAngles[PITCH] = lookAngles[ROLL] = 0; // droids can't pitch or roll their heads
                 if (looking) {                            // want to keep doing this lerp behavior for a full second after stopped looking (so don't snap)
-                    cent->gent->client->renderInfo.lookingDebounceTime = cg.time + 1000;
+                    cent->gent->client->renderInfo.lookingDebounceTime = G_PoseTime() + 1000;
                 }
             }
-            if (cent->gent->client->renderInfo.lookingDebounceTime > cg.time) { // adjust for current body orientation
+            if (cent->gent->client->renderInfo.lookingDebounceTime > G_PoseTime()) { // adjust for current body orientation
                 lookAngles[YAW] -= cent->pe.torso.yawAngle;
                 lookAngles[YAW] -= cent->pe.legs.yawAngle;
 
@@ -2581,7 +2583,8 @@ static void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
                 if (VectorCompare(oldLookAngles, lookAngles) == false) {
                     // FIXME: This clamp goes off viewAngles,
                     // but really should go off the tag_torso's axis[0] angles, no?
-                    lookAngles[YAW] = oldLookAngles[YAW] + (lookAngles[YAW] - oldLookAngles[YAW]) * cg.frameInterpolation * 0.25;
+                    lookAngles[YAW] =
+                        oldLookAngles[YAW] + (lookAngles[YAW] - oldLookAngles[YAW]) * BG_TurnFraction(TURN_MEAN_INTERPOLATION * 0.25f, G_PoseMsec());
                 }
                 // Remember current lookAngles next time
                 VectorCopy(lookAngles, cent->gent->client->renderInfo.lastHeadAngles);
@@ -2620,6 +2623,53 @@ static void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
             AnglesToAxis(angles, legs);
             // return;
         }
+    }
+}
+
+// the body's turns at the pose's time over its msec (code/game/g_pose.h), from the server's state: its place, its angles
+// and its entity state at the pose's time, the turns' state kept in its centity_t; the bones set by BG_G2SetBoneAngles,
+// its legs' axis given back
+void CG_PoseBody(gentity_t* gent, vec3_t legs[3])
+{
+    centity_t* cent = &cg_entities[gent->s.number];
+    if (!cent->gent) {
+        cent->gent = gent;
+    }
+    const entityState_t drawnState = cent->currentState;
+    vec3_t drawnOrigin, drawnAngles, angles;
+    VectorCopy(cent->lerpOrigin, drawnOrigin);
+    VectorCopy(cent->lerpAngles, drawnAngles);
+    cent->currentState = gent->s;
+    VectorCopy(gent->client->ps.origin, cent->lerpOrigin);
+    VectorCopy(gent->s.number == 0 ? gent->client->ps.viewangles : gent->s.apos.trBase, cent->lerpAngles);
+    CG_G2PlayerAngles(cent, legs, angles);
+    cent->currentState = drawnState;
+    VectorCopy(drawnOrigin, cent->lerpOrigin);
+    VectorCopy(drawnAngles, cent->lerpAngles);
+}
+
+// the body as the server posed it, between its two poses around cg.time (code/game/g_pose.h): its bones' angles set at
+// cg.time, its legs' axis and orientation given back
+void CG_SpDrawnPose(int ent, int time, float yaw, float bone0, float bone1); // TMP73
+static void CG_PoseDrawn(centity_t* cent, vec3_t legs[3], vec3_t angles)
+{
+    poseRecord_t pose;
+    if (!G_PoseAt(cent->currentState.number, cg.time, pose)) { // not posed yet (a level's first frames): as it stands
+        VectorCopy(cent->lerpAngles, angles);
+        angles[PITCH] = 0;
+        AnglesToAxis(angles, legs);
+        return;
+    }
+    for (int i = 0; i < pose.numBones; i++) {
+        const poseBone_t& b = pose.bones[i];
+        gi.G2API_SetBoneAnglesIndex(&cent->gent->ghoul2[0], b.bone, b.angles, b.flags, b.up, b.right, b.forward, cgs.model_draw, 0, cg.time);
+    }
+    VectorCopy(pose.angles, angles);
+    AnglesToAxis(angles, legs);
+    CG_SpDrawnPose(cent->currentState.number, pose.time, angles[YAW], pose.numBones ? pose.bones[0].angles[YAW] : 0.0f,
+                   pose.numBones > 1 ? pose.bones[1].angles[YAW] : 0.0f); // TMP73
+    if (Any(cent->gent->flags & gentityFlags_t::FL_NO_ANGLES)) {          // its drawn angles flattened as the pose flattened them
+        cent->lerpAngles[PITCH] = cent->lerpAngles[ROLL] = 0;
     }
 }
 
@@ -6230,7 +6280,7 @@ void CG_Player(centity_t* cent)
                     ent.origin[2] = cent->lerpOrigin[2];
                     cent->lerpAngles[YAW] = vectoyaw(chair->gent->pos3);
                     cent->lerpAngles[ROLL] = 0;
-                    CG_G2PlayerAngles(cent, ent.axis, tempAngles);
+                    CG_PoseDrawn(cent, ent.axis, tempAngles);
                     calcedMp = true;
                 }
                 else { // sitting in it
@@ -6254,7 +6304,7 @@ void CG_Player(centity_t* cent)
             }
         }
         else if ((pVeh = G_IsRidingVehicle(cent->gent)) != nullptr) { // rider
-            CG_G2PlayerAngles(cent, ent.axis, tempAngles);
+            CG_PoseDrawn(cent, ent.axis, tempAngles);
             // Deal with facial expressions
             CG_G2PlayerHeadAnims(cent);
 
@@ -6377,7 +6427,9 @@ void CG_Player(centity_t* cent)
         }
         else {
             //---------------
-            CG_G2PlayerAngles(cent, ent.axis, tempAngles);
+            CG_PoseDrawn(cent, ent.axis, tempAngles);
+            CG_SpDrawnYaw(cent->currentState.number, cent->lerpAngles[YAW], cent->pe.legs.yawAngle, cent->pe.torso.yawAngle, cent->pe.torso.pitchAngle,
+                          VectorLength(cent->gent->client->ps.velocity)); // TMP73
             // Deal with facial expressions
             CG_G2PlayerHeadAnims(cent);
 

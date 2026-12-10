@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 #include "g_local.h"
+#include <code/game/g_pose.h>
 #include "g_functions.h"
 #include "Q3_Interface.h"
 #include "g_nav.h"
@@ -1814,6 +1815,8 @@ void G_RunFrame(int levelTime)
     if (ent->inuse) {
         ClientEndFrame(ent);
     }
+    // every body but the player's posed at the tick, which the cgame draws between two ticks
+    G_PoseBodies();
     if (g_numEntities->integer) {
         Q_Println(S_COLOR_WHITE "Number of Entities in use : {}", ents_inuse);
     }
