@@ -194,7 +194,7 @@ void CG_AddRefEntWithTransportEffect(centity_t* cent, refEntity_t* ent)
             FX_AddSprite(org, nullptr, nullptr, 5.5f, 5.5f, wv, wv, 0.0f, 0.0f, 1.0f, cgs.media.yellowDroppedSaberShader, fxPrimitiveFlags_t::FX_USE_ALPHA);
         }
         if (cent->gent->owner->s.weapon == weapon_t::WP_SABER) { // he's still controlling me
-            FX_AddSprite(cent->gent->owner->client->renderInfo.handRPoint, nullptr, nullptr, 8.0f, 8.0f, wv, wv, 0.0f, 0.0f, 1.0f,
+            FX_AddSprite(cg_entities[cent->gent->owner->s.number].drawnInfo.handRPoint, nullptr, nullptr, 8.0f, 8.0f, wv, wv, 0.0f, 0.0f, 1.0f,
                          cgs.media.yellowDroppedSaberShader, fxPrimitiveFlags_t::FX_USE_ALPHA);
         }
     }

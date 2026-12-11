@@ -486,7 +486,7 @@ int CG_GetCameraPos(vec3_t camerapos)
     // else if ( cg.snap && cg.snap->ps.viewEntity > 0 && cg.snap->ps.viewEntity < ENTITYNUM_WORLD )
     { // in an entity camera view
         if (g_entities[cg_entities[0].gent->client->ps.viewEntity].client && cg.renderingThirdPerson) {
-            VectorCopy(g_entities[cg_entities[0].gent->client->ps.viewEntity].client->renderInfo.eyePoint, camerapos);
+            VectorCopy(cg_entities[cg_entities[0].gent->client->ps.viewEntity].drawnInfo.eyePoint, camerapos);
         }
         else {
             VectorCopy(g_entities[cg_entities[0].gent->client->ps.viewEntity].currentOrigin, camerapos);
@@ -495,7 +495,7 @@ int CG_GetCameraPos(vec3_t camerapos)
         /*
         if ( g_entities[cg.snap->ps.viewEntity].client && cg.renderingThirdPerson )
         {
-            VectorCopy( g_entities[cg.snap->ps.viewEntity].client->renderInfo.eyePoint, camerapos );
+            VectorCopy( cg_entities[cg.snap->ps.viewEntity].drawnInfo.eyePoint, camerapos );
         }
         else
         {//use the g_ent because it may not have gotten over to the client yet...

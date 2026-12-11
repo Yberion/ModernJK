@@ -133,7 +133,7 @@ vec3_t* CG_SetEntitySoundPosition(centity_t* cent)
             cent->gent->ghoul2[0].animModelIndexOffset) // If it has an animOffset it's a cinematic anim
         {                                               // I might be running out of my bounding box, so use my headPoint from the last render frame...?
             // NOTE: if I'm not rendered, will this not update correctly?  Would cent->lerpOrigin be any more updated?
-            VectorCopy(cent->gent->client->renderInfo.eyePoint, v3Return);
+            VectorCopy(cent->drawnInfo.eyePoint, v3Return);
         }
         else { // just use my org
             VectorCopy(cent->lerpOrigin, v3Return);
@@ -217,7 +217,7 @@ void CG_AddRefEntWithTransportEffect(centity_t* cent, refEntity_t* ent)
             FX_AddSprite(org, nullptr, nullptr, 5.5f, 5.5f, wv, wv, 0.0f, 0.0f, 1.0f, cgs.media.yellowDroppedSaberShader, fxPrimitiveFlags_t::FX_USE_ALPHA);
         }
         if (cent->gent->owner->s.weapon == weapon_t::WP_SABER) { // he's still controlling me
-            FX_AddSprite(cent->gent->owner->client->renderInfo.handRPoint, nullptr, nullptr, 8.0f, 8.0f, wv, wv, 0.0f, 0.0f, 1.0f,
+            FX_AddSprite(cg_entities[cent->gent->owner->s.number].drawnInfo.handRPoint, nullptr, nullptr, 8.0f, 8.0f, wv, wv, 0.0f, 0.0f, 1.0f,
                          cgs.media.yellowDroppedSaberShader, fxPrimitiveFlags_t::FX_USE_ALPHA);
         }
     }

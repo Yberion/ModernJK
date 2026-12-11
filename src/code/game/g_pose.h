@@ -57,6 +57,6 @@ bool G_PoseAt(int entityNum, int time, poseRecord_t& out);
 // the game's own part: the body's turns at the pose's time over its msec, the bones set by BG_G2SetBoneAngles, its
 // model's orientation (its legs' axis) given back
 void CG_PoseBody(gentity_t* gent, vec3_t legs[3]);
-// the game's own part: the body's points at the pose (its blades, its muzzle) from the server's place and the pose's
-// angles, written into the game's state
+// the game's own part: the body's points at the pose (its legs' yaw, hands, feet, eyes, head, torso and crotch, its
+// blades, its muzzle) from the server's place and the pose's angles, written into the game's state
 void CG_PosePoints(gentity_t* gent, const vec3_t angles);

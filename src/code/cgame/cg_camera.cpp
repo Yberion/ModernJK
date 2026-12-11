@@ -676,7 +676,7 @@ void CGCam_FollowUpdate(void)
                 int newBolt = gi.G2API_AddBolt(&fromCent->gent->ghoul2[from->playerModel], client_camera.cameraGroupTag);
                 if (newBolt != -1) {
                     mdxaBone_t boltMatrix;
-                    vec3_t fromAngles = {0, from->client->ps.legsYaw, 0};
+                    vec3_t fromAngles = {0, fromCent->drawnInfo.legsYaw, 0}; // as drawn
 
                     gi.G2API_GetBoltMatrix(fromCent->gent->ghoul2, from->playerModel, newBolt, &boltMatrix, fromAngles, fromCent->lerpOrigin, cg.time,
                                            cgs.model_draw, fromCent->currentState.modelScale);

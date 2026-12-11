@@ -1543,7 +1543,7 @@ static void CG_ScanForCrosshairEntity(bool scanAll)
     {                                                       // try to check for force-affectable stuff first
         vec3_t d_f, d_rt, d_up;
 
-        VectorCopy(g_entities[0].client->renderInfo.eyePoint, start);
+        VectorCopy(cg_entities[0].drawnInfo.eyePoint, start);
         AngleVectors(cg_entities[0].lerpAngles, d_f, d_rt, d_up);
         VectorMA(start, 2048, d_f, end); // 4028 is max for mind trick
 
@@ -1625,7 +1625,7 @@ static void CG_ScanForCrosshairEntity(bool scanAll)
                 if (cg.snap->ps.viewEntity > 0 && cg.snap->ps.viewEntity < ENTITYNUM_WORLD) { // in camera ent view
                     ignoreEnt = cg.snap->ps.viewEntity;
                     if (g_entities[cg.snap->ps.viewEntity].client) {
-                        VectorCopy(g_entities[cg.snap->ps.viewEntity].client->renderInfo.eyePoint, start);
+                        VectorCopy(cg_entities[cg.snap->ps.viewEntity].drawnInfo.eyePoint, start);
                     }
                     else {
                         VectorCopy(cg_entities[cg.snap->ps.viewEntity].lerpOrigin, start);
@@ -1633,7 +1633,7 @@ static void CG_ScanForCrosshairEntity(bool scanAll)
                     AngleVectors(cg_entities[cg.snap->ps.viewEntity].lerpAngles, d_f, d_rt, d_up);
                 }
                 else {
-                    VectorCopy(g_entities[0].client->renderInfo.eyePoint, start);
+                    VectorCopy(cg_entities[0].drawnInfo.eyePoint, start);
                     AngleVectors(cg_entities[0].lerpAngles, d_f, d_rt, d_up);
                 }
             }

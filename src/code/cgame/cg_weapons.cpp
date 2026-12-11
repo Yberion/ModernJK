@@ -957,7 +957,7 @@ void CG_AddViewWeapon(playerState_t* ps)
         vec3_t temp;                                                                                                       // tAng, fxDir,
         // VectorSet( tAng, cent->pe.torso.pitchAngle, cent->pe.torso.yawAngle, 0 );
 
-        VectorCopy(cent->gent->client->renderInfo.handLPoint, temp);
+        VectorCopy(cent->drawnInfo.handLPoint, temp);
         VectorMA(temp, -5, cg.refdef.viewaxis[0], temp);
         if (cent->gent->client->ps.forcePowerLevel[forcePowers_t::FP_LIGHTNING] > forcePowerLevels_t::FORCE_LEVEL_2) { // arc
             // vec3_t	fxAxis[3];
@@ -974,7 +974,7 @@ void CG_AddViewWeapon(playerState_t* ps)
         vec3_t temp;                                                                                                   // tAng, fxDir,
         // VectorSet( tAng, cent->pe.torso.pitchAngle, cent->pe.torso.yawAngle, 0 );
 
-        VectorCopy(cent->gent->client->renderInfo.handLPoint, temp);
+        VectorCopy(cent->drawnInfo.handLPoint, temp);
         VectorMA(temp, -5, cg.refdef.viewaxis[0], temp);
         if (cent->gent->client->ps.forcePowerLevel[forcePowers_t::FP_DRAIN] > forcePowerLevels_t::FORCE_LEVEL_2) { // arc
             // vec3_t	fxAxis[3];

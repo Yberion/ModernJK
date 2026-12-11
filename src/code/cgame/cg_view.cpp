@@ -740,7 +740,7 @@ static void CG_OffsetThirdPersonView(void)
     if (!cg.renderingThirdPerson && (cg.snap->ps.weapon == weapon_t::WP_SABER || cg.snap->ps.weapon == weapon_t::WP_MELEE)) { // First person saber
         // FIXME: use something network-friendly
         vec3_t org, viewDir;
-        VectorCopy(cg_entities[0].gent->client->renderInfo.eyePoint, org);
+        VectorCopy(cg_entities[0].drawnInfo.eyePoint, org);
         float blend = 1.0f - Q_fabsf(cg.refdefViewAngles[PITCH]) / 90.0f;
         AngleVectors(cg.refdefViewAngles, viewDir, nullptr, nullptr);
         VectorMA(org, -8, viewDir, org);
@@ -1542,21 +1542,22 @@ static bool CG_CalcViewValues(void)
         CG_OffsetFirstPersonView(false);
         centity_t* playerCent = &cg_entities[0];
         if (playerCent && playerCent->gent && playerCent->gent->client) {
-            VectorCopy(cg.refdef.vieworg, playerCent->gent->client->renderInfo.eyePoint);
-            VectorCopy(cg.refdefViewAngles, playerCent->gent->client->renderInfo.eyeAngles);
+            // the eye as drawn, the view (the game's own the server's pose's: its place, view height and lean)
+            VectorCopy(cg.refdef.vieworg, playerCent->drawnInfo.eyePoint);
+            VectorCopy(cg.refdefViewAngles, playerCent->drawnInfo.eyeAngles);
             if (cg.snap->ps.viewEntity > 0 && cg.snap->ps.viewEntity < ENTITYNUM_WORLD) { // in an entity camera view
                 if (cg_entities[cg.snap->ps.viewEntity].gent->client) {                   // looking through a client's eyes
-                    VectorCopy(cg.refdef.vieworg, cg_entities[cg.snap->ps.viewEntity].gent->client->renderInfo.eyePoint);
-                    VectorCopy(cg.refdefViewAngles, cg_entities[cg.snap->ps.viewEntity].gent->client->renderInfo.eyeAngles);
+                    VectorCopy(cg.refdef.vieworg, cg_entities[cg.snap->ps.viewEntity].drawnInfo.eyePoint);
+                    VectorCopy(cg.refdefViewAngles, cg_entities[cg.snap->ps.viewEntity].drawnInfo.eyeAngles);
                 }
                 else { // looking through a regular ent's eyes
                     VectorCopy(cg.refdef.vieworg, cg_entities[cg.snap->ps.viewEntity].lerpOrigin);
                     VectorCopy(cg.refdefViewAngles, cg_entities[cg.snap->ps.viewEntity].lerpAngles);
                 }
             }
-            VectorCopy(playerCent->gent->client->renderInfo.eyePoint, playerCent->gent->client->renderInfo.headPoint);
+            VectorCopy(playerCent->drawnInfo.eyePoint, playerCent->drawnInfo.headPoint);
             if (cg.snap->ps.viewEntity <= 0 || cg.snap->ps.viewEntity >= ENTITYNUM_WORLD) { // not in entity cam
-                playerCent->gent->client->renderInfo.headPoint[2] -= 8;
+                playerCent->drawnInfo.headPoint[2] -= 8;
             }
         }
     }
@@ -1866,6 +1867,25 @@ void CG_SpDrawnFire(const gentity_t* ent)
     if (cg_spDrawn && ent->client) { // a shot: its time (the player's its command's) and its muzzle's
         CG_SpDrawnWrite(Q_Format("S {} {} {} {}\n", level.time, ent->s.number == 0 ? ent->client->ps.commandTime : level.time, ent->s.number,
                                  ent->client->renderInfo.mPCalcTime));
+    }
+}
+// the bodies' points at the tick's end (k): the place, the eye, the hands, the legs' yaw, the speed
+void CG_SpDrawnPoints(void)
+{
+    if (!cg_spDrawn) {
+        return;
+    }
+    for (int i = 0; i < globals.num_entities; i++) {
+        const gentity_t* ent = &g_entities[i];
+        if (!ent->inuse || !ent->client || !ent->ghoul2.size()) {
+            continue;
+        }
+        const playerState_t& ps = ent->client->ps;
+        const renderInfo_t& ri = ent->client->renderInfo;
+        CG_SpDrawnWrite(Q_Format("k {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.1f} {}\n",
+                                 level.time, ent->s.number == 0 ? ps.commandTime : level.time, i, ps.origin[0], ps.origin[1], ps.origin[2], ri.eyePoint[0],
+                                 ri.eyePoint[1], ri.eyePoint[2], ri.handRPoint[0], ri.handRPoint[1], ri.handRPoint[2], ri.handLPoint[0], ri.handLPoint[1],
+                                 ri.handLPoint[2], ps.legsYaw, VectorLength(ps.velocity), ps.viewheight));
     }
 }
 void CG_SpDrawnTrace(const gentity_t* ent)

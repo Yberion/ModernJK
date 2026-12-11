@@ -3521,7 +3521,7 @@ static void CG_PlayerSplash(centity_t* cent)
             }
             else {
                 // player splash mark
-                _PlayerSplash(cent->lerpOrigin, cl->ps.velocity, 36, cl->renderInfo.eyePoint[2] - cent->lerpOrigin[2] + 5);
+                _PlayerSplash(cent->lerpOrigin, cl->ps.velocity, 36, cent->drawnInfo.eyePoint[2] - cent->lerpOrigin[2] + 5);
             }
 
             cent->gent->disconnectDebounceTime = cg.time + 125 + Q_flrand(0.0f, 1.0f) * 50.0f;
@@ -3771,7 +3771,7 @@ static void CG_ForcePushBodyBlur(centity_t* cent, const vec3_t origin, vec3_t te
     mdxaBone_t boltMatrix;
 
     // Head blur
-    CG_ForcePushBlur(cent->gent->client->renderInfo.eyePoint);
+    CG_ForcePushBlur(cent->drawnInfo.eyePoint);
 
     // Do a torso based blur
     if (cent->gent->torsoBolt >= 0) {
@@ -6127,11 +6127,113 @@ CG_Player
 extern bool G_GetRootSurfNameWithVariant(gentity_t* ent, const char* rootSurfName, char* returnSurfName, int returnSize);
 extern bool G_ControlledByPlayer(gentity_t* self);
 extern bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles);
+// a body's points at a time, from its place, its angles (its legs') and its view's angles: its hands and feet, and its
+// eyes, head, torso and crotch from the body when bodyEyes (in the first person view, the view's). The one rule of the
+// drawing and of the server's pose (CG_PosePoints).
+static void CG_BodyPoints(gentity_t* gent, const vec3_t origin, const vec3_t angles, const vec3_t viewAngles, int time, const vec3_t modelScale, bool bodyEyes,
+                          renderInfo_t& out)
+{
+    // Initialize all these to *some* valid data
+    VectorCopy(origin, out.headPoint);
+    VectorCopy(origin, out.handRPoint);
+    VectorCopy(origin, out.handLPoint);
+    VectorCopy(origin, out.footRPoint);
+    VectorCopy(origin, out.footLPoint);
+    VectorCopy(origin, out.torsoPoint);
+    VectorCopy(viewAngles, out.torsoAngles);
+    VectorCopy(origin, out.crotchPoint);
+    if (bodyEyes) { // in some third person mode or NPC
+        // we don't override thes in pure 1st person because they will be set before this func
+        VectorCopy(origin, out.eyePoint);
+        VectorCopy(viewAngles, out.eyeAngles);
+    }
+    // now try to get the right data
+
+    mdxaBone_t boltMatrix;
+    vec3_t tempAxis, G2Angles = {0, angles[YAW], 0};
+
+    if (gent->handRBolt != -1) {
+        // Get handRPoint
+        gi.G2API_GetBoltMatrix(gent->ghoul2, gent->playerModel, gent->handRBolt, &boltMatrix, G2Angles, origin, time, cgs.model_draw, modelScale);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, out.handRPoint);
+    }
+    if (gent->handLBolt != -1) {
+        // always get handLPoint too...?
+        gi.G2API_GetBoltMatrix(gent->ghoul2, gent->playerModel, gent->handLBolt, &boltMatrix, G2Angles, origin, time, cgs.model_draw, modelScale);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, out.handLPoint);
+    }
+    if (gent->footLBolt != -1) {
+        // get the feet
+        gi.G2API_GetBoltMatrix(gent->ghoul2, gent->playerModel, gent->footLBolt, &boltMatrix, G2Angles, origin, time, cgs.model_draw, modelScale);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, out.footLPoint);
+    }
+
+    if (gent->footRBolt != -1) {
+        gi.G2API_GetBoltMatrix(gent->ghoul2, gent->playerModel, gent->footRBolt, &boltMatrix, G2Angles, origin, time, cgs.model_draw, modelScale);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, out.footRPoint);
+    }
+
+    if (!bodyEyes) { // if NPC, third person, or dead, unless using saber
+        return;
+    }
+    // Get eyePoint & eyeAngles
+    /*
+    if ( cg.snap->ps.viewEntity > 0
+        && cg.snap->ps.viewEntity < ENTITYNUM_WORLD
+        && cg.snap->ps.viewEntity == gent->s.number )
+    {//player is in an entity camera view, ME
+        VectorCopy( origin, out.eyePoint );
+        VectorCopy( angles, out.eyeAngles );
+        VectorCopy( origin, out.headPoint );
+    }
+    else
+    */
+    if (gent->headBolt == -1) { // no headBolt
+        VectorCopy(origin, out.eyePoint);
+        VectorCopy(angles, out.eyeAngles);
+        VectorCopy(origin, out.headPoint);
+    }
+    else {
+        // FIXME: if head is missing, we should let the dismembered head set our eyePoint...
+        gi.G2API_GetBoltMatrix(gent->ghoul2, gent->playerModel, gent->headBolt, &boltMatrix, angles, origin, time, cgs.model_draw, modelScale);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, out.eyePoint);
+        if (gent->client->NPC_class == class_t::CLASS_RANCOR) { // temp hack
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::POSITIVE_X, tempAxis);
+        }
+        else {
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, tempAxis);
+        }
+        vectoangles(tempAxis, out.eyeAngles);
+        // estimate where the neck would be...
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Z, tempAxis); // go down to find neck
+        VectorMA(out.eyePoint, 8, tempAxis, out.headPoint);
+    }
+    // Get torsoPoint & torsoAngles
+    if (gent->chestBolt >= 0) {
+        gi.G2API_GetBoltMatrix(gent->ghoul2, gent->playerModel, gent->chestBolt, &boltMatrix, angles, origin, time, cgs.model_draw, modelScale);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, out.torsoPoint);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Z, tempAxis);
+        vectoangles(tempAxis, out.torsoAngles);
+    }
+    else {
+        VectorCopy(origin, out.torsoPoint);
+        VectorClear(out.torsoAngles);
+    }
+    // get crotchPoint
+    if (gent->crotchBolt >= 0) {
+        gi.G2API_GetBoltMatrix(gent->ghoul2, gent->playerModel, gent->crotchBolt, &boltMatrix, angles, origin, time, cgs.model_draw, modelScale);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, out.crotchPoint);
+    }
+    else {
+        VectorCopy(origin, out.crotchPoint);
+    }
+}
+
 // the muzzle of a body's weapon at a time, from its place and angles (es its entity state): the gun its next shot leaves
 // or, fired, the one its last shot left (the AT-ST's main guns and the saboteur's pistols alternate at each shot). The
 // one rule of the drawing and of the server's pose (CG_PosePoints); a vehicle's are CG_VehicleMuzzles.
-static void CG_MuzzlePoint(gentity_t* gent, const entityState_t& es, const vec3_t origin, const vec3_t angles, int time, const vec3_t modelScale, bool fired,
-                           vec3_t& muzzlePoint, vec3_t& muzzleDir)
+static void CG_MuzzlePoint(gentity_t* gent, const entityState_t& es, const vec3_t origin, const vec3_t angles, int time, const vec3_t modelScale,
+                           const renderInfo_t& eyes, bool fired, vec3_t& muzzlePoint, vec3_t& muzzleDir)
 {
     mdxaBone_t boltMatrix;
     if (gent->client->NPC_class == class_t::CLASS_ATST) { // FIXME: different for the three different weapon positions
@@ -6223,8 +6325,8 @@ static void CG_MuzzlePoint(gentity_t* gent, const entityState_t& es, const vec3_
         gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, muzzleDir);
     }
     else {
-        VectorCopy(gent->client->renderInfo.eyePoint, muzzlePoint);
-        AngleVectors(gent->client->renderInfo.eyeAngles, muzzleDir, nullptr, nullptr);
+        VectorCopy(eyes.eyePoint, muzzlePoint);
+        AngleVectors(eyes.eyeAngles, muzzleDir, nullptr, nullptr);
     }
 }
 
@@ -6253,7 +6355,9 @@ static void CG_VehicleMuzzles(gentity_t* gent, const vec3_t origin, const vec3_t
 }
 
 void CG_SpDrawnPosed(int ent, int time, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir); // TMP73
-// the body's points at the pose (code/game/g_pose.h), written into the game's state: its blades and its muzzle from the
+extern void AddLeanOfs(const gentity_t* const ent, vec3_t point);
+// the body's points at the pose (code/game/g_pose.h), written into the game's state: its legs' yaw, its hands, feet,
+// eyes, head, torso and crotch, its blades and its muzzle from the
 // server's place and the pose's angles, at the time its animations are on (CG_AnimationStartTime, Raven's clock); a
 // thrown saber's blades from its own place. The muzzle the view weapon wrote (the first person barrel) and an emplaced
 // gun's, whose aim the drawing sets, are left as the cgame wrote them.
@@ -6266,6 +6370,20 @@ void CG_PosePoints(gentity_t* gent, const vec3_t angles)
     VectorCopy(client->ps.origin, origin);
     if (gent->s.modelScale[2] && gent->s.modelScale[2] != 1.0f) { // raised as the drawing raises a scaled model
         origin[2] += 24 * (gent->s.modelScale[2] - 1);
+    }
+    client->ps.legsYaw = angles[YAW]; // its legs' yaw (the Ghoul2 test of the hits)
+    // its body's points; in the first person view, the eye at the server's place, view height and lean, not the view the
+    // cgame smooths (its bob, its steps)
+    const bool bodyEyes = gent->s.number != 0 || cg.renderingThirdPerson || client->ps.stats[statIndex_t::STAT_HEALTH] <= 0 ||
+                          client->ps.weapon == weapon_t::WP_SABER || client->ps.weapon == weapon_t::WP_MELEE;
+    CG_BodyPoints(gent, origin, angles, gent->s.number == 0 ? client->ps.viewangles : gent->s.apos.trBase, time, gent->s.modelScale, bodyEyes, ri);
+    if (!bodyEyes) {
+        VectorCopy(client->ps.origin, ri.eyePoint);
+        ri.eyePoint[2] += client->ps.viewheight;
+        AddLeanOfs(gent, ri.eyePoint);
+        VectorCopy(client->ps.viewangles, ri.eyeAngles);
+        VectorCopy(ri.eyePoint, ri.headPoint);
+        ri.headPoint[2] -= 8;
     }
     bool bladeMuzzle = false; // its muzzle the first blade's, as the drawing has it
     if ((gent->s.weapon == weapon_t::WP_SABER || client->ps.saberInFlight) && client->NPC_class != class_t::CLASS_ATST) {
@@ -6332,7 +6450,7 @@ void CG_PosePoints(gentity_t* gent, const vec3_t angles)
         }
     }
     else {
-        CG_MuzzlePoint(gent, gent->s, origin, angles, time, gent->s.modelScale, false, ri.muzzlePoint, ri.muzzleDir);
+        CG_MuzzlePoint(gent, gent->s, origin, angles, time, gent->s.modelScale, ri, false, ri.muzzlePoint, ri.muzzleDir);
     }
     ri.mPCalcTime = G_PoseTime();
 }
@@ -6679,9 +6797,7 @@ void CG_Player(centity_t* cent)
             VectorCopy(ent.origin, ent.lightingOrigin);
         }
 
-        if (cent->gent && cent->gent->client) {
-            cent->gent->client->ps.legsYaw = tempAngles[YAW];
-        }
+        cent->drawnInfo.legsYaw = tempAngles[YAW]; // the legs' yaw as drawn (the game's own the pose's)
         ScaleModelAxis(&ent);
 
         // HACK - add swoop model
@@ -6729,54 +6845,18 @@ void CG_Player(centity_t* cent)
         CG_AddRefEntityWithPowerups(&ent, cent->currentState.powerups, cent);
         VectorCopy(tempAngles, cent->renderAngles);
 
-        // Initialize all these to *some* valid data
-        VectorCopy(ent.origin, cent->gent->client->renderInfo.headPoint);
-        VectorCopy(ent.origin, cent->gent->client->renderInfo.handRPoint);
-        VectorCopy(ent.origin, cent->gent->client->renderInfo.handLPoint);
-        VectorCopy(ent.origin, cent->gent->client->renderInfo.footRPoint);
-        VectorCopy(ent.origin, cent->gent->client->renderInfo.footLPoint);
-        VectorCopy(ent.origin, cent->gent->client->renderInfo.torsoPoint);
-        VectorCopy(cent->lerpAngles, cent->gent->client->renderInfo.torsoAngles);
-        VectorCopy(ent.origin, cent->gent->client->renderInfo.crotchPoint);
-        if (cent->currentState.number != 0 || cg.renderingThirdPerson || cg.snap->ps.stats[statIndex_t::STAT_HEALTH] <= 0 ||
-            (!cg.renderingThirdPerson && (cg.snap->ps.weapon == weapon_t::WP_SABER || cg.snap->ps.weapon == weapon_t::WP_MELEE)) // First person saber
-        ) { // in some third person mode or NPC
-            // we don't override thes in pure 1st person because they will be set before this func
-            VectorCopy(ent.origin, cent->gent->client->renderInfo.eyePoint);
-            VectorCopy(cent->lerpAngles, cent->gent->client->renderInfo.eyeAngles);
-            if (!cent->gent->client->ps.saberInFlight) {
-                VectorCopy(ent.origin, cent->drawnInfo.muzzlePoint);
-                VectorCopy(ent.axis[0], cent->drawnInfo.muzzleDir);
-            }
+        // the body's points as drawn, which its effects take (the game's own the server's pose's: CG_PosePoints)
+        const bool bodyEyes =
+            cent->currentState.number != 0 || cg.renderingThirdPerson || cg.snap->ps.stats[statIndex_t::STAT_HEALTH] <= 0 ||
+            (!cg.renderingThirdPerson && (cg.snap->ps.weapon == weapon_t::WP_SABER || cg.snap->ps.weapon == weapon_t::WP_MELEE)); // First person saber
+        CG_BodyPoints(cent->gent, ent.origin, tempAngles, cent->lerpAngles, cg.time, cent->currentState.modelScale, bodyEyes, cent->drawnInfo);
+        if (bodyEyes && !cent->gent->client->ps.saberInFlight) { // in some third person mode or NPC
+            VectorCopy(ent.origin, cent->drawnInfo.muzzlePoint);
+            VectorCopy(ent.axis[0], cent->drawnInfo.muzzleDir);
         }
-        // now try to get the right data
-
-        mdxaBone_t boltMatrix;
-        vec3_t tempAxis, G2Angles = {0, tempAngles[YAW], 0};
-
-        if (cent->gent->handRBolt != -1) {
-            // Get handRPoint
-            gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->handRBolt, &boltMatrix, G2Angles, ent.origin, cg.time,
-                                   cgs.model_draw, cent->currentState.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.handRPoint);
-        }
-        if (cent->gent->handLBolt != -1) {
-            // always get handLPoint too...?
-            gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->handLBolt, &boltMatrix, G2Angles, ent.origin, cg.time,
-                                   cgs.model_draw, cent->currentState.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.handLPoint);
-        }
-        if (cent->gent->footLBolt != -1) {
-            // get the feet
-            gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->footLBolt, &boltMatrix, G2Angles, ent.origin, cg.time,
-                                   cgs.model_draw, cent->currentState.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.footLPoint);
-        }
-
-        if (cent->gent->footRBolt != -1) {
-            gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->footRBolt, &boltMatrix, G2Angles, ent.origin, cg.time,
-                                   cgs.model_draw, cent->currentState.modelScale);
-            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.footRPoint);
+        if (bodyEyes && cent->gent->headBolt != -1) {
+            // Play the breath puffs (or not).
+            CG_BreathPuffs(cent, tempAngles, ent.origin);
         }
 
         // Handle saber
@@ -6922,66 +7002,7 @@ void CG_Player(centity_t* cent)
             }
         }
 
-        if (cent->currentState.number != 0 || cg.renderingThirdPerson || cg.snap->ps.stats[statIndex_t::STAT_HEALTH] <= 0 ||
-            (!cg.renderingThirdPerson && (cg.snap->ps.weapon == weapon_t::WP_SABER || cg.snap->ps.weapon == weapon_t::WP_MELEE)) // First person saber
-        ) { // if NPC, third person, or dead, unless using saber
-            // Get eyePoint & eyeAngles
-            /*
-            if ( cg.snap->ps.viewEntity > 0
-                && cg.snap->ps.viewEntity < ENTITYNUM_WORLD
-                && cg.snap->ps.viewEntity == cent->currentState.clientNum )
-            {//player is in an entity camera view, ME
-                VectorCopy( ent.origin, cent->gent->client->renderInfo.eyePoint );
-                VectorCopy( tempAngles, cent->gent->client->renderInfo.eyeAngles );
-                VectorCopy( ent.origin, cent->gent->client->renderInfo.headPoint );
-            }
-            else
-            */
-            if (cent->gent->headBolt == -1) { // no headBolt
-                VectorCopy(ent.origin, cent->gent->client->renderInfo.eyePoint);
-                VectorCopy(tempAngles, cent->gent->client->renderInfo.eyeAngles);
-                VectorCopy(ent.origin, cent->gent->client->renderInfo.headPoint);
-            }
-            else {
-                // FIXME: if head is missing, we should let the dismembered head set our eyePoint...
-                gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->headBolt, &boltMatrix, tempAngles, ent.origin, cg.time,
-                                       cgs.model_draw, cent->currentState.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.eyePoint);
-                if (cent->gent->client->NPC_class == class_t::CLASS_RANCOR) { // temp hack
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::POSITIVE_X, tempAxis);
-                }
-                else {
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, tempAxis);
-                }
-                vectoangles(tempAxis, cent->gent->client->renderInfo.eyeAngles);
-                // estimate where the neck would be...
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Z, tempAxis); // go down to find neck
-                VectorMA(cent->gent->client->renderInfo.eyePoint, 8, tempAxis, cent->gent->client->renderInfo.headPoint);
-
-                // Play the breath puffs (or not).
-                CG_BreathPuffs(cent, tempAngles, ent.origin);
-            }
-            // Get torsoPoint & torsoAngles
-            if (cent->gent->chestBolt >= 0) {
-                gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->chestBolt, &boltMatrix, tempAngles, ent.origin, cg.time,
-                                       cgs.model_draw, cent->currentState.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.torsoPoint);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Z, tempAxis);
-                vectoangles(tempAxis, cent->gent->client->renderInfo.torsoAngles);
-            }
-            else {
-                VectorCopy(ent.origin, cent->gent->client->renderInfo.torsoPoint);
-                VectorClear(cent->gent->client->renderInfo.torsoAngles);
-            }
-            // get crotchPoint
-            if (cent->gent->crotchBolt >= 0) {
-                gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->crotchBolt, &boltMatrix, tempAngles, ent.origin, cg.time,
-                                       cgs.model_draw, cent->currentState.modelScale);
-                gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.crotchPoint);
-            }
-            else {
-                VectorCopy(ent.origin, cent->gent->client->renderInfo.crotchPoint);
-            }
+        if (bodyEyes) { // if NPC, third person, or dead, unless using saber
             // NOTE: these are used for any case where an NPC fires and the next shot needs to come out
             //		of a new barrel/point.  That way the muzzleflash will draw on the old barrel/point correctly
             // NOTE: I'm only doing this for the saboteur right now - AT-STs might need this... others?
@@ -6989,13 +7010,14 @@ void CG_Player(centity_t* cent)
             vec3_t oldMD = {0, 0, 0};
 
             if (!calcedMp && cent->gent->client->NPC_class != class_t::CLASS_VEHICLE) { // a vehicle's below
-                CG_MuzzlePoint(cent->gent, cent->currentState, ent.origin, tempAngles, cg.time, cent->currentState.modelScale, false,
+                CG_MuzzlePoint(cent->gent, cent->currentState, ent.origin, tempAngles, cg.time, cent->currentState.modelScale, cent->drawnInfo, false,
                                cent->drawnInfo.muzzlePoint, cent->drawnInfo.muzzleDir);
                 // get the old one too, if needbe, and store it in muzzle2
                 if (cent->muzzleFlashTime > 0 && wData &&
                     !Any(cent->currentState.eFlags &
                          entityFlags_t::EF_LOCKED_TO_WEAPON)) { // we need to get both muzzles since we're toggling and we fired recently
-                    CG_MuzzlePoint(cent->gent, cent->currentState, ent.origin, tempAngles, cg.time, cent->currentState.modelScale, true, oldMP, oldMD);
+                    CG_MuzzlePoint(cent->gent, cent->currentState, ent.origin, tempAngles, cg.time, cent->currentState.modelScale, cent->drawnInfo, true, oldMP,
+                                   oldMD);
                 }
             }
 
@@ -7068,7 +7090,7 @@ void CG_Player(centity_t* cent)
             {// we are currently confused, so play an effect at the headBolt position
                 if ( TIMER_Done( cent->gent, "confusionEffectDebounce" ) )
                 {//ARGH!!!
-                    theFxScheduler.PlayEffect( cgs.effects.forceConfusion, cent->gent->client->renderInfo.eyePoint );
+                    theFxScheduler.PlayEffect( cgs.effects.forceConfusion, cent->drawnInfo.eyePoint );
                     TIMER_Set( cent->gent, "confusionEffectDebounce", 1000 );
                 }
             }
@@ -7082,11 +7104,11 @@ void CG_Player(centity_t* cent)
             // if ( cent->gent->client->ps.powerups[powerup_t::PW_FORCE_PUSH] > cg.time ||
             if ((cent->gent->client->ps.forcePowersActive & Bit(forcePowers_t::FP_GRIP))) { // doing the gripping
                 // FIXME: effect?
-                CG_ForcePushBlur(cent->gent->client->renderInfo.handLPoint, true);
+                CG_ForcePushBlur(cent->drawnInfo.handLPoint, true);
             }
 
             if (Any(cent->gent->client->ps.eFlags & entityFlags_t::EF_FORCE_GRIPPED)) { // being gripped
-                CG_ForcePushBlur(cent->gent->client->renderInfo.headPoint, true);
+                CG_ForcePushBlur(cent->drawnInfo.headPoint, true);
             }
 
             if (cent->gent->client && cent->gent->client->ps.powerups[powerup_t::PW_SHOCKED] > cg.time) { // being electrocuted
@@ -7106,17 +7128,17 @@ void CG_Player(centity_t* cent)
                 if (cent->gent->client->ps.forcePowerLevel[forcePowers_t::FP_LIGHTNING] > forcePowerLevels_t::FORCE_LEVEL_2) { // arc
                     vec3_t fxAxis[3];
                     AnglesToAxis(tAng, fxAxis);
-                    theFxScheduler.PlayEffect(cgs.effects.forceLightningWide, cent->gent->client->renderInfo.handLPoint, fxAxis);
+                    theFxScheduler.PlayEffect(cgs.effects.forceLightningWide, cent->drawnInfo.handLPoint, fxAxis);
                     if (cent->gent->client->ps.torsoAnim == animNumber_t::BOTH_FORCE_2HANDEDLIGHTNING ||
                         cent->gent->client->ps.torsoAnim == animNumber_t::BOTH_FORCE_2HANDEDLIGHTNING_START ||
                         cent->gent->client->ps.torsoAnim == animNumber_t::BOTH_FORCE_2HANDEDLIGHTNING_HOLD ||
                         cent->gent->client->ps.torsoAnim == animNumber_t::BOTH_FORCE_2HANDEDLIGHTNING_RELEASE) { // jackin' 'em up, Palpatine-style
-                        theFxScheduler.PlayEffect(cgs.effects.forceLightningWide, cent->gent->client->renderInfo.handRPoint, fxAxis);
+                        theFxScheduler.PlayEffect(cgs.effects.forceLightningWide, cent->drawnInfo.handRPoint, fxAxis);
                     }
                 }
                 else { // line
                     AngleVectors(tAng, fxDir, nullptr, nullptr);
-                    theFxScheduler.PlayEffect(cgs.effects.forceLightning, cent->gent->client->renderInfo.handLPoint, fxDir);
+                    theFxScheduler.PlayEffect(cgs.effects.forceLightning, cent->drawnInfo.handLPoint, fxDir);
                 }
             }
 
@@ -7124,7 +7146,7 @@ void CG_Player(centity_t* cent)
                 vec3_t tAng, fxDir;
                 VectorCopy(cent->lerpAngles, tAng);
                 AngleVectors(tAng, fxDir, nullptr, nullptr);
-                theFxScheduler.PlayEffect(cgs.effects.forceDrain, cent->gent->client->renderInfo.handLPoint,
+                theFxScheduler.PlayEffect(cgs.effects.forceDrain, cent->drawnInfo.handLPoint,
                                           fxDir); // theFxScheduler.RegisterEffect( "force/dr1" )
             }
 
@@ -7135,11 +7157,11 @@ void CG_Player(centity_t* cent)
                 if (cent->gent->client->ps.forcePowerLevel[forcePowers_t::FP_DRAIN] > forcePowerLevels_t::FORCE_LEVEL_2) { // arc
                     vec3_t fxAxis[3];
                     AnglesToAxis(tAng, fxAxis);
-                    theFxScheduler.PlayEffect(cgs.effects.forceDrainWide, cent->gent->client->renderInfo.handLPoint, fxAxis);
+                    theFxScheduler.PlayEffect(cgs.effects.forceDrainWide, cent->drawnInfo.handLPoint, fxAxis);
                 }
                 else { // line
                     AngleVectors(tAng, fxDir, nullptr, nullptr);
-                    theFxScheduler.PlayEffect(cgs.effects.forceDrain, cent->gent->client->renderInfo.handLPoint, fxDir);
+                    theFxScheduler.PlayEffect(cgs.effects.forceDrain, cent->drawnInfo.handLPoint, fxDir);
                 }
             }
             // spotlight?
@@ -7148,10 +7170,10 @@ void CG_Player(centity_t* cent)
                 // hack for the spotlight
                 vec3_t org, eyeFwd;
 
-                AngleVectors(cent->gent->client->renderInfo.eyeAngles, eyeFwd, nullptr, nullptr);
-                theFxScheduler.PlayEffect("rockettrooper/light_cone", cent->gent->client->renderInfo.eyePoint, eyeFwd);
+                AngleVectors(cent->drawnInfo.eyeAngles, eyeFwd, nullptr, nullptr);
+                theFxScheduler.PlayEffect("rockettrooper/light_cone", cent->drawnInfo.eyePoint, eyeFwd);
                 // stay a bit back from the server-side's trace impact point...this may not be enough?
-                VectorMA(cent->gent->client->renderInfo.eyePoint, cent->gent->speed - 5, eyeFwd, org);
+                VectorMA(cent->drawnInfo.eyePoint, cent->gent->speed - 5, eyeFwd, org);
                 float radius = cent->gent->speed;
                 if (radius < 128.0f) {
                     radius = 128.0f;
@@ -7164,10 +7186,10 @@ void CG_Player(centity_t* cent)
         }
         //"refraction" effect -rww
         if (cent->gent->client->ps.powerups[powerup_t::PW_FORCE_PUSH] > cg.time) {
-            CG_ForcePushRefraction(cent->gent->client->renderInfo.handLPoint, cent);
+            CG_ForcePushRefraction(cent->drawnInfo.handLPoint, cent);
         }
         else if (cent->gent->client->ps.powerups[powerup_t::PW_FORCE_PUSH_RHAND] > cg.time) {
-            CG_ForcePushRefraction(cent->gent->client->renderInfo.handRPoint, cent);
+            CG_ForcePushRefraction(cent->drawnInfo.handRPoint, cent);
         }
         else {
             cent->gent->client->ps.forcePowersActive &= ~Bit(forcePowers_t::FP_PULL);

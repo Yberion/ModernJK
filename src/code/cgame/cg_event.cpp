@@ -572,12 +572,10 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
     case entity_event_t::EV_KOTHOS_BEAM:
         DEBUGNAME("EV_KOTHOS_BEAM");
         if (Q_irand(0, 1)) {
-            FX_KothosBeam(cg_entities[cent->currentState.otherEntityNum].gent->client->renderInfo.handRPoint,
-                          cg_entities[cent->currentState.otherEntityNum2].lerpOrigin);
+            FX_KothosBeam(cg_entities[cent->currentState.otherEntityNum].drawnInfo.handRPoint, cg_entities[cent->currentState.otherEntityNum2].lerpOrigin);
         }
         else {
-            FX_KothosBeam(cg_entities[cent->currentState.otherEntityNum].gent->client->renderInfo.handLPoint,
-                          cg_entities[cent->currentState.otherEntityNum2].lerpOrigin);
+            FX_KothosBeam(cg_entities[cent->currentState.otherEntityNum].drawnInfo.handLPoint, cg_entities[cent->currentState.otherEntityNum2].lerpOrigin);
         }
         break;
     //=================================================================

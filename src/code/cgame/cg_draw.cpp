@@ -1982,7 +1982,7 @@ void CG_AddHealthBarEnt(int entNum)
         return;
     }
 
-    if (DistanceSquared(cg_entities[entNum].lerpOrigin, g_entities[0].client->renderInfo.eyePoint) < (HEALTHBARRANGE * HEALTHBARRANGE)) {
+    if (DistanceSquared(cg_entities[entNum].lerpOrigin, cg_entities[0].drawnInfo.eyePoint) < (HEALTHBARRANGE * HEALTHBARRANGE)) {
         cg_healthBarEnts[cg_numHealthBarEnts++] = entNum;
     }
 }
@@ -2360,7 +2360,7 @@ static void CG_ScanForCrosshairEntity(bool scanAll)
             AngleVectors(cg_entities[pVeh->m_pParentEntity->s.number].lerpAngles, d_f, d_rt, d_up);
         }
         else {
-            VectorCopy(g_entities[0].client->renderInfo.eyePoint, start);
+            VectorCopy(cg_entities[0].drawnInfo.eyePoint, start);
             AngleVectors(cg_entities[0].lerpAngles, d_f, d_rt, d_up);
         }
 
@@ -2450,7 +2450,7 @@ static void CG_ScanForCrosshairEntity(bool scanAll)
                 if (cg.snap->ps.viewEntity > 0 && cg.snap->ps.viewEntity < ENTITYNUM_WORLD) { // in camera ent view
                     ignoreEnt = cg.snap->ps.viewEntity;
                     if (g_entities[cg.snap->ps.viewEntity].client) {
-                        VectorCopy(g_entities[cg.snap->ps.viewEntity].client->renderInfo.eyePoint, start);
+                        VectorCopy(cg_entities[cg.snap->ps.viewEntity].drawnInfo.eyePoint, start);
                     }
                     else {
                         VectorCopy(cg_entities[cg.snap->ps.viewEntity].lerpOrigin, start);
@@ -2458,7 +2458,7 @@ static void CG_ScanForCrosshairEntity(bool scanAll)
                     AngleVectors(cg_entities[cg.snap->ps.viewEntity].lerpAngles, d_f, d_rt, d_up);
                 }
                 else {
-                    VectorCopy(g_entities[0].client->renderInfo.eyePoint, start);
+                    VectorCopy(cg_entities[0].drawnInfo.eyePoint, start);
                     AngleVectors(cg_entities[0].lerpAngles, d_f, d_rt, d_up);
                 }
             }
