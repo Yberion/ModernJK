@@ -30,6 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "tr_local.h"
 #include <rd-common/tr_common.h>
 #include <ghoul2/G2.h>
+#include <ghoul2/G2_skeleton.h>
 #include <qcommon/MiniHeap.h>
 
 #ifdef FINAL_BUILD
@@ -2007,6 +2008,11 @@ bool G2_SetupModelPointers(CGhoul2Info* ghlInfo) // returns true if the model is
     if (!ghlInfo) {
         return false;
     }
+    // set up under the renderer's models of now, its file and index set before (a file is set on a model not set up
+    // since: G2API_InitGhoul2Model, the load): its pointers kept, the model not looked up by its name again
+    if (ghlInfo->mValid && ghlInfo->mModelindex != -1 && ghlInfo->mSetupGeneration == R_ModelGeneration()) {
+        return true;
+    }
     ghlInfo->mValid = false;
     //	G2WARNING(ghlInfo->mModelindex != -1,"Setup request on non-used info slot?");
     if (ghlInfo->mModelindex != -1) {
@@ -2045,6 +2051,7 @@ bool G2_SetupModelPointers(CGhoul2Info* ghlInfo) // returns true if the model is
             }
         }
     }
+    ghlInfo->mSetupGeneration = ghlInfo->mValid ? R_ModelGeneration() : 0;
     if (!ghlInfo->mValid) {
         ghlInfo->currentModel = nullptr;
         ghlInfo->currentModelSize = 0;
