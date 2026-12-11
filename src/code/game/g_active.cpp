@@ -3578,6 +3578,33 @@ static int NPC_GetRunSpeed(gentity_t* ent)
     return runSpeed;
 }
 
+// a body the sand creature holds: at the bolt of its mouth where the server has the creature, its yaw the bolt's (the
+// drawing draws it there)
+static void G_HeldBySandCreature(gentity_t* ent)
+{
+    gentity_t* creature = ent->activator;
+    if (!creature->inuse || creature->gutBolt == -1 || !creature->ghoul2.size()) {
+        return;
+    }
+    mdxaBone_t boltMatrix;
+    const vec3_t creatureAngles = {0, creature->currentAngles[YAW], 0}; // only the yaw given to Ghoul2
+    gi.G2API_GetBoltMatrix(creature->ghoul2, creature->playerModel, creature->gutBolt, &boltMatrix, creatureAngles, creature->currentOrigin,
+                           (cg.time ? cg.time : level.time), nullptr, creature->s.modelScale);
+    vec3_t forward;
+    vec3_t up;
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, ent->client->ps.origin);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, forward);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::POSITIVE_Z, up);
+    if (ent->client->isRagging) { // a ragdoll is at the bottom of its box
+        VectorMA(ent->client->ps.origin, 32, up, ent->client->ps.origin);
+    }
+    vec3_t angles;
+    vectoangles(forward, angles);
+    ent->client->ps.viewangles[YAW] = angles[YAW];
+    G_SetOrigin(ent, ent->client->ps.origin);
+    gi.linkentity(ent);
+}
+
 void G_HeldByMonster(gentity_t* ent, usercmd_t** ucmd)
 {
     if (ent && ent->activator && ent->activator->inuse && ent->activator->health > 0) {
@@ -4637,6 +4664,9 @@ void ClientThink_real(gentity_t* ent, usercmd_t* ucmd)
 
     VectorCopyM(ucmd->angles, client->pers.cmd_angles);
 
+    if (Any(ent->client->ps.eFlags & entityFlags_t::EF_HELD_BY_SAND_CREATURE) && ent->activator) {
+        G_HeldBySandCreature(ent);
+    }
     // posed where it moved, so that its shots and its saber's trace leave the muzzle and the blades of now
     G_PoseMoved(ent);
 

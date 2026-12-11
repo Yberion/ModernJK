@@ -6796,7 +6796,6 @@ void CG_Player(centity_t* cent)
 
             VectorCopy(cent->lerpAngles, tempAngles); // tempAngles is needed a lot below
             VectorCopy(ent.origin, cent->lerpOrigin);
-            VectorCopy(ent.origin, cent->gent->client->ps.origin);
             // bah, keep our pitch!
             cent->lerpAngles[PITCH] = savPitch;
         }
@@ -6847,7 +6846,6 @@ void CG_Player(centity_t* cent)
 
                 VectorCopy(cent->lerpAngles, tempAngles); // tempAngles is needed a lot below
                 VectorCopy(ent.origin, cent->lerpOrigin);
-                VectorCopy(ent.origin, cent->gent->client->ps.origin);
                 //	if ( Any(cent->gent->client->ps.eFlags&entityFlags_t::EF_HELD_BY_WAMPA) )
                 //	{
                 vectoangles(ent.axis[0], cent->lerpAngles);
@@ -6892,8 +6890,6 @@ void CG_Player(centity_t* cent)
 
                 VectorCopy(cent->lerpAngles, tempAngles); // tempAngles is needed a lot below
                 VectorCopy(ent.origin, cent->lerpOrigin);
-                VectorCopy(ent.origin, cent->gent->client->ps.origin);
-                cent->gent->client->ps.viewangles[YAW] = cent->lerpAngles[YAW];
             }
         }
         else {
