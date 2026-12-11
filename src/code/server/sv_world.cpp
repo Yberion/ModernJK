@@ -510,10 +510,18 @@ static void SV_ClipMoveToEntities(moveclip_t* clip)
                 // sphere of half the box's width, its records written after those the trace holds
                 const float radius = (clip->maxs[0] - clip->mins[0]) / 2.0f;
                 if (touch->client) {
-                    // legs do not *always* point toward the viewangles!
-                    const vec3_t world_angles = {0, touch->client->legsYaw, 0};
-                    re.G2API_CollisionDetect(clip->trace.G2CollisionMap, touch->ghoul2, world_angles, touch->client->origin, Com_Ghoul2Time(), touch->s.number,
-                                             clip->start, clip->end, touch->s.modelScale, G2VertSpaceServer, clip->eG2TraceType, radius);
+                    // the body as the server last posed it: its bones, its angles, its place and its animations' time; one
+                    // not posed yet as it stands, its legs' yaw (legs do not *always* point toward the viewangles!)
+                    vec3_t angles;
+                    vec3_t origin;
+                    int time;
+                    if (!ge->PoseForHitTest(touch->s.number, angles, origin, &time)) {
+                        VectorSet(angles, 0, touch->client->legsYaw, 0);
+                        VectorCopy(touch->client->origin, origin);
+                        time = Com_Ghoul2Time();
+                    }
+                    re.G2API_CollisionDetect(clip->trace.G2CollisionMap, touch->ghoul2, angles, origin, time, touch->s.number, clip->start, clip->end,
+                                             touch->s.modelScale, G2VertSpaceServer, clip->eG2TraceType, radius);
                 }
                 // no, so use the normal entity state
                 else {

@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_sound.h>
 
-inline constexpr int GAME_API_VERSION = 14;
+inline constexpr int GAME_API_VERSION = 15;
 
 // entity->svFlags
 // the server does not know how to interpret most of the values
@@ -423,6 +423,10 @@ typedef struct {
     bool (*ConsoleCommand)(void);
 
     void (*GameSpawnRMGEntity)(char* s);
+
+    // a body's newest pose for the Ghoul2 test of the hits: its bones set on its model, its angles, its place (raised as the
+    // drawing raises a scaled model) and the time its animations are evaluated at; false when it has none
+    bool (*PoseForHitTest)(int entityNum, vec3_t angles, vec3_t origin, int* time);
     //
     // global variables shared between game and server
     //

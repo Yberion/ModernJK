@@ -40,6 +40,7 @@ struct poseBone_t {
 
 struct poseRecord_t {
     int time;
+    int animTime;  // the time its animations are evaluated at (CG_AnimationStartTime, Raven's clock)
     vec3_t angles; // the model's orientation
     int numBones;
     poseBone_t bones[POSE_MAX_BONES];
@@ -60,6 +61,14 @@ bool G_PoseAt(int entityNum, int time, poseRecord_t& out);
 // (false when the body has none)
 void G_PoseBlade(int saberNum, int bladeNum, float length);
 bool G_PoseBladeAt(int entityNum, int time, int saberNum, int bladeNum, float& out);
+// the Ghoul2 test of the hits (the server's, game_export_t::PoseForHitTest): a body's newest pose, its bones set on its
+// model, its angles, its place raised as the drawing raises a scaled model and its animations' time given back; false
+// when it has none
+bool G_PoseForHitTest(int entityNum, vec3_t angles, vec3_t origin, int* time);
+// a frame drawn: the bodies a test poses while it is drawn (the force speed's slow motion runs the saber's trace in the
+// drawing) given their drawn bones again before its scene is rendered, which reads them
+void G_PoseFrameStart();
+void G_PoseFrameRender();
 
 // the game's own part: the body's turns at the pose's time over its msec, the bones set by BG_G2SetBoneAngles, its
 // model's orientation (its legs' axis) given back

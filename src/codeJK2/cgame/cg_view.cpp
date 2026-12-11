@@ -32,6 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <game/anims.h>
 #include <game/g_functions.h>
 #include <game/g_local.h> // TMP73
+#include <code/game/g_pose.h>
 
 constexpr contentsFlags_t MASK_CAMERACLIP = MASK_SOLID;
 constexpr int CAMERA_SIZE = 4;
@@ -1677,8 +1678,14 @@ Generates and draws a game scene and status information at the given time.
 extern void CG_BuildSolidList(void);
 void cgi_CM_SnapPVS(vec3_t origin, byte* buffer);
 extern vec3_t serverViewOrg;
+bool cg_spDrawing; // TMP73
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
 {
+    struct SpDrawing { // TMP73
+        SpDrawing() { cg_spDrawing = true; }
+        ~SpDrawing() { cg_spDrawing = false; }
+    } spDrawing;
+    G_PoseFrameStart();
     bool inwater = false;
 
     cg.time = serverTime;
@@ -1910,6 +1917,14 @@ void CG_SpDrawn_f(void)
 static void CG_SpDrawnWrite(const formatText_t& line)
 {
     gi.FS_Write(line.c_str(), static_cast<int>(line.size()), cg_spDrawn);
+}
+bool CG_SpDrawnOn()
+{
+    return cg_spDrawn != 0;
+}
+void CG_SpDrawnText(const formatText_t& line)
+{
+    CG_SpDrawnWrite(line);
 }
 void CG_SpDrawnPose(int ent, int time, float yaw, float bone0, float bone1)
 {

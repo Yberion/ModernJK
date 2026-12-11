@@ -29,6 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "cg_local.h"
 #include "cg_media.h"
 #include <game/objectives.h>
+#include <code/game/g_pose.h>
 
 void CG_DrawIconBackground(void);
 void CG_DrawMissionInformation(void);
@@ -2271,7 +2272,8 @@ void CG_DrawActive(stereoFrame_t stereoView)
         cgi_R_LAGoggles();
     }
 
-    // draw 3D view
+    // draw 3D view, the bones a test set on a drawn body while the frame was drawn set back first
+    G_PoseFrameRender();
     cgi_R_RenderScene(&cg.refdef);
 
     // restore original viewpoint if running stereo

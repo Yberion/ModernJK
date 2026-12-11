@@ -32,6 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "FxScheduler.h"
 #include <game/wp_saber.h>
 #include <game/g_vehicles.h>
+#include <code/game/g_pose.h>
 
 constexpr contentsFlags_t MASK_CAMERACLIP = MASK_SOLID;
 constexpr int CAMERA_SIZE = 4;
@@ -1820,6 +1821,14 @@ static void CG_SpDrawnWrite(const formatText_t& line)
 {
     gi.FS_Write(line.c_str(), static_cast<int>(line.size()), cg_spDrawn);
 }
+bool CG_SpDrawnOn()
+{
+    return cg_spDrawn != 0;
+}
+void CG_SpDrawnText(const formatText_t& line)
+{
+    CG_SpDrawnWrite(line);
+}
 void CG_SpDrawnAnim(int ent, int actualTime, int cmdTime, int anim)
 {
     if (cg_spDrawn) {
@@ -1933,8 +1942,14 @@ static void CG_SpDrawnFrame(void)
     }
 }
 
+bool cg_spDrawing; // TMP73
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
 {
+    struct SpDrawing { // TMP73
+        SpDrawing() { cg_spDrawing = true; }
+        ~SpDrawing() { cg_spDrawing = false; }
+    } spDrawing;
+    G_PoseFrameStart();
     bool inwater = false;
 
     cg.time = serverTime;

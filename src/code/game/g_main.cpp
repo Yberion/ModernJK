@@ -789,11 +789,13 @@ Returns a pointer to the structure with all entry points
 and global variables
 =================
 */
+void CG_SpDrawnHookTrace(); // TMP73
 extern "C" Q_EXPORT game_export_t* QDECL GetGameAPI(game_import_t* import)
 {
     gameinfo_import_t gameinfo_import;
 
     gi = *import;
+    CG_SpDrawnHookTrace(); // TMP73
 
     globals.apiversion = GAME_API_VERSION;
     globals.Init = InitGame;
@@ -817,6 +819,7 @@ extern "C" Q_EXPORT game_export_t* QDECL GetGameAPI(game_import_t* import)
     // globals.PrintEntClassname = PrintEntClassname;
 
     globals.GameSpawnRMGEntity = G_GameSpawnRMGEntity;
+    globals.PoseForHitTest = G_PoseForHitTest;
 
     globals.gentitySize = sizeof(gentity_t);
 

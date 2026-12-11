@@ -30,6 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "cg_media.h"
 #include <game/objectives.h>
 #include <game/g_vehicles.h>
+#include <code/game/g_pose.h>
 
 extern vmCvar_t cg_debugHealthBars;
 
@@ -3557,7 +3558,8 @@ void CG_DrawActive(stereoFrame_t stereoView)
 
     cg.refdef.rdflags |= refdefFlags_t::RDF_DRAWSKYBOX;
 
-    // draw 3D view
+    // draw 3D view, the bones a test set on a drawn body while the frame was drawn set back first
+    G_PoseFrameRender();
     cgi_R_RenderScene(&cg.refdef);
 
     // restore original viewpoint if running stereo

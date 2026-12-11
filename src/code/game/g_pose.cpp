@@ -27,6 +27,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <game/g_local.h>
 #include <cgame/cg_local.h>
 #include <code/game/g_pose.h>
+#include <cgame/cg_media.h>
+
+void CG_SpDrawnBoneSet(int ent, int bone, const vec3_t angles, boneFlags_t flags, orientations_t up, orientations_t right, orientations_t forward, int kind,
+                       int time); // TMP73
 
 namespace {
 
@@ -38,10 +42,11 @@ struct poseHistory_t {
 };
 
 poseHistory_t g_poses[MAX_GENTITIES];
-int g_poseTime;               // the time of the pose being made, 0 when none
-int g_poseMsec;               // the time it turns over
-poseRecord_t* g_posing;       // its record, which BG_G2SetBoneAngles writes the bones into
-constexpr int POSE_GAP = 200; // a body whose last pose is older is posed anew (a body new at this number)
+int g_poseTime;                   // the time of the pose being made, 0 when none
+int g_poseMsec;                   // the time it turns over
+poseRecord_t* g_posing;           // its record, which BG_G2SetBoneAngles writes the bones into
+bool g_poseTested[MAX_GENTITIES]; // the bodies a test posed while the frame is drawn
+constexpr int POSE_GAP = 200;     // a body whose last pose is older is posed anew (a body new at this number)
 
 // AnglesToAxis's inverse: the forward, left and up axes back to angles
 void G_PoseAxisAngles(vec3_t axis[3], vec3_t out)
@@ -64,6 +69,7 @@ void G_PoseOne(gentity_t* ent, int time)
     const int msec = !last ? POSE_FIRST_MSEC : again ? 0 : time - last->time;
     poseRecord_t& r = h.records[slot];
     r.time = time;
+    r.animTime = CG_AnimationStartTime(ent);
     r.numBones = 0;
     std::ranges::fill(&r.bladeLength[0][0], &r.bladeLength[0][0] + POSE_SABERS * POSE_BLADES, 0.0f);
     g_poseTime = time;
@@ -104,6 +110,16 @@ void G_PoseLerp(const poseRecord_t& a, const poseRecord_t& b, int time, poseReco
                 break;
             }
         }
+    }
+}
+
+// a pose's bones set on the body's model
+void G_PoseSetBones(gentity_t* ent, const poseRecord_t& pose, int time, int spKind /* TMP73 */)
+{
+    for (int i = 0; i < pose.numBones; i++) {
+        const poseBone_t& b = pose.bones[i];
+        gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[0], b.bone, b.angles, b.flags, b.up, b.right, b.forward, cgs.model_draw, 0, time);
+        CG_SpDrawnBoneSet(ent->s.number, b.bone, b.angles, b.flags, b.up, b.right, b.forward, spKind, time); // TMP73
     }
 }
 
@@ -218,6 +234,46 @@ bool G_PoseBladeAt(int entityNum, int time, int saberNum, int bladeNum, float& o
     return true;
 }
 
+void CG_SpDrawnPoseTest(int ent, const vec3_t angles, const vec3_t origin, int time); // TMP73
+void CG_SpDrawnRestore(int ent);                                                      // TMP73
+bool G_PoseForHitTest(int entityNum, vec3_t angles, vec3_t origin, int* time)
+{
+    gentity_t* ent = &g_entities[entityNum];
+    const poseHistory_t& h = g_poses[entityNum];
+    // none, or another body's at this number or another level's (G_PoseOne's gap: a body new at this number not posed yet)
+    if (!h.count || std::abs(level.time - h.records[h.newest].time) > POSE_GAP || !ent->inuse || !ent->client || !ent->ghoul2.size()) {
+        return false;
+    }
+    const poseRecord_t& pose = h.records[h.newest];
+    G_PoseSetBones(ent, pose, pose.time, 3);
+    VectorCopy(pose.angles, angles);
+    VectorCopy(ent->client->ps.origin, origin);
+    if (ent->s.modelScale[2] && ent->s.modelScale[2] != 1.0f) {
+        origin[2] += 24 * (ent->s.modelScale[2] - 1);
+    }
+    *time = pose.animTime;
+    g_poseTested[entityNum] = true;
+    CG_SpDrawnPoseTest(entityNum, angles, origin, *time); // TMP73
+    return true;
+}
+
+void G_PoseFrameStart()
+{
+    std::ranges::fill(g_poseTested, false);
+}
+
+void G_PoseFrameRender()
+{
+    for (int i = 0; i < globals.num_entities; i++) {
+        poseRecord_t pose;
+        if (g_poseTested[i] && g_entities[i].inuse && g_entities[i].ghoul2.size() && G_PoseAt(i, cg.time, pose)) { // as CG_PoseDrawn set them
+            G_PoseSetBones(&g_entities[i], pose, cg.time, 4);
+            CG_SpDrawnRestore(i); // TMP73
+        }
+        g_poseTested[i] = false;
+    }
+}
+
 // a bone's angles set at the pose's time while a pose is made, and kept in its record; the cgame's or the game's time
 // otherwise
 void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
@@ -228,6 +284,7 @@ void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const v
     }
     const int time = g_poseTime ? g_poseTime : (cg.time ? cg.time : level.time);
     gi.G2API_SetBoneAnglesIndex(&cent->gent->ghoul2[0], boneIndex, angles, flags, up, right, forward, modelList, 0, time);
+    CG_SpDrawnBoneSet(cent->gent->s.number, boneIndex, angles, flags, up, right, forward, g_poseTime ? 0 : 2, time); // TMP73
     if (!g_posing) {
         return;
     }
