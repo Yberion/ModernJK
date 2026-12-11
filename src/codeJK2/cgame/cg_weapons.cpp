@@ -1046,12 +1046,7 @@ void CG_AddViewWeapon(playerState_t* ps)
         vec3_t org_, axis_[3];
 
         CG_GetTagWorldPosition(&gun, "tag_flash", org_, axis_);
-        if (cent->gent->client->ps.saberActive && cent->gent->client->ps.saberLength < cent->gent->client->ps.saberLengthMax) {
-            cent->gent->client->ps.saberLength += cg.frametime * 0.03;
-            if (cent->gent->client->ps.saberLength > cent->gent->client->ps.saberLengthMax) {
-                cent->gent->client->ps.saberLength = cent->gent->client->ps.saberLengthMax;
-            }
-        }
+        // (its length the pose's)
         //		FX_Saber( org_, axis_[0], cent->gent->client->ps.saberLength, 2.0 + Q_flrand(-1.0f, 1.0f) * 0.2f, cent->gent->client->ps.saberColor );
         // the blade the game traces the server's pose's, from the body (CG_PosePoints)
     }

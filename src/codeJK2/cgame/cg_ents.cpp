@@ -32,7 +32,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <game/wp_saber.h>
 
 extern void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, renderFxFlags_t renderfx, int modelIndex, vec3_t origin, vec3_t angles);
-extern void CG_CheckSaberInWater(centity_t* cent, centity_t* scent, int modelIndex, vec3_t origin, vec3_t angles);
 extern void CG_ForcePushBlur(const vec3_t org);
 
 /*
@@ -529,10 +528,6 @@ static void CG_General(centity_t* cent)
                         CG_AddSaberBlade(&cg_entities[cent->gent->owner->s.number], &cg_entities[cent->gent->s.number], nullptr, ent.renderfx,
                                          cent->gent->weaponModel, cent->lerpOrigin, cent->lerpAngles);
                     }
-                    else if (Any(cent->gent->owner->client->ps.saberEventFlags & saberEventFlags_t::SEF_INWATER)) {
-                        CG_CheckSaberInWater(&cg_entities[cent->gent->owner->s.number], &cg_entities[cent->gent->s.number], cent->gent->weaponModel,
-                                             cent->lerpOrigin, cent->lerpAngles);
-                    }
                 }
             }
             else { // thrown saber
@@ -571,10 +566,6 @@ static void CG_General(centity_t* cent)
                     if (cent->gent->owner->client->ps.saberLength > 0) { // only add the blade if it's on
                         CG_AddSaberBlade(&cg_entities[cent->gent->owner->s.number], &cg_entities[cent->gent->s.number], nullptr, ent.renderfx, 0,
                                          cent->lerpOrigin, cent->lerpAngles);
-                    }
-                    else if (Any(cent->gent->owner->client->ps.saberEventFlags & saberEventFlags_t::SEF_INWATER)) {
-                        CG_CheckSaberInWater(&cg_entities[cent->gent->owner->s.number], &cg_entities[cent->gent->s.number], 0, cent->lerpOrigin,
-                                             cent->lerpAngles);
                     }
                 }
                 if (cent->gent->owner->health) {

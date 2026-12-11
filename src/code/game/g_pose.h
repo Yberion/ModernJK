@@ -28,6 +28,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 inline constexpr int POSE_MAX_BONES = 8;   // the bones a body's turns set (cranium, cervical, thoracic, the lumbars)
 inline constexpr int POSE_RECORDS = 3;     // a frame's time is up to a tick and a frame behind the newest pose
 inline constexpr int POSE_FIRST_MSEC = 50; // a body's first pose turns as over a tick
+inline constexpr int POSE_SABERS = 2;      // the sabers and blades whose lengths a pose keeps
+inline constexpr int POSE_BLADES = 8;
 
 struct poseBone_t {
     int bone;
@@ -41,6 +43,7 @@ struct poseRecord_t {
     vec3_t angles; // the model's orientation
     int numBones;
     poseBone_t bones[POSE_MAX_BONES];
+    float bladeLength[POSE_SABERS][POSE_BLADES]; // drawn between two poses
 };
 
 // the time of the pose being made (0 when none) and the time it turns over
@@ -53,6 +56,10 @@ void G_PosePlayer(gentity_t* player);
 void G_PoseMoved(gentity_t* ent);
 // the pose of a body at a time, between the two poses around it: false when the body has none
 bool G_PoseAt(int entityNum, int time, poseRecord_t& out);
+// while a pose is made, a blade's length kept with it; a blade's length at a time, between the two poses around it
+// (false when the body has none)
+void G_PoseBlade(int saberNum, int bladeNum, float length);
+bool G_PoseBladeAt(int entityNum, int time, int saberNum, int bladeNum, float& out);
 
 // the game's own part: the body's turns at the pose's time over its msec, the bones set by BG_G2SetBoneAngles, its
 // model's orientation (its legs' axis) given back

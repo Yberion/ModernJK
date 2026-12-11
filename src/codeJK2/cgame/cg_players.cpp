@@ -3894,30 +3894,133 @@ void CG_CreateSaberMarks(vec3_t start, vec3_t end, vec3_t normal)
 
 extern void FX_AddPrimitive(CEffect* effect, int killTime);
 //-------------------------------------------------------
-void CG_CheckSaberInWater(centity_t* cent, centity_t* scent, int modelIndex, vec3_t origin, vec3_t angles)
+// whether a saber whose blade is off is in water (the server's pose's, CG_PosePoints: its model, modelIndex in sgent's
+// Ghoul2, at a place, angles and time), which keeps it off (SEF_INWATER)
+static void CG_CheckSaberInWater(gentity_t* gent, gentity_t* sgent, int modelIndex, const vec3_t origin, const vec3_t angles, int time, const vec3_t modelScale)
 {
-    gclient_t* client = cent->gent->client;
+    gclient_t* client = gent->client;
     vec3_t saberOrg;
-    if (!client) {
-        return;
-    }
-    if (!scent || modelIndex == -1 || scent->gent->ghoul2.size() <= modelIndex || scent->gent->ghoul2[modelIndex].mModelindex == -1) {
+    if (modelIndex == -1 || sgent->ghoul2.size() <= modelIndex || sgent->ghoul2[modelIndex].mModelindex == -1) {
         return;
     }
     mdxaBone_t boltMatrix;
 
     // figure out where the actual model muzzle is
-    gi.G2API_GetBoltMatrix(scent->gent->ghoul2, modelIndex, 0, &boltMatrix, angles, origin, cg.time, cgs.model_draw, scent->currentState.modelScale);
+    gi.G2API_GetBoltMatrix(sgent->ghoul2, modelIndex, 0, &boltMatrix, angles, origin, time, cgs.model_draw, modelScale);
     // work the matrix axis stuff into the original axis and origins used.
     gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, saberOrg);
 
-    contentsFlags_t contents = gi.pointcontents(saberOrg, cent->currentState.clientNum);
+    contentsFlags_t contents = gi.pointcontents(saberOrg, gent->s.number);
     if (Any(contents & contentsFlags_t::CONTENTS_WATER) || Any(contents & contentsFlags_t::CONTENTS_SLIME)) { // still in water
         client->ps.saberEventFlags |= saberEventFlags_t::SEF_INWATER;
         return;
     }
     // not in water
     client->ps.saberEventFlags &= ~saberEventFlags_t::SEF_INWATER;
+}
+
+// the blade's length over msec (the server's pose's, CG_PosePoints): a tenth of its length every 100 ms, growing while it
+// is on, shrinking while it is off; the turn on animation when it starts
+static void CG_BladeLength(gentity_t* gent, int msec)
+{
+    playerState_t& ps = gent->client->ps;
+    if (/*!cent->currentState.saberActive ||*/ !ps.saberActive || ps.saberLength > ps.saberLengthMax) // hack around network lag for now
+    {                                                                                                 // saber is off
+        if (ps.saberLength > 0) {
+            if (ps.stats[statIndex_t::STAT_HEALTH] <= 0) { // dead, didn't actively turn it off
+                ps.saberLength -= ps.saberLengthMax / 10 * msec / 100;
+            }
+            else { // actively turned it off, shrink faster
+                ps.saberLength -= ps.saberLengthMax / 10 * msec / 100;
+            }
+        }
+    }
+    else if (ps.saberLength < ps.saberLengthMax) { // saber is on
+        if (!ps.saberLength) {
+            if (!ps.weaponTime) { // make us play the turn on anim
+                ps.weaponstate = weaponstate_t::WEAPON_RAISING;
+                ps.weaponTime = 250;
+            }
+        }
+        if (msec > 0) {
+            ps.saberLength += ps.saberLengthMax / 10 * msec / 100; //= saberLengthMax;
+        }
+        if (ps.saberLength > ps.saberLengthMax) {
+            ps.saberLength = ps.saberLengthMax;
+        }
+    }
+    if (ps.saberLength < 0) {
+        ps.saberLength = 0;
+    }
+}
+
+// the blade kept out of the walls (the server's pose's, CG_PosePoints, from its base and direction as posed): almost none
+// when its base is behind one from the body's place (origin), shortened to the wall it meets, out of water when it meets
+// nothing
+static void CG_BladeClip(gentity_t* gent, const vec3_t origin)
+{
+    gclient_t* client = gent->client;
+    const renderInfo_t& ri = client->renderInfo;
+    trace_t trace;
+    vec3_t end;
+    float length;
+    // length for purposes of rendering and marks trace will be longer than blade so we don't damage past a wall's surface
+    if (client->ps.saberLength < client->ps.saberLengthMax) {
+        if (client->ps.saberLength < client->ps.saberLengthMax - 8) {
+            length = client->ps.saberLength + 8;
+        }
+        else {
+            length = client->ps.saberLengthMax;
+        }
+    }
+    else {
+        length = client->ps.saberLength;
+    }
+    VectorMA(ri.muzzlePoint, length, ri.muzzleDir, end);
+    VectorAdd(end, ri.muzzleDir, end);
+
+    // If the saber is in flight we shouldn't trace from the player to the muzzle point
+    if (gent->s.saberInFlight) {
+        trace.fraction = 1.0f;
+    }
+    else {
+        gi.trace(&trace, origin, nullptr, nullptr, ri.muzzlePoint, gent->s.number, contentsFlags_t::CONTENTS_SOLID, EG2_Collision::G2_NOCOLLIDE);
+    }
+
+    if (trace.fraction < 1.0f) {
+        // Saber is on the other side of a wall
+        client->ps.saberLength = 0.1f;
+        client->ps.saberEventFlags &= ~saberEventFlags_t::SEF_INWATER;
+        return;
+    }
+    // tracing from base to end
+    gi.trace(&trace, ri.muzzlePoint, nullptr, nullptr, end, ENTITYNUM_NONE, MASK_SOLID | contentsFlags_t::CONTENTS_WATER | contentsFlags_t::CONTENTS_SLIME,
+             EG2_Collision::G2_NOCOLLIDE);
+    if (trace.fraction < 1.0f) {
+        if (!Any(trace.contents & (contentsFlags_t::CONTENTS_WATER | contentsFlags_t::CONTENTS_SLIME))) {
+            // Now that we don't let the blade go through walls, we need to shorten the blade when it hits one
+            client->ps.saberLength = client->ps.saberLength * trace.fraction; // this will stop damage from going through walls
+            if (client->ps.saberLength <= 0.1f) { // SIGH... hack so it doesn't play the saber turn-on sound that plays when you first turn the saber on
+                                                  // (assumed when saber is active but length is zero)
+                client->ps.saberLength = 0.1f;    // FIXME: may go through walls still??
+            }
+            // FIXME: should probably re-extend instantly, not use the "turning-on" growth rate
+        }
+    }
+    else {
+        client->ps.saberEventFlags &= ~saberEventFlags_t::SEF_INWATER;
+    }
+}
+
+// the blade's length as drawn: between the two poses around cg.time (code/game/g_pose.h), the game's own the server's pose's
+static float CG_DrawnSaberLength(centity_t* cent)
+{
+    float length;
+    if (!G_PoseBladeAt(cent->currentState.number, cg.time, 0, 0, length)) { // not posed yet: the game's
+        length = cent->gent->client->ps.saberLength;
+    }
+    cent->drawnSaberLength = length;
+    return length;
 }
 
 // the blade's base and direction at a time: its saber's model (modelIndex in sgent's Ghoul2, its owner's or a thrown
@@ -3953,6 +4056,7 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
     if (!client) {
         return;
     }
+    const float drawnLength = CG_DrawnSaberLength(cent);
 
     /*
     Ghoul2 Insert Start
@@ -4011,16 +4115,16 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
     VectorCopy(axis_[0], cent->drawnInfo.muzzleDir);
     CG_SpDrawnBlade(cent->currentState.number, 0, 0, org_, axis_[0]); // TMP73
     // length for purposes of rendering and marks trace will be longer than blade so we don't damage past a wall's surface
-    if (cent->gent->client->ps.saberLength < cent->gent->client->ps.saberLengthMax) {
-        if (cent->gent->client->ps.saberLength < cent->gent->client->ps.saberLengthMax - 8) {
-            length = cent->gent->client->ps.saberLength + 8;
+    if (drawnLength < cent->gent->client->ps.saberLengthMax) {
+        if (drawnLength < cent->gent->client->ps.saberLengthMax - 8) {
+            length = drawnLength + 8;
         }
         else {
             length = cent->gent->client->ps.saberLengthMax;
         }
     }
     else {
-        length = cent->gent->client->ps.saberLength;
+        length = drawnLength;
     }
     VectorMA(org_, length, axis_[0], end);
 
@@ -4039,9 +4143,7 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
     }
 
     if (trace.fraction < 1.0f) {
-        // Saber is on the other side of a wall
-        cent->gent->client->ps.saberLength = 0.1f;
-        cent->gent->client->ps.saberEventFlags &= ~saberEventFlags_t::SEF_INWATER;
+        // Saber is on the other side of a wall (its length the pose's: CG_BladeClip)
     }
     else {
         for (int i = 0; i < 1; i++) // was 2 because it would go through architecture and leave saber trails on either side of the brush - but still looks bad
@@ -4098,18 +4200,9 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
                 VectorCopy(trace.endpos, client->saberTrail.oldPos[i]);
                 VectorCopy(trace.plane.normal, client->saberTrail.oldNormal[i]);
 
-                if (!i) {
-                    // Now that we don't let the blade go through walls, we need to shorten the blade when it hits one
-                    cent->gent->client->ps.saberLength = cent->gent->client->ps.saberLength * trace.fraction; // this will stop damage from going through walls
-                    if (cent->gent->client->ps.saberLength <= 0.1f) { // SIGH... hack so it doesn't play the saber turn-on sound that plays when you first turn
-                                                                      // the saber on (assumed when saber is active but length is zero)
-                        cent->gent->client->ps.saberLength = 0.1f;    // FIXME: may go through walls still??
-                    }
-                    // FIXME: should probably re-extend instantly, not use the "turning-on" growth rate
-                }
+                // (the blade shortened at a wall by the pose: CG_BladeClip)
             }
             else {
-                cent->gent->client->ps.saberEventFlags &= ~saberEventFlags_t::SEF_INWATER;
                 if (client->saberTrail.haveOldPos[i]) {
                     CG_EndContactSound(cent->currentState.number, 0, 0);
 
@@ -4465,9 +4558,9 @@ static void CG_MuzzlePoint(gentity_t* gent, const entityState_t& es, const vec3_
 void CG_SpDrawnPosed(int ent, int time, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir); // TMP73
 extern void AddLeanOfs(const gentity_t* const ent, vec3_t point);
 // the body's points at the pose (code/game/g_pose.h), written into the game's state: its legs' yaw, its hands, feet,
-// eyes, head, torso and crotch, its blade (its muzzle) and its muzzle from the server's place and the pose's angles, at the time its animations are on
-// (CG_AnimationStartTime, Raven's clock); a thrown saber's blade from its own place. The muzzle the view weapon wrote (the first person barrel) and an emplaced
-// gun's, whose aim the drawing sets, are left as the cgame wrote them.
+// eyes, head, torso and crotch, its blade (its muzzle, its length too) and its muzzle from the server's place and the pose's angles, at the time its animations
+// are on (CG_AnimationStartTime, Raven's clock); a thrown saber's blade from its own place. The muzzle the view weapon wrote (the first person barrel) and an
+// emplaced gun's, whose aim the drawing sets, are left as the cgame wrote them.
 void CG_PosePoints(gentity_t* gent, const vec3_t angles)
 {
     gclient_t* client = gent->client;
@@ -4497,25 +4590,53 @@ void CG_PosePoints(gentity_t* gent, const vec3_t angles)
         VectorCopy(client->ps.viewangles, ri.eyeAngles);
     }
     if ((gent->s.weapon == weapon_t::WP_SABER || gent->s.saberInFlight) && client->NPC_class != class_t::CLASS_ATST) {
-        const bool bladeMuzzle = gent->s.weapon == weapon_t::WP_SABER && (client->ps.saberLength > 0 || gent->s.saberInFlight); // as the drawing has it
-        if (client->ps.saberActive || client->ps.saberLength > 0) {
-            if (gent->s.saberInFlight) { // thrown: its own model where the server has it
-                if (client->ps.saberEntityNum > 0 && client->ps.saberEntityNum < ENTITYNUM_WORLD && g_entities[client->ps.saberEntityNum].inuse) {
-                    gentity_t* sgent = &g_entities[client->ps.saberEntityNum];
-                    if (CG_BladePoint(sgent, 0, sgent->currentOrigin, sgent->currentAngles, time, sgent->s.modelScale, ri.muzzlePoint, ri.muzzleDir)) {
-                        ri.mPCalcTime = G_PoseTime();
-                        CG_SpDrawnPosed(gent->s.number, G_PoseTime(), 0, 0, ri.muzzlePoint, ri.muzzleDir); // TMP73
-                    }
-                }
+        const int msec = G_PoseMsec(); // the length, the walls and the water once over a pose's time (none when it is made again)
+        if (msec > 0) {
+            if (Any(client->ps.saberEventFlags & saberEventFlags_t::SEF_INWATER)) {
+                client->ps.saberActive = false;
             }
-            else if (gi.G2API_GetSurfaceRenderStatus(&gent->ghoul2[gent->playerModel], "r_hand") ==
-                     g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // held, the hand on the body (a cut hand's limb carries the saber, drawn only)
-                if (CG_BladePoint(gent, gent->weaponModel, origin, angles, time, gent->s.modelScale, ri.muzzlePoint, ri.muzzleDir)) {
-                    ri.mPCalcTime = G_PoseTime();
-                    CG_SpDrawnPosed(gent->s.number, G_PoseTime(), 0, 0, ri.muzzlePoint, ri.muzzleDir); // TMP73
-                }
+            CG_BladeLength(gent, msec);
+        }
+        const bool bladeMuzzle = gent->s.weapon == weapon_t::WP_SABER && (client->ps.saberLength > 0 || gent->s.saberInFlight); // as the drawing has it
+        gentity_t* sgent = gent; // its blade posed: a thrown saber where the server has it, a held one in its hand
+        int modelIndex = gent->weaponModel;
+        const float* place = origin;
+        const float* turn = angles;
+        const float* scale = gent->s.modelScale;
+        bool posed = true;
+        if (gent->s.saberInFlight) { // thrown: its own model where the server has it
+            if (client->ps.saberEntityNum > 0 && client->ps.saberEntityNum < ENTITYNUM_WORLD && g_entities[client->ps.saberEntityNum].inuse) {
+                sgent = &g_entities[client->ps.saberEntityNum];
+                modelIndex = 0;
+                place = sgent->currentOrigin;
+                turn = sgent->currentAngles;
+                scale = sgent->s.modelScale;
+            }
+            else {
+                posed = false;
             }
         }
+        else { // held, the hand on the body (a cut hand's limb carries the saber, drawn only)
+            posed = gi.G2API_GetSurfaceRenderStatus(&gent->ghoul2[gent->playerModel], "r_hand") == g2SurfaceFlags_t::G2SURFACEFLAG_NONE;
+        }
+        bool pointed = false;
+        if (posed && (client->ps.saberActive || client->ps.saberLength > 0) &&
+            CG_BladePoint(sgent, modelIndex, place, turn, time, scale, ri.muzzlePoint, ri.muzzleDir)) {
+            pointed = true;
+            ri.mPCalcTime = G_PoseTime();
+            CG_SpDrawnPosed(gent->s.number, G_PoseTime(), 0, 0, ri.muzzlePoint, ri.muzzleDir); // TMP73
+        }
+        if (msec > 0) {
+            if (client->ps.saberLength > 0) {
+                if (pointed) {
+                    CG_BladeClip(gent, client->ps.origin);
+                }
+            }
+            else if (posed) {
+                CG_CheckSaberInWater(gent, sgent, modelIndex, place, turn, time, scale);
+            }
+        }
+        G_PoseBlade(0, 0, client->ps.saberLength);
         if (bladeMuzzle) {
             return;
         }
@@ -4857,52 +4978,28 @@ void CG_Player(centity_t* cent)
         // Handle saber
         if (cent->gent && cent->gent->client && (cent->currentState.weapon == weapon_t::WP_SABER || cent->currentState.saberInFlight) &&
             cent->gent->client->NPC_class != class_t::CLASS_ATST) { // FIXME: somehow saberactive is getting lost over the network
-            if (Any(cent->gent->client->ps.saberEventFlags & saberEventFlags_t::SEF_INWATER)) {
-                cent->gent->client->ps.saberActive = false;
-            }
-            if (/*!cent->currentState.saberActive ||*/ !cent->gent->client->ps.saberActive ||
-                cent->gent->client->ps.saberLength > cent->gent->client->ps.saberLengthMax) // hack around network lag for now
-            {                                                                               // saber is off
-                if (cent->gent->client->ps.saberLength > 0) {
-                    if (cent->gent->client->ps.stats[statIndex_t::STAT_HEALTH] <= 0) { // dead, didn't actively turn it off
-                        cent->gent->client->ps.saberLength -= cent->gent->client->ps.saberLengthMax / 10 * cg.frametime / 100;
-                    }
-                    else { // actively turned it off, shrink faster
-                        cent->gent->client->ps.saberLength -= cent->gent->client->ps.saberLengthMax / 10 * cg.frametime / 100;
-                    }
-                }
-            }
-            else if (cent->gent->client->ps.saberLength < cent->gent->client->ps.saberLengthMax) { // saber is on
-                if (!cent->gent->client->ps.saberLength) {
-                    qhandle_t saberOnSound;
+            // its length and the water the pose's (CG_PosePoints)
+            const float drawnBefore = cent->drawnSaberLength;
+            const float drawnLength = CG_DrawnSaberLength(cent);
+            if (cent->gent->client->ps.saberActive && drawnBefore <= 0 && drawnLength > 0) { // turned on
+                qhandle_t saberOnSound;
 
-                    if (cent->gent->client->playerTeam == team_t::TEAM_PLAYER) {
-                        saberOnSound = gi.sound->Register("sound/weapons/saber/saberon.wav");
-                    }
-                    else {
-                        saberOnSound = gi.sound->Register("sound/weapons/saber/enemy_saber_on.wav");
-                    }
-                    if (!cent->gent->client->ps.weaponTime) { // make us play the turn on anim
-                        cent->gent->client->ps.weaponstate = weaponstate_t::WEAPON_RAISING;
-                        cent->gent->client->ps.weaponTime = 250;
-                    }
-                    if (cent->currentState.saberInFlight) { // play it on the saber
-                        CG_SetSoundPosition(cent->gent->client->ps.saberEntityNum, g_entities[cent->gent->client->ps.saberEntityNum].currentOrigin);
-                        CG_StartSound(nullptr, cent->gent->client->ps.saberEntityNum, sound::SoundClass::Saber, sound::Slot::None, saberOnSound);
-                    }
-                    else {
-                        CG_StartSound(nullptr, cent->currentState.number, sound::SoundClass::Saber, sound::Slot::None, saberOnSound);
-                    }
+                if (cent->gent->client->playerTeam == team_t::TEAM_PLAYER) {
+                    saberOnSound = gi.sound->Register("sound/weapons/saber/saberon.wav");
                 }
-                if (cg.frametime > 0) {
-                    cent->gent->client->ps.saberLength += cent->gent->client->ps.saberLengthMax / 10 * cg.frametime / 100; //= saberLengthMax;
+                else {
+                    saberOnSound = gi.sound->Register("sound/weapons/saber/enemy_saber_on.wav");
                 }
-                if (cent->gent->client->ps.saberLength > cent->gent->client->ps.saberLengthMax) {
-                    cent->gent->client->ps.saberLength = cent->gent->client->ps.saberLengthMax;
+                if (cent->currentState.saberInFlight) { // play it on the saber
+                    CG_SetSoundPosition(cent->gent->client->ps.saberEntityNum, g_entities[cent->gent->client->ps.saberEntityNum].currentOrigin);
+                    CG_StartSound(nullptr, cent->gent->client->ps.saberEntityNum, sound::SoundClass::Saber, sound::Slot::None, saberOnSound);
+                }
+                else {
+                    CG_StartSound(nullptr, cent->currentState.number, sound::SoundClass::Saber, sound::Slot::None, saberOnSound);
                 }
             }
 
-            if (cent->gent->client->ps.saberLength > 0) {
+            if (drawnLength > 0) {
                 if (!cent->currentState.saberInFlight) //&& cent->currentState.saberActive)
                 {                                      // holding the saber in-hand
                     //						CGhoul2Info *currentModel = &cent->gent->ghoul2[1];
@@ -4916,16 +5013,7 @@ void CG_Player(centity_t* cent)
                     } // else, the limb will draw the blade itself
                 } // in-flight saber draws it's own blade
             }
-            else {
-                if (cent->gent->client->ps.saberLength < 0) {
-                    cent->gent->client->ps.saberLength = 0;
-                }
-                // if ( Any( cent->gent->client->ps.saberEventFlags & saberEventFlags_t::SEF_INWATER ) )
-                {
-                    CG_CheckSaberInWater(cent, cent, cent->gent->weaponModel, ent.origin, tempAngles);
-                }
-            }
-            if (cent->currentState.weapon == weapon_t::WP_SABER && (cent->gent->client->ps.saberLength > 0 || cent->currentState.saberInFlight)) {
+            if (cent->currentState.weapon == weapon_t::WP_SABER && (drawnLength > 0 || cent->currentState.saberInFlight)) {
                 calcedMp = true;
             }
         }
@@ -5307,12 +5395,6 @@ void CG_Player(centity_t* cent)
                         if (!cent->currentState.saberInFlight) { // holding the saber in-hand
                             CG_AddSaberBlade(cent, cent, &gun, renderfx, 0, nullptr, nullptr);
                             calcedMp = true;
-                        }
-                    }
-                    else {
-                        // if ( Any( cent->gent->client->ps.saberEventFlags & saberEventFlags_t::SEF_INWATER ) )
-                        {
-                            CG_CheckSaberInWater(cent, cent, 0, nullptr, nullptr);
                         }
                     }
                 }

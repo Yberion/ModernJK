@@ -34,7 +34,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <game/g_vehicles.h>
 
 extern void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, renderFxFlags_t renderfx, int modelIndex, vec3_t origin, vec3_t angles);
-extern void CG_CheckSaberInWater(centity_t* cent, centity_t* scent, int saberNum, int modelIndex, vec3_t origin, vec3_t angles);
 extern void CG_ForcePushBlur(const vec3_t org, bool darkSide = false);
 extern void CG_AddForceSightShell(refEntity_t* ent, centity_t* cent);
 extern bool CG_PlayerCanSeeCent(centity_t* cent);
@@ -521,10 +520,6 @@ static void CG_General(centity_t* cent)
                         CG_AddSaberBlade(&cg_entities[cent->gent->owner->s.number], &cg_entities[cent->gent->s.number], nullptr, ent.renderfx,
                                          cent->gent->weaponModel[0], cent->lerpOrigin, cent->lerpAngles);
                     }
-                    else if (Any(cent->gent->owner->client->ps.saberEventFlags & saberEventFlags_t::SEF_INWATER)) {
-                        CG_CheckSaberInWater(&cg_entities[cent->gent->owner->s.number], &cg_entities[cent->gent->s.number], 0, cent->gent->weaponModel[0],
-                                             cent->lerpOrigin, cent->lerpAngles);
-                    }
                 }
             }
             else { // thrown saber
@@ -573,10 +568,6 @@ static void CG_General(centity_t* cent)
                     if (cent->gent->owner->client->ps.saber[0].Length() > 0) { // only add the blade if it's on
                         CG_AddSaberBlade(&cg_entities[cent->gent->owner->s.number], &cg_entities[cent->gent->s.number], nullptr, ent.renderfx, 0,
                                          cent->lerpOrigin, cent->lerpAngles);
-                    }
-                    else if (Any(cent->gent->owner->client->ps.saberEventFlags & saberEventFlags_t::SEF_INWATER)) {
-                        CG_CheckSaberInWater(&cg_entities[cent->gent->owner->s.number], &cg_entities[cent->gent->s.number], 0, 0, cent->lerpOrigin,
-                                             cent->lerpAngles);
                     }
                 }
                 if (cent->gent->owner->health) {

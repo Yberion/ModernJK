@@ -164,6 +164,7 @@ struct centity_s {
     renderInfo_t drawnInfo;
     vec3_t drawnBladePoint[MAX_SABERS][MAX_BLADES];
     vec3_t drawnBladeDir[MAX_SABERS][MAX_BLADES];
+    float drawnBladeLength[MAX_SABERS][MAX_BLADES];
 
     float rotValue; // rotation increment for repeater effect
 

@@ -159,6 +159,7 @@ struct centity_s {
     // the body's points as drawn, at cg.time from its drawn place, which its effects take (its blade the muzzle's); the
     // game's own, which the server's pose writes (code/game/g_pose.h), in its renderInfo
     renderInfo_t drawnInfo;
+    float drawnSaberLength; // its blade's length as drawn
 
     // Pointer to corresponding gentity
     gentity_t* gent;

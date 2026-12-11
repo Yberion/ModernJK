@@ -1973,6 +1973,8 @@ void CG_SpDrawnTrace(const gentity_t* ent)
         const float* b = ent->client->renderInfo.muzzlePoint;
         CG_SpDrawnWrite(Q_Format("t {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", level.time, ent->s.number == 0 ? ps.commandTime : level.time,
                                  ent->s.number, ent->client->renderInfo.mPCalcTime, b[0], b[1], b[2], ps.origin[0], ps.origin[1], ps.origin[2]));
+        CG_SpDrawnWrite(Q_Format("u {} {} {} {} {} {:.3f} {:.3f} {} {}\n", level.time, ent->s.number == 0 ? ps.commandTime : level.time, ent->s.number, 0, 0,
+                                 ps.saberLength, ps.saberLengthMax, ps.saberActive ? 1 : 0, Any(ps.saberEventFlags & saberEventFlags_t::SEF_INWATER) ? 1 : 0));
     }
 }
 void CG_SpDrawnFrame(void)

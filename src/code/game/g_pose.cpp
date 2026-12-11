@@ -65,14 +65,15 @@ void G_PoseOne(gentity_t* ent, int time)
     poseRecord_t& r = h.records[slot];
     r.time = time;
     r.numBones = 0;
+    std::ranges::fill(&r.bladeLength[0][0], &r.bladeLength[0][0] + POSE_SABERS * POSE_BLADES, 0.0f);
     g_poseTime = time;
     g_poseMsec = msec;
     g_posing = &r;
     vec3_t legs[3];
     CG_PoseBody(ent, legs);
     G_PoseAxisAngles(legs, r.angles);
-    g_posing = nullptr;
     CG_PosePoints(ent, r.angles);
+    g_posing = nullptr;
     g_poseTime = 0;
     g_poseMsec = 0;
     if (!again) {
@@ -88,6 +89,11 @@ void G_PoseLerp(const poseRecord_t& a, const poseRecord_t& b, int time, poseReco
     out.time = time;
     for (int i = 0; i < 3; i++) {
         out.angles[i] = LerpAngle(a.angles[i], b.angles[i], f);
+    }
+    for (int s = 0; s < POSE_SABERS; s++) {
+        for (int k = 0; k < POSE_BLADES; k++) {
+            out.bladeLength[s][k] = a.bladeLength[s][k] + f * (b.bladeLength[s][k] - a.bladeLength[s][k]);
+        }
     }
     for (int i = 0; i < b.numBones; i++) {
         for (int j = 0; j < a.numBones; j++) {
@@ -140,32 +146,74 @@ void G_PoseMoved(gentity_t* ent)
     }
 }
 
-bool G_PoseAt(int entityNum, int time, poseRecord_t& out)
+namespace {
+
+// the two poses around a time (the same one twice when the time is past them): false when the body has none
+bool G_PoseAround(int entityNum, int time, const poseRecord_t*& a, const poseRecord_t*& b)
 {
     const poseHistory_t& h = g_poses[entityNum];
     if (!h.count) {
         return false;
     }
     const poseRecord_t& newest = h.records[h.newest];
-    if (h.count == 1 || time >= newest.time) {
-        out = newest;
-        return true;
-    }
     const poseRecord_t& before = h.records[(h.newest + POSE_RECORDS - 1) % POSE_RECORDS];
-    if (time >= before.time) {
-        G_PoseLerp(before, newest, time, out);
-        return true;
-    }
-    if (h.count < 3) {
-        out = before;
-        return true;
-    }
     const poseRecord_t& oldest = h.records[(h.newest + POSE_RECORDS - 2) % POSE_RECORDS];
-    if (time >= oldest.time) {
-        G_PoseLerp(oldest, before, time, out);
+    if (h.count == 1 || time >= newest.time) {
+        a = b = &newest;
+    }
+    else if (time >= before.time) {
+        a = &before;
+        b = &newest;
+    }
+    else if (h.count < 3) {
+        a = b = &before;
+    }
+    else if (time >= oldest.time) {
+        a = &oldest;
+        b = &before;
     }
     else {
-        out = oldest;
+        a = b = &oldest;
+    }
+    return true;
+}
+
+} // namespace
+
+bool G_PoseAt(int entityNum, int time, poseRecord_t& out)
+{
+    const poseRecord_t* a;
+    const poseRecord_t* b;
+    if (!G_PoseAround(entityNum, time, a, b)) {
+        return false;
+    }
+    if (a == b) {
+        out = *a;
+    }
+    else {
+        G_PoseLerp(*a, *b, time, out);
+    }
+    return true;
+}
+
+void G_PoseBlade(int saberNum, int bladeNum, float length)
+{
+    if (g_posing && saberNum < POSE_SABERS && bladeNum < POSE_BLADES) {
+        g_posing->bladeLength[saberNum][bladeNum] = length;
+    }
+}
+
+bool G_PoseBladeAt(int entityNum, int time, int saberNum, int bladeNum, float& out)
+{
+    const poseRecord_t* a;
+    const poseRecord_t* b;
+    if (saberNum >= POSE_SABERS || bladeNum >= POSE_BLADES || !G_PoseAround(entityNum, time, a, b)) {
+        return false;
+    }
+    out = b->bladeLength[saberNum][bladeNum];
+    if (a != b) {
+        const float f = static_cast<float>(time - a->time) / static_cast<float>(b->time - a->time);
+        out = a->bladeLength[saberNum][bladeNum] + f * (out - a->bladeLength[saberNum][bladeNum]);
     }
     return true;
 }

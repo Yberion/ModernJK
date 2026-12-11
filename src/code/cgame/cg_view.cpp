@@ -1895,6 +1895,14 @@ void CG_SpDrawnTrace(const gentity_t* ent)
         const float* b = ps.saber[0].blade[0].muzzlePoint;
         CG_SpDrawnWrite(Q_Format("t {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", level.time, ent->s.number == 0 ? ps.commandTime : level.time,
                                  ent->s.number, ent->client->renderInfo.mPCalcTime, b[0], b[1], b[2], ps.origin[0], ps.origin[1], ps.origin[2]));
+        for (int s = 0; s < (ps.dualSabers ? 2 : 1); s++) { // each blade's length at the trace (u)
+            for (int k = 0; k < ps.saber[s].numBlades; k++) {
+                const bladeInfo_t& blade = ps.saber[s].blade[k];
+                CG_SpDrawnWrite(Q_Format("u {} {} {} {} {} {:.3f} {:.3f} {} {}\n", level.time, ent->s.number == 0 ? ps.commandTime : level.time, ent->s.number,
+                                         s, k, blade.length, blade.lengthMax, blade.active ? 1 : 0,
+                                         Any(ps.saberEventFlags & saberEventFlags_t::SEF_INWATER) ? 1 : 0));
+            }
+        }
     }
 }
 static void CG_SpDrawnFrame(void)

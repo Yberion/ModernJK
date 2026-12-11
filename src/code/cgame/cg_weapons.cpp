@@ -1146,14 +1146,7 @@ void CG_AddViewWeapon(playerState_t* ps)
             for (int bladeNum = 0; bladeNum < cent->gent->client->ps.saber[saberNum].numBlades; bladeNum++) {
                 // FIXME: need to get from tag_flash2 for saberstaff's second blade?
                 CG_GetTagWorldPosition(&gun, "tag_flash", org_, axis_);
-                // loop this and do for both blades
-                if (cent->gent->client->ps.saber[0].blade[0].active &&
-                    cent->gent->client->ps.saber[0].blade[0].length < cent->gent->client->ps.saber[0].blade[0].lengthMax) {
-                    cent->gent->client->ps.saber[0].blade[0].length += cg.frametime * 0.03;
-                    if (cent->gent->client->ps.saber[0].blade[0].length > cent->gent->client->ps.saber[0].blade[0].lengthMax) {
-                        cent->gent->client->ps.saber[0].blade[0].length = cent->gent->client->ps.saber[0].blade[0].lengthMax;
-                    }
-                }
+                // loop this and do for both blades (their lengths the pose's)
                 //		FX_Saber( org_, axis_[0], cent->gent->client->ps.saberLength, 2.0 + Q_flrand(-1.0f, 1.0f) * 0.2f, cent->gent->client->ps.saberColor );
                 // the blades the game traces the server's pose's, from the body (CG_PosePoints)
             }
