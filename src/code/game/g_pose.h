@@ -69,6 +69,16 @@ bool G_PoseForHitTest(int entityNum, vec3_t angles, vec3_t origin, int* time);
 // drawing) given their drawn bones again before its scene is rendered, which reads them
 void G_PoseFrameStart();
 void G_PoseFrameRender();
+// the poses' logs, in the game folder of the home path, a second call closing the file: posetruth (the game's command),
+// each body's pose as the server makes it, in posetruth.txt; posedrawn (the cgame's command), each body as drawn at
+// cg.time and each frame's local player and other entities, in posedrawn.txt. The multiplayer's lines (p, b) for
+// docs/modernization/tools/predict/pose_cmp.py (--tick 50), the frames' (f, e) for sp_cmp.py beside it
+void G_PoseTruth_f();
+void G_PoseTruthBlade(int entityNum, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir);
+void CG_PoseDrawn_f();
+void CG_PoseDrawnBody(struct centity_s* cent);
+void CG_PoseDrawnBlade(const struct centity_s* cent, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir);
+void CG_PoseDrawnFrame();
 
 // the game's own part: the body's turns at the pose's time over its msec, the bones set by BG_G2SetBoneAngles, its
 // model's orientation (its legs' axis) given back

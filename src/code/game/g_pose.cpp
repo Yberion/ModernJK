@@ -29,9 +29,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <code/game/g_pose.h>
 #include <cgame/cg_media.h>
 
-void CG_SpDrawnBoneSet(int ent, int bone, const vec3_t angles, boneFlags_t flags, orientations_t up, orientations_t right, orientations_t forward, int kind,
-                       int time); // TMP73
-
 namespace {
 
 // a body's last poses, the newest at newest, count of them kept
@@ -47,6 +44,67 @@ int g_poseMsec;                   // the time it turns over
 poseRecord_t* g_posing;           // its record, which BG_G2SetBoneAngles writes the bones into
 bool g_poseTested[MAX_GENTITIES]; // the bodies a test posed while the frame is drawn
 constexpr int POSE_GAP = 200;     // a body whose last pose is older is posed anew (a body new at this number)
+
+fileHandle_t g_poseTruth; // posetruth.txt, while its command's log runs
+fileHandle_t g_poseDrawn; // posedrawn.txt
+// the torso's turn of each body's poses, kept beside its records only while a log is open (written then alone: the
+// static memory taken when first written); a pose made before the log opened has none
+struct poseTorso_t {
+    float yaw;
+    float pitch;
+};
+poseTorso_t g_poseTorso[MAX_GENTITIES][POSE_RECORDS];
+
+void G_PoseLogToggle(fileHandle_t& file, const char* command, const char* name)
+{
+    if (file) {
+        gi.FS_FCloseFile(file);
+        file = 0;
+        Q_Println("{}: {} closed", command, name);
+        return;
+    }
+    gi.FS_FOpenFile(name, &file, fsMode_t::FS_WRITE);
+    if (file) {
+        Q_Println("{}: writing {}", command, name);
+    }
+    else {
+        Q_Println("{}: could not write {}", command, name);
+    }
+}
+
+void G_PoseLogWrite(fileHandle_t file, const formatText_t& line)
+{
+    gi.FS_Write(line.c_str(), static_cast<int>(line.size()), file);
+}
+
+// a body's line: its animations and their frames at a time (with their loops' lengths, 0 when an animation does not
+// loop, when loops), its place, view angles, legs' yaw and torso's turn
+void G_PoseLogBody(fileHandle_t file, gentity_t* ent, int time, int animTime, const vec3_t origin, const vec3_t view, float legsYaw, float torsoYaw,
+                   float torsoPitch, bool loops)
+{
+    float frame[2] = {};
+    int loop[2] = {};
+    const char* const bones[2] = {"model_root", "lower_lumbar"};
+    for (int i = 0; i < 2 && ent->playerModel >= 0; i++) {
+        int startFrame = 0;
+        int endFrame = 0;
+        boneFlags_t flags = boneFlags_t::BONE_NONE;
+        float speed;
+        gi.G2API_GetBoneAnim(&ent->ghoul2[ent->playerModel], bones[i], animTime, &frame[i], &startFrame, &endFrame, &flags, &speed, cgs.model_draw);
+        loop[i] = Any(flags & boneFlags_t::BONE_ANIM_OVERRIDE_LOOP) ? std::abs(endFrame - startFrame) : 0;
+    }
+    const playerState_t& ps = ent->client->ps;
+    G_PoseLogWrite(file, Q_Format("p {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}", time, ent->s.number,
+                                  std::to_underlying(ps.legsAnim), std::to_underlying(ps.torsoAnim), frame[0], frame[1], origin[0], origin[1], origin[2],
+                                  view[PITCH], view[YAW], legsYaw, torsoYaw, torsoPitch));
+    G_PoseLogWrite(file, loops ? Q_Format(" {} {}\n", loop[0], loop[1]) : Q_Format("\n"));
+}
+
+void G_PoseLogBlade(fileHandle_t file, int time, int entityNum, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir)
+{
+    G_PoseLogWrite(file, Q_Format("b {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f}\n", time, entityNum, saberNum, bladeNum, base[0], base[1], base[2],
+                                  dir[0], dir[1], dir[2]));
+}
 
 // AnglesToAxis's inverse: the forward, left and up axes back to angles
 void G_PoseAxisAngles(vec3_t axis[3], vec3_t out)
@@ -78,7 +136,16 @@ void G_PoseOne(gentity_t* ent, int time)
     vec3_t legs[3];
     CG_PoseBody(ent, legs);
     G_PoseAxisAngles(legs, r.angles);
+    poseTorso_t& torso = g_poseTorso[ent->s.number][slot];
+    if (g_poseTruth || g_poseDrawn) { // its turns' state, which CG_PoseBody left
+        const centity_t& cent = cg_entities[ent->s.number];
+        torso = {cent.pe.torso.yawAngle, cent.pe.torso.pitchAngle};
+    }
     CG_PosePoints(ent, r.angles);
+    if (g_poseTruth) {
+        G_PoseLogBody(g_poseTruth, ent, time, r.animTime, ent->client->ps.origin, ent->s.number == 0 ? ent->client->ps.viewangles : ent->s.apos.trBase,
+                      r.angles[YAW], torso.yaw, torso.pitch, true);
+    }
     g_posing = nullptr;
     g_poseTime = 0;
     g_poseMsec = 0;
@@ -114,12 +181,11 @@ void G_PoseLerp(const poseRecord_t& a, const poseRecord_t& b, int time, poseReco
 }
 
 // a pose's bones set on the body's model
-void G_PoseSetBones(gentity_t* ent, const poseRecord_t& pose, int time, int spKind /* TMP73 */)
+void G_PoseSetBones(gentity_t* ent, const poseRecord_t& pose, int time)
 {
     for (int i = 0; i < pose.numBones; i++) {
         const poseBone_t& b = pose.bones[i];
         gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[0], b.bone, b.angles, b.flags, b.up, b.right, b.forward, cgs.model_draw, 0, time);
-        CG_SpDrawnBoneSet(ent->s.number, b.bone, b.angles, b.flags, b.up, b.right, b.forward, spKind, time); // TMP73
     }
 }
 
@@ -234,8 +300,6 @@ bool G_PoseBladeAt(int entityNum, int time, int saberNum, int bladeNum, float& o
     return true;
 }
 
-void CG_SpDrawnPoseTest(int ent, const vec3_t angles, const vec3_t origin, int time); // TMP73
-void CG_SpDrawnRestore(int ent);                                                      // TMP73
 bool G_PoseForHitTest(int entityNum, vec3_t angles, vec3_t origin, int* time)
 {
     gentity_t* ent = &g_entities[entityNum];
@@ -245,7 +309,7 @@ bool G_PoseForHitTest(int entityNum, vec3_t angles, vec3_t origin, int* time)
         return false;
     }
     const poseRecord_t& pose = h.records[h.newest];
-    G_PoseSetBones(ent, pose, pose.time, 3);
+    G_PoseSetBones(ent, pose, pose.time);
     VectorCopy(pose.angles, angles);
     VectorCopy(ent->client->ps.origin, origin);
     if (ent->s.modelScale[2] && ent->s.modelScale[2] != 1.0f) {
@@ -253,7 +317,6 @@ bool G_PoseForHitTest(int entityNum, vec3_t angles, vec3_t origin, int* time)
     }
     *time = pose.animTime;
     g_poseTested[entityNum] = true;
-    CG_SpDrawnPoseTest(entityNum, angles, origin, *time); // TMP73
     return true;
 }
 
@@ -267,10 +330,84 @@ void G_PoseFrameRender()
     for (int i = 0; i < globals.num_entities; i++) {
         poseRecord_t pose;
         if (g_poseTested[i] && g_entities[i].inuse && g_entities[i].ghoul2.size() && G_PoseAt(i, cg.time, pose)) { // as CG_PoseDrawn set them
-            G_PoseSetBones(&g_entities[i], pose, cg.time, 4);
-            CG_SpDrawnRestore(i); // TMP73
+            G_PoseSetBones(&g_entities[i], pose, cg.time);
         }
         g_poseTested[i] = false;
+    }
+}
+
+void G_PoseTruth_f()
+{
+    G_PoseLogToggle(g_poseTruth, "posetruth", "posetruth.txt");
+}
+
+void G_PoseTruthBlade(int entityNum, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir)
+{
+    if (g_poseTruth) {
+        G_PoseLogBlade(g_poseTruth, g_poseTime, entityNum, saberNum, bladeNum, base, dir);
+    }
+}
+
+void CG_PoseDrawn_f()
+{
+    G_PoseLogToggle(g_poseDrawn, "posedrawn", "posedrawn.txt");
+}
+
+void CG_PoseDrawnBody(centity_t* cent)
+{
+    const int num = cent->currentState.number;
+    poseRecord_t pose;
+    const poseRecord_t* a;
+    const poseRecord_t* b;
+    if (!g_poseDrawn || !cent->gent || !cent->gent->client || !G_PoseAt(num, cg.time, pose) || !G_PoseAround(num, cg.time, a, b)) {
+        return;
+    }
+    // the torso's turn between the two poses around cg.time, as the drawing turns the bones
+    const poseTorso_t& ta = g_poseTorso[num][a - g_poses[num].records];
+    const poseTorso_t& tb = g_poseTorso[num][b - g_poses[num].records];
+    const float f = a == b ? 0.0f : static_cast<float>(cg.time - a->time) / static_cast<float>(b->time - a->time);
+    G_PoseLogBody(g_poseDrawn, cent->gent, cg.time, cg.time, cent->lerpOrigin, cent->lerpAngles, pose.angles[YAW], LerpAngle(ta.yaw, tb.yaw, f),
+                  LerpAngle(ta.pitch, tb.pitch, f), false);
+}
+
+void CG_PoseDrawnBlade(const centity_t* cent, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir)
+{
+    if (g_poseDrawn) {
+        G_PoseLogBlade(g_poseDrawn, cg.time, cent->currentState.number, saberNum, bladeNum, base, dir);
+    }
+}
+
+// each frame: the local player drawn against the game's (f: the clock, the frame's times, the snapshots', the drawn and
+// the game's place, the commands' times, the speed, a camera or a lock, the movement's type, the forward move) and each
+// NPC and mover drawn against the server's place (e)
+extern bool player_locked;
+extern bool in_camera;
+void CG_PoseDrawnFrame()
+{
+    if (!g_poseDrawn || !cg.snap || !g_entities[0].client) {
+        return;
+    }
+    usercmd_t cmd = {};
+    cgi_GetUserCmd(cgi_GetCurrentCmdNumber(), &cmd);
+    const playerState_t& sps = g_entities[0].client->ps;
+    const float* d = cg.predicted_player_state.origin;
+    G_PoseLogWrite(g_poseDrawn, Q_Format("f {} {} {} {} {} {:.4f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {} {} {} {} {:.1f} {:.1f} {} {} {} {}\n",
+                                         cgi_Milliseconds(), cg.time, level.time, cg.snap->serverTime, cg.nextSnap ? cg.nextSnap->serverTime : -1,
+                                         cg.frameInterpolation, d[0], d[1], d[2], sps.origin[0], sps.origin[1], sps.origin[2], sps.commandTime,
+                                         cg.snap->ps.commandTime, cg.nextSnap ? cg.nextSnap->ps.commandTime : -1, cmd.serverTime, sps.velocity[0],
+                                         sps.velocity[1], in_camera ? 1 : 0, player_locked ? 1 : 0, std::to_underlying(sps.pm_type), cmd.forwardmove));
+    for (int i = 0; i < cg.snap->numEntities; i++) {
+        const int num = cg.snap->entities[i].number;
+        const centity_t& cent = cg_entities[num];
+        const gentity_t* gent = cent.gent;
+        if (!gent || !gent->inuse) {
+            continue;
+        }
+        if (num != 0 && (gent->client || cent.currentState.eType == entityType_t::ET_MOVER)) {
+            G_PoseLogWrite(g_poseDrawn,
+                           Q_Format("e {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", cg.time, num, gent->client ? 1 : 0, cent.lerpOrigin[0],
+                                    cent.lerpOrigin[1], cent.lerpOrigin[2], gent->currentOrigin[0], gent->currentOrigin[1], gent->currentOrigin[2]));
+        }
     }
 }
 
@@ -284,7 +421,6 @@ void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const v
     }
     const int time = g_poseTime ? g_poseTime : (cg.time ? cg.time : level.time);
     gi.G2API_SetBoneAnglesIndex(&cent->gent->ghoul2[0], boneIndex, angles, flags, up, right, forward, modelList, 0, time);
-    CG_SpDrawnBoneSet(cent->gent->s.number, boneIndex, angles, flags, up, right, forward, g_poseTime ? 0 : 2, time); // TMP73
     if (!g_posing) {
         return;
     }

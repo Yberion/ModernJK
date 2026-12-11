@@ -434,7 +434,6 @@ void CalcMuzzlePoint(gentity_t* const ent, vec3_t wpFwd, vec3_t right, vec3_t wp
 }
 
 //---------------------------------------------------------
-void CG_SpDrawnFire(const gentity_t* ent); // TMP73
 void FireWeapon(gentity_t* ent, bool alt_fire)
 //---------------------------------------------------------
 {
@@ -530,7 +529,6 @@ void FireWeapon(gentity_t* ent, bool alt_fire)
     }
 
     ent->alt_fire = alt_fire;
-    CG_SpDrawnFire(ent); // TMP73
     CalcMuzzlePoint(ent, wpFwd, wpVright, wpUp, wpMuzzle, 0);
 
     // fire the specific weapon

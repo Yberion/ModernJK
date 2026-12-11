@@ -18,13 +18,17 @@ the frames compared and the distribution of the difference (mean, median, 95th a
 blades also the shift of the drawn times that fits the server's best (a drawn blade late or ahead of the server's); the
 look targets' yaws when there are some.
 
-Usage: pose_cmp.py <posetruth.txt> <posedrawn.txt> [blade length for the tip, default 40]
+The single player's logs (the game's command posetruth, the cgame's posedrawn: g_pose.cpp) take --tick 50: its server
+poses the NPCs at each tick of 50 ms and the player at each of its commands, and draws the player too; a drawn pose is
+compared with the two poses around its time that are at most a tick apart.
+Usage: pose_cmp.py [--tick <ms>, default 10] <posetruth.txt> <posedrawn.txt> [blade length for the tip, default 40]
 """
+import bisect
 import math
 import sys
 from collections import defaultdict
 
-TICK = 10
+TICK = 10  # the server's poses at most this far apart (ms): --tick
 
 
 def angle_diff(a, b):
@@ -85,14 +89,23 @@ def frame_diff(drawn, a, b, f, loop):
     return min(e % loop, loop - e % loop) if loop else e
 
 
+_sorted = {}
+
+
 def bracket(times, t):
-    a = t // TICK * TICK
-    if a == t and a in times:
-        return a, a, 0.0
-    b = a + TICK
-    if a in times and b in times:
-        return a, b, (t - a) / TICK
-    return None
+    """The server's two poses around t, at most TICK apart (the same one twice when it is at t), and t's fraction between them."""
+    if t in times:
+        return t, t, 0.0
+    keys = _sorted.get(id(times))
+    if keys is None or len(keys) != len(times):
+        keys = _sorted[id(times)] = sorted(times)
+    i = bisect.bisect_right(keys, t)
+    if i == 0 or i == len(keys):
+        return None
+    a, b = keys[i - 1], keys[i]
+    if b - a > TICK:
+        return None
+    return a, b, (t - a) / (b - a)
 
 
 def norm(v):
@@ -112,6 +125,10 @@ def blade_at(series, t, length):
 
 
 def main():
+    global TICK
+    if len(sys.argv) > 2 and sys.argv[1] == '--tick':
+        TICK = int(sys.argv[2])
+        del sys.argv[1:3]
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     length = float(sys.argv[3]) if len(sys.argv) > 3 else 40.0

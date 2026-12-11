@@ -789,13 +789,11 @@ Returns a pointer to the structure with all entry points
 and global variables
 =================
 */
-void CG_SpDrawnHookTrace(); // TMP73
 extern "C" Q_EXPORT game_export_t* QDECL GetGameAPI(game_import_t* import)
 {
     gameinfo_import_t gameinfo_import;
 
     gi = *import;
-    CG_SpDrawnHookTrace(); // TMP73
 
     globals.apiversion = GAME_API_VERSION;
     globals.Init = InitGame;
@@ -1675,7 +1673,6 @@ int AITime = 0;
 int navTime = 0;
 #endif //	AI_TIMERS
 
-void CG_SpDrawnPoints(void); // TMP73
 void G_RunFrame(int levelTime)
 {
     int i;
@@ -1821,7 +1818,6 @@ void G_RunFrame(int levelTime)
     }
     // every body but the player's posed at the tick, which the cgame draws between two ticks
     G_PoseBodies();
-    CG_SpDrawnPoints(); // TMP73
     if (g_numEntities->integer) {
         Q_Println(S_COLOR_WHITE "Number of Entities in use : {}", ents_inuse);
     }

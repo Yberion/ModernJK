@@ -4160,7 +4160,6 @@ float PM_GetTimeScaleMod(gentity_t* gent)
 PM_SetAnimFinal
 -------------------------
 */
-void CG_SpDrawnAnim(int ent, int actualTime, int cmdTime, int anim); // TMP73
 void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimParts_t setAnimParts, animNumber_t anim, setAnimFlags_t setAnimFlags,
                      int* torsoAnimTimer, int* legsAnimTimer, gentity_t* gent, int blendTime) // default blendTime=350
 {
@@ -4444,7 +4443,6 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
         gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], torsBone, animStart, animEnd,
                                   (torsOnAnimNow && !animRestart) ? (animFlags & ~boneFlags_t::BONE_ANIM_BLEND) : (animFlags), animSpeed, actualTime,
                                   animCurrent, blendTime);
-        CG_SpDrawnAnim(gent->s.number, actualTime, gent->client->usercmd.serverTime, std::to_underlying(anim)); // TMP73
 
         if (gent->motionBone != -1) {
             gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->motionBone, animStart, animEnd,

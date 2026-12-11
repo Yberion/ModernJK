@@ -1762,7 +1762,6 @@ Handles seperate torso motion
 */
 extern std::optional<animNumber_t> PM_TurnAnimForLegsAnim(gentity_t* gent, animNumber_t anim);
 extern float PM_GetTimeScaleMod(gentity_t* gent);
-void CG_SpDrawnYaw(int ent, float view, float legs, float torsoYaw, float torsoPitch, float speed); // TMP73
 void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
 {
     vec3_t headAngles, neckAngles, chestAngles, thoracicAngles = {0, 0, 0}; // legsAngles, torsoAngles,
@@ -2134,9 +2133,6 @@ void CG_PoseBody(gentity_t* gent, vec3_t legs[3])
 
 // the body as the server posed it, between its two poses around cg.time (code/game/g_pose.h): its bones' angles set at
 // cg.time, its legs' axis and orientation given back
-void CG_SpDrawnPose(int ent, int time, float yaw, float bone0, float bone1); // TMP73
-void CG_SpDrawnBoneSet(int ent, int bone, const vec3_t angles, boneFlags_t flags, orientations_t up, orientations_t right, orientations_t forward, int kind,
-                       int time); // TMP73
 static void CG_PoseDrawn(centity_t* cent, vec3_t legs[3], vec3_t angles)
 {
     poseRecord_t pose;
@@ -2149,12 +2145,9 @@ static void CG_PoseDrawn(centity_t* cent, vec3_t legs[3], vec3_t angles)
     for (int i = 0; i < pose.numBones; i++) {
         const poseBone_t& b = pose.bones[i];
         gi.G2API_SetBoneAnglesIndex(&cent->gent->ghoul2[0], b.bone, b.angles, b.flags, b.up, b.right, b.forward, cgs.model_draw, 0, cg.time);
-        CG_SpDrawnBoneSet(cent->currentState.number, b.bone, b.angles, b.flags, b.up, b.right, b.forward, 1, cg.time); // TMP73
     }
     VectorCopy(pose.angles, angles);
     AnglesToAxis(angles, legs);
-    CG_SpDrawnPose(cent->currentState.number, pose.time, angles[YAW], pose.numBones ? pose.bones[0].angles[YAW] : 0.0f,
-                   pose.numBones > 1 ? pose.bones[1].angles[YAW] : 0.0f); // TMP73
 }
 
 void CG_PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t torso[3], vec3_t head[3])
@@ -4046,7 +4039,6 @@ static bool CG_BladePoint(gentity_t* sgent, int modelIndex, const vec3_t origin,
     return true;
 }
 
-void CG_SpDrawnBlade(int ent, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir); // TMP73
 void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, renderFxFlags_t renderfx, int modelIndex, vec3_t origin, vec3_t angles)
 {
     vec3_t org_, end,                                 // org_future,
@@ -4116,7 +4108,7 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
     // store where saber is this frame: as drawn, which its effects take (the game's own the server's pose)
     VectorCopy(org_, cent->drawnInfo.muzzlePoint);
     VectorCopy(axis_[0], cent->drawnInfo.muzzleDir);
-    CG_SpDrawnBlade(cent->currentState.number, 0, 0, org_, axis_[0]); // TMP73
+    CG_PoseDrawnBlade(cent, 0, 0, org_, axis_[0]);
     // length for purposes of rendering and marks trace will be longer than blade so we don't damage past a wall's surface
     if (drawnLength < cent->gent->client->ps.saberLengthMax) {
         if (drawnLength < cent->gent->client->ps.saberLengthMax - 8) {
@@ -4558,7 +4550,6 @@ static void CG_MuzzlePoint(gentity_t* gent, const entityState_t& es, const vec3_
     }
 }
 
-void CG_SpDrawnPosed(int ent, int time, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir); // TMP73
 extern void AddLeanOfs(const gentity_t* const ent, vec3_t point);
 // the body's points at the pose (code/game/g_pose.h), written into the game's state: its legs' yaw, its hands, feet,
 // eyes, head, torso and crotch, its blade (its muzzle, its length too) and its muzzle from the server's place and the pose's angles, at the time its animations
@@ -4627,7 +4618,7 @@ void CG_PosePoints(gentity_t* gent, const vec3_t angles)
             CG_BladePoint(sgent, modelIndex, place, turn, time, scale, ri.muzzlePoint, ri.muzzleDir)) {
             pointed = true;
             ri.mPCalcTime = G_PoseTime();
-            CG_SpDrawnPosed(gent->s.number, G_PoseTime(), 0, 0, ri.muzzlePoint, ri.muzzleDir); // TMP73
+            G_PoseTruthBlade(gent->s.number, 0, 0, ri.muzzlePoint, ri.muzzleDir);
         }
         if (msec > 0) {
             if (client->ps.saberLength > 0) {
@@ -4653,136 +4644,6 @@ void CG_PosePoints(gentity_t* gent, const vec3_t angles)
     }
     CG_MuzzlePoint(gent, gent->s, origin, angles, time, gent->s.modelScale, ri, false, ri.muzzlePoint, ri.muzzleDir);
     ri.mPCalcTime = G_PoseTime();
-}
-
-// TMP73 the Ghoul2 test of the hits (h): the bones last set on each body (by the pose 0, the drawing 1 or another 2), and
-// at each hit of a body, its points as the test has them (its bones on the instance, at the test's time, its place and
-// legs' yaw) against its newest pose's (its bones, its animation time, its place raised by its scale, its angles)
-bool CG_SpDrawnOn();
-void CG_SpDrawnText(const formatText_t& line);
-extern bool cg_spDrawing;
-namespace {
-struct spBones_t {
-    int n;
-    int kind;
-    int time;
-    poseBone_t bones[16];
-};
-spBones_t cg_spBones[MAX_GENTITIES];
-struct spTest_t { // what the server's test took from the game (PoseForHitTest) for a body, in which trace
-    int serial;
-    vec3_t angles;
-    vec3_t origin;
-    int time;
-};
-spTest_t cg_spTests[MAX_GENTITIES];
-int cg_spSerial;
-void (*cg_spTrace)(trace_t*, const vec3_t, const vec3_t, const vec3_t, const vec3_t, const int, const contentsFlags_t, const EG2_Collision);
-void CG_SpSetBones(gentity_t* gent, const poseBone_t* bones, int n, int time)
-{
-    for (int i = 0; i < n; i++) {
-        const poseBone_t& b = bones[i];
-        gi.G2API_SetBoneAnglesIndex(&gent->ghoul2[0], b.bone, b.angles, b.flags, b.up, b.right, b.forward, cgs.model_draw, 0, time);
-    }
-}
-void CG_SpHitTrace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int passEntityNum,
-                   const contentsFlags_t contentmask, const EG2_Collision eG2TraceType)
-{
-    const int serial = ++cg_spSerial;
-    cg_spTrace(results, start, mins, maxs, end, passEntityNum, contentmask, eG2TraceType);
-    if (!CG_SpDrawnOn() || eG2TraceType == EG2_Collision::G2_NOCOLLIDE) {
-        return;
-    }
-    const int v = results->G2CollisionMap[0].mEntityNum;
-    if (v < 0 || v >= ENTITYNUM_WORLD || results->entityNum != v) {
-        return;
-    }
-    gentity_t* gent = &g_entities[v];
-    poseRecord_t pose;
-    if (!gent->inuse || !gent->client || !gent->ghoul2.size() || !G_PoseAt(v, 0x7fffffff, pose)) {
-        return;
-    }
-    const playerState_t& ps = gent->client->ps;
-    const int testTime = cg.time && cg.time <= level.time + 200 ? cg.time : level.time; // Com_Ghoul2Time
-    const float* view = v == 0 ? ps.viewangles : gent->s.apos.trBase;
-    renderInfo_t tested = gent->client->renderInfo;
-    renderInfo_t posed = tested;
-    const vec3_t testAngles = {0, ps.legsYaw, 0};
-    const spTest_t& test = cg_spTests[v];
-    const bool used = test.serial == serial;
-    if (used) {
-        CG_BodyPoints(gent, test.origin, test.angles, view, test.time, gent->s.modelScale, true, tested);
-    }
-    else {
-        CG_BodyPoints(gent, ps.origin, testAngles, view, testTime, gent->s.modelScale, true, tested);
-    }
-    const spBones_t& s = cg_spBones[v];
-    float boneDiff = 0;
-    for (int i = 0; i < pose.numBones; i++) {
-        for (int j = 0; j < s.n; j++) {
-            if (s.bones[j].bone == pose.bones[i].bone) {
-                for (int k = 0; k < 3; k++) {
-                    boneDiff = std::max(boneDiff, static_cast<float>(std::fabs(AngleSubtract(s.bones[j].angles[k], pose.bones[i].angles[k]))));
-                }
-            }
-        }
-    }
-    CG_SpSetBones(gent, pose.bones, pose.numBones, pose.time);
-    vec3_t origin;
-    VectorCopy(ps.origin, origin);
-    if (gent->s.modelScale[2] && gent->s.modelScale[2] != 1.0f) {
-        origin[2] += 24 * (gent->s.modelScale[2] - 1);
-    }
-    CG_BodyPoints(gent, origin, pose.angles, view, pose.animTime, gent->s.modelScale, true, posed);
-    CG_SpSetBones(gent, s.bones, s.n, s.time);
-    CG_SpDrawnText(Q_Format(
-        "h {} {} {} {} {} {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {}\n", level.time,
-        cg_spDrawing ? 1 : 0, passEntityNum, v, testTime, s.kind, s.time, pose.time, pose.animTime, boneDiff, AngleSubtract(ps.legsYaw, pose.angles[YAW]),
-        pose.angles[PITCH], pose.angles[ROLL], Distance(tested.handRPoint, posed.handRPoint), Distance(tested.handLPoint, posed.handLPoint),
-        Distance(tested.footRPoint, posed.footRPoint), Distance(tested.footLPoint, posed.footLPoint), Distance(tested.eyePoint, posed.eyePoint),
-        Distance(tested.torsoPoint, posed.torsoPoint), Distance(tested.crotchPoint, posed.crotchPoint), gent->s.modelScale[2], used ? 1 : 0));
-}
-} // namespace
-void CG_SpDrawnBoneSet(int ent, int bone, const vec3_t angles, boneFlags_t flags, orientations_t up, orientations_t right, orientations_t forward, int kind,
-                       int time)
-{
-    spBones_t& s = cg_spBones[ent];
-    s.kind = kind;
-    s.time = time;
-    int i = 0;
-    while (i < s.n && s.bones[i].bone != bone) {
-        i++;
-    }
-    if (i == 16) {
-        return;
-    }
-    poseBone_t& b = s.bones[i];
-    b.bone = bone;
-    VectorCopy(angles, b.angles);
-    b.flags = flags;
-    b.up = up;
-    b.right = right;
-    b.forward = forward;
-    s.n = std::max(s.n, i + 1);
-}
-void CG_SpDrawnPoseTest(int ent, const vec3_t angles, const vec3_t origin, int time)
-{
-    spTest_t& t = cg_spTests[ent];
-    t.serial = cg_spSerial;
-    VectorCopy(angles, t.angles);
-    VectorCopy(origin, t.origin);
-    t.time = time;
-}
-void CG_SpDrawnRestore(int ent)
-{
-    if (CG_SpDrawnOn()) {
-        CG_SpDrawnText(Q_Format("r {} {}\n", cg.time, ent));
-    }
-}
-void CG_SpDrawnHookTrace()
-{
-    cg_spTrace = gi.trace;
-    gi.trace = CG_SpHitTrace;
 }
 
 extern bool G_ControlledByPlayer(gentity_t* self);
@@ -5044,8 +4905,7 @@ void CG_Player(centity_t* cent)
         else {
             //---------------
             CG_PoseDrawn(cent, ent.axis, tempAngles);
-            CG_SpDrawnYaw(cent->currentState.number, cent->lerpAngles[YAW], cent->pe.legs.yawAngle, cent->pe.torso.yawAngle, cent->pe.torso.pitchAngle,
-                          VectorLength(cent->gent->client->ps.velocity)); // TMP73
+            CG_PoseDrawnBody(cent);
             // Deal with facial expressions
             CG_G2PlayerHeadAnims(cent);
 

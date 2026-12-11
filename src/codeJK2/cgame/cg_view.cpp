@@ -31,7 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <game/wp_saber.h>
 #include <game/anims.h>
 #include <game/g_functions.h>
-#include <game/g_local.h> // TMP73
+#include <game/g_local.h>
 #include <code/game/g_pose.h>
 
 constexpr contentsFlags_t MASK_CAMERACLIP = MASK_SOLID;
@@ -1678,13 +1678,8 @@ Generates and draws a game scene and status information at the given time.
 extern void CG_BuildSolidList(void);
 void cgi_CM_SnapPVS(vec3_t origin, byte* buffer);
 extern vec3_t serverViewOrg;
-bool cg_spDrawing; // TMP73
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
 {
-    struct SpDrawing { // TMP73
-        SpDrawing() { cg_spDrawing = true; }
-        ~SpDrawing() { cg_spDrawing = false; }
-    } spDrawing;
     G_PoseFrameStart();
     bool inwater = false;
 
@@ -1874,7 +1869,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
         // actually issue the rendering calls
         CG_DrawActive(stereoView);
     }
-    CG_SpDrawnFrame(); // TMP73
+    CG_PoseDrawnFrame();
     /*
     if ( in_camera && !cg_skippingcin.integer )
     {
@@ -1897,125 +1892,4 @@ bool CG_VehicleModifyUCmd(usercmd_t* cmd)
         }
     }
     return false;
-}
-
-// TMP73 spdrawn: each frame, what is drawn against the server's state the cgame shares
-extern bool in_camera;
-extern bool player_locked;
-static fileHandle_t cg_spDrawn;
-void CG_SpDrawn_f(void)
-{
-    if (cg_spDrawn) {
-        gi.FS_FCloseFile(cg_spDrawn);
-        cg_spDrawn = 0;
-        Q_Println("spdrawn: closed");
-        return;
-    }
-    gi.FS_FOpenFile("spdrawn.txt", &cg_spDrawn, fsMode_t::FS_WRITE);
-    Q_Println("spdrawn: {}", cg_spDrawn ? "writing spdrawn.txt" : "could not write spdrawn.txt");
-}
-static void CG_SpDrawnWrite(const formatText_t& line)
-{
-    gi.FS_Write(line.c_str(), static_cast<int>(line.size()), cg_spDrawn);
-}
-bool CG_SpDrawnOn()
-{
-    return cg_spDrawn != 0;
-}
-void CG_SpDrawnText(const formatText_t& line)
-{
-    CG_SpDrawnWrite(line);
-}
-void CG_SpDrawnPose(int ent, int time, float yaw, float bone0, float bone1)
-{
-    if (cg_spDrawn) {
-        CG_SpDrawnWrite(Q_Format("q {} {} {} {:.3f} {:.3f} {:.3f}\n", cg.time, ent, time, yaw, bone0, bone1));
-    }
-}
-void CG_SpDrawnYaw(int ent, float view, float legs, float torsoYaw, float torsoPitch, float speed)
-{
-    if (cg_spDrawn) {
-        CG_SpDrawnWrite(Q_Format("y {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.1f}\n", cg.time, ent, view, legs, torsoYaw, torsoPitch, speed));
-    }
-}
-// a blade as drawn (b), as the server's pose writes it (p), and the server's trace of a body's blade (t: its time, base
-// and the body's place)
-void CG_SpDrawnBlade(int ent, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir)
-{
-    if (cg_spDrawn && g_entities[ent].client) {
-        const float* o = g_entities[ent].client->ps.origin;
-        CG_SpDrawnWrite(Q_Format("b {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f} {:.3f} {:.3f} {:.3f}\n", cg.time, ent, saberNum, bladeNum, base[0],
-                                 base[1], base[2], dir[0], dir[1], dir[2], o[0], o[1], o[2]));
-    }
-}
-void CG_SpDrawnPosed(int ent, int time, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir)
-{
-    if (cg_spDrawn) {
-        CG_SpDrawnWrite(Q_Format("p {} {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f}\n", level.time, time, ent, saberNum, bladeNum, base[0], base[1],
-                                 base[2], dir[0], dir[1], dir[2]));
-    }
-}
-void CG_SpDrawnFire(const gentity_t* ent)
-{
-    if (cg_spDrawn && ent->client) { // a shot: its time (the player's its command's) and its muzzle's
-        CG_SpDrawnWrite(Q_Format("S {} {} {} {}\n", level.time, ent->s.number == 0 ? ent->client->ps.commandTime : level.time, ent->s.number,
-                                 ent->client->renderInfo.mPCalcTime));
-    }
-}
-// the bodies' points at the tick's end (k): the place, the eye, the hands, the legs' yaw, the speed
-void CG_SpDrawnPoints(void)
-{
-    if (!cg_spDrawn) {
-        return;
-    }
-    for (int i = 0; i < globals.num_entities; i++) {
-        const gentity_t* ent = &g_entities[i];
-        if (!ent->inuse || !ent->client || !ent->ghoul2.size()) {
-            continue;
-        }
-        const playerState_t& ps = ent->client->ps;
-        const renderInfo_t& ri = ent->client->renderInfo;
-        CG_SpDrawnWrite(Q_Format("k {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.1f} {}\n",
-                                 level.time, ent->s.number == 0 ? ps.commandTime : level.time, i, ps.origin[0], ps.origin[1], ps.origin[2], ri.eyePoint[0],
-                                 ri.eyePoint[1], ri.eyePoint[2], ri.handRPoint[0], ri.handRPoint[1], ri.handRPoint[2], ri.handLPoint[0], ri.handLPoint[1],
-                                 ri.handLPoint[2], ps.legsYaw, VectorLength(ps.velocity), ps.viewheight));
-    }
-}
-void CG_SpDrawnTrace(const gentity_t* ent)
-{
-    if (cg_spDrawn && ent->client) {
-        const playerState_t& ps = ent->client->ps;
-        const float* b = ent->client->renderInfo.muzzlePoint;
-        CG_SpDrawnWrite(Q_Format("t {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", level.time, ent->s.number == 0 ? ps.commandTime : level.time,
-                                 ent->s.number, ent->client->renderInfo.mPCalcTime, b[0], b[1], b[2], ps.origin[0], ps.origin[1], ps.origin[2]));
-        CG_SpDrawnWrite(Q_Format("u {} {} {} {} {} {:.3f} {:.3f} {} {}\n", level.time, ent->s.number == 0 ? ps.commandTime : level.time, ent->s.number, 0, 0,
-                                 ps.saberLength, ps.saberLengthMax, ps.saberActive ? 1 : 0, Any(ps.saberEventFlags & saberEventFlags_t::SEF_INWATER) ? 1 : 0));
-    }
-}
-void CG_SpDrawnFrame(void)
-{
-    if (!cg_spDrawn || !cg.snap || !g_entities[0].client) {
-        return;
-    }
-    usercmd_t cmd = {};
-    cgi_GetUserCmd(cgi_GetCurrentCmdNumber(), &cmd);
-    const playerState_t& sps = g_entities[0].client->ps;
-    const float* d = cg.predicted_player_state.origin;
-    CG_SpDrawnWrite(Q_Format("f {} {} {} {} {} {:.4f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {} {} {} {} {:.1f} {:.1f} {} {} {} {}\n", cgi_Milliseconds(),
-                             cg.time, level.time, cg.snap->serverTime, cg.nextSnap ? cg.nextSnap->serverTime : -1, cg.frameInterpolation, d[0], d[1], d[2],
-                             sps.origin[0], sps.origin[1], sps.origin[2], sps.commandTime, cg.snap->ps.commandTime,
-                             cg.nextSnap ? cg.nextSnap->ps.commandTime : -1, cmd.serverTime, sps.velocity[0], sps.velocity[1], in_camera ? 1 : 0,
-                             player_locked ? 1 : 0, std::to_underlying(sps.pm_type), cmd.forwardmove));
-    for (int i = 0; i < cg.snap->numEntities; i++) {
-        const int num = cg.snap->entities[i].number;
-        const centity_t& cent = cg_entities[num];
-        const gentity_t* gent = cent.gent;
-        if (!gent || !gent->inuse) {
-            continue;
-        }
-        if (num != 0 && (gent->client || cent.currentState.eType == entityType_t::ET_MOVER)) {
-            CG_SpDrawnWrite(Q_Format("e {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", cg.time, num, gent->client ? 1 : 0, cent.lerpOrigin[0],
-                                     cent.lerpOrigin[1], cent.lerpOrigin[2], gent->currentOrigin[0], gent->currentOrigin[1], gent->currentOrigin[2]));
-        }
-    }
 }

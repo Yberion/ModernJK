@@ -1552,7 +1552,6 @@ but any server game effects are handled here
 */
 extern void WP_SabersDamageTrace(gentity_t* ent, bool noEffects = false);
 extern void WP_SaberUpdateOldBladeData(gentity_t* ent);
-void CG_SpDrawnTrace(const gentity_t* ent); // TMP73
 void ClientEvents(gentity_t* ent, int oldEventSequence)
 {
     int i;
@@ -1622,7 +1621,6 @@ void ClientEvents(gentity_t* ent, int oldEventSequence)
                 client->ps.saberDamageDebounceTime = level.time + wait;
             }
             if (client->ps.saberDamageDebounceTime <= level.time) {
-                CG_SpDrawnTrace(ent); // TMP73
                 WP_SabersDamageTrace(ent);
                 WP_SaberUpdateOldBladeData(ent);
                 /*

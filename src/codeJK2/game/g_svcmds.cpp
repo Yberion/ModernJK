@@ -24,6 +24,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_headers.h"
 
 #include "g_local.h"
+#include <code/game/g_pose.h>
 #include "g_icarus.h"
 #include "wp_saber.h"
 
@@ -501,6 +502,7 @@ static int svcmdcmp(const void* a, const void* b)
 // FIXME some of these should be made CMD_ALIVE too!
 static svcmd_t svcmds[] = {
     {"entitylist", Svcmd_EntityList_f, commandFlags_t::CMD_NONE},
+    {"posetruth", G_PoseTruth_f, commandFlags_t::CMD_NONE},
     {"game_memory", Svcmd_GameMem_f, commandFlags_t::CMD_NONE},
 
     {"nav", Svcmd_Nav_f, commandFlags_t::CMD_CHEAT},

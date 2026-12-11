@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "cg_headers.h"
 
 #include "cg_media.h" //just for cgs....
+#include <code/game/g_pose.h>
 
 void CG_TargetCommand_f(void);
 extern bool player_locked;
@@ -230,9 +231,9 @@ static consoleCommand_t commands[] = {
     {"lock_disable", Lock_Disable}, // player can move now
     {"nextframe", CG_TestModelNextFrame_f},
     {"nextskin", CG_TestModelNextSkin_f},
+    {"posedrawn", CG_PoseDrawn_f},
     {"prevframe", CG_TestModelPrevFrame_f},
     {"prevskin", CG_TestModelPrevSkin_f},
-    {"spdrawn", CG_SpDrawn_f}, // TMP73
     {"tcmd", CG_TargetCommand_f},
     {"testG2Model", CG_TestG2Model_f},
     {"testanglespost", CG_TestModelSetAnglespost_f},

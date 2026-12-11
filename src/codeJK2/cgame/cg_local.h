@@ -601,8 +601,6 @@ void CG_LoadMenus(const char* menuFile);
 //
 // cg_view.cpp
 //
-void CG_SpDrawn_f(void);    // TMP73
-void CG_SpDrawnFrame(void); // TMP73
 void CG_TestModel_f(void);
 void CG_TestGun_f(void);
 void CG_TestModelNextFrame_f(void);
