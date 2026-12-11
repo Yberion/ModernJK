@@ -412,13 +412,11 @@ void CalcMuzzlePoint(gentity_t* const ent, vec3_t wpFwd, vec3_t right, vec3_t wp
         break;
     case weapon_t::WP_ATST_MAIN:
 
-        if (ent->count > 0) {
-            ent->count = 0;
+        if (ent->count > 0) { // the gun its next shot leaves, its count switched at each shot (WP_ATSTMainFire)
             gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->handLBolt, &boltMatrix, ent->s.angles, ent->s.origin, (cg.time ? cg.time : level.time),
                                    nullptr, ent->s.modelScale);
         }
         else {
-            ent->count = 1;
             gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->handRBolt, &boltMatrix, ent->s.angles, ent->s.origin, (cg.time ? cg.time : level.time),
                                    nullptr, ent->s.modelScale);
         }
@@ -436,6 +434,7 @@ void CalcMuzzlePoint(gentity_t* const ent, vec3_t wpFwd, vec3_t right, vec3_t wp
 }
 
 //---------------------------------------------------------
+void CG_SpDrawnFire(const gentity_t* ent); // TMP73
 void FireWeapon(gentity_t* ent, bool alt_fire)
 //---------------------------------------------------------
 {
@@ -531,6 +530,7 @@ void FireWeapon(gentity_t* ent, bool alt_fire)
     }
 
     ent->alt_fire = alt_fire;
+    CG_SpDrawnFire(ent); // TMP73
     CalcMuzzlePoint(ent, wpFwd, wpVright, wpUp, wpMuzzle, 0);
 
     // fire the specific weapon

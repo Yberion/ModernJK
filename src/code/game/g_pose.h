@@ -46,12 +46,17 @@ struct poseRecord_t {
 // the time of the pose being made (0 when none) and the time it turns over
 int G_PoseTime();
 int G_PoseMsec();
-// every body but the player's posed at the tick (G_RunFrame); the player's at each command (ClientThink)
+// every body but the player's posed at the tick (G_RunFrame); the player's at each command (ClientThink); a body that
+// moves posed again after its move, before its shots and its saber's trace (ClientThink_real), at the same time
 void G_PoseBodies();
 void G_PosePlayer(gentity_t* player);
+void G_PoseMoved(gentity_t* ent);
 // the pose of a body at a time, between the two poses around it: false when the body has none
 bool G_PoseAt(int entityNum, int time, poseRecord_t& out);
 
 // the game's own part: the body's turns at the pose's time over its msec, the bones set by BG_G2SetBoneAngles, its
 // model's orientation (its legs' axis) given back
 void CG_PoseBody(gentity_t* gent, vec3_t legs[3]);
+// the game's own part: the body's points at the pose (its blades, its muzzle) from the server's place and the pose's
+// angles, written into the game's state
+void CG_PosePoints(gentity_t* gent, const vec3_t angles);

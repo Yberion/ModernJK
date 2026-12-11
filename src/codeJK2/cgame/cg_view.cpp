@@ -1817,6 +1817,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
         cgi_CM_SnapPVS(cg.refdef.vieworg, cg.snap->areamask);
     }
 
+    cg.viewWeaponMuzzle = ENTITYNUM_NONE; // until the view weapon writes one
     // Don't draw the in-view weapon when in camera mode
     if (!in_camera && !cg_pano.integer && cg.snap->ps.weapon != weapon_t::WP_SABER &&
         (cg.snap->ps.viewEntity == 0 || cg.snap->ps.viewEntity >= ENTITYNUM_WORLD)) {
@@ -1921,6 +1922,39 @@ void CG_SpDrawnYaw(int ent, float view, float legs, float torsoYaw, float torsoP
         CG_SpDrawnWrite(Q_Format("y {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.1f}\n", cg.time, ent, view, legs, torsoYaw, torsoPitch, speed));
     }
 }
+// a blade as drawn (b), as the server's pose writes it (p), and the server's trace of a body's blade (t: its time, base
+// and the body's place)
+void CG_SpDrawnBlade(int ent, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir)
+{
+    if (cg_spDrawn && g_entities[ent].client) {
+        const float* o = g_entities[ent].client->ps.origin;
+        CG_SpDrawnWrite(Q_Format("b {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f} {:.3f} {:.3f} {:.3f}\n", cg.time, ent, saberNum, bladeNum, base[0],
+                                 base[1], base[2], dir[0], dir[1], dir[2], o[0], o[1], o[2]));
+    }
+}
+void CG_SpDrawnPosed(int ent, int time, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir)
+{
+    if (cg_spDrawn) {
+        CG_SpDrawnWrite(Q_Format("p {} {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f}\n", level.time, time, ent, saberNum, bladeNum, base[0], base[1],
+                                 base[2], dir[0], dir[1], dir[2]));
+    }
+}
+void CG_SpDrawnFire(const gentity_t* ent)
+{
+    if (cg_spDrawn && ent->client) { // a shot: its time (the player's its command's) and its muzzle's
+        CG_SpDrawnWrite(Q_Format("S {} {} {} {}\n", level.time, ent->s.number == 0 ? ent->client->ps.commandTime : level.time, ent->s.number,
+                                 ent->client->renderInfo.mPCalcTime));
+    }
+}
+void CG_SpDrawnTrace(const gentity_t* ent)
+{
+    if (cg_spDrawn && ent->client) {
+        const playerState_t& ps = ent->client->ps;
+        const float* b = ent->client->renderInfo.muzzlePoint;
+        CG_SpDrawnWrite(Q_Format("t {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", level.time, ent->s.number == 0 ? ps.commandTime : level.time,
+                                 ent->s.number, ent->client->renderInfo.mPCalcTime, b[0], b[1], b[2], ps.origin[0], ps.origin[1], ps.origin[2]));
+    }
+}
 void CG_SpDrawnFrame(void)
 {
     if (!cg_spDrawn || !cg.snap || !g_entities[0].client) {
@@ -1946,16 +1980,5 @@ void CG_SpDrawnFrame(void)
             CG_SpDrawnWrite(Q_Format("e {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", cg.time, num, gent->client ? 1 : 0, cent.lerpOrigin[0],
                                      cent.lerpOrigin[1], cent.lerpOrigin[2], gent->currentOrigin[0], gent->currentOrigin[1], gent->currentOrigin[2]));
         }
-    }
-    for (int num = 0; num < ENTITYNUM_WORLD; num++) {
-        const gentity_t* gent = &g_entities[num];
-        if (!gent->inuse || !gent->client || gent->client->renderInfo.mPCalcTime != cg.time || gent->client->ps.weapon != weapon_t::WP_SABER ||
-            gent->client->ps.saberLength <= 0) {
-            continue;
-        }
-        const renderInfo_t& ri = gent->client->renderInfo;
-        CG_SpDrawnWrite(Q_Format("b {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f} {:.3f} {:.3f} {:.3f}\n", cg.time, num, 0, 0, ri.muzzlePoint[0],
-                                 ri.muzzlePoint[1], ri.muzzlePoint[2], ri.muzzleDir[0], ri.muzzleDir[1], ri.muzzleDir[2], gent->client->ps.origin[0],
-                                 gent->client->ps.origin[1], gent->client->ps.origin[2]));
     }
 }

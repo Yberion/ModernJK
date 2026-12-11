@@ -59,6 +59,9 @@ void WP_ATSTMainFire(gentity_t* ent)
 
     VectorSet(missile->maxs, ATST_MAIN_SIZE, ATST_MAIN_SIZE, ATST_MAIN_SIZE);
     VectorScale(missile->maxs, -1, missile->mins);
+
+    // the next shot from the other gun (the muzzle: CalcMuzzlePoint, the pose's points)
+    ent->count = ent->count > 0 ? 0 : 1;
 }
 
 // ATST Alt Side

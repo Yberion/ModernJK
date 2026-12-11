@@ -72,6 +72,7 @@ void G_PoseOne(gentity_t* ent, int time)
     CG_PoseBody(ent, legs);
     G_PoseAxisAngles(legs, r.angles);
     g_posing = nullptr;
+    CG_PosePoints(ent, r.angles);
     g_poseTime = 0;
     g_poseMsec = 0;
     if (!again) {
@@ -129,6 +130,13 @@ void G_PosePlayer(gentity_t* player)
 {
     if (cg.snap && player->inuse && player->client && player->ghoul2.size()) {
         G_PoseOne(player, player->client->ps.commandTime);
+    }
+}
+
+void G_PoseMoved(gentity_t* ent)
+{
+    if (cg.snap && ent->inuse && ent->client && ent->ghoul2.size()) {
+        G_PoseOne(ent, ent->s.number == 0 ? ent->client->ps.commandTime : level.time);
     }
 }
 

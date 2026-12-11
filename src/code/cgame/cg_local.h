@@ -159,6 +159,11 @@ struct centity_s {
     vec3_t lerpOrigin;
     vec3_t lerpAngles;
     vec3_t renderAngles; // for ET_PLAYERS, the actual angles it was rendered at- should be used by any getboltmatrix calls after CG_Player
+    // the body's points as drawn, at cg.time from its drawn place, which its effects take; the game's own, which the
+    // server's pose writes (code/game/g_pose.h), in its renderInfo and its sabers' blades
+    renderInfo_t drawnInfo;
+    vec3_t drawnBladePoint[MAX_SABERS][MAX_BLADES];
+    vec3_t drawnBladeDir[MAX_SABERS][MAX_BLADES];
 
     float rotValue; // rotation increment for repeater effect
 
@@ -290,6 +295,9 @@ typedef struct {
     int timelimitWarnings; // 5 min, 1 min, overtime
 
     bool renderingThirdPerson; // during deaths, chasecams, etc
+    // the body whose muzzle the last frame's view weapon wrote (its first person barrel, which its shots leave; the
+    // server's pose leaves it), ENTITYNUM_NONE when none
+    int viewWeaponMuzzle;
 
     // prediction state
     playerState_t predicted_player_state;

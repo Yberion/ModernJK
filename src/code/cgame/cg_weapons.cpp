@@ -1006,8 +1006,12 @@ void CG_AddViewWeapon(playerState_t* ps)
         CG_DoMuzzleFlash(cent, origin, cg.refdef.viewaxis[0], wData);
 
         // If we don't update this, the muzzle flash point won't even be updated properly
+        // (the first person muzzle, which its shots leave and its effects take)
         VectorCopy(origin, cent->gent->client->renderInfo.muzzlePoint);
         VectorCopy(cg.refdef.viewaxis[0], cent->gent->client->renderInfo.muzzleDir);
+        VectorCopy(origin, cent->drawnInfo.muzzlePoint);
+        VectorCopy(cg.refdef.viewaxis[0], cent->drawnInfo.muzzleDir);
+        cg.viewWeaponMuzzle = cent->currentState.number;
 
         cent->gent->client->renderInfo.mPCalcTime = cg.time;
         return;
@@ -1151,13 +1155,7 @@ void CG_AddViewWeapon(playerState_t* ps)
                     }
                 }
                 //		FX_Saber( org_, axis_[0], cent->gent->client->ps.saberLength, 2.0 + Q_flrand(-1.0f, 1.0f) * 0.2f, cent->gent->client->ps.saberColor );
-                if (saberNum == 0 && bladeNum == 0) {
-                    VectorCopy(axis_[0], cent->gent->client->renderInfo.muzzleDir);
-                }
-                else { // need these points stored here when in 1st person saber
-                    VectorCopy(org_, cent->gent->client->ps.saber[saberNum].blade[bladeNum].muzzlePoint);
-                }
-                VectorCopy(axis_[0], cent->gent->client->ps.saber[saberNum].blade[bladeNum].muzzleDir);
+                // the blades the game traces the server's pose's, from the body (CG_PosePoints)
             }
         }
         //---------
@@ -1209,10 +1207,14 @@ void CG_AddViewWeapon(playerState_t* ps)
 
         CG_DoMuzzleFlash(cent, flash.origin, flash.axis[0], wData);
 
-        if (cent->gent && cent->gent->client) {
+        if (cent->gent && cent->gent->client &&
+            cent->currentState.weapon != weapon_t::WP_SABER) { // the first person barrel, which its shots leave and its effects take (a saber's the pose's)
             if (saberNum == 0) {
                 VectorCopy(flash.origin, cent->gent->client->renderInfo.muzzlePoint);
                 VectorCopy(flash.axis[0], cent->gent->client->renderInfo.muzzleDir);
+                VectorCopy(flash.origin, cent->drawnInfo.muzzlePoint);
+                VectorCopy(flash.axis[0], cent->drawnInfo.muzzleDir);
+                cg.viewWeaponMuzzle = cent->currentState.number;
             }
             //		VectorNormalize( cent->gent->client->renderInfo.muzzleDir );
             cent->gent->client->renderInfo.mPCalcTime = cg.time;

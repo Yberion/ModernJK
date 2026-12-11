@@ -64,7 +64,7 @@ void GetOrigin(int clientID, vec3_t org)
         centity_t* cent = &cg_entities[clientID];
 
         if (cent && cent->gent && cent->gent->client) {
-            VectorCopy(cent->gent->client->renderInfo.muzzlePoint, org);
+            VectorCopy(cent->drawnInfo.muzzlePoint, org); // as drawn
         }
     }
 }
@@ -75,7 +75,7 @@ void GetDir(int clientID, vec3_t org)
         centity_t* cent = &cg_entities[clientID];
 
         if (cent && cent->gent && cent->gent->client) {
-            VectorCopy(cent->gent->client->renderInfo.muzzleDir, org);
+            VectorCopy(cent->drawnInfo.muzzleDir, org);
         }
     }
 }

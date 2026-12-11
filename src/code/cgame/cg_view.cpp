@@ -1844,6 +1844,39 @@ void CG_SpDrawnYaw(int ent, float view, float legs, float torsoYaw, float torsoP
         CG_SpDrawnWrite(Q_Format("y {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.1f}\n", cg.time, ent, view, legs, torsoYaw, torsoPitch, speed));
     }
 }
+// a blade as drawn (b), as the server's pose writes it (p), and the server's trace of a body's blades (t: its first
+// blade's time, base and the body's place)
+void CG_SpDrawnBlade(int ent, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir)
+{
+    if (cg_spDrawn && g_entities[ent].client) {
+        const float* o = g_entities[ent].client->ps.origin;
+        CG_SpDrawnWrite(Q_Format("b {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f} {:.3f} {:.3f} {:.3f}\n", cg.time, ent, saberNum, bladeNum, base[0],
+                                 base[1], base[2], dir[0], dir[1], dir[2], o[0], o[1], o[2]));
+    }
+}
+void CG_SpDrawnPosed(int ent, int time, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir)
+{
+    if (cg_spDrawn) {
+        CG_SpDrawnWrite(Q_Format("p {} {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f}\n", level.time, time, ent, saberNum, bladeNum, base[0], base[1],
+                                 base[2], dir[0], dir[1], dir[2]));
+    }
+}
+void CG_SpDrawnFire(const gentity_t* ent)
+{
+    if (cg_spDrawn && ent->client) { // a shot: its time (the player's its command's) and its muzzle's
+        CG_SpDrawnWrite(Q_Format("S {} {} {} {}\n", level.time, ent->s.number == 0 ? ent->client->ps.commandTime : level.time, ent->s.number,
+                                 ent->client->renderInfo.mPCalcTime));
+    }
+}
+void CG_SpDrawnTrace(const gentity_t* ent)
+{
+    if (cg_spDrawn && ent->client) {
+        const playerState_t& ps = ent->client->ps;
+        const float* b = ps.saber[0].blade[0].muzzlePoint;
+        CG_SpDrawnWrite(Q_Format("t {} {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", level.time, ent->s.number == 0 ? ps.commandTime : level.time,
+                                 ent->s.number, ent->client->renderInfo.mPCalcTime, b[0], b[1], b[2], ps.origin[0], ps.origin[1], ps.origin[2]));
+    }
+}
 static void CG_SpDrawnFrame(void)
 {
     if (!cg_spDrawn || !cg.snap || !g_entities[0].client) {
@@ -1868,23 +1901,6 @@ static void CG_SpDrawnFrame(void)
         if (num != 0 && (gent->client || cent.currentState.eType == entityType_t::ET_MOVER)) {
             CG_SpDrawnWrite(Q_Format("e {} {} {} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f}\n", cg.time, num, gent->client ? 1 : 0, cent.lerpOrigin[0],
                                      cent.lerpOrigin[1], cent.lerpOrigin[2], gent->currentOrigin[0], gent->currentOrigin[1], gent->currentOrigin[2]));
-        }
-    }
-    for (int num = 0; num < ENTITYNUM_WORLD; num++) {
-        const gentity_t* gent = &g_entities[num];
-        if (!gent->inuse || !gent->client || gent->client->renderInfo.mPCalcTime != cg.time) {
-            continue;
-        }
-        for (int s = 0; s < 2; s++) {
-            for (int b = 0; b < gent->client->ps.saber[s].numBlades; b++) {
-                const bladeInfo_t& blade = gent->client->ps.saber[s].blade[b];
-                if (blade.length <= 0) {
-                    continue;
-                }
-                CG_SpDrawnWrite(Q_Format("b {} {} {} {} {:.3f} {:.3f} {:.3f} {:.5f} {:.5f} {:.5f} {:.3f} {:.3f} {:.3f}\n", cg.time, num, s, b,
-                                         blade.muzzlePoint[0], blade.muzzlePoint[1], blade.muzzlePoint[2], blade.muzzleDir[0], blade.muzzleDir[1],
-                                         blade.muzzleDir[2], gent->client->ps.origin[0], gent->client->ps.origin[1], gent->client->ps.origin[2]));
-            }
         }
     }
 }
@@ -2062,6 +2078,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView)
         cgi_CM_SnapPVS(cg.refdef.vieworg, cg.snap->areamask);
     }
 
+    cg.viewWeaponMuzzle = ENTITYNUM_NONE; // until the view weapon writes one
     // Don't draw the in-view weapon when in camera mode
     if (!in_camera && !cg_pano.integer && cg.snap->ps.weapon != weapon_t::WP_SABER &&
         (cg.snap->ps.viewEntity == 0 || cg.snap->ps.viewEntity >= ENTITYNUM_WORLD)) {

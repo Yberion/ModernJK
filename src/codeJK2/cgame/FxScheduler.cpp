@@ -709,7 +709,7 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate* fx, int clientID, int delay)
             centity_t* cent = &cg_entities[clientID];
 
             if (cent && cent->gent && cent->gent->client) {
-                FX_AddLight(cent->gent->client->renderInfo.muzzlePoint, fx->mSizeStart.GetVal(), fx->mSizeEnd.GetVal(), fx->mSizeParm.GetVal(), sRGB, eRGB,
+                FX_AddLight(cent->drawnInfo.muzzlePoint, fx->mSizeStart.GetVal(), fx->mSizeEnd.GetVal(), fx->mSizeParm.GetVal(), sRGB, eRGB,
                             fx->mRGBParm.GetVal(), fx->mLife.GetVal(), fx->mFlags);
             }
         }

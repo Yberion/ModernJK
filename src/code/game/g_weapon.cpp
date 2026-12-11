@@ -428,6 +428,7 @@ bool LogAccuracyHit(gentity_t* target, gentity_t* attacker)
 }
 
 void CG_SpDrawnShot(int ent, int age, const vec3_t muzzle, const vec3_t origin); // TMP73
+void CG_SpDrawnFire(const gentity_t* ent);                                       // TMP73
 //---------------------------------------------------------
 void CalcMuzzlePoint(gentity_t* const ent, vec3_t forwardVec, vec3_t right, vec3_t up, vec3_t muzzlePoint, float lead_in)
 //---------------------------------------------------------
@@ -498,13 +499,11 @@ void CalcMuzzlePoint(gentity_t* const ent, vec3_t forwardVec, vec3_t right, vec3
         break;
     case weapon_t::WP_ATST_MAIN:
 
-        if (ent->count > 0) {
-            ent->count = 0;
+        if (ent->count > 0) { // the gun its next shot leaves, its count switched at each shot (WP_ATSTMainFire)
             gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->handLBolt, &boltMatrix, ent->s.angles, ent->s.origin, (cg.time ? cg.time : level.time),
                                    nullptr, ent->s.modelScale);
         }
         else {
-            ent->count = 1;
             gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, ent->handRBolt, &boltMatrix, ent->s.angles, ent->s.origin, (cg.time ? cg.time : level.time),
                                    nullptr, ent->s.modelScale);
         }
@@ -1240,6 +1239,7 @@ void FireWeapon(gentity_t* ent, bool alt_fire)
             MakeNormalVectors(forwardVec, vrightVec, up);
         }
         else {
+            CG_SpDrawnFire(ent); // TMP73
             CalcMuzzlePoint(ent, forwardVec, vrightVec, up, muzzle, 0);
         }
     }

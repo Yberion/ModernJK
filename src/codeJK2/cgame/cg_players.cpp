@@ -3920,6 +3920,27 @@ void CG_CheckSaberInWater(centity_t* cent, centity_t* scent, int modelIndex, vec
     client->ps.saberEventFlags &= ~saberEventFlags_t::SEF_INWATER;
 }
 
+// the blade's base and direction at a time: its saber's model (modelIndex in sgent's Ghoul2, its owner's or a thrown
+// saber's own) at a place and angles; false when the model is not there. The one rule of the drawing (CG_AddSaberBlade)
+// and of the server's pose (CG_PosePoints).
+static bool CG_BladePoint(gentity_t* sgent, int modelIndex, const vec3_t origin, const vec3_t angles, int time, const vec3_t modelScale, vec3_t& org_,
+                          vec3_t& dir)
+{
+    if (modelIndex == -1 || sgent->ghoul2.size() <= modelIndex || sgent->ghoul2[modelIndex].mModelindex == -1) {
+        return false;
+    }
+    mdxaBone_t boltMatrix;
+
+    // figure out where the actual model muzzle is
+    gi.G2API_GetBoltMatrix(sgent->ghoul2, modelIndex, 0, &boltMatrix, angles, origin, time, cgs.model_draw, modelScale);
+    // work the matrix axis stuff into the original axis and origins used.
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org_);
+    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_X,
+                                    dir); // was NEGATIVE_Y, but the md3->glm exporter screws up this tag somethin' awful
+    return true;
+}
+
+void CG_SpDrawnBlade(int ent, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir); // TMP73
 void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, renderFxFlags_t renderfx, int modelIndex, vec3_t origin, vec3_t angles)
 {
     vec3_t org_, end,                                 // org_future,
@@ -3939,17 +3960,9 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
 
     //	if (scent->gent->ghoul2.size())
     if (1) {
-        if (!scent || modelIndex == -1 || scent->gent->ghoul2.size() <= modelIndex || scent->gent->ghoul2[modelIndex].mModelindex == -1) {
+        if (!scent || !CG_BladePoint(scent->gent, modelIndex, origin, angles, cg.time, scent->currentState.modelScale, org_, axis_[0])) {
             return;
         }
-        mdxaBone_t boltMatrix;
-
-        // figure out where the actual model muzzle is
-        gi.G2API_GetBoltMatrix(scent->gent->ghoul2, modelIndex, 0, &boltMatrix, angles, origin, cg.time, cgs.model_draw, scent->currentState.modelScale);
-        // work the matrix axis stuff into the original axis and origins used.
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org_);
-        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_X,
-                                        axis_[0]); // was NEGATIVE_Y, but the md3->glm exporter screws up this tag somethin' awful
 
         // Now figure out where this info will be next frame
         /*
@@ -3993,10 +4006,10 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
     Ghoul2 Insert End
     */
 
-    // store where saber is this frame
-    VectorCopy(org_, cent->gent->client->renderInfo.muzzlePoint);
-    VectorCopy(axis_[0], cent->gent->client->renderInfo.muzzleDir);
-    cent->gent->client->renderInfo.mPCalcTime = cg.time;
+    // store where saber is this frame: as drawn, which its effects take (the game's own the server's pose)
+    VectorCopy(org_, cent->drawnInfo.muzzlePoint);
+    VectorCopy(axis_[0], cent->drawnInfo.muzzleDir);
+    CG_SpDrawnBlade(cent->currentState.number, 0, 0, org_, axis_[0]); // TMP73
     // length for purposes of rendering and marks trace will be longer than blade so we don't damage past a wall's surface
     if (cent->gent->client->ps.saberLength < cent->gent->client->ps.saberLengthMax) {
         if (cent->gent->client->ps.saberLength < cent->gent->client->ps.saberLengthMax - 8) {
@@ -4022,8 +4035,7 @@ void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, ren
         trace.fraction = 1.0f;
     }
     else {
-        gi.trace(&trace, cent->lerpOrigin, nullptr, nullptr, cent->gent->client->renderInfo.muzzlePoint, cent->currentState.number,
-                 contentsFlags_t::CONTENTS_SOLID, EG2_Collision::G2_NOCOLLIDE);
+        gi.trace(&trace, cent->lerpOrigin, nullptr, nullptr, org_, cent->currentState.number, contentsFlags_t::CONTENTS_SOLID, EG2_Collision::G2_NOCOLLIDE);
     }
 
     if (trace.fraction < 1.0f) {
@@ -4270,6 +4282,139 @@ CG_Player
 
 ===============
 */
+// the muzzle of a body's weapon at a time, from its place and angles (es its entity state): the gun its next shot leaves
+// or, fired, the one its last shot left (the AT-ST's main guns alternate at each shot). The one rule of the drawing and
+// of the server's pose (CG_PosePoints).
+static void CG_MuzzlePoint(gentity_t* gent, const entityState_t& es, const vec3_t origin, const vec3_t angles, int time, const vec3_t modelScale, bool fired,
+                           vec3_t& muzzlePoint, vec3_t& muzzleDir)
+{
+    mdxaBone_t boltMatrix;
+    if (gent->client->NPC_class == class_t::CLASS_ATST) { // FIXME: different for the three different weapon positions
+        int bolt;
+
+        // figure out where the actual model muzzle is
+        if (es.weapon == weapon_t::WP_ATST_MAIN) {
+            if (!es.number) { // player, just use left one, I guess
+                if (gent->alt_fire) {
+                    bolt = gent->handRBolt;
+                }
+                else {
+                    bolt = gent->handLBolt;
+                }
+            }
+            else if ((gent->count > 0) != fired) { // its count switched at each shot (WP_ATSTMainFire)
+                bolt = gent->handLBolt;
+            }
+            else {
+                bolt = gent->handRBolt;
+            }
+        }
+        else // ATST SIDE weapons
+        {
+            if (gent->alt_fire) {
+                bolt = gent->genericBolt2;
+            }
+            else {
+                bolt = gent->genericBolt1;
+            }
+        }
+
+        gi.G2API_GetBoltMatrix(gent->ghoul2, gent->playerModel, bolt, &boltMatrix, angles, origin, time, cgs.model_draw, modelScale);
+
+        // work the matrix axis stuff into the original axis and origins used.
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, muzzlePoint);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, muzzleDir);
+    }
+    else if (gent->client->NPC_class == class_t::CLASS_GALAKMECH) {
+        int bolt = -1;
+        if (gent->lockCount) { // using the big laser beam
+            bolt = gent->handLBolt;
+        }
+        else // repeater
+        {
+            if (gent->alt_fire) { // fire from the lower barrel (not that anyone will ever notice this, but...)
+                bolt = gent->genericBolt3;
+            }
+            else {
+                bolt = gent->handRBolt;
+            }
+        }
+
+        if (bolt == -1) {
+            VectorCopy(origin, muzzlePoint);
+            AngleVectors(angles, muzzleDir, nullptr, nullptr);
+        }
+        else {
+            gi.G2API_GetBoltMatrix(gent->ghoul2, gent->playerModel, bolt, &boltMatrix, angles, origin, time, cgs.model_draw, modelScale);
+
+            // work the matrix axis stuff into the original axis and origins used.
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, muzzlePoint);
+            gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, muzzleDir);
+        }
+    }
+    else if ((gent->weaponModel != -1) && (gent->ghoul2.size() > gent->weaponModel) && (gent->ghoul2[gent->weaponModel].mModelindex != -1)) {
+        // figure out where the actual model muzzle is
+        gi.G2API_GetBoltMatrix(gent->ghoul2, gent->weaponModel, 0, &boltMatrix, angles, origin, time, cgs.model_draw, modelScale);
+        // work the matrix axis stuff into the original axis and origins used.
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, muzzlePoint);
+        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, muzzleDir);
+    }
+    else {
+        VectorCopy(gent->client->renderInfo.eyePoint, muzzlePoint);
+        AngleVectors(gent->client->renderInfo.eyeAngles, muzzleDir, nullptr, nullptr);
+    }
+}
+
+void CG_SpDrawnPosed(int ent, int time, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir); // TMP73
+// the body's points at the pose (code/game/g_pose.h), written into the game's state: its blade (its muzzle) and its
+// muzzle from the server's place and the pose's angles, at the time its animations are on (CG_AnimationStartTime,
+// Raven's clock); a thrown saber's blade from its own place. The muzzle the view weapon wrote (the first person barrel)
+// and an emplaced gun's, whose aim the drawing sets, are left as the cgame wrote them.
+void CG_PosePoints(gentity_t* gent, const vec3_t angles)
+{
+    gclient_t* client = gent->client;
+    renderInfo_t& ri = client->renderInfo;
+    const int time = CG_AnimationStartTime(gent);
+    vec3_t origin;
+    VectorCopy(client->ps.origin, origin);
+    if (gent->s.modelScale[2] && gent->s.modelScale[2] != 1.0f) { // raised as the drawing raises a scaled model
+        origin[2] += 24 * (gent->s.modelScale[2] - 1);
+    }
+    if ((gent->s.weapon == weapon_t::WP_SABER || gent->s.saberInFlight) && client->NPC_class != class_t::CLASS_ATST) {
+        const bool bladeMuzzle = gent->s.weapon == weapon_t::WP_SABER && (client->ps.saberLength > 0 || gent->s.saberInFlight); // as the drawing has it
+        if (client->ps.saberActive || client->ps.saberLength > 0) {
+            if (gent->s.saberInFlight) { // thrown: its own model where the server has it
+                if (client->ps.saberEntityNum > 0 && client->ps.saberEntityNum < ENTITYNUM_WORLD && g_entities[client->ps.saberEntityNum].inuse) {
+                    gentity_t* sgent = &g_entities[client->ps.saberEntityNum];
+                    if (CG_BladePoint(sgent, 0, sgent->currentOrigin, sgent->currentAngles, time, sgent->s.modelScale, ri.muzzlePoint, ri.muzzleDir)) {
+                        ri.mPCalcTime = G_PoseTime();
+                        CG_SpDrawnPosed(gent->s.number, G_PoseTime(), 0, 0, ri.muzzlePoint, ri.muzzleDir); // TMP73
+                    }
+                }
+            }
+            else if (gi.G2API_GetSurfaceRenderStatus(&gent->ghoul2[gent->playerModel], "r_hand") ==
+                     g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // held, the hand on the body (a cut hand's limb carries the saber, drawn only)
+                if (CG_BladePoint(gent, gent->weaponModel, origin, angles, time, gent->s.modelScale, ri.muzzlePoint, ri.muzzleDir)) {
+                    ri.mPCalcTime = G_PoseTime();
+                    CG_SpDrawnPosed(gent->s.number, G_PoseTime(), 0, 0, ri.muzzlePoint, ri.muzzleDir); // TMP73
+                }
+            }
+        }
+        if (bladeMuzzle) {
+            return;
+        }
+    }
+    if (gent->s.number == cg.viewWeaponMuzzle || Any(gent->s.eFlags & entityFlags_t::EF_LOCKED_TO_WEAPON)) {
+        return;
+    }
+    if (!client->ps.saberInFlight) { // at the body when its weapon has none, as the drawing has it
+        VectorCopy(origin, ri.muzzlePoint);
+        AngleVectors(angles, ri.muzzleDir, nullptr, nullptr);
+    }
+    CG_MuzzlePoint(gent, gent->s, origin, angles, time, gent->s.modelScale, false, ri.muzzlePoint, ri.muzzleDir);
+    ri.mPCalcTime = G_PoseTime();
+}
+
 extern bool G_ControlledByPlayer(gentity_t* self);
 void CG_Player(centity_t* cent)
 {
@@ -4409,9 +4554,8 @@ void CG_Player(centity_t* cent)
         */
         {
             // FIXME: properly generate muzzlePoint
-            VectorCopy(cent->lerpOrigin, cent->gent->client->renderInfo.muzzlePoint);
-            AngleVectors(cent->lerpAngles, cent->gent->client->renderInfo.muzzleDir, nullptr, nullptr);
-            cent->gent->client->renderInfo.mPCalcTime = cg.time;
+            VectorCopy(cent->lerpOrigin, cent->drawnInfo.muzzlePoint);
+            AngleVectors(cent->lerpAngles, cent->drawnInfo.muzzleDir, nullptr, nullptr);
             VectorCopy(cent->lerpOrigin, cent->gent->client->renderInfo.eyePoint);
             VectorCopy(cent->lerpAngles, cent->gent->client->renderInfo.eyeAngles);
             ent.hModel = cgs.model_draw[cent->currentState.vehicleModel];
@@ -4602,8 +4746,8 @@ void CG_Player(centity_t* cent)
             VectorCopy(ent.origin, cent->gent->client->renderInfo.eyePoint);
             VectorCopy(cent->lerpAngles, cent->gent->client->renderInfo.eyeAngles);
             if (!cent->gent->client->ps.saberInFlight) {
-                VectorCopy(ent.origin, cent->gent->client->renderInfo.muzzlePoint);
-                VectorCopy(ent.axis[0], cent->gent->client->renderInfo.muzzleDir);
+                VectorCopy(ent.origin, cent->drawnInfo.muzzlePoint);
+                VectorCopy(ent.axis[0], cent->drawnInfo.muzzleDir);
             }
         }
         // now try to get the right data
@@ -4765,94 +4909,14 @@ void CG_Player(centity_t* cent)
                 VectorCopy(ent.origin, cent->gent->client->renderInfo.crotchPoint);
             }
 
+            vec3_t oldMP = {0, 0, 0}; // the muzzle its last shot left, for its flash (the AT-ST's main guns alternate)
+            vec3_t oldMD = {0, 0, 0};
             if (!calcedMp) {
-                if (cent->gent && cent->gent->client &&
-                    cent->gent->client->NPC_class == class_t::CLASS_ATST) { // FIXME: different for the three different weapon positions
-                    mdxaBone_t boltMatrix;
-                    int bolt;
-                    entityState_t* es;
-
-                    es = &cent->currentState;
-
-                    // figure out where the actual model muzzle is
-                    if (es->weapon == weapon_t::WP_ATST_MAIN) {
-                        if (!es->number) { // player, just use left one, I guess
-                            if (cent->gent->alt_fire) {
-                                bolt = cent->gent->handRBolt;
-                            }
-                            else {
-                                bolt = cent->gent->handLBolt;
-                            }
-                        }
-                        else if (cent->gent->count > 0) {
-                            cent->gent->count = 0;
-                            bolt = cent->gent->handLBolt;
-                        }
-                        else {
-                            cent->gent->count = 1;
-                            bolt = cent->gent->handRBolt;
-                        }
-                    }
-                    else // ATST SIDE weapons
-                    {
-                        if (cent->gent->alt_fire) {
-                            bolt = cent->gent->genericBolt2;
-                        }
-                        else {
-                            bolt = cent->gent->genericBolt1;
-                        }
-                    }
-
-                    gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, bolt, &boltMatrix, tempAngles, ent.origin, cg.time, cgs.model_draw,
-                                           cent->currentState.modelScale);
-
-                    // work the matrix axis stuff into the original axis and origins used.
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.muzzlePoint);
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, cent->gent->client->renderInfo.muzzleDir);
+                CG_MuzzlePoint(cent->gent, cent->currentState, ent.origin, tempAngles, cg.time, cent->currentState.modelScale, false,
+                               cent->drawnInfo.muzzlePoint, cent->drawnInfo.muzzleDir);
+                if (cent->muzzleFlashTime > 0 && wData && !Any(cent->currentState.eFlags & entityFlags_t::EF_LOCKED_TO_WEAPON)) {
+                    CG_MuzzlePoint(cent->gent, cent->currentState, ent.origin, tempAngles, cg.time, cent->currentState.modelScale, true, oldMP, oldMD);
                 }
-                else if (cent->gent && cent->gent->client && cent->gent->client->NPC_class == class_t::CLASS_GALAKMECH) {
-                    int bolt = -1;
-                    if (cent->gent->lockCount) { // using the big laser beam
-                        bolt = cent->gent->handLBolt;
-                    }
-                    else // repeater
-                    {
-                        if (cent->gent->alt_fire) { // fire from the lower barrel (not that anyone will ever notice this, but...)
-                            bolt = cent->gent->genericBolt3;
-                        }
-                        else {
-                            bolt = cent->gent->handRBolt;
-                        }
-                    }
-
-                    if (bolt == -1) {
-                        VectorCopy(ent.origin, cent->gent->client->renderInfo.muzzlePoint);
-                        AngleVectors(tempAngles, cent->gent->client->renderInfo.muzzleDir, nullptr, nullptr);
-                    }
-                    else {
-                        gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->playerModel, bolt, &boltMatrix, tempAngles, ent.origin, cg.time, cgs.model_draw,
-                                               cent->currentState.modelScale);
-
-                        // work the matrix axis stuff into the original axis and origins used.
-                        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.muzzlePoint);
-                        gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, cent->gent->client->renderInfo.muzzleDir);
-                    }
-                }
-                else if ((cent->gent->weaponModel != -1) && (cent->gent->ghoul2.size() > cent->gent->weaponModel) &&
-                         (cent->gent->ghoul2[cent->gent->weaponModel].mModelindex != -1)) {
-                    mdxaBone_t boltMatrix;
-                    // figure out where the actual model muzzle is
-                    gi.G2API_GetBoltMatrix(cent->gent->ghoul2, cent->gent->weaponModel, 0, &boltMatrix, tempAngles, ent.origin, cg.time, cgs.model_draw,
-                                           cent->currentState.modelScale);
-                    // work the matrix axis stuff into the original axis and origins used.
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, cent->gent->client->renderInfo.muzzlePoint);
-                    gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::NEGATIVE_Y, cent->gent->client->renderInfo.muzzleDir);
-                }
-                else {
-                    VectorCopy(cent->gent->client->renderInfo.eyePoint, cent->gent->client->renderInfo.muzzlePoint);
-                    AngleVectors(cent->gent->client->renderInfo.eyeAngles, cent->gent->client->renderInfo.muzzleDir, nullptr, nullptr);
-                }
-                cent->gent->client->renderInfo.mPCalcTime = cg.time;
             }
 
             // Pick the right effect for the type of weapon we are, defaults to no effect unless explicitly specified
@@ -4877,7 +4941,12 @@ void CG_Player(centity_t* cent)
                     effect) {
                     const CFxShooter shooter(cent->currentState.number); // the effect's sound the shooter's shot
                     if (cent->gent && cent->gent->NPC) {
-                        theFxScheduler.PlayEffect(effect, cent->gent->client->renderInfo.muzzlePoint, cent->gent->client->renderInfo.muzzleDir);
+                        if (!VectorCompare(oldMP, vec3_origin) && !VectorCompare(oldMD, vec3_origin)) { // the gun that fired
+                            theFxScheduler.PlayEffect(effect, oldMP, oldMD);
+                        }
+                        else {
+                            theFxScheduler.PlayEffect(effect, cent->drawnInfo.muzzlePoint, cent->drawnInfo.muzzleDir);
+                        }
                     }
                     else {
                         // We got an effect and we're firing, so let 'er rip.
@@ -5345,8 +5414,8 @@ void CG_Player(centity_t* cent)
 
             val += Q_flrand(0.0f, 1.0f) * 0.5f;
 
-            FX_AddSprite(cent->gent->client->renderInfo.muzzlePoint, nullptr, nullptr, 3.0f * val * scale, 0.0f, 0.7f, 0.7f, WHITE, WHITE,
-                         Q_flrand(0.0f, 1.0f) * 360, 0.0f, 1.0f, shader, fxPrimitiveFlags_t::FX_USE_ALPHA);
+            FX_AddSprite(cent->drawnInfo.muzzlePoint, nullptr, nullptr, 3.0f * val * scale, 0.0f, 0.7f, 0.7f, WHITE, WHITE, Q_flrand(0.0f, 1.0f) * 360, 0.0f,
+                         1.0f, shader, fxPrimitiveFlags_t::FX_USE_ALPHA);
         }
     }
 }

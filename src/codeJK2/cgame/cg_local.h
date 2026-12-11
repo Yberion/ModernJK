@@ -156,6 +156,9 @@ struct centity_s {
     // exact interpolated position of entity on this frame
     vec3_t lerpOrigin;
     vec3_t lerpAngles;
+    // the body's points as drawn, at cg.time from its drawn place, which its effects take (its blade the muzzle's); the
+    // game's own, which the server's pose writes (code/game/g_pose.h), in its renderInfo
+    renderInfo_t drawnInfo;
 
     // Pointer to corresponding gentity
     gentity_t* gent;
@@ -283,6 +286,9 @@ typedef struct {
     int timelimitWarnings; // 5 min, 1 min, overtime
 
     bool renderingThirdPerson; // during deaths, chasecams, etc
+    // the body whose muzzle the last frame's view weapon wrote (its first person barrel, which its shots leave; the
+    // server's pose leaves it), ENTITYNUM_NONE when none
+    int viewWeaponMuzzle;
 
     // prediction state
     playerState_t predicted_player_state;
