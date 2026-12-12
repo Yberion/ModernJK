@@ -1,0 +1,263 @@
+# Step 34: the renderers' Ghoul2 and models' code written once
+
+Plan step 34 ([../PLAN.md](../PLAN.md)): the renderers' Ghoul2 and models' code, held three times (the multiplayer client's renderer `src/codemp/rd-vanilla`, its dedicated server's `src/codemp/rd-dedicated`, the single player's `src/code/rd-vanilla`, which also builds Jedi Outcast's with `JK2_MODE`), written once in `src/shared/ghoul2/engine`, so that a fix is made once for the three games; the differences between the copies listed first, each shown and decided; the drawing (`R_AddGhoulSurfaces`, `RB_SurfaceGhoul`) left to step 25. With it, step 24's decisions 172 and 173 ([step-24-collision.md](step-24-collision.md) section 2.10): the MD3 files checked where the one loader reads them, with a fuzzer, and a fuzzer of the multiplayer client's Ghoul2 calls.
+
+What step 24 already wrote once for the three renderers, not redone here (`src/shared/ghoul2/engine`, [../../../src/shared/ghoul2/README.md](../../../src/shared/ghoul2/README.md)): the models' files' check (`G2_file`), the skeleton's evaluation and the overrides' list (`G2_skeleton`, `G2_bone_list.h`), the traces' test (`G2_trace`, `G2_skin_cache`, `G2_triangle_trees`), the calls' values' checks (`G2_calls.h`).
+
+## 1. Parts
+
+| part | what | state |
+|---|---|---|
+| 0 | the inventory: every top-level function of the seven files in the three copies, its differences classed (section 3); the decisions | ✅ done (12 December 2026): the inventory (section 3), decisions 1 to 21 (section 2) |
+| 1 | the checks first (decision 1): the Ghoul2 digest in the three copies as they are, the references recorded on the code before the step | ⏳ |
+| 2 | one set of types for the three games, the limits (decision 4), the code no game reaches left out (decision 16) | ⏳ |
+| 3 | `G2_bolts.cpp`, `G2_surfaces.cpp`, `G2_misc.cpp` and the gore (decisions 5, 6, 7, 14, 15) | ⏳ |
+| 4 | `G2_bones.cpp`: the animations, the ragdoll, the inverse kinematics (decisions 8, 9, 10, 21) | ⏳ |
+| 5 | `G2_API.cpp`: the interface's form, the time, the single players' game calls, the bolts (decisions 2, 3, 11) | ⏳ |
+| 6 | `tr_model.cpp` and `tr_ghoul2.cpp` but the drawing, the MD3 files' check (decisions 12, 13, 17) | ⏳ |
+| 7 | the multiplayer client's calls' fuzzer (decision 18) | ⏳ |
+| 8 | the audit | ⏳ |
+| 9 | the step's end | ⏳ |
+
+The parts in that order (decision 19), each ending with its checks (decision 1's digests, the scenarios, the single player's sessions, the fuzzers, the tick when the server's code changes) and the VM validations before the next starts.
+
+## 2. The decisions
+
+The rule of the step (12 December 2026): of two behaviours, the most correct, reactive, precise and smooth is kept, whichever game it comes from; a game's own values (its feel, its tuning) stay its own where they differ on purpose (the single player keeps its identity).
+
+Decided at part 0 (12 December 2026), the options of section 3.12:
+
+1. **A Ghoul2 digest, bit for bit.** A debug setting folds every call's results (the returns, the bolts' matrices, the frames given back to the game, the traces' records, the lists' state) into a 64-bit hash, added first to the three copies as they are and recorded on the code before the step, then compared at each part: one line per scenario of the multiplayer's golden (302 lines of about 50 bytes, 15 KB more on its 845 KB), one per session of the single players, a multiplayer demo played back at a fixed frame time (the cgame, the gore, the drawing), and the calls' fuzzers' inputs replayed one by one through the reference build and the step's (the corpora stay in `build/`: 14,344, 8,988 and 8,154 inputs, nothing versioned). Each difference tied to its decision, as [../tools/gamestats/GOLDEN.md](../tools/gamestats/GOLDEN.md) does for the statistics: an improvement is a difference explained.
+2. **The instance and the model's index in every call that names a model** (the multiplayer's form): the single players' game calls rewritten (about 280 in Jedi Academy, 200 in Jedi Outcast), their `game_import_t` changed, the index checked once in the shared code for the three games; the multiplayer's instances created and deleted by its engine's wrappers (the `CGhoul2Info_v**` calls).
+3. **The time given by each call** (the single player's form): the multiplayer's two clocks (`G2API_SetTime`, `G2API_GetTime` and their 200 ms rule) removed, its engine's wrappers giving the server's tick or the client's frame time, so that no call takes another clock's time when one of them lags; the times the multiplayer's calls received measured first against those their callers give, on a listen server with bots.
+4. **One limit for the three**: 1,024 instances, 8 models an instance; the single player's handles on 10 bits (its saved games of before checked, no compatibility kept).
+5. **Every check of section 3.6 for the three games**, each defect reproduced first (a fuzzer or a session), shown before and after.
+6. **The multiplayer's pruning of a root surface for the three**, the override's loss reproduced first and fixed if real.
+7. **The lists trimmed and an instance without a model freed** (the multiplayer's), no entry added by a read (the single player's), `G2API_HaveWeGhoul2Models` true only while a model is held; the single players' callers of it read again.
+8. **The frames out of an animation counted first** in the scenarios and the sessions; if no call reaches them, the file's bounds: a start outside it 0, an end past it the file's last frame; no write into a `const` parameter.
+9. **`keepsBlend` for the three**; `r_ghoul2blendmultiplier` removed, its default kept (no scale).
+10. **The ragdoll and the inverse kinematics written once**, each game's values from its tree's header (32 or 16 passes in a wall, the falling bodies' iterations doubled or not), the calls to each game's module by decision 21; the multiplayer's guards on the bones the solvers own for the three, checked on the single player's session of the inverse kinematics.
+11. **The bolts' axes chosen by each call** (an enumeration), the global flags `gG2_GBMUseSPMethod` and `gG2_GBMNoReconstruct` removed (with them the flag a failed call left set); `G2API_GetGLAName`'s rule decided once both games' files are read (the single player's when the two names are the same everywhere).
+12. **The skeleton outside the drawing exact for the three**, the distance of the single player's bolts between its smoothed and exact poses measured first; the drawing's smoothing unchanged.
+13. **The models' cache's level counted by the multiplayer's client too**, the lightmaps deleted at every level for the three; the memory and the load's time measured over several maps.
+14. **One gore structure** with the single player's fields, the multiplayer's cgame filling them for the marks it draws now; `_G2_GORE` removed (Jedi Outcast compiles the gore and asks for none).
+15. **Jedi Outcast's skins' surfaces applied as Jedi Academy's**, its `.skin` files read first.
+16. **The code of section 3.8 not carried.**
+17. **The MD3 files checked in the library** (`CheckMd3File`, `src/shared/ghoul2/file.h`), from the one loader: a refused file named with why and the game's fallback model, the limits (1,000 vertices, 2,000 triangles) and the missing levels of detail refused there, no `ERR_DROP`; `ghoul2_fuzz_load` reading MD3 files too.
+18. **The multiplayer client's calls' fuzzer a target of `fuzz_calls.cpp`** on the client's build, the cgame's and the UI's calls with it (the gore, `G2API_AttachEnt`, `R_AddGhoulSurfaces`), after part 5; the three fuzzers of the calls and the files' fuzzer drive the shared code once the parts move it.
+19. **The parts of section 1, in that order.**
+20. **The shared code in the engine's style** for now, as GUIDELINES.md section 5 has Ghoul2's engine side (`src/shared/ghoul2/engine`, not run through clang-tidy); the new code the step writes in the library (`src/shared/ghoul2`: the MD3 files' check, decision 17) follows the C++ Core Guidelines as the library does. A rewrite of the shared code to the guidelines, its digest the same to the bit, may be decided later.
+21. **The ragdoll's calls to the game one way for the three**: the update parameters' virtual functions (`CRagDollUpdateParams`: the traces, a bone snapping past its limit, a bone in a wall, the debug lines), which the multiplayer's engine forwards to the cgame in place of `ri.CGVM_RagCallback` and its shared memory. A body's fall sound at a snap in the three games (the single player's `G2_BoneSnap`, empty with Raven's "fixme: add params callback", played by its game, where its ragdoll runs; the sounds are its own, `bg_pmove.cpp:3767`). The single player's push of a body off a wall kept (its ragdoll runs in the game: the push moves the entity the traces hit). None in the multiplayer: its ragdoll is drawn by each client only (`broadsword 0` by default), its server's body an entity whose box the traces hit, so that a push would draw the body away from where it is hit; the drawn body stays at the server's place.
+
+Part 0 done (12 December 2026): the inventory (section 3), decisions 1 to 21.
+
+## 3. Part 0: the inventory (12 December 2026)
+
+### 3.1 The method
+
+- Each copy of the seven files (`G2_API.cpp`, `G2_bolts.cpp`, `G2_bones.cpp`, `G2_misc.cpp`, `G2_surfaces.cpp`, `tr_model.cpp`, `tr_ghoul2.cpp`) split into its top-level functions and compared, the spaces normalised ([../tools/ghoul2/split.py](../tools/ghoul2/split.py), one function's difference [../tools/ghoul2/fdiff.py](../tools/ghoul2/fdiff.py)); the renderers' interfaces compared call by call ([../tools/ghoul2/apisig.py](../tools/ghoul2/apisig.py)).
+- The multiplayer client's copy against the dedicated server's read whole here; the multiplayer's against the single player's read by four readers in parallel (one per file or pair of files), each difference classed: form (the same result for every input), type (it follows a difference of the types or of the interface, section 3.3), behaviour, a check one copy has, one tree only, Jedi Outcast, the gore, the drawing.
+- Every point a decision rests on verified in the code at HEAD (the files and lines cited); the points read but not yet reproduced in a game are marked "read".
+
+### 3.2 The files
+
+| file | lines (mp / ded / sp) | functions the same in the three | differing mp/sp | mp only | sp only | mp and ded differing |
+|---|---|---|---|---|---|---|
+| `G2_API.cpp` | 2532 / 2292 / 2075 | 20 | 54 | 27 | 14 | 4 |
+| `G2_bolts.cpp` | 295 / 295 / 239 | 1 | 5 | 1 | 0 | 0 |
+| `G2_bones.cpp` | 4274 / 4086 / 4212 | 14 | 43 | 3 | 3 | 12 |
+| `G2_misc.cpp` | 1202 / 1202 / 1234 | 15 | 12 | 4 | 2 | 3 |
+| `G2_surfaces.cpp` | 612 / 612 / 394 | 0 | 11 | 3 | 0 | 0 |
+| `tr_model.cpp` | 1782 / 1521 / 1143 | 4 | 20 | 7 | 0 | 10 |
+| `tr_ghoul2.cpp` | 2980 / 2039 / 2208 | 13 | 18 | 14 | 1 | 4 |
+
+The splitter's limits: a signature ending with `{ //` is not seen (`G2API_RemoveGhoul2Models`, mp only; `G2API_GetRagBonePos`, the same in both), nor a function defined in both branches of an `#if` (the live `G2_RagDollSettlePositionNumeroTrois` is the second, `_OLD_STYLE_SETTLE` being defined nowhere; `G2_SetRagDoll`'s middle); mp's `G2_Animate_Bone_List` with three arguments is dead, its four-argument one the same as sp's.
+
+### 3.3 The types and the interfaces
+
+- **The instance.** Both trees' `CGhoul2Info_v` is a handle into one array of the renderer (`IGhoul2InfoArray`, `TheGhoul2InfoArray`): 1,024 instances in the multiplayer (`MAX_G2_MODELS`, 10 bits of the handle), 512 in the single player (9 bits), past which both stop the game (`ERR_FATAL`). The models an instance holds at most (`G2_MAX_INSTANCE_MODELS`): 5 in the multiplayer, 8 in the single player.
+- **The records.** The multiplayer's `src/codemp/ghoul2/ghoul2_shared.h`, `g2_local.h` and `G2.h`; the single player's `src/code/game/ghoul2_shared.h` and `src/code/ghoul2/G2.h`. The same records but: the single player's saved-game members (`sg_export`, `sg_import` in every record); its `CGhoul2Info::animModelIndexOffset` (Jedi Academy's single player picks the humanoid's animation per level, `G2API_SetAnimIndex`); the multiplayer's `boneInfo_t::lastTime` (written, read nowhere) and `boltInfo_t::position` (read only by the dead `G2API_GetBoltMatrix_SPMethod`); the bones' flags `BONE_NEED_TRANSFORM` (multiplayer, set in `G2_Set_Bone_Anim_Index` and read nowhere: a bone once animated keeps a flag, so that `G2_Remove_Bone_Index` never frees its entry) and `BONE_ANIM_NO_LERP` (single player, read by a debug report only); `GHOUL2_CRAZY_SMOOTH` (multiplayer, `G2API_AbsurdSmoothing`, the cgame's `cg_players.cpp:7530`); `mdxaBone_v` (used only by dead multiplayer functions); `mTransformedVertsArray` `size_t*` or `intptr_t*`; `mModelGeneration` or `mSetupGeneration` (the same test).
+- **The gore.** The multiplayer's `SSkinGoreData` (`src/codemp/qcommon/q_shared.h`, the game's interface) lacks the single player's `uaxis`, `depthStart`, `depthEnd`, `useTheta`, `firstModel` and `currentTime` (`src/code/ghoul2/ghoul2_gore.h`); Jedi Outcast has no gore (`_G2_GORE` defined only without `JK2_MODE`, `src/code/qcommon/q_shared.h:38`), which also takes `mGoreSetTag` out of its records and saved games.
+- **The renderers' interfaces** (`refexport_t`): 39 Ghoul2 calls of the same signature in both, 27 of different signatures, 21 of the multiplayer only, 8 of the single player only. The 27: the single player takes the model by its address (`CGhoul2Info*`) where the multiplayer takes the instance and the model's index (`G2API_AddBolt`, `SetBoneAnim`, `SetBoneAngles`, `GetBoneAnim`, `SetSkin`, `SetSurfaceOnOff`, `GetSurfaceRenderStatus`, `GetSurfaceName`, `GetGLAName`, `RemoveBone`, `AttachEnt`, `AttachG2Model`, `SetNewOrigin`); the multiplayer's game holds a pointer to an instance the renderer allocates (`G2API_InitGhoul2Model`, `RemoveGhoul2Model`, `CleanGhoul2Models` take `CGhoul2Info_v**`), the single player's game holds the instance itself; `G2API_SetRagDoll` takes the time in the single player; the single player's `G2API_GetBoneIndex` adds the bone when asked; the traces' heap (`IHeapAllocator*` or `CMiniHeap*`); the saved games.
+- **The callers.** Both engines wrap the game's calls (`src/codemp/server/sv_gameapi.cpp`, `client/cl_cgameapi.cpp`, `client/cl_uiapi.cpp`; `src/code/server/sv_game.cpp`). The calls of the 27 whose form differs: about 280 in Jedi Academy's game and cgame, 200 in Jedi Outcast's, most as `gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], …)`: the single player's game indexes the instance itself, checked by an `assert` only (no check in a release build).
+- **The clocks.** The multiplayer's renderer serves a listen server's game and the client: two clocks (`G2API_SetTime`, `G2API_GetTime`: the client's unless it is more than 200 ms ahead of the server's), read by the ragdoll's start, the gore's times and the drawing; the single player's calls take the time.
+- **The calls only the multiplayer's cgame and UI make** (step 24's decision 173): `G2API_AddSkinGore`, `ClearSkinGore`, `GetNumGoreMarks`, `AttachEnt`, `SetTime`, `GetTime`, `SkinlessModel`.
+
+### 3.4 The multiplayer client's copy against the dedicated server's
+
+| what | client (`rd-vanilla`) | dedicated server (`rd-dedicated`) |
+|---|---|---|
+| the ragdoll's calls to the cgame (`ri.CGVM_RagCallback`: its traces, a bone snapping, a bone in a wall, the debug lines) | made when the cgame is loaded | none (no cgame): its ragdoll's trace meets nothing |
+| `G2_SetRagDoll`'s switch on the phase (`RP_START_DEATH_ANIM`, `RP_CORPSE_SHOT`, the pelvis's offsets) | there | absent; no server game calls `G2API_SetRagDoll` |
+| the models' registration | the client's (`RE_RegisterModel`) and the listen server's (`RE_RegisterServerModel`, `ServerLoadMDXA`, `ServerLoadMDXM`: no shaders, no world) | the server's only, the shaders not looked up |
+| the vid_restart's keeping of the instances (`SaveGhoul2InfoArray`, `RestoreGhoul2InfoArray`, `SerializeGhoul2Info`) | there | none |
+| the drawing (`R_AddGhoulSurfaces`, `RB_SurfaceGhoul`, `RenderSurfaces`, the LOD and fog) | there | none |
+| `G2_Dedicated`'s default of `dedicated` | `"0"` | `"2"` |
+| the big-endian code (`Q3_BIG_ENDIAN`) | there, never compiled | none |
+| `R_LoadMD3`'s limits | `>=` (1,000 vertices, 2,000 triangles refused) | `>` |
+
+The rest the same text (the debug prints' form aside).
+
+### 3.5 The behaviours that differ between the multiplayer and the single player
+
+Each verified in the code; "read" for those not yet reproduced in a game.
+
+| subject | multiplayer | single player | where |
+|---|---|---|---|
+| a root surface set (a limb cut off) | the overrides of the surfaces and bones no longer under the root, the bolts on them and the models bolted to those bolts removed; nothing when the root does not change (read: an override turning off a surface under the root removed too, the surface then drawn again) | the root set only; the game removes the limb's weapons itself (`g_combat.cpp:1686`) | `G2_SetRootSurface`, `G2_RemoveRedundant*`, `G2_ConstructUsedBoneList` |
+| a bolt, a surface, a bone override or a model removed | the free entries at the list's end removed; an instance left without a model freed and the game's pointer cleared | the entries kept free; the instance kept | `G2_Remove_Bolt`, `G2_RemoveSurface`, `G2_Remove_Bone_Index`, `G2API_RemoveGhoul2Model` |
+| `G2API_HaveWeGhoul2Models` | a model is held | the handle is allocated (true after the only model is removed: `g_client.cpp:1666`, then `bg_panimate.cpp:4220`) | `G2_API.cpp` |
+| a bone's animation read for a bone not in the list | an empty entry added (the list grows) | false, nothing added | `G2_Get_Bone_Anim` |
+| an animation's frames out of range | bounded to [0, 100000) whatever the file, a frame past the file evaluated as frame 0 | bounded to the animation file's frames (a start outside 0, an end past the file 1), through writes into `const` parameters | `G2API_SetBoneAnim`, `G2API_SetBoneAnimIndex` |
+| an animation set again without a blend during a blend into it | the blend cut (the bones jump) | the blend kept (`keepsBlend`) | `G2_Set_Bone_Anim_Index` |
+| `r_ghoul2blendmultiplier` (default 1, not a cheat) | none | the blends' times scaled; 0 or below: no blend | `G2_Set_Bone_Anim_Index` |
+| an animation or angles set on a bone of the ragdoll or the inverse kinematics | refused (true returned) | applied | `G2_Set_Bone_*` |
+| the ragdoll's joints freed from their limits | after 32 passes in a wall | after 16 | `G2_RagDollSolve` |
+| a body falling more than 100 units | twice the iterations | the same | `G2_RagDoll` |
+| a ragdoll's bone snapping past its limit | the cgame told (`RAG_CALLBACK_BONESNAP`): a body's fall sound | nothing | `G2_BoneSnap` |
+| a ragdoll's bone in a near-vertical wall | nothing (the code under `#if 0`) | the game told (`EffectorCollision`), which pushes the body off the wall (`g_main.cpp:1140`) | `G2_RagDollSettlePositionNumeroTrois` |
+| the inverse kinematics on a bone already in the ragdoll | refused; the animation left when its frames are the same | set again; the animation always set again (its blend cut) | `G2_SetBoneIKState` |
+| a bolt's matrix | its axes turned 90° about Z unless the game asks for the single player's (`_NoRecNoRot`), through a global flag that a failed call leaves set for the next | never turned | `G2API_GetBoltMatrix` |
+| the skeleton built outside the drawing (a bolt asked) | not smoothed: the pose at the time asked | smoothed (`r_Ghoul2AnimSmooth` 0.25): the bolts at the last drawn smoothed bones | `G2_BoneSmoothing` |
+| the animation's name | the name the mesh gives (`mdxm->animName`) | the internal name of the animation in use, after the level's offset | `G2API_GetGLAName` |
+| a negative new origin's bolt | `ERR_DROP` (the cgame gives `G2API_AddBolt`'s -1, `cg_ents.cpp:1158`) | ignored | `G2API_SetNewOrigin` |
+| the skins' indexes | `mCustomSkin` a renderer's handle; `G2API_SetGhoul2ModelIndexes` does nothing | `mCustomSkin` the game's index into its list, `G2API_SetGhoul2ModelIndexes` setting `mSkin` | `G2_API.cpp` |
+| a model's surface override lookup | a linear search | a cache of 512 surfaces built at each walk (a mesh of more than 512 surfaces writes past it: the files' check bounds only their count's lower end) | `G2_FindOverrideSurface` |
+| a trace through a server's instance (custom shader -20) | the shader skipped | looked up (an out-of-range warning) | `G2_TraceModels` |
+| a trace's records | the nearest contact | the nearest and the farthest (`G2_COLLIDE`) | `G2_TraceModels` |
+| the gore marks | oriented by the angle; every triangle under the mark; the renderer's clock | along the saber's swing when asked; between the depths asked; from the model asked; the caller's time | `G2_GorePolys`, `G2API_AddSkinGore` |
+| a model whose registration failed, asked again | its handle (a bad model): a second mesh naming the same missing or refused animation reads a null animation (a crash) | 0 every time | `RE_RegisterModel_Actual`, `R_LoadMDXM` |
+| a model name starting with `*` unknown | 0, nothing allocated | a bad model allocated and hashed | `RE_RegisterModel_Actual` |
+| an MD3 missing a level of detail between two present | the gap kept (a null drawn: a crash) | `ERR_DROP` | `RE_RegisterModel_Actual` |
+| the registration's flag after a top-level `.gla` | restored | left set until the next model: no model freed meanwhile | `RE_RegisterModel` |
+| the lightmaps at a level's start | deleted at every level | at `devmapbsp` and `devmapall` only (the collision map too) | `RE_RegisterMedia_LevelLoadBegin` |
+| the models' cache's level | counted by the server's load only: a client on a remote server never frees its models (`r_modelpoolmegs`) | counted at every map | `sv_init.cpp:458` |
+| a mesh's surface whose shader is missing | the default shader | the file's shader index kept (another shader drawn) | `R_LoadMDXM` |
+| an unpaused animation that has ended | stopped, the pause cleared | false, the pause kept (read) | `G2_Pause_Bone_Anim` |
+
+### 3.6 The checks one copy has
+
+Each a value a game's call or a file gives, checked in one copy and followed in the other.
+
+| check | in | the other copy, on that input |
+|---|---|---|
+| a bolt's or a surface's index in the list (`G2_Remove_Bolt`, `G2_RemoveSurface`) | single player | written out of the list (only -1 refused); the single player's game gives any int (`g_utils.cpp:1655`, `1658`) |
+| a bone's index below 0 (`G2_Set_Bone_Anim_Index`, `_Angles_Index`, `_Angles_Matrix_Index`, `G2_Stop_Bone_Anim_Index`) | single player | `blist[-1]` read and written |
+| a surface's index (`G2API_GetParentSurface`) | single player | read past the table |
+| a model handle that is not a mesh (`G2API_GetAnimFileNameIndex`) | single player | a null read |
+| an empty instance or a free first model (`G2API_AddSkinGore`); a gore set the tag no longer names (`G2API_CopyGhoul2Instance`) | single player | a null read |
+| no records' map (`G2API_CollisionDetect`); both models set up (`G2API_AttachG2Model`) | single player | the gore's branch without gore; a link written on a free model |
+| the outputs a caller leaves null (`G2_Get_Bone_Anim_Index`) | single player | written through null |
+| the angles' matrix's cache forgotten after a renderer's restart (`DeserializeGhoul2Info`) | single player | kept |
+| a model whose registration failed returns 0 | single player | see section 3.5 (a crash) |
+| an MD3's levels of detail without a gap | single player | a crash |
+| an MD3's surface at 1,000 vertices or 2,000 triangles | multiplayer client | accepted, then the drawing drops the game (`RB_CheckOverflow`) |
+| the models' hash defined for bytes from 0x80 | multiplayer | `tolower` of a negative `char` (undefined) |
+| the frames of every caller bounded (`ghoul2::BoundFrames`) and a blend from an animation ended below frame 1 | multiplayer | the blend from frame -1 or -2, evaluated as frame 0 |
+| a skin naming a surface the model lacks (`G2API_SetSurfaceOnOffFromSkin`) | multiplayer | flags read uninitialised (no effect) |
+| the models a saved game holds, against the skeleton's list of 32 (`G2_Sort_Models`) | neither | the single player's load takes any count |
+
+### 3.7 Jedi Outcast's own
+
+- the humanoids of the other game converted into its own skeleton (`R_LoadMDXM`: a Jedi Academy humanoid of 53 bones renamed by `NewToOldRemapTable`; Jedi Academy converts Jedi Outcast's 72 by `OldToNewRemapTable`), the converted meshes' surfaces' names lowercased and their `_off` removed;
+- no gore (section 3.3);
+- a skin's surfaces not applied (`G2API_SetSkin`);
+- its saved games' chunk (`GL2S` with its size, Jedi Academy's `GHL2`), and a model count read only when the chunk has data;
+- its drawing evaluates the bones without the smoothing (`RB_SurfaceGhoul`), left to step 25.
+
+### 3.8 The code no game reaches
+
+Not carried into the one code unless decided otherwise: `G2API_GetBoltMatrix_SPMethod`, `G2_LerpAngles`, `G2_Animate_Bone_List` (three arguments), `G2_CreateQuaterion`, `G2_CreateMatrixFromQuaterion`, `G2_SetUpBolts`, `G2_ProcessSurfaceBolt`, `G2_ProcessGeneratedSurfaceBolts`, `ProcessModelBoltSurfaces`, `G2_Find_Bone_ByNum`, the `CREATE_LIMB_HIERARCHY` functions (`BoneIsRootParent`, `BoneIsOtherParent`, `BoneIsBottom`, `ShiftMemoryDown`, `BoneParentChildIndex`), `G2_RagPrintMatrix`, `G2_FreeRag`, `R_ModelFree`, `Ghoul2InfoArray_Free`, `G2API_DoesBoneExist` (reads the mesh's absent `mdxa`: always false), `G2API_GetSurfaceOnOff` and `G2_IsSurfaceOff`, `G2API_DetachEnt`, `G2API_FreeSaveBuffer`, the multiplayer's saved instances (`G2API_SaveGhoul2Models`, `G2API_LoadGhoul2Models`, no caller), `G2_Find_Bolt_Bone_Num`, the members `lastTime`, `position`, `BONE_NEED_TRANSFORM`, `mdxaBone_v`, the leak tracker (`_FULL_G2_LEAK_CHECKING`), the timers (`G2_PERFORMANCE_ANALYSIS`), the `#if 0` and `Q3_BIG_ENDIAN` blocks; `G2_RemoveRedundantBolts`' block for the generated surfaces (without its `else`, it reads past the list after a removal; no game makes such a bolt).
+
+### 3.9 What stays each tree's own
+
+The drawing (step 25); the engines' wrappers of the game's calls; the single player's saved games (its archivers); the multiplayer's listen server's registration and its vid_restart's keeping of the instances; what each game's module does with the ragdoll's calls (question 21); the dedicated server without shaders, cgame or drawing; Jedi Outcast's parts (section 3.7).
+
+### 3.10 The detail the parts need, file by file
+
+The form's differences are not listed: the prints and their wording, the casts, `const`, the asserts and the debug-only code (`G2API_DEBUG`, defined in the single player's debug builds only, its `G2ERROR`, `G2WARNING`, `G2NOTE`, `G2ANIM` and `ErrorReporter`; the multiplayer's `_DEBUG` clamps), the names, the order of equivalent tests, `Q_floor` against `Q_floorf` or `Q_sqrt` against `Q_sqrtf` where the result is the same float; either copy gives the same result for every input, and `fdiff.py` shows them. A null name the single player refuses before a search, the multiplayer's search finds nothing with it (`Q_stricmp(x, nullptr)` is -1): the same result. "Read" marks a place a reader's report gives and that is verified when its part uses it.
+
+**`G2_API.cpp`, the calls of one tree only** (every call a game makes is kept for the three, decision 2; those no game makes are section 3.8's):
+
+| call | tree | what it does | callers |
+|---|---|---|---|
+| `G2API_SetTime`, `G2API_GetTime` | multiplayer | the two clocks (decision 3 removes them) | `cl_cgame.cpp:588`, `590`, `sv_init.cpp:578`, `622`, the cgame's and UI's wrappers (`cl_cgameapi.cpp:721`, `cl_uiapi.cpp:518`); read by `G2_SetRagDoll`, `G2_GorePolys`, `RenderSurfaces`, `R_AddGhoulSurfaces` |
+| `G2API_HasGhoul2ModelOnIndex` | multiplayer | whether an index holds a model | 23 calls: `cg_ents.cpp`, `cg_event.cpp`, `cg_players.cpp`, `cg_servercmds.cpp`, `cg_weapons.cpp`, `ui_saber.cpp` |
+| `G2API_RemoveGhoul2Models` | multiplayer | every model removed, the instance deleted | `w_saber.cpp` |
+| `G2API_ResetRagDoll` | multiplayer | the ragdoll's end | the wrappers of `G2API_SetRagDoll` given no parameters (`cl_cgameapi.cpp:741`, `cl_uiapi.cpp:532`, `sv_gameapi.cpp:1836`) |
+| `G2API_AnimateG2ModelsRag` | multiplayer | the single player's `G2API_AnimateG2Models` under another name, the same body | the cgame's `cg_players.cpp:3046`, the movement code's inverse kinematics `bg_pmove.cpp:7703`; the single player's `bg_pangles.cpp:188`, `g_main.cpp:1495` |
+| `G2API_AbsurdSmoothing` | multiplayer | `GHOUL2_CRAZY_SMOOTH`: the smoothing's factor 0.9 | `cg_players.cpp:7530`, `7534` |
+| `G2API_SetBoltInfo` | multiplayer | a model's bolt link written | 8 calls: `cg_players.cpp`, `cg_weapons.cpp`, `g_client.cpp`, `g_spawn.cpp` |
+| `G2API_CopySpecificG2Model` | multiplayer | one model copied into another instance (the games' `CopySpecificGhoul2Model`) | 9 calls through `cl_cgameapi.cpp:585`, `cl_uiapi.cpp:432`, `sv_gameapi.cpp:1721` |
+| `G2API_CopyGhoul2Pose` | multiplayer | the server's pose of a past tick copied | `w_saber.cpp` |
+| `G2API_DuplicateGhoul2Instance` | multiplayer | an instance allocated and copied (the single player copies into an instance it holds, `G2API_CopyGhoul2Instance`) | 17 calls: `cg_ents.cpp`, `cg_players.cpp`, `cg_servercmds.cpp`, `cg_snapshot.cpp`, `g_client.cpp`, `w_saber.cpp` |
+| `G2API_SkinlessModel` | multiplayer | whether the skeleton is smoothed over the frames | `cg_ents.cpp` |
+| `G2API_Ghoul2Size` | multiplayer | the instance's model count | the wrappers `cl_cgameapi.cpp:654`, `sv_gameapi.cpp:1766` (the single player reads `size()`) |
+| `G2API_GetNumGoreMarks` | multiplayer | the marks a model holds | `cg_players.cpp:4904` |
+| `G2API_IsGhoul2InfovValid` | multiplayer | whether an instance is allocated | the client's effects, `FxPrimitives.cpp` |
+| `G2API_GetModelName` | multiplayer | a model's file name | `sv_world.cpp` |
+| `G2API_BoltMatrixReconstruction`, `G2API_BoltMatrixSPMethod` | multiplayer | the global flags of `G2API_GetBoltMatrix` (decision 11 removes them) | the wrappers of `G2API_GetBoltMatrix_NoRecNoRot` (`cl_cgameapi.cpp:481`, `sv_gameapi.cpp:1631`) |
+| `G2API_GetAnimIndex`, `G2API_SetAnimIndex` | single player | `animModelIndexOffset`, the level's humanoid animation (`SetAnimIndex` refuses an animation without the mesh's bones) | `cg_players.cpp`, `bg_panimate.cpp` |
+| `G2API_GetBoneAnimIndex` | single player | a bone's animation by its index; on failure writes defaults through its five outputs without a null check | 13 calls: `AI_Tusken.cpp`, `AnimalNPC.cpp`, `SpeederNPC.cpp`, `bg_panimate.cpp`, `bg_pmove.cpp`, `cg_players.cpp`, `cg_weapons.cpp`, `g_main.cpp` |
+| `G2API_GetAnimRangeIndex` | single player | an animation's frames by the bone's index | `cg_players.cpp:2315`, Jedi Outcast's `1860` |
+| `G2API_PauseBoneAnimIndex` | single player | a pause by the bone's index | `g_combat.cpp:3855` to `3857`, Jedi Outcast's `3445` to `3447` |
+| `G2API_GetAnimFileInternalNameIndex` | single player | the animation file's internal name | `NPC_stats.cpp` |
+| `G2API_GetBoneIndex`'s `bAddIfNotFound` | single player | the bone added when absent | the single player's game (read: `g_client.cpp:1218`, true); the multiplayer's finds only and has no caller |
+
+**`G2_API.cpp`, the types' differences the one code resolves** (section 3.3): `G2API_CleanGhoul2Models` deletes the multiplayer's instance and clears the game's pointer, destroys the single player's in place; `G2API_InitGhoul2Model` allocates the multiplayer's instance when the game's pointer is null, and on a model that fails to load the multiplayer leaves a free slot at the end where the single player tests a temporary first; `G2API_PrecacheGhoul2Model`, `G2_SetupModelPointers` and `G2_TestModelPointers` register through the listen server's registration in the multiplayer (`G2_ShouldRegisterServer`, `G2_Dedicated`) and add the level's offset in the single player (`animIndex + animModelIndexOffset`); the multiplayer's `G2API_SetSurfaceOnOff` and `G2API_SetNewOrigin` act on the instance's first model; the multiplayer's `G2API_AttachG2Model` sets up the instances (true when any of their models is set up: a link written on a free model), the single player's both models; the multiplayer's `G2API_CollisionDetect` sorts the records again (`qsort`, `QsortDistance`) after the trace's stable sort (equal distances then in the compiler's order); its `G2API_GetSurfaceName` prints an invalid surface's number in every build (`Q_Error` in a debug build), the single player only in a debug build; a `.gla` without its animation stops the single player's game (`ERR_DROP`), makes the multiplayer's model invalid; the multiplayer's `G2API_CopyGhoul2Instance` returns -1 (ignored).
+
+**`G2_bones.cpp`**, beyond sections 3.5 and 3.6: the multiplayer looks the animation up by the model's file name (`R_GetModelByHandle(RE_RegisterModel(fileName))->mdxm->animIndex`) in `G2_IsPaused`, `G2_Stop_Bone_Anim`, `G2_Stop_Bone_Angles`, `G2_Set_Bone_Angles_Matrix` and `G2_Get_Bone_Index`, a hash lookup at each call and wrong with the single player's level offset: the one code takes `ghlInfo->animModel` and `aHeader` (read); `G2_Remove_Bone_Index` returns false in the multiplayer and true in the single player when the bone keeps flags (the game sees it through the `Stop` calls); `G2_Set_Bone_Angles_Index` with the premultiplied or postmultiplied angles refuses in the multiplayer (no model given), uses the model's animation in the single player (no multiplayer caller); the ragdoll's list (`rag`) a static vector in the multiplayer, a heap allocation never freed in the single player; `Rag_Trace` the cgame's `CG_Trace` in the multiplayer (the world alone, its entity faked, without a cgame), `ri.SV_Trace` in the single player (decision 21); `G2_SetRagDoll`'s time the clock in the multiplayer, a parameter in the single player (decision 3); the single player's `CRagDollInitialUpdateParams` for the first settling, its base class's virtual functions asserting where the multiplayer's do nothing, and its `groundEnt`; every other constant of the live ragdoll and inverse kinematics the same in both (0.75, 0.40, 1.5, 0.85; 0.6 above 32, 0.5 above 10; 0.25, 0.20; the iterations 4, 2, 12; 1,000 ms; 15.0; the gravity 3, the mass 0.09, ×60; 0.2, 16, ×8; -23; 40; the inverse kinematics' speed 0.4, its blend 150 ms; the 20 settling passes).
+
+**`G2_misc.cpp`, `G2_surfaces.cpp`, `G2_bolts.cpp`**, beyond sections 3.5 and 3.6: the skins' surfaces (`G2_SetSurfaceOnOffFromSkin` in the multiplayer's `G2_surfaces.cpp`, `G2API_SetSurfaceOnOffFromSkin` in the single player's `tr_ghoul2.cpp:924`): the multiplayer also turns on, with an override of no flags, the other surfaces the skin names (which clears a file's flag such as `G2SURFACEFLAG_NODESCENDANTS`), the single player has that call commented out; both turn the `*off` surfaces off. The saved instances: the single player's through `ojk::SavedGameHelper` (`g_savegame.cpp:810`, `1003`; Jedi Outcast's `631`, `792`), its load forgetting the angles' matrices' cache; the multiplayer's by `memcpy` into a buffer (`BOLT_SAVE_BLOCK_SIZE` without the bolt's `position`), called by nothing. `r_verbose` read as an integer (multiplayer) or a float (single player) by the models' listings (`G2API_ListSurfaces`, `G2API_ListBones`). `G2_FindRecursiveSurface` has no caller in the single player. The gore's marks (section 3.5): the multiplayer's `CG_AddGhoul2Mark` (`cg_players.cpp:4895`, at most `cg_ghoul2Marks` 16 marks a model; called by `cg_event.cpp:1057`, `1068`, `1073`, `cg_main.cpp:164`, `cg_players.cpp:5029`, `5036`) fills the structure; the single player's saber marks use `uaxis`, the depths (-10 to 15 for a saber, ±1000 otherwise, `cg_players.cpp:93` to `104`) and `firstModel` (`saberNum + 1`, `cg_players.cpp:4968`); the marks' storage `Z_Malloc` with `TAG_GHOUL2_GORE` (multiplayer) or `R_Malloc` with `TAG_GHOUL2` (single player).
+
+**`tr_model.cpp`**, each tree's own and the cache:
+
+- The models' memory, each engine's contract: the multiplayer's `Hunk_Alloc` (`h_low`, a `Z_Malloc` of the hunk's tag) freed by the engine's `Hunk_Clear`, which then calls `re->HunkClearCrap` (`RE_HunkClearCrap`: the generation changed, the shaders' hash killed, `tr.numModels`, the models' hash, `numShaders` and `numSkins` cleared); the single player's `R_Hunk_Alloc` (`ri.Malloc` of `TAG_HUNKALLOC`) freed by `ri.Hunk_ClearToMark` at `RE_BeginRegistration`, then `R_Init` and `R_ModelInit` build them again.
+- The multiplayer's own: `sv_pure`'s `RE_RegisterModels_DumpNonPure` (at a level's start, the cached models not in an allowed pure pak, or whose pak's checksum changed, freed; `iPAKFileCheckSum` recorded at each model's load by `FS_FileIsInPAK`); `R_SVModelInit` (the dedicated server's, and the fuzzer's); `R_LerpTag` returning whether both tags were found (the cgame tests it, `cg_players.cpp:930`; the single player's returns nothing).
+- The single player's own: `RE_AnimationCFGs_DeleteAll` (the renderer's cache of the `animation.cfg` files) at `devmapmdl` and `devmapall`; the screen's dissolve (`RE_InitDissolve`, `bAllowScreenDissolve` given to `RE_RegisterMedia_LevelLoadBegin`) and the client's loading flag (`gbAlreadyDoingLoad`) at `RE_RegisterMedia_LevelLoadEnd`; the BSP loaded again at `devmapbsp`.
+- The cache, the same code in both: the level counted up at `RE_RegisterMedia_LevelLoadBegin` when the map's name changes; each model's last level set at its load or registration; `RE_RegisterModels_LevelLoadEnd(false)` (from `CL_FirstSnapshot`) frees the models of earlier levels only while the models' memory is above `r_modelpoolmegs` (20 MB), in the names' order; `true` (after a failed `Z_Malloc`) frees every model not of this level; `RE_RegisterModels_DeleteAll` at `devmapmdl` and `devmapall`; nothing freed while `gbInsideRegisterModel` is set. The generation (`R_ModelGeneration`) changed more often in the multiplayer (each level's start, the pure dump, `RE_HunkClearCrap`): no visible effect.
+
+**`tr_ghoul2.cpp`**, beyond sections 3.5 and 3.6:
+
+- The single player's `R_LoadMDXM` registers, at every mesh's registration and when `sv_mapname` is not `nomap`, the level's humanoid animation (`models/players/<name>_<map>/<name>_<map>.gla`), which the instance reaches as `animIndex + animModelIndexOffset`: it relies on the registration's order (read; Jedi Outcast too).
+- `G2_BoneSmoothing`: the multiplayer's smoothing on the client only (`HackadelicOnClient`, `dedicated` 0), 0.9 under `GHOUL2_CRAZY_SMOOTH`; the single player's whenever `r_Ghoul2AnimSmooth` is between 0 and 1 (decision 12); `r_Ghoul2AnimSmooth`'s default 0.3 in the multiplayer, 0.25 in the single player (read).
+- `G2_Sort_Models`' list: 256 entries in the multiplayer, 32 in the single player.
+- The drawing's differences, for step 25 (read): the fog (`R_GComputeFogNum`: the multiplayer's first fog the entity's cube touches; the single player's a fog that contains it, else the view's or a matching one, else the first); the level of detail (`G2_ComputeLOD`: the multiplayer's `r_autolodscalevalue`); a surface the skin does not name (`RenderSurfaces`: the default shader in the multiplayer, the model's own in the single player, which also skips the shadow's surface under `RF_NOSHADOW`); `R_AddGhoulSurfaces` (the multiplayer prefers the model's `mCustomSkin`, returns on `r_noServerGhoul2`; the single player's `RF_G2MINLOD` and `r_noGhoul2`); the drawn surfaces allocated one by one (multiplayer) or from a ring of 2,048 (single player); Jedi Outcast's bones evaluated without the smoothing; the gore's time (decision 3).
+
+**The files the parts touch besides the seven**: the types' headers (`src/codemp/ghoul2/ghoul2_shared.h`, `g2_local.h`, `G2.h`, `G2_gore.h` with `G2_gore.cpp`, `G2_skeleton.h`, `G2_trace.h`; `src/code/game/ghoul2_shared.h`, `src/code/ghoul2/G2.h`, `ghoul2_gore.h`, `G2_skeleton.h`, `G2_trace.h`; the gore's headers hold the ragdoll's parameters too, `CRagDollParams`, `CRagDollUpdateParams`); `SSkinGoreData` in `src/codemp/qcommon/q_shared.h`; each renderer's `tr_local.h` (`model_t` the same but `numLods`, an `int` in the multiplayer client's, an `unsigned char` elsewhere) and `tr_init.cpp` (the `refexport_t` filled); the interfaces (`src/codemp/rd-common/tr_public.h`, `src/code/rd-common/tr_public.h`, the games' `g_public.h` and `cg_public.h`); the engines' wrappers (`src/codemp/server/sv_gameapi.cpp`, `src/codemp/client/cl_cgameapi.cpp`, `cl_uiapi.cpp`, `src/code/server/sv_game.cpp`); the dedicated server's other renderer files (`tr_init`, `tr_main`, `tr_shader`, `tr_skin`, `tr_mesh`, `tr_backend`), which give the shared code what it calls without drawing; the build lists (`src/codemp/rd-vanilla/CMakeLists.txt`, `src/code/rd-vanilla/CMakeLists.txt`, `src/codemp/CMakeLists.txt` for `modernjkded` and `ghoul2_fuzz_calls`, `src/code/CMakeLists.txt` for `ghoul2_fuzz_calls_sp` and `_jo`); the fuzzers (`src/codemp/ghoul2/fuzz/fuzz_calls.cpp`, `src/code/ghoul2/fuzz/fuzz_calls_sp.cpp`); the multiplayer's cgame's ragdoll's calls (`CG_RagCallback`, `cg_main.cpp:230`, whose bone snap's case falls into the next, harmless, `break` only there).
+
+### 3.11 What each part finds out first
+
+Known at part 0's end, found out by the part that needs it: the digest's values and where it is taken (part 1); the single player's calls that do not have the form `&x[i]` (part 5); whether the single player's saved games of before still load with 10-bit handles (part 2); where the multiplayer's client counts a level (part 6); whether the meshes' named animation and the animations' internal names are the same in both games' files (`G2API_GetGLAName`, part 5); whether Jedi Outcast's `.skin` files name `*off` surfaces (part 3); the points marked "read" above and in section 3.5.
+
+### 3.12 The questions
+
+Decisions 1 to 21 taken on 12 December 2026 (section 2): option a for questions 1 to 20, option b for question 21 (one way, the fall sound in the three games, no push in the multiplayer).
+
+1. The step's checks: a digest of the Ghoul2 calls' results, bit for bit, recorded on the code before the step and compared at each part (the multiplayer's scenarios, the single player's sessions, a multiplayer demo, the calls' fuzzers' inputs), each difference tied to its decision; or the checks of before.
+2. The interface for a model: the instance and the model's index in every call (the multiplayer's form, the single player's game calls rewritten), the model's address (the multiplayer's engine wrappers indexing), or both kept.
+3. The time: given by each call (the single player's form), or the multiplayer's two clocks kept as its own part.
+4. The limits: one value for the three (1,024 instances, 8 models an instance), or each game's.
+5. The checks of section 3.6: every one kept for the three games.
+6. A root surface: the multiplayer's pruning for the three (the lost override reproduced first), or the single player's root only with the multiplayer's cgame removing the limb's models.
+7. The lists and instances: the multiplayer's trimming and freeing, no entry added by a read, `G2API_HaveWeGhoul2Models` true only with a model; or the single player's free entries.
+8. The frames out of range: counted first in the scenarios and sessions, then one rule.
+9. The blends: `keepsBlend` for the three; `r_ghoul2blendmultiplier` removed or kept.
+10. The ragdoll and the inverse kinematics: one code with each game's values (32 or 16 passes, the falling bodies' iterations) and each game's calls to its module; the multiplayer's guards on the bones the solvers own for the three.
+11. The bolts' axes: the multiplayer's turn chosen by each call (an enumeration), the global flags removed; the animation's name (`G2API_GetGLAName`): one rule after the games' files are read.
+12. The skeleton outside the drawing: exact for the three (measured first in the single player), or the single player's smoothing kept.
+13. The models' cache: the level counted by the multiplayer's client too; the lightmaps deleted at every level or at `devmapbsp`.
+14. The gore: one structure for the three (the single player's fields, the multiplayer's marks as now), `_G2_GORE` removed (Jedi Outcast compiles it and asks for none); or the multiplayer's cgame given the single player's marks along the swing at once.
+15. Jedi Outcast's skins' surfaces: applied as Jedi Academy's (its skins read first), or not.
+16. The code of section 3.8 not carried.
+17. The MD3 files' check (step 24's decision 172): in the library's `file.h` with its fuzzer `ghoul2_fuzz_load`, or a file and a fuzzer of their own.
+18. The multiplayer client's calls' fuzzer (step 24's decision 173): a target of `fuzz_calls.cpp` on the client's build, or a source of its own.
+19. The parts and their order.
+20. The shared code and the C++ Core Guidelines: the engine's style, as GUIDELINES.md section 5 has Ghoul2's engine side since 5 December 2026; the guidelines while each part writes its files once; or the engine's style while the parts write the code once, then a part of its own rewriting the shared code to the guidelines, the digest the same to the bit.
+21. The ragdoll's calls to the game (its traces, a bone snapping past its limit, a bone in a wall, the debug lines): the multiplayer's through the engine to the cgame (`ri.CGVM_RagCallback`, its shared memory), the single player's through the update parameters' virtual functions (`CRagDollUpdateParams`). The multiplayer's cgame plays a body's fall sound at a snap (`cg_main.cpp:243`) and its push off a wall is under `#if 0` (`cg_main.cpp:252`, and the renderer's call to it in `G2_RagDollSettlePositionNumeroTrois`); the single player's game pushes a body off a wall (`g_main.cpp:1140`) and plays nothing at a snap (`G2_BoneSnap` empty), its game having the fall sounds (`bg_pmove.cpp:3767`). One way for the three (the update parameters' virtual functions, the multiplayer's engine forwarding them to the cgame) and the fall sound in the three games, with a push of the multiplayer's drawn body off a wall measured then decided again, or without a push in the multiplayer.
+
+## 4. How to resume
+
+1. Read section 2 for the decisions taken and section 1 for the parts' state; the inventory is section 3 (what each part finds out first, section 3.11), its tools [../tools/ghoul2/](../tools/ghoul2/) (`python -I split.py E:/Git/jka/ModernJK <out folder>` gives section 3.2's table again; `fdiff.py <out folder> <file> mp sp <function>` one function's difference). The readers' reports are not kept: what they found is section 3, every point a part uses verified there first.
+2. The reference of decision 1 and of the tick: the code before the step (part 0's commit changed no code; the step 33's last commit has the same sources), built in a worktree (`git worktree add --detach E:/Git/jka/<name> <commit>`, `cmake --preset windows-clang-release`, `ninja`), its digests recorded at part 1 before any merge; the calls' fuzzers' corpora (`build/ghoul2/fuzz/calls`, `calls_sp`, `calls_jo`) replayed through it and through the step's build.
+3. Each part ends with its checks (decision 1's, the scenarios golden: SAME or every difference explained, the single player's sessions, the calls' fuzzers two minutes each, the tick when the server's code changes, clang-tidy on the Ghoul2 library, clang-format), then the VM validations.
