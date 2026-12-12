@@ -21,16 +21,25 @@ mkdir -p "$B"
 LOG="$B/validate-linux.log"
 exec > >(tee "$LOG") 2>&1
 
-# the sources' contents at the start, compared at the end: a file changed during the run makes it a mix (FAIL)
-srchash() {
-	find CMakeLists.txt CMakePresets.json ProjectOptions.cmake Dependencies.cmake cmake src test tools assets libs/ealman -type f -print0 |
-		sort -z | xargs -0 sha1sum | sha1sum
-}
-START_HASH=$(srchash)
-
 JOBS=$(nproc 2>/dev/null || echo 2)
 summary=()
 failed=0
+# nothing left to build at the end: a source, a header or a CMake file changed during the run makes ninja build again,
+# the run having tested a mix of old and new files (FAIL); a failed build has its work left too
+uptodate() {
+	local name="$1: nothing left to build at the end" out
+	shift
+	echo
+	echo "=== $name"
+	out=$(cmake --build "$@" 2>&1)
+	echo "$out"
+	if grep -qx "ninja: no work to do." <<<"$out"; then
+		summary+=("ok    $name")
+	else
+		summary+=("FAIL  $name (a source changed during the run: run again)")
+		failed=1
+	fi
+}
 step() {
 	local name=$1 start=$SECONDS
 	shift
@@ -79,10 +88,11 @@ for f in codec1 codec2; do
 	echo "--- $f"
 	cat "$OUT/$f" 2>/dev/null
 done
-if [ "$(srchash)" != "$START_HASH" ]; then
-	summary+=("FAIL  sources unchanged during the run (a source changed: run again)")
-	failed=1
-fi
+for p in linux-gcc-release linux-gcc-debug linux-gcc-asan linux-clang-release linux-clang-asan linux-gcc-server linux-gcc-debug-lto; do
+	uptodate "$p" --preset "$p"
+done
+uptodate "linux-gcc-release zone converter" --preset linux-gcc-release --target eal_converter
+uptodate "linux-clang-release zone converter" --preset linux-clang-release --target eal_converter
 echo
 echo "=== summary"
 printf '%s\n' "${summary[@]}"

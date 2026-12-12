@@ -9,12 +9,20 @@
 #             statistics (gamestats_scn.py names them from the cfg); the waits are computed from their repetitions
 #   FREEPLAY  the free play before the scenarios, in ticks of 10 ms (3000, 30 s); shorter in a power duel, where the
 #             lone duelist's death in the free play ends the round and the game stays in its intermission
+#   DIGEST    1: the renderer's Ghoul2 digest (src/shared/ghoul2/engine/G2_digest.h), set on the command line
+#             (measure_args) and printed by g2digest after the free play and after each scenario's waits, so that
+#             each scenario has its own (gamestats_scn.py --digest)
 
 # measure_home <fs_homepath of the run>: the dedicated server executes the archived settings of its configuration file,
 # found in fs_homepath or else in fs_basepath, the game's folder, whose settings differ between machines (found on
 # 19 November 2026: g_forceRegenTime 0 on the development machine refilled the force at once): an empty file in the
 # run's own folder hides it, so that every run starts from the game's defaults and the settings below
 # (openjk_server.cfg for builds from before the project was renamed)
+# the server's command line's settings: those the renderer reads when it loads, before the cfg runs
+measure_args() {
+	if [ "${DIGEST:-0}" = 1 ]; then echo "+set r_ghoul2Digest 1"; fi
+}
+
 measure_home() {
 	mkdir -p "$1/base"
 	: > "$1/base/modernjk_server.cfg"
@@ -66,6 +74,7 @@ measure_cfg() {
 		done
 		echo "wait ${FREEPLAY:-$chunk}"
 		echo "gamestats"
+		if [ "${DIGEST:-0}" = 1 ]; then echo "g2digest"; fi
 		IFS=';' read -ra scns <<< "$SCENARIO"
 		for s in "${scns[@]}"; do
 			echo "scenario $s"
@@ -79,6 +88,7 @@ measure_cfg() {
 				echo "wait $(( ticks < chunk ? ticks : chunk ))"
 				ticks=$(( ticks - chunk ))
 			done
+			if [ "${DIGEST:-0}" = 1 ]; then echo "g2digest"; fi
 		done
 		echo "quit"
 	else

@@ -350,7 +350,9 @@ struct bodyPose_t {
     void* ghoul2;
 };
 static bodyPose_t g_bodyPoses[MAX_GENTITIES][SABER_WINDOW_SAMPLES];
-static void* g_bodyPoseSource[MAX_GENTITIES];
+// the instance each body's poses were copied from, by its handle (G2API_InstanceHandle): another instance at the same
+// address, a model changed, keeps none of them
+static int g_bodyPoseSource[MAX_GENTITIES];
 static const bodyPose_t* g_bodyRewound[MAX_GENTITIES];
 
 // A blade's samples of the 20 Hz window that ends at this instant, oldest first: those from the instant before to this
@@ -4741,7 +4743,7 @@ void WP_FreeBodyPoses(void)
             }
             pose.time = 0;
         }
-        g_bodyPoseSource[i] = nullptr;
+        g_bodyPoseSource[i] = 0;
         g_bodyRewound[i] = nullptr;
     }
 }
@@ -7647,14 +7649,15 @@ void WP_SaberPose(gentity_t* self)
     // where they are)
     if (!G_GRID20_STEP) {
         const int n = self->s.number;
-        if (g_bodyPoseSource[n] != self->ghoul2) {
+        const int source = trap->G2API_InstanceHandle(self->ghoul2);
+        if (g_bodyPoseSource[n] != source) {
             for (bodyPose_t& pose : g_bodyPoses[n]) {
                 if (pose.ghoul2) {
                     trap->G2API_CleanGhoul2Models(&pose.ghoul2);
                 }
                 pose.time = 0;
             }
-            g_bodyPoseSource[n] = self->ghoul2;
+            g_bodyPoseSource[n] = source;
         }
         bodyPose_t& pose = g_bodyPoses[n][(level.tickTime / TICK_MSEC) % SABER_WINDOW_SAMPLES];
         pose.time = 0;

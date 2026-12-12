@@ -1374,11 +1374,15 @@ static void G_ScenarioFlagSpot(const gentity_t* flag, const vec3_t at, vec3_t sp
     VectorCopy(tr.endpos, spot);
 }
 
-// the flag the carrier dropped in a flag's return: the defender's, the one the attacker took
+// the flag the carrier dropped in a flag's return: the defender's, the one the attacker took; none once the scenario
+// has ended (its pickup cleared, while the bots still ask for their commands)
 static gentity_t* G_ScenarioDroppedFlag(void)
 {
     gentity_t* flag = nullptr;
 
+    if (!scn.pickup) {
+        return nullptr;
+    }
     while ((flag = G_Find(flag, FOFS(classname), scn.pickup->classname)) != nullptr) {
         if (Any(flag->flags & gentityFlags_t::FL_DROPPED_ITEM)) {
             return flag;

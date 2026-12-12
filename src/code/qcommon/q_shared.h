@@ -387,8 +387,9 @@ struct trace_t : traceResult_t {
     Ghoul2 Insert End
     */
 
-    // the collision's part left to its writer, the records empty
-    trace_t() noexcept
+    // the collision's part zero, as the multiplayer's trace_t{} gives it (the fields a writer leaves, a trace with no map
+    // loaded, are zero, never what the memory held), the records empty
+    trace_t() noexcept : traceResult_t{}
     {
         for (CollisionRecord_t& record : G2CollisionMap) {
             record = G2_EMPTY_RECORD;

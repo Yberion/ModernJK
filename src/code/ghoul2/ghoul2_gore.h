@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #ifdef _G2_GORE
 
+#include <shared/qcommon/q_limits.h>
 #include <shared/qcommon/q_renderer.h>
 struct GoreTextureCoordinates {
     float* tex[MAX_LODS];
@@ -90,17 +91,18 @@ struct SRagDollEffectorCollision {
     SRagDollEffectorCollision(const vec3_t effectorPos, const trace_t& t) : tr(t), useTracePlane(false) { VectorCopy(effectorPos, effectorPosition); }
 };
 
+// each field known from the start (zero, no ground), so that a field a caller leaves is never what the memory held
 class CRagDollUpdateParams {
 public:
-    vec3_t angles;
-    vec3_t position;
-    vec3_t scale;
-    vec3_t velocity;
+    vec3_t angles = {};
+    vec3_t position = {};
+    vec3_t scale = {};
+    vec3_t velocity = {};
     // CServerEntity *me;
-    int me; // index!
-    int settleFrame;
+    int me = 0; // index!
+    int settleFrame = 0;
 
-    int groundEnt;
+    int groundEnt = ENTITYNUM_NONE;
 
     virtual void EffectorCollision(const SRagDollEffectorCollision& data)
     {

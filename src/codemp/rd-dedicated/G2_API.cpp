@@ -1532,7 +1532,7 @@ bool G2API_GetBoltMatrix(CGhoul2Info_v& ghoul2, const int modelIndex, const int 
 					gG2_GBMNoReconstruct = false;
 				}
 #else
-                if (G2_NeedsRecalc(ghlInfo, tframeNum)) {
+                if (G2_NeedsRecalcBolted(ghoul2, modelIndex, tframeNum, G2_NeedsRecalc)) {
                     G2_ConstructGhoulSkeleton(ghoul2, tframeNum, true, scale);
                 }
 #endif
@@ -1615,6 +1615,13 @@ bool G2API_HaveWeGhoul2Models(CGhoul2Info_v& ghoul2)
     }
 
     return false;
+}
+
+// the instance's handle, given to each list of models allocated and never again, 0 for none: what a game keeps to know an
+// instance again, which the list's address, given again by the heap once the list is freed, does not tell
+int G2API_InstanceHandle(CGhoul2Info_v& ghoul2)
+{
+    return ghoul2.Handle();
 }
 
 // run through the Ghoul2 models and set each of the mModel values to the correct one from the cgs.gameModel offset lsit

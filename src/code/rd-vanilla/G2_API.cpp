@@ -1561,7 +1561,7 @@ bool G2API_GetBoltMatrix(CGhoul2Info_v& ghoul2, const int modelIndex, const int 
             if (boltIndex >= 0 && ghlInfo && (boltIndex < (int)ghlInfo->mBltlist.size())) {
                 mdxaBone_t bolt;
 
-                if (G2_NeedsRecalc(ghlInfo, frameNum)) {
+                if (G2_NeedsRecalcBolted(ghoul2, modelIndex, frameNum, G2_NeedsRecalc)) {
                     G2_ConstructGhoulSkeleton(ghoul2, frameNum, true, scale);
                 }
 

@@ -5,8 +5,9 @@
 # from a .cfg; with the recorder's build (the worktree ModernJK_bsp, tmptrace_sp.inc) every collision call is written
 # to <out>/<tag>_<session>.trc. Two runs of the same build give the same files byte for byte when the sessions replay.
 # Each client opens a visible window for about 10 seconds, shown without taking the focus (SDL's hints below); the
-# mouse turns nothing (sensitivity 0) even if the window is given the focus.
-# usage: sp_sessions.sh <bin folder> <out folder> <tag> [session...]
+# mouse turns nothing (sensitivity 0) even if the window is given the focus. DIGEST=1: the renderer's Ghoul2 digest
+# (src/shared/ghoul2/engine/G2_digest.h) over the session, printed with the session's name (plan step 34, decision 1).
+# usage: [DIGEST=1] sp_sessions.sh <bin folder> <out folder> <tag> [session...]
 # example: sp_sessions.sh /e/Git/jka/ModernJK_bsp/build/windows-clang-release/bin /e/Git/jka/ModernJK/build/collision/sp a
 #          sp_sessions.sh /e/Git/jka/ModernJK_bsp/build/windows-clang-release/bin /e/Git/jka/ModernJK/build/collision/sp b
 #          for f in /e/Git/jka/ModernJK/build/collision/sp/a_*.trc; do cmp "$f" "${f/a_/b_}"; done
@@ -18,7 +19,12 @@ shift 3
 SESSIONS=${*:-ja_t2_rancor ja_kor1 jo_artus_detention jo_yavin_swamp}
 JA="E:/Jeux/Jedi Academy default - ModernJK"
 JO="E:/Jeux/Star Wars Jedi Knight II - Jedi Outcast"
-COMMON='+set s_initsound 0 +set logfile 2 +set r_displayState 0 +set r_windowWidth 640 +set r_windowHeight 480 +set fixedtime 10 +set com_debugSeed 7 +set sensitivity 0 +set com_maxfpsUnfocused 0'
+COMMON='+set s_initsound 0 +set logfile 2 +set r_displayState 0 +set r_windowWidth 640 +set r_windowHeight 480 +set fixedtime 10 +set com_debugSeed 7 +set sensitivity 0 +set com_maxfpsUnfocused 0 +set in_gamepadRumble 0'
+DIGEST_COMMAND=''
+if [ "${DIGEST:-0}" = 1 ]; then
+	COMMON="$COMMON +set r_ghoul2Digest 1"
+	DIGEST_COMMAND='g2digest\n'
+fi
 # the window shown without being activated (SDL reads its hints from the environment): the focus stays where it was
 export SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0 SDL_WINDOW_ACTIVATE_WHEN_RAISED=0
 mkdir -p "$OUT"
@@ -33,13 +39,16 @@ session() {
 	rm -rf "$home"
 	mkdir -p "$home/base"
 	cp "$BIN/$module" "$home/base/"
-	printf '%b' "wait 50\ndevmap $map\nwait 200\ngod\ngive all\nnpc spawn reborn\nwait 50\nnpc spawn stormtrooper\nwait 50\nnpc spawn $ally\nwait 50\n${MOVES}viewpos\nentitylist\nquit\n" > "$home/base/session.cfg"
+	printf '%b' "wait 50\ndevmap $map\nwait 200\ngod\ngive all\nnpc spawn reborn\nwait 50\nnpc spawn stormtrooper\nwait 50\nnpc spawn $ally\nwait 50\n${MOVES}${DIGEST_COMMAND}viewpos\nentitylist\nquit\n" > "$home/base/session.cfg"
 	local trc
 	trc=$(cygpath -m "$OUT/${TAG}_${name}.trc")
 	rm -f "$OUT/${TAG}_${name}.trc"*
 	(cd "$BIN" && timeout 300 "./$exe" +set fs_basepath "$game" +set fs_homepath "$(cygpath -m "$home")" $COMMON +set tmp_tracerec "$trc" +exec session.cfg > "$home/stdout.txt" 2>&1) ||
 		echo "$name: the client did not end by itself"
 	echo "$name: $(ls -l "$OUT/${TAG}_${name}.trc"* 2>/dev/null | awk '{s += $5} END {print s + 0}') bytes recorded"
+	if [ "${DIGEST:-0}" = 1 ]; then
+		echo "$name: $(grep -a -o 'ghoul2 digest .*' "$home/base/qconsole.log" | tr -d '\r')"
+	fi
 }
 
 for s in $SESSIONS; do

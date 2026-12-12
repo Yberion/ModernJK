@@ -32,7 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2.h>
 #include <shared/rd-common/mdx_format.h>
 
-inline constexpr int GAME_API_VERSION = 9;
+inline constexpr int GAME_API_VERSION = 10;
 
 enum class itemType_t;                     // bg_public.h
 enum class variableType_t;                 // icarus/Q3_Registers.h
@@ -684,6 +684,9 @@ typedef struct gameImport_s {
     void (*G2API_ListModelBones)(void* ghlInfo, int frame);
     void (*G2API_ListModelSurfaces)(void* ghlInfo);
     bool (*G2API_HaveWeGhoul2Models)(void* ghoul2);
+    // the instance's handle, never given to another instance, 0 for none: an instance known again by it, not by its
+    // address, which another instance may have once it is freed
+    int (*G2API_InstanceHandle)(void* ghoul2);
     void (*G2API_SetGhoul2ModelIndexes)(void* ghoul2, qhandle_t* modelList, qhandle_t* skinList);
     // The server poses the models at the tick it runs: the bolts, G2API_GetBoneAnim and G2API_CollisionDetect are evaluated
     // there, G2API_SetBoneAngles starts there, and so do the inverse kinematics (G2API_SetBoneIKState, G2API_IKMove,

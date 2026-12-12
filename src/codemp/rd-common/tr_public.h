@@ -36,7 +36,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 enum class ragCallbackType_t; // cgame/cg_public.h
 
-inline constexpr int REF_API_VERSION = 16;
+inline constexpr int REF_API_VERSION = 17;
 
 //
 // these are the functions exported by the refresh module
@@ -198,6 +198,7 @@ typedef struct refexport_s {
     bool (*G2API_IKMove)(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params);
     int (*G2API_InitGhoul2Model)(CGhoul2Info_v** ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
                                  int lodBias);
+    int (*G2API_InstanceHandle)(CGhoul2Info_v& ghoul2);
     bool (*G2API_IsGhoul2InfovValid)(CGhoul2Info_v& ghoul2);
     bool (*G2API_IsPaused)(CGhoul2Info* ghlInfo, const char* boneName);
     void (*G2API_ListBones)(CGhoul2Info* ghlInfo, int frame);

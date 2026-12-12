@@ -79,15 +79,16 @@ struct SRagDollEffectorCollision {
     SRagDollEffectorCollision(const vec3_t effectorPos, const trace_t& t) : tr(t), useTracePlane(false) { VectorCopy(effectorPos, effectorPosition); }
 };
 
+// each field known from the start (zero, no ground), so that a field a caller leaves is never what the memory held
 class CRagDollUpdateParams {
 public:
-    vec3_t angles;
-    vec3_t position;
-    vec3_t scale;
-    vec3_t velocity;
+    vec3_t angles = {};
+    vec3_t position = {};
+    vec3_t scale = {};
+    vec3_t velocity = {};
     // CServerEntity *me;
-    int me; // index!
-    int settleFrame;
+    int me = 0; // index!
+    int settleFrame = 0;
 
     // at some point I'll want to make VM callbacks in here. For now I am just doing nothing.
     virtual void EffectorCollision(const SRagDollEffectorCollision& data)

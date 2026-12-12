@@ -1596,6 +1596,13 @@ static bool SV_G2API_HaveWeGhoul2Models(void* ghoul2)
     return re->G2API_HaveWeGhoul2Models(*((CGhoul2Info_v*)ghoul2));
 }
 
+static int SV_G2API_InstanceHandle(void* ghoul2)
+{
+    if (!ghoul2)
+        return 0;
+    return re->G2API_InstanceHandle(*((CGhoul2Info_v*)ghoul2));
+}
+
 // The server poses its models at the tick's time (sv.time), whatever the game passes and whatever the client's clock is
 // on a listen server, which the renderer's global clock would give.
 static bool SV_G2API_GetBoltMatrix(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
@@ -2247,6 +2254,7 @@ void SV_BindGame(void)
         gi.G2API_ListModelBones = SV_G2API_ListModelBones;
         gi.G2API_ListModelSurfaces = SV_G2API_ListModelSurfaces;
         gi.G2API_HaveWeGhoul2Models = SV_G2API_HaveWeGhoul2Models;
+        gi.G2API_InstanceHandle = SV_G2API_InstanceHandle;
         gi.G2API_SetGhoul2ModelIndexes = SV_G2API_SetGhoul2ModelIndexes;
         gi.G2API_GetBoltMatrix = SV_G2API_GetBoltMatrix;
         gi.G2API_GetBoltMatrix_NoReconstruct = SV_G2API_GetBoltMatrix_NoReconstruct;

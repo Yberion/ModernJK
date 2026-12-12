@@ -25,6 +25,7 @@ type nul > "%SUMMARY%"
 type nul > "%LOG%"
 
 rem Visual Studio's x64 environment: the 64-bit compiler (the Developer PowerShell's shortcut loads the 32-bit one)
+call :out "=== Visual Studio's x64 environment"
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 set "VSDIR="
 if not exist "%VSWHERE%" (
@@ -41,9 +42,6 @@ if errorlevel 1 (
 	echo vcvars64.bat failed
 	exit /b 1
 )
-
-rem the sources' contents at the start, compared at the end: a file changed during the run makes it a mix (FAIL)
-for /f %%h in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0source_hash.ps1" "%CD%"') do set "START_HASH=%%h"
 
 for %%p in (windows-msvc-release windows-msvc-debug windows-msvc-asan) do (
 	call :step "%%p: configure" cmake --preset %%p
@@ -69,12 +67,8 @@ for %%f in (size size-asan codec1 codec2) do (
 	type "%OUT%\%%f.txt" 2>nul
 	type "%OUT%\%%f.txt" >> "%LOG%" 2>nul
 )
-set "END_HASH="
-for /f %%h in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0source_hash.ps1" "%CD%"') do set "END_HASH=%%h"
-if not "%END_HASH%"=="%START_HASH%" (
-	>> "%SUMMARY%" echo FAIL  sources unchanged during the run: a source changed, run again
-	set FAILED=1
-)
+for %%p in (windows-msvc-release windows-msvc-debug windows-msvc-asan) do call :uptodate "%%p" --preset %%p
+call :uptodate "windows-msvc-release zone converter" --preset windows-msvc-release --target eal_converter
 call :out ""
 call :out "=== summary"
 type "%SUMMARY%"
@@ -133,8 +127,10 @@ type "%OUT%\%FILE%.txt" >> "%LOG%"
 if !STEPRC!==0 (>> "%SUMMARY%" echo ok    !NAME!) else (>> "%SUMMARY%" echo FAIL  !NAME!& set FAILED=1)
 exit /b 0
 
-rem ---- one build: label, then the arguments of cmake --build. A failed build is retried once from clean: on the
-rem virtual machine's shared folder MSVC sometimes leaves a corrupt object or PDB (LNK1103); a real error fails twice.
+rem ---- one build: label, then the arguments of cmake --build. A failed build is retried once as it is, which runs its
+rem failed steps only: on the virtual machine's shared folder MSVC's link-time code generation sometimes fails to read a
+rem file back (C1001 or LNK1257 with "In-page error"), and the same steps pass again; a real error fails twice. A corrupt
+rem object or PDB left on the shared folder (LNK1103) fails twice too: built again by hand from clean.
 :buildstep
 set "NAME=%~1"
 shift
@@ -153,8 +149,8 @@ set STEPRC=!ERRORLEVEL!
 type "%OUT%\step.txt"
 type "%OUT%\step.txt" >> "%LOG%"
 if not !STEPRC!==0 (
-	call :out "=== %NAME%: failed, built again from clean"
-	cmake --build !ARGS! --clean-first > "%OUT%\step.txt" 2>&1
+	call :out "=== %NAME%: failed, built again"
+	cmake --build !ARGS! > "%OUT%\step.txt" 2>&1
 	set STEPRC=!ERRORLEVEL!
 	type "%OUT%\step.txt"
 	type "%OUT%\step.txt" >> "%LOG%"
@@ -162,6 +158,28 @@ if not !STEPRC!==0 (
 call :now END
 set /a SECS=END-START
 if !STEPRC!==0 (>> "%SUMMARY%" echo ok    !NAME! ^(!SECS! s^)) else (>> "%SUMMARY%" echo FAIL  !NAME! ^(!SECS! s^)& set FAILED=1)
+exit /b 0
+
+rem ---- nothing left to build at the end: label, then the arguments of cmake --build. A source, a header or a CMake file
+rem changed during the run makes ninja build again, the run having tested a mix of old and new files (FAIL); a failed
+rem build has its work left too
+:uptodate
+set "NAME=%~1: nothing left to build at the end"
+shift
+set "ARGS="
+:collectup
+if "%~1"=="" goto runup
+set ARGS=!ARGS! %1
+shift
+goto collectup
+:runup
+call :out ""
+call :out "=== %NAME%"
+cmake --build !ARGS! > "%OUT%\step.txt" 2>&1
+type "%OUT%\step.txt"
+type "%OUT%\step.txt" >> "%LOG%"
+findstr /x /c:"ninja: no work to do." "%OUT%\step.txt" > nul
+if errorlevel 1 (>> "%SUMMARY%" echo FAIL  !NAME! ^(a source changed during the run: run again^)& set FAILED=1) else (>> "%SUMMARY%" echo ok    !NAME!)
 exit /b 0
 
 rem ---- a line to the console and the log

@@ -21,6 +21,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // The tests of src/shared/ghoul2
 
 #include <check.h>
+#include <shared/ghoul2/engine/G2_calls.h>
 #include <shared/ghoul2/file.h>
 #include <shared/ghoul2/skeleton.h>
 #include <shared/ghoul2/skin.h>
@@ -1953,6 +1954,57 @@ void TestABackwardAnimationEndsOnItsFirstFrame()
     }
 }
 
+// a bolt's reading constructs the skeleton again when the model asked, or a model it is bolted to, changed since its last
+// construction at that frame (G2_NeedsRecalcBolted): a change of the parent alone reaches its bolted model
+void TestABoltedModelFollowsItsParentsChange()
+{
+    struct Model {
+        int mModelBoltLink = -1;
+        bool mValid = true;
+        int constructedAt = 0; // the frame of its last construction, as G2_NeedsRecalc notes it in mSkelFrameNum
+    };
+    struct Instance {
+        std::vector<Model> models;
+        int size() const { return static_cast<int>(models.size()); }
+        Model& operator[](int i) { return models[static_cast<std::size_t>(i)]; }
+    };
+    const auto needsRecalc = [](Model* model, int frame) {
+        if (model->constructedAt == frame) {
+            return false;
+        }
+        model->constructedAt = frame;
+        return true;
+    };
+    const auto linkTo = [](int model, int bolt) { return (model << MODEL_SHIFT) | (bolt << BOLT_SHIFT); };
+
+    // the saber (1) bolted to the body's (0) bolt 3, both constructed at frame 10
+    Instance instance{{{}, {.mModelBoltLink = linkTo(0, 3)}}};
+    instance[0].constructedAt = 10;
+    instance[1].constructedAt = 10;
+    CHECK(!G2_NeedsRecalcBolted(instance, 1, 10, needsRecalc));
+    // the body changed (its frame cleared by the call that changed it): the saber's bolt constructs again, the body noted
+    instance[0].constructedAt = 0;
+    CHECK(G2_NeedsRecalcBolted(instance, 1, 10, needsRecalc));
+    CHECK_EQUAL(instance[0].constructedAt, 10);
+    CHECK(!G2_NeedsRecalcBolted(instance, 1, 10, needsRecalc));
+    // the body's own reading does not walk to the saber
+    instance[1].constructedAt = 0;
+    CHECK(!G2_NeedsRecalcBolted(instance, 0, 10, needsRecalc));
+    // a parent not valid is not followed
+    instance[1].constructedAt = 10;
+    instance[0].mValid = false;
+    instance[0].constructedAt = 0;
+    CHECK(!G2_NeedsRecalcBolted(instance, 1, 10, needsRecalc));
+    // links that loop (1 to 2, 2 to 1) end the walk
+    Instance loop{{{}, {.mModelBoltLink = linkTo(2, 0)}, {.mModelBoltLink = linkTo(1, 0)}}};
+    for (Model& model : loop.models) {
+        model.constructedAt = 10;
+    }
+    CHECK(!G2_NeedsRecalcBolted(loop, 1, 10, needsRecalc));
+    loop[2].constructedAt = 0;
+    CHECK(G2_NeedsRecalcBolted(loop, 1, 10, needsRecalc));
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -1980,6 +2032,7 @@ int main(int argc, char** argv)
     TestTheFarthestTriangle();
     TestTheTreesShape();
     TestTheTreeGivesTheSweepsResult();
+    TestABoltedModelFollowsItsParentsChange();
     fmt::println("{} failed check(s)", ::test::failures);
     return ::test::failures;
 }

@@ -57,7 +57,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 40. **Your vehicle predicted as the server moves it**: its own state put back at the snapshot's tick, the turbo timed by the command on both sides, its and its rider's animations posed at each predicted tick: on a walking AT-ST your place 0.77 units from the server's on average, where it was 15.8; a swoop's prediction no longer off after a wall or at its turbo (section [72](#72-your-vehicle-predicted-as-the-server-moves-it)).
 41. **Your player in the single player drawn when its command runs**: in Jedi Academy's and Jedi Outcast's single player your player moves on the screen 0 ms after your key, where it took 59 to 66 ms, your events played once each and in the force speed; on a plat, a ridden vehicle or in a monster's grip your view stays on the drawn carrier (a ridden swoop 15.6 units off on average before); your shot's projectile leaves the muzzle in the frame of its sound (62 to 100 ms later before, up to 400 under the force speed), launched at your command, and reaches a wall when the drawn world does, without a jump (section [73](#73-your-player-in-the-single-player-drawn-when-its-command-runs)).
 42. **The single player's bodies posed by the server**: the single player's server poses every body at its tick, your player at each command, and judges the blows and the shots on those poses, no longer on what the last frame drew (blades 56 ms old, an NPC hit 36.5 units off its place); the bodies' turns the same at every frame rate and in real time under the force speed; the riders and the held bodies placed by the server (section [74](#74-the-single-players-bodies-posed-by-the-server)).
-43. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+43. **Ghoul2's results the same at every run**: the animated models' calls give the same results to the bit at every run, with any build: a saber blow is no longer tested on a body's previous model, a model bolted to another (a saber in a hand) follows its parent's change at once, and memory nothing wrote is no longer read (section [75](#75-ghoul2s-results-the-same-at-every-run)).
+44. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -200,6 +201,7 @@ Each line links to its section.
 | [24. Game](#24-game-fixes) | three random choices differed between compilers; a zoomed animation restarted at every step; the rocket launcher's homing lock took cloaked players and refused pulled ones; an idle animation went on through a deflected shot; the selected force power lost after a map change; the single player's absorb gave back the wrong amount; a character typed in a menu's field also moved the focus; a menu's command without its argument read a pointer never set; logs with "(null)"; a weapon picked up gave the wrong amount of ammo; an unknown weapon name in a script or a map; an NPC's pain delay while gripped, and a creature's twice its animation; the single player's vehicle flashes and datapad weapons; a weapon's charge counted with the ping's gap, then up to 50 ms short | fixed; a charge is exactly the time held |
 | [25. Client](#25-client-fixes-outside-the-netcode) | shots louder at a high frame rate, menu cursor too fast, keypad binds, servers hidden from the browser; images decoded by another library on Windows and on Linux; the pk3 archives read through libraries of 2010 and 2013, the system's on Linux; every texture compressed by the graphics driver as it loads | fixed; one image decoder everywhere, more than twice as fast; one reader of the archives everywhere, 1.8 times as fast; a player's model loaded in 20 ms instead of 71 |
 | [26. Shots](#26-the-shots-towards-the-point-aimed-at) | from a fixed point beside the eyes, parallel to the view; the NPCs and the bots fire beside what they aim at, the emplaced gun beside its crosshair | from the same point towards the point the eyes aim at, for every shooter; the crosshair where the shot lands |
+| [75. Ghoul2's results the same at every run](#75-ghoul2s-results-the-same-at-every-run) | a saber blow could be tested on a body's previous model; a saber bolted to a hand could follow the hand of before; memory nothing wrote read by the bones, the ragdoll and the single player's traces | the same results to the bit at every run, checked by a digest of every call |
 
 **The sound**
 
@@ -3092,3 +3094,23 @@ The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) secti
 The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) sections 17 and 18, decisions 75 and 80 to 128.
 
 </details>
+
+### 75. Ghoul2's results the same at every run
+
+**Before.** The animated models' code (Ghoul2) gave results that changed from one run to the next or from one build to another: the multiplayer's saber kept a body's past poses while its model's address stayed the same, which the memory gives to the next model once one is freed; a model bolted to another was posed again only when itself changed; several values were read from memory nothing had written.
+
+**Now.** A digest of every Ghoul2 call's results and of every vertex drawn, bit for bit, checks the three games at each change (the scenarios, the single player's sessions, a multiplayer demo, the fuzzers), and the defects it found are fixed: the results are the same at every run, with the memory filled with zeros or with a pattern.
+
+**Why.** Plan step 34 writes the three games' Ghoul2 code once; a digest stable to the bit is what shows each part changes nothing it does not mean to (plan step 34, part 1).
+
+**Gain.** Between two runs of the scenarios, 18 of the 424 digests changed, none now; the fuzzers' inputs whose results changed with the memory's content: 82 of the single player's and 14 of Jedi Outcast's (the multiplayer's from one run to another), none now. **Cost**: the server's tick the same within the measure's noise (Windows, clang, 16 bots, the same games played: `mp/ffa3` 118.1 to 119.0 µs, `mp/ctf5` 125.8 to 125.6, `mp/ffa2` 113.4 to 113.2), the digest costing nothing while `r_ghoul2Digest` is 0.
+
+| fix | before | now |
+|---|---|---|
+| a body's past poses for the multiplayer's saber | kept up to 50 ms after the body's model was freed and another made at the same address (a model or a team changed): a blow tested on the old model's pose | the body's model known by its handle, never given to another: the old poses dropped |
+| a model bolted to another, read after its parent changed at the same instant (the three games) | the parent's pose of before: a saber bolted to a hand followed the hand before its change | the chain of models it is bolted to read: the pose of now |
+| an animation call (the three games) | could set a bone's ragdoll or angles flags without what they need | sets the animation's flags only; an angles call the angles' flags only |
+| a trace with no map loaded (the single player, Jedi Outcast) | `allsolid`, `startsolid`, the entity, the plane and the flags what the memory held | zero, as in the multiplayer |
+| a bone's angles turned about an orientation that is not an axis | the matrix's angles what the memory held | the call refused |
+| a bone override added (the ragdoll's and the inverse kinematics' fields) | about 60 fields what the memory held | zero |
+| the ragdoll's parameters of a held body (the single player) | the settle frame and the ground what the memory held | known values: frame 0, no ground |

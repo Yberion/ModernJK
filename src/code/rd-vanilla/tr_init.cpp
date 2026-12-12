@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <server/exe_headers.h>
 
 #include "tr_local.h"
+#include <shared/ghoul2/engine/G2_digest.h>
 #include <rd-common/tr_common.h>
 #include "tr_stl.h"
 #include <rd-common/tr_font.h>
@@ -1359,6 +1360,7 @@ static consoleCommand_t commands[] = {
     {"imagecacheinfo", RE_RegisterImages_Info_f},
     {"modellist", R_Modellist_f},
     {"modelcacheinfo", RE_RegisterModels_Info_f},
+    {"g2digest", G2Digest_Print},
     {"r_fogDistance", R_FogDistance_f},
     {"r_fogColor", R_FogColor_f},
     {"r_reloadfonts", R_ReloadFonts_f},
@@ -1869,6 +1871,7 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
     static refexport_t re;
 
     ri = *refimp;
+    g2Digest.on = ri.Cvar_Get("r_ghoul2Digest", "0", cvarFlags_t::CVAR_CHEAT)->integer != 0;
 
     memset(&re, 0, sizeof(re));
 
@@ -1980,7 +1983,7 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
 
     re.TheGhoul2InfoArray = TheGhoul2InfoArray;
 
-#define G2EX(x) re.G2API_##x = G2API_##x
+#define G2EX(x) re.G2API_##x = G2Digested<decltype(re.G2API_##x)>::Entry<G2API_##x>()
 
     G2EX(AddBolt);
     G2EX(AddBoltSurfNum);

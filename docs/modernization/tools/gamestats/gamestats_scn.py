@@ -2,6 +2,8 @@
 gamestats.sh, for example two builds of the module: prints SAME, or the lines that differ.
 Usage: python -I gamestats_scn.py <directory of the runs> <tagA> <tagB> [<tagA> <tagB> ...]
    or: python -I gamestats_scn.py --dump <directory of the runs> <prefix> <tag>... (the lines, for a diff)
+   or: python -I gamestats_scn.py --digest <directory of the runs> <prefix> <tag>... (the renderer's Ghoul2 digests of
+       the runs played with DIGEST=1: each server's free play, named <server>_freeplay, then each scenario)
 (runs in <directory>/gs_<tag> for the Windows script, <directory>/<tag> for the Linux one). A run may play several
 scenarios one after the other; each is named from its command in the run's measure.cfg ("saber 96 fast idle" is
 saber_fast_idle: the type and the arguments after the repetitions; outside free for all, the game type before it,
@@ -61,6 +63,21 @@ def stats(tag):
     return out
 
 
+DIGEST = re.compile(r"ghoul2 digest ([0-9a-f]{16}) calls (\d+)")
+
+
+def digests(tag, server):
+    """[(name, line)]: the free play's digest, then each scenario's; none for a build without the digest"""
+    base = run_dir(tag)
+    found = [m.group(0) for l in (base / "qconsole.log").read_bytes().decode("latin-1").splitlines() if (m := DIGEST.search(l))]
+    expected = names(base)
+    if not found:
+        return []
+    if len(found) != len(expected) + 1:
+        sys.exit(f"{base}: {len(found)} ghoul2 digests for its free play and {len(expected)} scenarios")
+    return [(f"{server}_freeplay", found[0])] + list(zip(expected, found[1:]))
+
+
 args = sys.argv[2:]
 if sys.argv[1] == "--dump":
     # --dump <directory> <prefix> <tag>...: the compared lines of each scenario of each run, to compare two platforms'
@@ -70,6 +87,12 @@ if sys.argv[1] == "--dump":
         for name, block in stats(tag):
             for line in block:
                 print(f"{name}: {line}")
+    sys.exit(0)
+if sys.argv[1] == "--digest":
+    D = Path(args[0])
+    for tag in args[2:]:
+        for name, line in digests(tag, tag[len(args[1]):]):
+            print(f"{name}: {line}")
     sys.exit(0)
 for a, b in zip(args[0::2], args[1::2]):
     sa, sb = stats(a), stats(b)

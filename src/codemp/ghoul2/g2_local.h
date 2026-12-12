@@ -312,6 +312,7 @@ bool G2API_GetBoltMatrix(CGhoul2Info_v& ghoul2, const int modelIndex, const int 
 void G2API_ListSurfaces(CGhoul2Info* ghlInfo);
 void G2API_ListBones(CGhoul2Info* ghlInfo, int frame);
 bool G2API_HaveWeGhoul2Models(CGhoul2Info_v& ghoul2);
+int G2API_InstanceHandle(CGhoul2Info_v& ghoul2);
 void G2API_SetGhoul2ModelIndexes(CGhoul2Info_v& ghoul2, qhandle_t* modelList, qhandle_t* skinList);
 bool G2API_SetGhoul2ModelFlags(CGhoul2Info* ghlInfo, const ghoul2Flags_t flags);
 ghoul2Flags_t G2API_GetGhoul2ModelFlags(CGhoul2Info* ghlInfo);

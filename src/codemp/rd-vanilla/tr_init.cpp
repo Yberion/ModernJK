@@ -25,6 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // tr_init.c -- functions that are not called every frame
 
 #include "tr_local.h"
+#include <shared/ghoul2/engine/G2_digest.h>
 
 #include <algorithm>
 #include <rd-common/tr_common.h>
@@ -1325,6 +1326,7 @@ static consoleCommand_t commands[] = {
     {"imagecacheinfo", RE_RegisterImages_Info_f},
     {"modellist", R_Modellist_f},
     {"modelcacheinfo", RE_RegisterModels_Info_f},
+    {"g2digest", G2Digest_Print},
 };
 
 static const size_t numCommands = ARRAY_LEN(commands);
@@ -1782,6 +1784,8 @@ Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* rimp)
 
     assert(rimp);
     ri = *rimp;
+    // read when the renderer loads: the calls' entries below are the digest's wrappers or the functions themselves
+    g2Digest.on = ri.Cvar_Get("r_ghoul2Digest", "0", cvarFlags_t::CVAR_CHEAT, "Ghoul2 calls' digest, printed by g2digest")->integer != 0;
 
     memset(&re, 0, sizeof(re));
 
@@ -1866,94 +1870,95 @@ Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* rimp)
     re.HunkClearCrap = RE_HunkClearCrap;
 
     // G2API
-    re.G2API_AddBolt = G2API_AddBolt;
-    re.G2API_AddBoltSurfNum = G2API_AddBoltSurfNum;
-    re.G2API_AddSurface = G2API_AddSurface;
-    re.G2API_AnimateG2ModelsRag = G2API_AnimateG2ModelsRag;
-    re.G2API_AttachEnt = G2API_AttachEnt;
-    re.G2API_AttachG2Model = G2API_AttachG2Model;
-    re.G2API_AbsurdSmoothing = G2API_AbsurdSmoothing;
-    re.G2API_BoltMatrixReconstruction = G2API_BoltMatrixReconstruction;
-    re.G2API_BoltMatrixSPMethod = G2API_BoltMatrixSPMethod;
-    re.G2API_CleanGhoul2Models = G2API_CleanGhoul2Models;
-    re.G2API_CollisionDetect = G2API_CollisionDetect;
-    re.G2API_CopyGhoul2Instance = G2API_CopyGhoul2Instance;
-    re.G2API_CopySpecificG2Model = G2API_CopySpecificG2Model;
-    re.G2API_DetachG2Model = G2API_DetachG2Model;
-    re.G2API_DoesBoneExist = G2API_DoesBoneExist;
-    re.G2API_DuplicateGhoul2Instance = G2API_DuplicateGhoul2Instance;
-    re.G2API_CopyGhoul2Pose = G2API_CopyGhoul2Pose;
-    re.G2API_FreeSaveBuffer = G2API_FreeSaveBuffer;
-    re.G2API_GetAnimFileName = G2API_GetAnimFileName;
-    re.G2API_GetAnimFileNameIndex = G2API_GetAnimFileNameIndex;
-    re.G2API_GetAnimRange = G2API_GetAnimRange;
-    re.G2API_GetBoltMatrix = G2API_GetBoltMatrix;
-    re.G2API_GetBoneAnim = G2API_GetBoneAnim;
-    re.G2API_GetBoneIndex = G2API_GetBoneIndex;
-    re.G2API_GetGhoul2ModelFlags = G2API_GetGhoul2ModelFlags;
-    re.G2API_GetGLAName = G2API_GetGLAName;
-    re.G2API_GetModelName = G2API_GetModelName;
-    re.G2API_GetParentSurface = G2API_GetParentSurface;
-    re.G2API_GetRagBonePos = G2API_GetRagBonePos;
-    re.G2API_GetSurfaceIndex = G2API_GetSurfaceIndex;
-    re.G2API_GetSurfaceName = G2API_GetSurfaceName;
-    re.G2API_GetSurfaceOnOff = G2API_GetSurfaceOnOff;
-    re.G2API_GetSurfaceRenderStatus = G2API_GetSurfaceRenderStatus;
-    re.G2API_GetTime = G2API_GetTime;
-    re.G2API_Ghoul2Size = G2API_Ghoul2Size;
-    re.G2API_GiveMeVectorFromMatrix = G2API_GiveMeVectorFromMatrix;
-    re.G2API_HasGhoul2ModelOnIndex = G2API_HasGhoul2ModelOnIndex;
-    re.G2API_HaveWeGhoul2Models = G2API_HaveWeGhoul2Models;
-    re.G2API_IKMove = G2API_IKMove;
-    re.G2API_InitGhoul2Model = G2API_InitGhoul2Model;
-    re.G2API_IsGhoul2InfovValid = G2API_IsGhoul2InfovValid;
-    re.G2API_IsPaused = G2API_IsPaused;
-    re.G2API_ListBones = G2API_ListBones;
-    re.G2API_ListSurfaces = G2API_ListSurfaces;
-    re.G2API_LoadGhoul2Models = G2API_LoadGhoul2Models;
-    re.G2API_LoadSaveCodeDestructGhoul2Info = G2API_LoadSaveCodeDestructGhoul2Info;
-    re.G2API_PauseBoneAnim = G2API_PauseBoneAnim;
-    re.G2API_PrecacheGhoul2Model = G2API_PrecacheGhoul2Model;
-    re.G2API_RagEffectorGoal = G2API_RagEffectorGoal;
-    re.G2API_RagEffectorKick = G2API_RagEffectorKick;
-    re.G2API_RagForceSolve = G2API_RagForceSolve;
-    re.G2API_RagPCJConstraint = G2API_RagPCJConstraint;
-    re.G2API_RagPCJGradientSpeed = G2API_RagPCJGradientSpeed;
-    re.G2API_RemoveBolt = G2API_RemoveBolt;
-    re.G2API_RemoveBone = G2API_RemoveBone;
-    re.G2API_RemoveGhoul2Model = G2API_RemoveGhoul2Model;
-    re.G2API_RemoveGhoul2Models = G2API_RemoveGhoul2Models;
-    re.G2API_RemoveSurface = G2API_RemoveSurface;
-    re.G2API_ResetRagDoll = G2API_ResetRagDoll;
-    re.G2API_SaveGhoul2Models = G2API_SaveGhoul2Models;
-    re.G2API_SetBoltInfo = G2API_SetBoltInfo;
-    re.G2API_SetBoneAngles = G2API_SetBoneAngles;
-    re.G2API_SetBoneAnglesIndex = G2API_SetBoneAnglesIndex;
-    re.G2API_SetBoneAnglesMatrix = G2API_SetBoneAnglesMatrix;
-    re.G2API_SetBoneAnglesMatrixIndex = G2API_SetBoneAnglesMatrixIndex;
-    re.G2API_SetBoneAnim = G2API_SetBoneAnim;
-    re.G2API_SetBoneAnimIndex = G2API_SetBoneAnimIndex;
-    re.G2API_SetBoneIKState = G2API_SetBoneIKState;
-    re.G2API_SetGhoul2ModelIndexes = G2API_SetGhoul2ModelIndexes;
-    re.G2API_SetGhoul2ModelFlags = G2API_SetGhoul2ModelFlags;
-    re.G2API_SetLodBias = G2API_SetLodBias;
-    re.G2API_SetNewOrigin = G2API_SetNewOrigin;
-    re.G2API_SetRagDoll = G2API_SetRagDoll;
-    re.G2API_SetRootSurface = G2API_SetRootSurface;
-    re.G2API_SetShader = G2API_SetShader;
-    re.G2API_SetSkin = G2API_SetSkin;
-    re.G2API_SetSurfaceOnOff = G2API_SetSurfaceOnOff;
-    re.G2API_SetTime = G2API_SetTime;
-    re.G2API_SkinlessModel = G2API_SkinlessModel;
-    re.G2API_StopBoneAngles = G2API_StopBoneAngles;
-    re.G2API_StopBoneAnglesIndex = G2API_StopBoneAnglesIndex;
-    re.G2API_StopBoneAnim = G2API_StopBoneAnim;
-    re.G2API_StopBoneAnimIndex = G2API_StopBoneAnimIndex;
+    re.G2API_AddBolt = G2Digested<decltype(re.G2API_AddBolt)>::Entry<G2API_AddBolt>();
+    re.G2API_AddBoltSurfNum = G2Digested<decltype(re.G2API_AddBoltSurfNum)>::Entry<G2API_AddBoltSurfNum>();
+    re.G2API_AddSurface = G2Digested<decltype(re.G2API_AddSurface)>::Entry<G2API_AddSurface>();
+    re.G2API_AnimateG2ModelsRag = G2Digested<decltype(re.G2API_AnimateG2ModelsRag)>::Entry<G2API_AnimateG2ModelsRag>();
+    re.G2API_AttachEnt = G2Digested<decltype(re.G2API_AttachEnt)>::Entry<G2API_AttachEnt>();
+    re.G2API_AttachG2Model = G2Digested<decltype(re.G2API_AttachG2Model)>::Entry<G2API_AttachG2Model>();
+    re.G2API_AbsurdSmoothing = G2Digested<decltype(re.G2API_AbsurdSmoothing)>::Entry<G2API_AbsurdSmoothing>();
+    re.G2API_BoltMatrixReconstruction = G2Digested<decltype(re.G2API_BoltMatrixReconstruction)>::Entry<G2API_BoltMatrixReconstruction>();
+    re.G2API_BoltMatrixSPMethod = G2Digested<decltype(re.G2API_BoltMatrixSPMethod)>::Entry<G2API_BoltMatrixSPMethod>();
+    re.G2API_CleanGhoul2Models = G2Digested<decltype(re.G2API_CleanGhoul2Models)>::Entry<G2API_CleanGhoul2Models>();
+    re.G2API_CollisionDetect = G2Digested<decltype(re.G2API_CollisionDetect)>::Entry<G2API_CollisionDetect>();
+    re.G2API_CopyGhoul2Instance = G2Digested<decltype(re.G2API_CopyGhoul2Instance)>::Entry<G2API_CopyGhoul2Instance>();
+    re.G2API_CopySpecificG2Model = G2Digested<decltype(re.G2API_CopySpecificG2Model)>::Entry<G2API_CopySpecificG2Model>();
+    re.G2API_DetachG2Model = G2Digested<decltype(re.G2API_DetachG2Model)>::Entry<G2API_DetachG2Model>();
+    re.G2API_DoesBoneExist = G2Digested<decltype(re.G2API_DoesBoneExist)>::Entry<G2API_DoesBoneExist>();
+    re.G2API_DuplicateGhoul2Instance = G2Digested<decltype(re.G2API_DuplicateGhoul2Instance)>::Entry<G2API_DuplicateGhoul2Instance>();
+    re.G2API_CopyGhoul2Pose = G2Digested<decltype(re.G2API_CopyGhoul2Pose)>::Entry<G2API_CopyGhoul2Pose>();
+    re.G2API_FreeSaveBuffer = G2Digested<decltype(re.G2API_FreeSaveBuffer)>::Entry<G2API_FreeSaveBuffer>();
+    re.G2API_GetAnimFileName = G2Digested<decltype(re.G2API_GetAnimFileName)>::Entry<G2API_GetAnimFileName>();
+    re.G2API_GetAnimFileNameIndex = G2Digested<decltype(re.G2API_GetAnimFileNameIndex)>::Entry<G2API_GetAnimFileNameIndex>();
+    re.G2API_GetAnimRange = G2Digested<decltype(re.G2API_GetAnimRange)>::Entry<G2API_GetAnimRange>();
+    re.G2API_GetBoltMatrix = G2Digested<decltype(re.G2API_GetBoltMatrix)>::Entry<G2API_GetBoltMatrix>();
+    re.G2API_GetBoneAnim = G2Digested<decltype(re.G2API_GetBoneAnim)>::Entry<G2API_GetBoneAnim>();
+    re.G2API_GetBoneIndex = G2Digested<decltype(re.G2API_GetBoneIndex)>::Entry<G2API_GetBoneIndex>();
+    re.G2API_GetGhoul2ModelFlags = G2Digested<decltype(re.G2API_GetGhoul2ModelFlags)>::Entry<G2API_GetGhoul2ModelFlags>();
+    re.G2API_GetGLAName = G2Digested<decltype(re.G2API_GetGLAName)>::Entry<G2API_GetGLAName>();
+    re.G2API_GetModelName = G2Digested<decltype(re.G2API_GetModelName)>::Entry<G2API_GetModelName>();
+    re.G2API_GetParentSurface = G2Digested<decltype(re.G2API_GetParentSurface)>::Entry<G2API_GetParentSurface>();
+    re.G2API_GetRagBonePos = G2Digested<decltype(re.G2API_GetRagBonePos)>::Entry<G2API_GetRagBonePos>();
+    re.G2API_GetSurfaceIndex = G2Digested<decltype(re.G2API_GetSurfaceIndex)>::Entry<G2API_GetSurfaceIndex>();
+    re.G2API_GetSurfaceName = G2Digested<decltype(re.G2API_GetSurfaceName)>::Entry<G2API_GetSurfaceName>();
+    re.G2API_GetSurfaceOnOff = G2Digested<decltype(re.G2API_GetSurfaceOnOff)>::Entry<G2API_GetSurfaceOnOff>();
+    re.G2API_GetSurfaceRenderStatus = G2Digested<decltype(re.G2API_GetSurfaceRenderStatus)>::Entry<G2API_GetSurfaceRenderStatus>();
+    re.G2API_GetTime = G2Digested<decltype(re.G2API_GetTime)>::Entry<G2API_GetTime>();
+    re.G2API_Ghoul2Size = G2Digested<decltype(re.G2API_Ghoul2Size)>::Entry<G2API_Ghoul2Size>();
+    re.G2API_GiveMeVectorFromMatrix = G2Digested<decltype(re.G2API_GiveMeVectorFromMatrix)>::Entry<G2API_GiveMeVectorFromMatrix>();
+    re.G2API_HasGhoul2ModelOnIndex = G2Digested<decltype(re.G2API_HasGhoul2ModelOnIndex)>::Entry<G2API_HasGhoul2ModelOnIndex>();
+    re.G2API_HaveWeGhoul2Models = G2Digested<decltype(re.G2API_HaveWeGhoul2Models)>::Entry<G2API_HaveWeGhoul2Models>();
+    re.G2API_InstanceHandle = G2API_InstanceHandle; // an identity, not a pose: not in the digest
+    re.G2API_IKMove = G2Digested<decltype(re.G2API_IKMove)>::Entry<G2API_IKMove>();
+    re.G2API_InitGhoul2Model = G2Digested<decltype(re.G2API_InitGhoul2Model)>::Entry<G2API_InitGhoul2Model>();
+    re.G2API_IsGhoul2InfovValid = G2Digested<decltype(re.G2API_IsGhoul2InfovValid)>::Entry<G2API_IsGhoul2InfovValid>();
+    re.G2API_IsPaused = G2Digested<decltype(re.G2API_IsPaused)>::Entry<G2API_IsPaused>();
+    re.G2API_ListBones = G2Digested<decltype(re.G2API_ListBones)>::Entry<G2API_ListBones>();
+    re.G2API_ListSurfaces = G2Digested<decltype(re.G2API_ListSurfaces)>::Entry<G2API_ListSurfaces>();
+    re.G2API_LoadGhoul2Models = G2Digested<decltype(re.G2API_LoadGhoul2Models)>::Entry<G2API_LoadGhoul2Models>();
+    re.G2API_LoadSaveCodeDestructGhoul2Info = G2Digested<decltype(re.G2API_LoadSaveCodeDestructGhoul2Info)>::Entry<G2API_LoadSaveCodeDestructGhoul2Info>();
+    re.G2API_PauseBoneAnim = G2Digested<decltype(re.G2API_PauseBoneAnim)>::Entry<G2API_PauseBoneAnim>();
+    re.G2API_PrecacheGhoul2Model = G2Digested<decltype(re.G2API_PrecacheGhoul2Model)>::Entry<G2API_PrecacheGhoul2Model>();
+    re.G2API_RagEffectorGoal = G2Digested<decltype(re.G2API_RagEffectorGoal)>::Entry<G2API_RagEffectorGoal>();
+    re.G2API_RagEffectorKick = G2Digested<decltype(re.G2API_RagEffectorKick)>::Entry<G2API_RagEffectorKick>();
+    re.G2API_RagForceSolve = G2Digested<decltype(re.G2API_RagForceSolve)>::Entry<G2API_RagForceSolve>();
+    re.G2API_RagPCJConstraint = G2Digested<decltype(re.G2API_RagPCJConstraint)>::Entry<G2API_RagPCJConstraint>();
+    re.G2API_RagPCJGradientSpeed = G2Digested<decltype(re.G2API_RagPCJGradientSpeed)>::Entry<G2API_RagPCJGradientSpeed>();
+    re.G2API_RemoveBolt = G2Digested<decltype(re.G2API_RemoveBolt)>::Entry<G2API_RemoveBolt>();
+    re.G2API_RemoveBone = G2Digested<decltype(re.G2API_RemoveBone)>::Entry<G2API_RemoveBone>();
+    re.G2API_RemoveGhoul2Model = G2Digested<decltype(re.G2API_RemoveGhoul2Model)>::Entry<G2API_RemoveGhoul2Model>();
+    re.G2API_RemoveGhoul2Models = G2Digested<decltype(re.G2API_RemoveGhoul2Models)>::Entry<G2API_RemoveGhoul2Models>();
+    re.G2API_RemoveSurface = G2Digested<decltype(re.G2API_RemoveSurface)>::Entry<G2API_RemoveSurface>();
+    re.G2API_ResetRagDoll = G2Digested<decltype(re.G2API_ResetRagDoll)>::Entry<G2API_ResetRagDoll>();
+    re.G2API_SaveGhoul2Models = G2Digested<decltype(re.G2API_SaveGhoul2Models)>::Entry<G2API_SaveGhoul2Models>();
+    re.G2API_SetBoltInfo = G2Digested<decltype(re.G2API_SetBoltInfo)>::Entry<G2API_SetBoltInfo>();
+    re.G2API_SetBoneAngles = G2Digested<decltype(re.G2API_SetBoneAngles)>::Entry<G2API_SetBoneAngles>();
+    re.G2API_SetBoneAnglesIndex = G2Digested<decltype(re.G2API_SetBoneAnglesIndex)>::Entry<G2API_SetBoneAnglesIndex>();
+    re.G2API_SetBoneAnglesMatrix = G2Digested<decltype(re.G2API_SetBoneAnglesMatrix)>::Entry<G2API_SetBoneAnglesMatrix>();
+    re.G2API_SetBoneAnglesMatrixIndex = G2Digested<decltype(re.G2API_SetBoneAnglesMatrixIndex)>::Entry<G2API_SetBoneAnglesMatrixIndex>();
+    re.G2API_SetBoneAnim = G2Digested<decltype(re.G2API_SetBoneAnim)>::Entry<G2API_SetBoneAnim>();
+    re.G2API_SetBoneAnimIndex = G2Digested<decltype(re.G2API_SetBoneAnimIndex)>::Entry<G2API_SetBoneAnimIndex>();
+    re.G2API_SetBoneIKState = G2Digested<decltype(re.G2API_SetBoneIKState)>::Entry<G2API_SetBoneIKState>();
+    re.G2API_SetGhoul2ModelIndexes = G2Digested<decltype(re.G2API_SetGhoul2ModelIndexes)>::Entry<G2API_SetGhoul2ModelIndexes>();
+    re.G2API_SetGhoul2ModelFlags = G2Digested<decltype(re.G2API_SetGhoul2ModelFlags)>::Entry<G2API_SetGhoul2ModelFlags>();
+    re.G2API_SetLodBias = G2Digested<decltype(re.G2API_SetLodBias)>::Entry<G2API_SetLodBias>();
+    re.G2API_SetNewOrigin = G2Digested<decltype(re.G2API_SetNewOrigin)>::Entry<G2API_SetNewOrigin>();
+    re.G2API_SetRagDoll = G2Digested<decltype(re.G2API_SetRagDoll)>::Entry<G2API_SetRagDoll>();
+    re.G2API_SetRootSurface = G2Digested<decltype(re.G2API_SetRootSurface)>::Entry<G2API_SetRootSurface>();
+    re.G2API_SetShader = G2Digested<decltype(re.G2API_SetShader)>::Entry<G2API_SetShader>();
+    re.G2API_SetSkin = G2Digested<decltype(re.G2API_SetSkin)>::Entry<G2API_SetSkin>();
+    re.G2API_SetSurfaceOnOff = G2Digested<decltype(re.G2API_SetSurfaceOnOff)>::Entry<G2API_SetSurfaceOnOff>();
+    re.G2API_SetTime = G2Digested<decltype(re.G2API_SetTime)>::Entry<G2API_SetTime>();
+    re.G2API_SkinlessModel = G2Digested<decltype(re.G2API_SkinlessModel)>::Entry<G2API_SkinlessModel>();
+    re.G2API_StopBoneAngles = G2Digested<decltype(re.G2API_StopBoneAngles)>::Entry<G2API_StopBoneAngles>();
+    re.G2API_StopBoneAnglesIndex = G2Digested<decltype(re.G2API_StopBoneAnglesIndex)>::Entry<G2API_StopBoneAnglesIndex>();
+    re.G2API_StopBoneAnim = G2Digested<decltype(re.G2API_StopBoneAnim)>::Entry<G2API_StopBoneAnim>();
+    re.G2API_StopBoneAnimIndex = G2Digested<decltype(re.G2API_StopBoneAnimIndex)>::Entry<G2API_StopBoneAnimIndex>();
 
 #ifdef _G2_GORE
-    re.G2API_GetNumGoreMarks = G2API_GetNumGoreMarks;
-    re.G2API_AddSkinGore = G2API_AddSkinGore;
-    re.G2API_ClearSkinGore = G2API_ClearSkinGore;
+    re.G2API_GetNumGoreMarks = G2Digested<decltype(re.G2API_GetNumGoreMarks)>::Entry<G2API_GetNumGoreMarks>();
+    re.G2API_AddSkinGore = G2Digested<decltype(re.G2API_AddSkinGore)>::Entry<G2API_AddSkinGore>();
+    re.G2API_ClearSkinGore = G2Digested<decltype(re.G2API_ClearSkinGore)>::Entry<G2API_ClearSkinGore>();
 #endif // _SOF2
 
     // this is set in R_Init

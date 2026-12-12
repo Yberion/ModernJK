@@ -219,7 +219,8 @@ one() {
 	echo "done $name"
 }
 export -f one
-export PREFIX MODULE HERE WINDOWS DED="${DED:-}" BASE="${BASE:-}"
+# the renderer's Ghoul2 digest of each scenario (gamestats_cfg.sh), compared with scenarios_ghoul2.txt (DIGEST=0: none)
+export PREFIX MODULE HERE WINDOWS DED="${DED:-}" BASE="${BASE:-}" DIGEST="${DIGEST:-1}"
 
 # the servers that play longest first (their scenarios' repetitions and the uncounted first one, of rep= ms each, 2000 by
 # default), so that the last ones to start are short
@@ -238,5 +239,16 @@ if diff <(tr -d '\r' < "$HERE/$GOLDEN") <(tr -d '\r' < "$RUNS/scenarios_${PREFIX
 	echo "golden: SAME"
 else
 	echo "golden: DIFF (diff $HERE/$GOLDEN $RUNS/scenarios_${PREFIX}.txt)"
+fi
+"$PYTHON" -I "$HERE/gamestats_scn.py" --digest "$RUNS" "${PREFIX}_" "${tags[@]}" > "$RUNS/scenarios_ghoul2_${PREFIX}.txt"
+# the digests of the renderer's Ghoul2 calls (GOLDEN_GHOUL2, scenarios_ghoul2.txt by default): a build without the
+# digest (the old commit) prints none
+GOLDEN_GHOUL2=${GOLDEN_GHOUL2:-scenarios_ghoul2.txt}
+if [ ! -s "$RUNS/scenarios_ghoul2_${PREFIX}.txt" ]; then
+	echo "ghoul2: no digest"
+elif diff <(tr -d '\r' < "$HERE/$GOLDEN_GHOUL2") <(tr -d '\r' < "$RUNS/scenarios_ghoul2_${PREFIX}.txt") > /dev/null; then
+	echo "ghoul2: SAME"
+else
+	echo "ghoul2: DIFF (diff $HERE/$GOLDEN_GHOUL2 $RUNS/scenarios_ghoul2_${PREFIX}.txt)"
 fi
 echo "time: $(( SECONDS / 60 )) min $(( SECONDS % 60 )) s"	# since the script started (bash's SECONDS)

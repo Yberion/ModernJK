@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <client/client.h> //FIXME!! EVIL - just include the definitions needed
 #include "tr_local.h"
+#include <shared/ghoul2/engine/G2_digest.h>
 #include <qcommon/qcommon.h>
 #include <ghoul2/G2.h>
 #include <shared/ghoul2/skeleton.h>
@@ -2150,6 +2151,7 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
             *indexPtr++ = baseVertex + (*triangles++);
         }
         tess.numIndexes += indexes;
+        G2Digest_Vertices(&tess.xyz[tess.numVertexes], numVerts);
         tess.numVertexes += numVerts;
         return;
     }
@@ -2368,6 +2370,7 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
     }
 #endif
 
+    G2Digest_Vertices(&tess.xyz[tess.numVertexes], surface->numVerts);
     tess.numVertexes += surface->numVerts;
 
 #ifdef G2_PERFORMANCE_ANALYSIS

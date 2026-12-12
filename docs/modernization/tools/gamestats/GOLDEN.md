@@ -2,7 +2,7 @@
 
 The reference counts of the scripted bot scenarios (plan steps 14 and 20; [../../progress/step-20-scenarios.md](../../progress/step-20-scenarios.md)), in one place: what the two files hold, how to run and compare them, and every difference between them with its reason. Any difference not listed here is a bug until it is explained.
 
-State: 20 November 2026, plan step 20 part 10b; the golden of the day since then changed by plan step 24 (sections 3.5 to 3.15, last on 6 December 2026; at that step's end, 8 December 2026, `golden: SAME` with clang and MSVC on Windows and GCC 15 on Linux) and plan step 33 part 4 (sections 3.16 to 3.20, 8 December 2026), part 3 (sections 3.21 and 3.22, 9 December 2026) and part 2 (section 3.23, 9 December 2026); at that step's end, 12 December 2026, `golden: SAME` with clang and MSVC on Windows and GCC 15 on Linux. 302 scenarios, 15 lines each, 4,530 lines per file.
+State: 20 November 2026, plan step 20 part 10b; the Ghoul2 digest's lines (section 7) since plan step 34 part 1, 12 December 2026; the golden of the day since then changed by plan step 24 (sections 3.5 to 3.15, last on 6 December 2026; at that step's end, 8 December 2026, `golden: SAME` with clang and MSVC on Windows and GCC 15 on Linux) and plan step 33 part 4 (sections 3.16 to 3.20, 8 December 2026), part 3 (sections 3.21 and 3.22, 9 December 2026) and part 2 (section 3.23, 9 December 2026); at that step's end, 12 December 2026, `golden: SAME` with clang and MSVC on Windows and GCC 15 on Linux. 302 scenarios, 15 lines each, 4,530 lines per file.
 
 ## 1. The two files
 
@@ -333,3 +333,7 @@ On Linux (the VPS), the build of the day: `DED=<modernjkded> BASE=<fs_basepath> 
 4. Two runs of the build of the day give the same file (`cmp`).
 5. The goldens written with LF: the old commit's output to `scenarios_golden_step14.txt`, the build of the day's to `scenarios_golden.txt`; the patch written again from the worktree (`git diff "$(git merge-base HEAD master)" -- . ':(exclude)README.md'`).
 6. This document updated (the counts, the format, section 3, section 4).
+
+## 7. The Ghoul2 digest (plan step 34)
+
+`scenarios_ghoul2.txt`: the renderer's Ghoul2 digest (`src/shared/ghoul2/engine/G2_digest.h`, plan step 34 decision 1), one line per scenario and one per server's free play, `<name>: ghoul2 digest <hash> calls <count>`: 424 lines, recorded with plan step 34 part 1's code on 12 December 2026 ([../../progress/step-34-ghoul2.md](../../progress/step-34-ghoul2.md) section 4). `scenarios.sh` writes each run's lines to `scenarios_ghoul2_<prefix>.txt` and compares them with it (`ghoul2: SAME` or `DIFF`; `GOLDEN_GHOUL2=<file>` another file, `DIGEST=0` none); a build without the digest prints `ghoul2: no digest`. Two runs give the same lines, and so do the builds with the locals at zero and at a pattern. A difference is a change of a Ghoul2 call's result or of a drawn vertex, bit for bit: explained in the step's document with its decision, or a bug.

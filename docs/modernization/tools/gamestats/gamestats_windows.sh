@@ -38,7 +38,7 @@ run() {
 	cp "$dll" "$home/base/jampgamex86_64.dll"
 	measure_cfg "$MINUTES" "$extra" "$idx" 1 > "$home/base/measure.cfg"
 	( cd "$BUILD" && _NO_DEBUG_HEAP=1 lldb -b -o run -- "./$DED_EXE" \
-		+set fs_basepath "$GAME" +set fs_homepath "$home" +set net_enabled 0 +set logfile 2 +exec measure.cfg ) > "$home/lldb.txt" 2>&1 &
+		+set fs_basepath "$GAME" +set fs_homepath "$home" +set net_enabled 0 +set logfile 2 $(measure_args) +exec measure.cfg ) > "$home/lldb.txt" 2>&1 &
 	local pid=$!
 	# watchdog: once the last statistics are written (measure_stats), give the server 20 seconds to quit, then kill it
 	# (10 seconds cut the last lines of a busy server's statistics, 18 November 2026); checked every second, so that a

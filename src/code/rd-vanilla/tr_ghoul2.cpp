@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #if !defined(TR_LOCAL_H)
 #include "tr_local.h"
+#include <shared/ghoul2/engine/G2_digest.h>
 #endif
 
 #include <rd-common/tr_common.h>
@@ -1545,6 +1546,7 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
             *indexPtr++ = baseVertex + (*triangles++);
         }
         tess.numIndexes += indexes;
+        G2Digest_Vertices(&tess.xyz[tess.numVertexes], numVerts);
         tess.numVertexes += numVerts;
         return;
     }
@@ -1768,6 +1770,7 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
     // it's not THAT bad), so we only delete it when doing the glow pass. Warning though, this assumes that
     // the glow is rendered _second_!!! If that changes, change this!
 #endif
+    G2Digest_Vertices(&tess.xyz[tess.numVertexes], surface->numVerts);
     tess.numVertexes += surface->numVerts;
 
 #ifdef G2_PERFORMANCE_ANALYSIS

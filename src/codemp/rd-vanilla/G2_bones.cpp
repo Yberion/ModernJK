@@ -436,7 +436,7 @@ bool G2_Set_Bone_Angles_Index(boneInfo_v& blist, const int index, const float* a
 
     // yes, so set the angles and flags correctly
     blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
-    blist[index].flags |= flags;
+    blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
     blist[index].boneBlendStart = currentTime;
     blist[index].boneBlendTime = blendTime;
 #if DEBUG_PCJ
@@ -456,6 +456,10 @@ bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* bon
 
     mod_a = (model_t*)ghlInfo->animModel;
 
+    if (Any(flags & (boneFlags_t::BONE_ANGLES_PREMULT | boneFlags_t::BONE_ANGLES_POSTMULT)) && !(G2_IsAxis(up) && G2_IsAxis(left) && G2_IsAxis(forward))) {
+        return false;
+    }
+
     int index = G2_Find_Bone(mod_a, blist, boneName);
 
     // did we find it?
@@ -466,7 +470,7 @@ bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* bon
 
         // yes, so set the angles and flags correctly
         blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
-        blist[index].flags |= flags;
+        blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
         blist[index].boneBlendStart = currentTime;
         blist[index].boneBlendTime = blendTime;
 #if DEBUG_PCJ
@@ -484,7 +488,7 @@ bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* bon
     if (index != -1) {
         // yes, so set the angles and flags correctly
         blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
-        blist[index].flags |= flags;
+        blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
         blist[index].boneBlendStart = currentTime;
         blist[index].boneBlendTime = blendTime;
 #if DEBUG_PCJ
@@ -518,7 +522,7 @@ bool G2_Set_Bone_Angles_Matrix_Index(boneInfo_v& blist, const int index, const m
     }
     // yes, so set the angles and flags correctly
     blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
-    blist[index].flags |= flags;
+    blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
     blist[index].boneBlendStart = currentTime;
     blist[index].boneBlendTime = blendTime;
 
@@ -551,7 +555,7 @@ bool G2_Set_Bone_Angles_Matrix(const char* fileName, boneInfo_v& blist, const ch
     if (index != -1) {
         // yes, so set the angles and flags correctly
         blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
-        blist[index].flags |= flags;
+        blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
 
         memcpy(&blist[index].matrix, &matrix, sizeof(mdxaBone_t));
         memcpy(&blist[index].newMatrix, &matrix, sizeof(mdxaBone_t));
@@ -565,7 +569,7 @@ bool G2_Set_Bone_Angles_Matrix(const char* fileName, boneInfo_v& blist, const ch
     if (index != -1) {
         // yes, so set the angles and flags correctly
         blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
-        blist[index].flags |= flags;
+        blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
 
         memcpy(&blist[index].matrix, &matrix, sizeof(mdxaBone_t));
         memcpy(&blist[index].newMatrix, &matrix, sizeof(mdxaBone_t));
@@ -697,7 +701,7 @@ bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int Astart
         blist[index].lastTime = blist[index].startTime = currentTime;
     }
     blist[index].flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
-    blist[index].flags |= modFlags;
+    blist[index].flags |= modFlags & boneFlags_t::BONE_ANIM_TOTAL; // the call's animation flags only
 
 #if DEBUG_G2_TIMING
     if (index == 2) {
@@ -1341,7 +1345,7 @@ bool G2_Set_Bone_Anim_No_BS(CGhoul2Info& ghoul2, const mdxaHeader_t* mod, boneIn
         //		blist[index].boneMap = nullptr;
         //		blist[index].lastTime = blist[index].startTime = (currentTime - (((setFrame - (float)startFrame) * 50.0)/ animSpeed));
         blist[index].flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
-        blist[index].flags |= modFlags;
+        blist[index].flags |= modFlags & boneFlags_t::BONE_ANIM_TOTAL; // the call's animation flags only
 
         return true;
     }
@@ -1359,7 +1363,7 @@ bool G2_Set_Bone_Anim_No_BS(CGhoul2Info& ghoul2, const mdxaHeader_t* mod, boneIn
         //		blist[index].boneMap = nullptr;
         //		blist[index].lastTime = blist[index].startTime = (currentTime - (((setFrame - (float)startFrame) * 50.0f)/ animSpeed));
         blist[index].flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
-        blist[index].flags |= modFlags;
+        blist[index].flags |= modFlags & boneFlags_t::BONE_ANIM_TOTAL; // the call's animation flags only
 
         return true;
     }
