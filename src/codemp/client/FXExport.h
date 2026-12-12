@@ -29,6 +29,9 @@ void FX_PlayEffect(const char* file, vec3_t org, vec3_t fwd, int vol, int rad); 
 
 void FX_PlayEffectID(int id, vec3_t org, vec3_t fwd, int vol, int rad,
                      bool isPortal = false); // builds arbitrary perp. right vector, does a cross product to define up
+// a missile's effect at org along fwd (normalized), nothing of it behind start, the missile's trajectory's base
+// (CFxScheduler::PlayMissileEffect)
+void FX_PlayMissileEffectID(int id, vec3_t org, vec3_t fwd, const vec3_t start);
 void FX_PlayEntityEffectID(int id, vec3_t org, matrix3_t axis, const int boltInfo, const int entNum, int vol, int rad);
 void FX_PlayBoltedEffectID(int id, vec3_t org, const int boltInfo, CGhoul2Info_v* ghoul2, int iLooptime, bool isRelative);
 

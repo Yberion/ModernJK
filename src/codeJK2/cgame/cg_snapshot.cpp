@@ -66,8 +66,11 @@ void CG_TransitionEntity(centity_t* cent)
     // clear the next state.  if will be set by the next CG_SetNextSnap
     cent->interpolate = false;
 
-    // check for events
-    CG_CheckEvents(cent);
+    // check for events; the player's are issued from the game's state at each frame (CG_PredictPlayerState), the game's
+    // copy of its newest event into its entity would play each again when the snapshot comes, as in Jedi Academy
+    if (cent->currentState.number != 0) {
+        CG_CheckEvents(cent);
+    }
 }
 
 /*

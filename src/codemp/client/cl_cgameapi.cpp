@@ -1017,6 +1017,7 @@ void CL_BindCGame(void)
         cgi.FX_RegisterEffect = FX_RegisterEffect;
         cgi.FX_PlayEffect = FX_PlayEffect;
         cgi.FX_PlayEffectID = FX_PlayEffectID;
+        cgi.FX_PlayMissileEffectID = FX_PlayMissileEffectID;
         cgi.FX_PlayEntityEffectID = FX_PlayEntityEffectID;
         cgi.FX_PlayBoltedEffectID = CGFX_PlayBoltedEffectID;
         cgi.FX_AddScheduledEffects = FX_AddScheduledEffects;

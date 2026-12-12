@@ -39,7 +39,7 @@ void FX_DEMP2_ProjectileThink(centity_t* cent, const struct weaponInfo_s* weapon
         forward[2] = 1.0f;
     }
 
-    trap->FX_PlayEffectID(cgs.effects.demp2ProjectileEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.demp2ProjectileEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }
 
 /*

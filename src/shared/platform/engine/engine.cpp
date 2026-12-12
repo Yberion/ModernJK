@@ -1006,6 +1006,11 @@ void Platform_OpenWindow()
     }
 
     Layer& layer = Running().emplace(std::move(*opened), settings, cvars);
+    // a window opened behind another program's has not the focus and is told nothing until it gains it: its motors,
+    // its mouse and its sound as a window without the focus from the start
+    const bool focused = layer.window.HasFocus();
+    Cvar_SetValue("com_unfocused", focused ? 0 : 1);
+    SND_SetFocus(focused);
     const std::size_t iconBytes = std::size_t{CLIENT_WINDOW_ICON.width} * CLIENT_WINDOW_ICON.height * CLIENT_WINDOW_ICON.bytes_per_pixel;
     const platform::Image icon{.rgba = std::span(CLIENT_WINDOW_ICON.pixel_data).first(iconBytes),
                                .size = {.width = static_cast<int>(CLIENT_WINDOW_ICON.width), .height = static_cast<int>(CLIENT_WINDOW_ICON.height)}};

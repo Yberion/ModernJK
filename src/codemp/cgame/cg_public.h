@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <ghoul2/G2.h>
 
-inline constexpr int CGAME_API_VERSION = 15;
+inline constexpr int CGAME_API_VERSION = 16;
 
 enum class uiMenuCommand_t; // ui_public.h
 enum class fakeAscii_t;     // shared/qcommon/q_keycodes.h
@@ -333,6 +333,8 @@ typedef struct cgameImport_s {
     int (*FX_RegisterEffect)(const char* file);
     void (*FX_PlayEffect)(const char* file, vec3_t org, vec3_t fwd, int vol, int rad);
     void (*FX_PlayEffectID)(int id, vec3_t org, vec3_t fwd, int vol, int rad, bool isPortal);
+    // a missile's effect at org along fwd (normalized), nothing of it behind start, the missile's trajectory's base
+    void (*FX_PlayMissileEffectID)(int id, vec3_t org, vec3_t fwd, const vec3_t start);
     void (*FX_PlayEntityEffectID)(int id, vec3_t org, matrix3_t axis, const int boltInfo, const int entNum, int vol, int rad);
     bool (*FX_PlayBoltedEffectID)(int id, vec3_t org, void* pGhoul2, const int boltNum, const int entNum, const int modelNum, int iLooptime, bool isRelative);
     void (*FX_AddScheduledEffects)(bool portal);

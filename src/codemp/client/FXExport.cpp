@@ -69,6 +69,11 @@ void FX_PlayEffectID(int id, vec3_t org, vec3_t fwd, int vol, int rad, bool isPo
     theFxScheduler.PlayEffect(id, org, fwd, vol, rad, !!isPortal);
 }
 
+void FX_PlayMissileEffectID(int id, vec3_t org, vec3_t fwd, const vec3_t start)
+{
+    theFxScheduler.PlayMissileEffect(id, org, fwd, start);
+}
+
 void FX_PlayBoltedEffectID(int id, vec3_t org, const int boltInfo, CGhoul2Info_v* ghoul2, int iLooptime, bool isRelative)
 {
     theFxScheduler.PlayEffect(id, org, nullptr, boltInfo, ghoul2, -1, -1, -1, false, iLooptime, !!isRelative);

@@ -412,7 +412,12 @@ bool PM_ClientImpact(trace_t* trace, bool damageSelf)
         (pm->gent->client->NPC_class == class_t::CLASS_VEHICLE ||
          pm->ps->lastOnGround + 100 < level.time)) // was 300 ||(other->material>=material_t::MAT_GLASS&&pm->gent->lastImpact+100<=level.time))
     {
+        // the impact's damage may run another body's move (DoImpact: a vehicle that hits a wall or a body, mp/siege_desert's
+        // swoops), which points pm at that move's structure and leaves it cleared: this move's put back, or the slide that
+        // follows read a null gent and the game crashed
+        pmove_t* const thisMove = pm;
         DoImpact(pm->gent, &g_entities[otherEntityNum], damageSelf, trace);
+        pm = thisMove;
     }
 
     if (otherEntityNum >= ENTITYNUM_WORLD) {

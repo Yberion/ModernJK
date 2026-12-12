@@ -517,6 +517,11 @@ bool Window::Minimize()
     return SDL_MinimizeWindow(window_.get());
 }
 
+bool Window::HasFocus() const
+{
+    return (SDL_GetWindowFlags(window_.get()) & SDL_WINDOW_INPUT_FOCUS) != 0;
+}
+
 // SDL's window.
 SDL_Window* Window::Handle() noexcept
 {

@@ -39,7 +39,7 @@ void FX_FlechetteProjectileThink(centity_t* cent, const struct weaponInfo_s* wea
         forward[2] = 1.0f;
     }
 
-    trap->FX_PlayEffectID(cgs.effects.flechetteShotEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.flechetteShotEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }
 
 /*
@@ -83,5 +83,5 @@ void FX_FlechetteAltProjectileThink(centity_t* cent, const struct weaponInfo_s* 
         forward[2] = 1.0f;
     }
 
-    trap->FX_PlayEffectID(cgs.effects.flechetteAltShotEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.flechetteAltShotEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }

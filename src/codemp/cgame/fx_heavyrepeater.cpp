@@ -39,7 +39,7 @@ void FX_RepeaterProjectileThink(centity_t* cent, const struct weaponInfo_s* weap
         forward[2] = 1.0f;
     }
 
-    trap->FX_PlayEffectID(cgs.effects.repeaterProjectileEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.repeaterProjectileEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }
 
 /*
@@ -143,7 +143,7 @@ void FX_RepeaterAltProjectileThink(centity_t* cent, const struct weaponInfo_s* w
     if (cg_repeaterOrb.integer) {
         CG_DistortionOrb(cent);
     }
-    trap->FX_PlayEffectID(cgs.effects.repeaterAltProjectileEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.repeaterAltProjectileEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }
 
 /*

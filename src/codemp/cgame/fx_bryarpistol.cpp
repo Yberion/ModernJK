@@ -43,7 +43,7 @@ void FX_BryarProjectileThink(centity_t* cent, const struct weaponInfo_s* weapon)
         forward[2] = 1.0f;
     }
 
-    trap->FX_PlayEffectID(cgs.effects.bryarShotEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.bryarShotEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }
 
 /*
@@ -92,12 +92,12 @@ void FX_BryarAltProjectileThink(centity_t* cent, const struct weaponInfo_s* weap
     // see if we have some sort of extra charge going on
     for (t = 1; t < cent->currentState.generic1; t++) {
         // just add ourselves over, and over, and over when we are charged
-        trap->FX_PlayEffectID(cgs.effects.bryarPowerupShotEffect, cent->lerpOrigin, forward, -1, -1, false);
+        trap->FX_PlayMissileEffectID(cgs.effects.bryarPowerupShotEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
     }
 
     //	for ( int t = 1; t < cent->gent->count; t++ )	// The single player stores the charge in count, which isn't accessible on the client
 
-    trap->FX_PlayEffectID(cgs.effects.bryarShotEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.bryarShotEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }
 
 /*
@@ -153,7 +153,7 @@ void FX_TurretProjectileThink(centity_t* cent, const struct weaponInfo_s* weapon
         forward[2] = 1.0f;
     }
 
-    trap->FX_PlayEffectID(cgs.effects.turretShotEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.turretShotEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }
 
 /*
@@ -215,7 +215,7 @@ void FX_ConcussionProjectileThink(centity_t* cent, const struct weaponInfo_s* we
         forward[2] = 1.0f;
     }
 
-    trap->FX_PlayEffectID(cgs.effects.concussionShotEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.concussionShotEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }
 
 /*

@@ -173,6 +173,10 @@ public:
     // Minimizes the window. False when the system refused.
     [[nodiscard]] bool Minimize();
 
+    // Whether the window has the keyboard's focus: false for one opened behind another program's without being
+    // activated, which is told of no change until it gains the focus.
+    [[nodiscard]] bool HasFocus() const;
+
     // SDL's window, never null, for the layer's own parts (the input) and for a drawing API that makes its surface
     // from it. The window still owns it.
     [[nodiscard]] SDL_Window* Handle() noexcept;

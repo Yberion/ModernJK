@@ -1055,6 +1055,9 @@ struct gentity_s {
     float random;
     int delay;
     bool alt_fire;
+    // the player's missile launched at its command's time (G_LaunchMissile), before the server's clock: its first run's
+    // trace starts at its launch, not at the previous frame (G_RunMissile); not saved, it lasts until that run
+    bool launchedAtCommand;
     int count;
     int bounceCount;
     int fly_sound_debounce_time; // wind tunnel

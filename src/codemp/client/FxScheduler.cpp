@@ -660,6 +660,16 @@ void CFxScheduler::PlayEffect(int id, vec3_t origin, vec3_t forward, int vol, in
     PlayEffect(id, origin, axis, -1, nullptr, -1, vol, rad, isPortal);
 }
 
+void CFxScheduler::PlayMissileEffect(int id, vec3_t org, vec3_t fwd, const vec3_t start)
+{
+    SMissileStart missileStart{};
+    VectorCopy(start, missileStart.mPoint);
+    VectorCopy(fwd, missileStart.mForward);
+    mMissileStart = missileStart;
+    PlayEffect(id, org, fwd);
+    mMissileStart.reset();
+}
+
 //------------------------------------------------------
 // PlayEffect
 //	Handles scheduling an effect so all the components
@@ -1070,6 +1080,18 @@ void CFxScheduler::Draw2DEffects(float screenXScale, float screenYScale)
     mNextFree2DEffect = 0;
 }
 
+// a copy of a primitive's template (the effect's scheduled bits each hold one) deleted once its last bit is made
+static void ReleaseCopy(CPrimitiveTemplate* fx)
+{
+    if (fx->mCopy) {
+        fx->mRefCount--;
+
+        if (fx->mRefCount <= 0) {
+            delete fx;
+        }
+    }
+}
+
 //------------------------------------------------------
 // CreateEffect
 //	Creates the specified fx taking into account the
@@ -1294,6 +1316,34 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate* fx, const vec3_t origin, mat
         }
     } // end special org2 types
 
+    // a missile's effect (PlayMissileEffect): nothing of it behind the missile's start; a line shortened there, a tail
+    // no longer than its origin is ahead of it, any other primitive whose origin is behind not made
+    std::optional<float> tailMost;
+    if (mMissileStart && !Any(flags & fxPrimitiveFlags_t::FX_RELATIVE)) {
+        const float plane = DotProduct(mMissileStart->mPoint, mMissileStart->mForward);
+        const float ahead = DotProduct(org, mMissileStart->mForward) - plane;
+        if (fx->mType == EPrimType::Line) {
+            const float ahead2 = DotProduct(org2, mMissileStart->mForward) - plane;
+            if (ahead < 0.0f && ahead2 < 0.0f) {
+                ReleaseCopy(fx);
+                return;
+            }
+            if (ahead < 0.0f) {
+                VectorMA(org, -ahead, mMissileStart->mForward, org);
+            }
+            if (ahead2 < 0.0f) {
+                VectorMA(org2, -ahead2, mMissileStart->mForward, org2);
+            }
+        }
+        else if (ahead < 0.0f) {
+            ReleaseCopy(fx);
+            return;
+        }
+        else if (fx->mType == EPrimType::Tail) {
+            tailMost = ahead;
+        }
+    }
+
     // handle RGB color, but only for types that will use it
     //---------------------------------------------------------------------------
     if (fx->mType != EPrimType::Sound && fx->mType != EPrimType::FxRunner && fx->mType != EPrimType::CameraShake) {
@@ -1323,14 +1373,19 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate* fx, const vec3_t origin, mat
         break;
 
     //---------
-    case EPrimType::Tail:
+    case EPrimType::Tail: {
         //---------
 
-        FX_AddTail(org, vel, accel, fx->mSizeStart.GetVal(), fx->mSizeEnd.GetVal(), fx->mSizeParm.GetVal(), fx->mLengthStart.GetVal(), fx->mLengthEnd.GetVal(),
-                   fx->mLengthParm.GetVal(), fx->mAlphaStart.GetVal(), fx->mAlphaEnd.GetVal(), fx->mAlphaParm.GetVal(), sRGB, eRGB, fx->mRGBParm.GetVal(),
-                   fx->mMin, fx->mMax, fx->mElasticity.GetVal(), fx->mDeathFxHandles.GetHandle(), fx->mImpactFxHandles.GetHandle(), fx->mLife.GetVal(),
-                   fx->mMediaHandles.GetHandle(), flags, fx->mMatImpactFX, fxParm, ghoul2, entNum, modelNum, boltNum);
+        CTail* const tail =
+            FX_AddTail(org, vel, accel, fx->mSizeStart.GetVal(), fx->mSizeEnd.GetVal(), fx->mSizeParm.GetVal(), fx->mLengthStart.GetVal(),
+                       fx->mLengthEnd.GetVal(), fx->mLengthParm.GetVal(), fx->mAlphaStart.GetVal(), fx->mAlphaEnd.GetVal(), fx->mAlphaParm.GetVal(), sRGB, eRGB,
+                       fx->mRGBParm.GetVal(), fx->mMin, fx->mMax, fx->mElasticity.GetVal(), fx->mDeathFxHandles.GetHandle(), fx->mImpactFxHandles.GetHandle(),
+                       fx->mLife.GetVal(), fx->mMediaHandles.GetHandle(), flags, fx->mMatImpactFX, fxParm, ghoul2, entNum, modelNum, boltNum);
+        if (tail != nullptr && tailMost) {
+            tail->LimitLength(*tailMost);
+        }
         break;
+    }
 
     //----------------
     case EPrimType::Electricity:
@@ -1508,13 +1563,7 @@ void CFxScheduler::CreateEffect(CPrimitiveTemplate* fx, const vec3_t origin, mat
     }
 
     // Track when we need to clean ourselves up if we are a copy
-    if (fx->mCopy) {
-        fx->mRefCount--;
-
-        if (fx->mRefCount <= 0) {
-            delete fx;
-        }
-    }
+    ReleaseCopy(fx);
 }
 
 //------------------------------------------------------

@@ -25,6 +25,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "FxSystem.h"
 
+#include <algorithm>
+
 inline constexpr int MAX_EFFECTS = 1800;
 
 // the channels' bits (the flags, fxPrimitiveFlags_t, are in q_shared.h)
@@ -513,6 +515,12 @@ public:
     inline void SetLengthStart(float len) { mLengthStart = len; }
     inline void SetLengthEnd(float len) { mLengthEnd = len; }
     inline void SetLengthParm(float len) { mLengthParm = len; }
+    // its lengths no longer than most, either way
+    inline void LimitLength(float most)
+    {
+        mLengthStart = std::clamp(mLengthStart, -most, most);
+        mLengthEnd = std::clamp(mLengthEnd, -most, most);
+    }
 };
 
 //------------------------------

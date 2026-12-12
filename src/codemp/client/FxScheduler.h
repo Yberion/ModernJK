@@ -617,6 +617,14 @@ private:
     // entity's weapon sounds at the shots' volume, those scheduled later the world's
     std::optional<int> mShooter;
 
+    // the start of the missile whose effect is being played (PlayMissileEffect) and its direction: nothing of the
+    // effect is made behind the plane through that start across that direction
+    struct SMissileStart {
+        vec3_t mPoint;
+        vec3_t mForward;
+    };
+    std::optional<SMissileStart> mMissileStart;
+
     // Private function prototypes
     SEffectTemplate* GetNewEffectTemplate(int* id, const char* file);
 
@@ -648,6 +656,11 @@ public:
     void StopEffect(const char* file, const int boltInfo, bool isPortal = false); // find a scheduled Looping effect with these parms and kill it
     // The entity whose shot the effects played next are, none by default.
     void SetShooter(std::optional<int> shooter) { mShooter = shooter; }
+    // A missile's effect at org along fwd (normalized), nothing of it behind start, the missile's start (its
+    // trajectory's base: the muzzle, or the wall it bounced off) across fwd: a line or a tail shortened there, any
+    // other primitive whose origin is behind not made, so that a missile drawn soon after its shot shows no trail behind
+    // the muzzle. The primitives the effect schedules for later are made whole.
+    void PlayMissileEffect(int id, vec3_t org, vec3_t fwd, const vec3_t start);
     void AddScheduledEffects(bool portal); // call once per CGame frame
 
     // kef -- called for a 2D effect instead of addRefToScene

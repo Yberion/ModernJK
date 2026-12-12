@@ -761,7 +761,11 @@ void RB_StageIteratorSky(void)
     // by the generic shader routine
     R_BuildCloudData(&tess);
 
-    RB_StageIteratorGeneric();
+    // the clouds drawn when the sky has any, as the multiplayer's renderer draws them: a sky without a cloud layer has no
+    // vertex, and its empty arrays locked raised the driver's errors at every frame
+    if (tess.numIndexes && tess.numVertexes) {
+        RB_StageIteratorGeneric();
+    }
 
     // draw the inner skybox
 

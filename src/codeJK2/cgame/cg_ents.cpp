@@ -31,6 +31,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "FxScheduler.h"
 #include <game/wp_saber.h>
 
+#include <algorithm>
+#include <optional>
+
 extern void CG_AddSaberBlade(centity_t* cent, centity_t* scent, refEntity_t* saber, renderFxFlags_t renderfx, int modelIndex, vec3_t origin, vec3_t angles);
 extern void CG_ForcePushBlur(const vec3_t org);
 
@@ -938,6 +941,14 @@ static void CG_Missile(centity_t* cent)
     if (s1->weapon >= weapon_t::WP_NUM_WEAPONS) {
         s1->weapon = weapon_t::WP_NONE;
     }
+
+    // its effects cut at its start (its trajectory's base): a missile drawn soon after its launch shows no trail behind
+    // the muzzle
+    vec3_t missileDir;
+    std::optional<CFxMissileStart> missileStart;
+    if (VectorNormalize2(s1->pos.trDelta, missileDir) > 0.0f) {
+        missileStart.emplace(s1->pos.trBase, missileDir);
+    }
     weapon = &cg_weapons[s1->weapon];
     wData = &weaponData[s1->weapon];
 
@@ -1459,8 +1470,13 @@ void CG_CalcEntityLerpPositions(centity_t* cent)
         gentity_t* ent = &g_entities[cent->currentState.number];
 
         if (ent && ent->inuse) {
-            if (Any(ent->s.eFlags & entityFlags_t::EF_BLOCKED_MOVER) ||
-                ent->s.pos.trType == trType_t::TR_STATIONARY) { // this mover has stopped moving and is going to wig out if we predict it
+            vec3_t flight;
+            if (CG_MissileFlightBeforeChange(cent, ent, flight)) { // the game changed its flight ahead of the drawn world
+                VectorCopy(flight, cent->lerpOrigin);
+                posData = nullptr;
+            }
+            else if (Any(ent->s.eFlags & entityFlags_t::EF_BLOCKED_MOVER) ||
+                     ent->s.pos.trType == trType_t::TR_STATIONARY) { // this mover has stopped moving and is going to wig out if we predict it
                 // based on last frame's info- cut across the network and use the currentOrigin
                 VectorCopy(ent->currentOrigin, cent->lerpOrigin);
                 posData = nullptr;
@@ -1472,7 +1488,10 @@ void CG_CalcEntityLerpPositions(centity_t* cent)
     }
 
     if (posData) {
-        EvaluateTrajectory(posData, cg.time, cent->lerpOrigin);
+        // a missile drawn before its launch (the player's, launched at its command and drawn from the game a frame before
+        // the drawn world's clock reaches it: CG_AddPlayerMissiles) at its start
+        const int time = cent->currentState.eType == entityType_t::ET_MISSILE ? std::max(cg.time, posData->trTime) : cg.time;
+        EvaluateTrajectory(posData, time, cent->lerpOrigin);
     }
 
     // FIXME: this will stomp an apos trType of TR_INTERPOLATE!!
@@ -1876,7 +1895,7 @@ CG_AddCEntity
 
 ===============
 */
-static void CG_AddCEntity(centity_t* cent)
+void CG_AddCEntity(centity_t* cent)
 {
     // event-only entities will have been dealt with already
     if (cent->currentState.eType >= entityType_t::ET_EVENTS) {
@@ -2011,6 +2030,8 @@ void CG_AddPacketEntities(void)
         cent = &cg_entities[cg.snap->entities[num].number];
         CG_AddCEntity(cent);
     }
+    // the player's missiles the game made since that snapshot
+    CG_AddPlayerMissiles();
 }
 
 // rww - This function is not currently called. Use it as the client-side ROFF

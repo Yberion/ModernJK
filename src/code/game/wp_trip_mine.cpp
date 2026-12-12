@@ -187,7 +187,7 @@ void CreateLaserTrap(gentity_t* laserTrap, vec3_t start, gentity_t* owner)
     //	VectorSet( laserTrap->maxs, LT_SIZE, LT_SIZE, LT_SIZE );
     laserTrap->clipmask = (contentsFlags_t::CONTENTS_SOLID | contentsFlags_t::CONTENTS_BODY | contentsFlags_t::CONTENTS_SHOTCLIP); // MASK_SHOT;
 
-    laserTrap->s.pos.trTime = level.time; // move a bit on the very first frame
+    G_LaunchMissile(laserTrap, owner); // move a bit on the very first frame
     VectorCopy(start, laserTrap->s.pos.trBase);
     VectorCopy(start, laserTrap->currentOrigin);
 

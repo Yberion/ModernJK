@@ -29,6 +29,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "wp_saber.h"
 #include "bg_local.h"
 
+#include <optional>
+#include <utility>
+
 extern bool InFront(vec3_t spot, vec3_t from, vec3_t fromAngles, float threshHold = 0.0f);
 bool LogAccuracyHit(gentity_t* target, gentity_t* attacker);
 extern bool G_GetHitLocFromSurfName(gentity_t* ent, const char* surfName, hitLocation_t* hitLoc, vec3_t point, vec3_t dir, vec3_t bladeDir, meansOfDeath_t mod);
@@ -40,6 +43,16 @@ extern bool PM_SaberInTransitionAny(saberMoveName_t move);
 extern bool PM_SaberInSpecialAttack(animNumber_t anim);
 
 //-------------------------------------------------------------------------
+// the time the running missile's trace starts at (G_RunMissile), which its bounces' and impacts' time are taken from:
+// its launch in its first run after the player's command launched it (before the server's clock, by up to a frame), the
+// previous frame otherwise, and for what bounces outside a missile's run (a thrown saber, a body's part)
+static std::optional<int> s_missileTraceStart;
+
+static int MissileTraceStart()
+{
+    return s_missileTraceStart.value_or(level.previousTime);
+}
+
 void G_MissileBounceEffect(gentity_t* ent, vec3_t org, vec3_t dir)
 {
     // FIXME: have an EV_BOUNCE_MISSILE event that checks the s.weapon and does the appropriate effect
@@ -81,7 +94,8 @@ static void G_MissileStick(gentity_t* missile, gentity_t* other, trace_t* tr)
         // we bounce off of NPC's and misc model breakables because sticking to them requires too much effort
         vec3_t velocity;
 
-        int hitTime = level.previousTime + (level.time - level.previousTime) * tr->fraction;
+        const int start = MissileTraceStart();
+        int hitTime = start + (level.time - start) * tr->fraction;
 
         EvaluateTrajectoryDelta(&missile->s.pos, hitTime, velocity);
 
@@ -259,7 +273,8 @@ void G_BounceRollMissile(gentity_t* ent, trace_t* trace)
     int hitTime;
 
     // reflect the velocity on the trace plane
-    hitTime = level.previousTime + (level.time - level.previousTime) * trace->fraction;
+    const int start = MissileTraceStart();
+    hitTime = start + (level.time - start) * trace->fraction;
     EvaluateTrajectoryDelta(&ent->s.pos, hitTime, velocity);
     // Do horizontal
     // FIXME: Need to roll up, down slopes
@@ -316,7 +331,8 @@ void G_BounceMissile(gentity_t* ent, trace_t* trace)
     int hitTime;
 
     // reflect the velocity on the trace plane
-    hitTime = level.previousTime + (level.time - level.previousTime) * trace->fraction;
+    const int start = MissileTraceStart();
+    hitTime = start + (level.time - start) * trace->fraction;
     EvaluateTrajectoryDelta(&ent->s.pos, hitTime, velocity);
     dot = DotProduct(velocity, trace->plane.normal);
     VectorMA(velocity, -2 * dot, trace->plane.normal, ent->s.pos.trDelta);
@@ -1043,6 +1059,19 @@ G_RunMissile
 void G_MoverTouchPushTriggers(gentity_t* ent, vec3_t oldOrg);
 void G_RunMissile(gentity_t* ent)
 {
+    // its trace starts at its launch in its first run after the player's command launched it
+    struct TraceStart {
+        explicit TraceStart(gentity_t* missile)
+        {
+            if (std::exchange(missile->launchedAtCommand, false)) {
+                s_missileTraceStart = missile->s.pos.trTime;
+            }
+        }
+        TraceStart(const TraceStart&) = delete;
+        TraceStart& operator=(const TraceStart&) = delete;
+        ~TraceStart() { s_missileTraceStart.reset(); }
+    } const traceStart(ent);
+
     vec3_t origin, oldOrg;
     trace_t tr;
     hitLocation_t trHitLoc = hitLocation_t::HL_NONE;

@@ -385,7 +385,7 @@ gentity_t* WP_FireThermalDetonator(gentity_t* ent, bool alt_fire)
         bolt->splashMethodOfDeath = meansOfDeath_t::MOD_THERMAL; //? SPLASH;
     }
 
-    bolt->s.pos.trTime = level.time; // move a bit on the very first frame
+    G_LaunchMissile(bolt, ent); // move a bit on the very first frame
     VectorCopy(start, bolt->s.pos.trBase);
 
     SnapVector(bolt->s.pos.trDelta); // save net bandwidth

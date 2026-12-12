@@ -26,6 +26,9 @@ extern vec3_t muzzle;
 
 void WP_TraceSetStart(const gentity_t* ent, vec3_t start, const vec3_t mins, const vec3_t maxs);
 gentity_t* CreateMissile(vec3_t org, vec3_t dir, float vel, int life, gentity_t* owner, bool altFire = false);
+// a missile's launch: at the time of the player's command when the player's shot makes it (FireWeapon), at the
+// server's clock otherwise
+void G_LaunchMissile(gentity_t* missile, const gentity_t* owner);
 void WP_Stick(gentity_t* missile, trace_t* trace, float fudge_distance = 0.0f);
 void WP_Explode(gentity_t* self);
 void WP_ExplosiveDie(gentity_t* self, gentity_t* inflictor, gentity_t* attacker, int damage, meansOfDeath_t meansOfDeath, damageFlags_t dFlags,

@@ -32,6 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "anims.h"
 #include "b_local.h"
 #include "w_local.h"
+#include <optional>
 
 vec3_t wpFwd, wpVright, wpUp;
 vec3_t wpMuzzle;
@@ -77,6 +78,21 @@ void WP_TraceSetStart(const gentity_t* ent, vec3_t start, const vec3_t mins, con
 }
 
 //-----------------------------------------------------------------------------
+// the time of the command whose shot the player fires (FireWeapon), none outside it: the player's command runs before
+// the server's clock (level.time, the last frame's time), by up to a frame
+static std::optional<int> s_shotCommandTime;
+
+void G_LaunchMissile(gentity_t* missile, const gentity_t* owner)
+{
+    if (s_shotCommandTime && owner == &g_entities[0]) {
+        missile->s.pos.trTime = *s_shotCommandTime;
+        missile->launchedAtCommand = true;
+    }
+    else {
+        missile->s.pos.trTime = level.time;
+    }
+}
+
 gentity_t* CreateMissile(vec3_t org, vec3_t dir, float vel, int life, gentity_t* owner, bool altFire)
 //-----------------------------------------------------------------------------
 {
@@ -92,7 +108,7 @@ gentity_t* CreateMissile(vec3_t org, vec3_t dir, float vel, int life, gentity_t*
     missile->alt_fire = altFire;
 
     missile->s.pos.trType = trType_t::TR_LINEAR;
-    missile->s.pos.trTime = level.time; // - 10;	// move a bit on the very first frame
+    G_LaunchMissile(missile, owner); // - 10;	// move a bit on the very first frame
     VectorCopy(org, missile->s.pos.trBase);
     VectorScale(dir, vel, missile->s.pos.trDelta);
     VectorCopy(org, missile->currentOrigin);
@@ -437,6 +453,23 @@ void CalcMuzzlePoint(gentity_t* const ent, vec3_t wpFwd, vec3_t right, vec3_t wp
 void FireWeapon(gentity_t* ent, bool alt_fire)
 //---------------------------------------------------------
 {
+    // the player's shot's missiles launched at its command's time (G_LaunchMissile)
+    struct ShotCommand {
+        explicit ShotCommand(const gentity_t* shooter)
+        {
+            // its command run within the server's last two frames (the client's clock follows the server's a frame behind,
+            // give or take a millisecond): not a rider's, whose command time stays behind
+            const int frame = level.time - level.previousTime;
+            if (shooter->s.number == 0 && shooter->client && shooter->client->ps.commandTime >= level.time - 2 * frame &&
+                shooter->client->ps.commandTime <= level.time) {
+                s_shotCommandTime = shooter->client->ps.commandTime;
+            }
+        }
+        ShotCommand(const ShotCommand&) = delete;
+        ShotCommand& operator=(const ShotCommand&) = delete;
+        ~ShotCommand() { s_shotCommandTime.reset(); }
+    } const shotCommand(ent);
+
     float alert = 256;
 
     // track shots taken for accuracy tracking.

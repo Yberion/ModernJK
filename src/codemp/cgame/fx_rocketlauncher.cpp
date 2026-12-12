@@ -39,7 +39,7 @@ void FX_RocketProjectileThink(centity_t* cent, const struct weaponInfo_s* weapon
         forward[2] = 1.0f;
     }
 
-    trap->FX_PlayEffectID(cgs.effects.rocketShotEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.rocketShotEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }
 
 /*
@@ -78,5 +78,5 @@ void FX_RocketAltProjectileThink(centity_t* cent, const struct weaponInfo_s* wea
         forward[2] = 1.0f;
     }
 
-    trap->FX_PlayEffectID(cgs.effects.rocketShotEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.rocketShotEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }

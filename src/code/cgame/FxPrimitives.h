@@ -23,6 +23,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #if !defined(FX_SYSTEM_H_INC)
 #include "FxSystem.h"
+
+#include <algorithm>
 #endif
 
 #ifndef FX_PRIMITIVES_H_INC
@@ -549,6 +551,12 @@ public:
     inline void SetLengthStart(float len) { mLengthStart = len; }
     inline void SetLengthEnd(float len) { mLengthEnd = len; }
     inline void SetLengthParm(float len) { mLengthParm = len; }
+    // its lengths no longer than most, either way
+    inline void LimitLength(float most)
+    {
+        mLengthStart = std::clamp(mLengthStart, -most, most);
+        mLengthEnd = std::clamp(mLengthEnd, -most, most);
+    }
 };
 
 //------------------------------

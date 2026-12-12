@@ -339,3 +339,79 @@ void CG_PredictPlayerState(void)
     cg.validPPS = true;
     lastGameState = gameState;
 }
+
+/*
+=================
+CG_AddPlayerMissiles
+
+The player's missiles the game has made and the drawn snapshot does not hold yet: the player's shot runs at its command,
+before the frame is drawn (CL_Frame), and its snapshot is drawn up to two snapshots later. Added from the game's state,
+so that a shot is seen when it is heard; the snapshot then brings the same trajectory (a missile before its launch is
+drawn at its start: CG_CalcEntityLerpPositions). Called after the drawn snapshot's entities.
+=================
+*/
+void CG_AddPlayerMissiles()
+{
+    for (int i = 0; i < globals.num_entities; i++) {
+        gentity_t* const ent = &g_entities[i];
+        if (!ent->inuse || ent->owner != &g_entities[0] || Any(ent->svFlags & svFlags_t::SVF_NOCLIENT)) {
+            continue;
+        }
+        centity_t* const cent = &cg_entities[i];
+        if (cent->currentValid) { // the drawn snapshot holds it
+            continue;
+        }
+        if (ent->s.eType != entityType_t::ET_MISSILE) {
+            // stopped by an impact (G_MissileImpact: an entity at the impact's place, its launch time kept) before any
+            // snapshot held it: drawn along its flight as drawn up to the place it stopped at (CG_MissileFlightBeforeChange)
+            if (cent->currentState.eType == entityType_t::ET_MISSILE && cent->currentState.number == i && ent->s.pos.trType == trType_t::TR_STATIONARY &&
+                ent->s.pos.trTime == cent->currentState.pos.trTime) {
+                CG_AddCEntity(cent);
+            }
+            continue;
+        }
+        // a missile new to the drawing, or another in the slot: its entity reset
+        const bool same = cent->currentState.eType == ent->s.eType && cent->currentState.pos.trTime == ent->s.pos.trTime &&
+                          VectorCompare(cent->currentState.pos.trBase, ent->s.pos.trBase);
+        cent->currentState = ent->s;
+        cent->interpolate = false;
+        if (!same) {
+            CG_ResetEntity(cent);
+        }
+        CG_AddCEntity(cent);
+    }
+}
+
+/*
+=================
+CG_MissileFlightBeforeChange
+
+A missile whose flight the game changed at its frame, ahead of the drawn world's clock: stopped by an impact
+(G_MissileImpact), turned by a bounce (G_BounceMissile). Its place at cg.time along the flight the drawn snapshot holds,
+up to the place of the change, which it reaches when the drawn world does, not at the game's frame (some 35 ms and 80
+units early, drawn from the game's state); false when the flight is the game's, or its change in the drawn world's past.
+=================
+*/
+bool CG_MissileFlightBeforeChange(const centity_t* cent, const gentity_t* ent, vec3_t out)
+{
+    const trajectory_t& drawn = cent->currentState.pos;
+    const trajectory_t& game = ent->s.pos;
+    if (cent->currentState.eType != entityType_t::ET_MISSILE || drawn.trType != trType_t::TR_LINEAR) {
+        return false;
+    }
+    const bool stopped = game.trType == trType_t::TR_STATIONARY;
+    const bool changed = stopped || game.trTime != drawn.trTime || !VectorCompare(game.trBase, drawn.trBase);
+    if (!changed || (!stopped && cg.time >= game.trTime)) {
+        return false;
+    }
+    vec3_t dir;
+    if (VectorNormalize2(drawn.trDelta, dir) == 0.0f) {
+        return false;
+    }
+    vec3_t flown;
+    EvaluateTrajectory(&drawn, std::max(cg.time, drawn.trTime), flown);
+    // the change's place: where the game stopped it, or its new flight's start
+    const float* const turn = stopped ? ent->currentOrigin : game.trBase;
+    VectorCopy(DotProduct(flown, dir) < DotProduct(turn, dir) ? flown : turn, out);
+    return true;
+}

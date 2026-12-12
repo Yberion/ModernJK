@@ -170,7 +170,11 @@ bool PM_ClientImpact(int otherEntityNum, bool damageSelf)
     if ((VectorLength(pm->ps->velocity) * (pm->gent->mass / 10)) >= 100 &&
         pm->ps->lastOnGround + 100 < level.time) // was 300 ||(other->material>=material_t::MAT_GLASS&&pm->gent->lastImpact+100<=level.time))
     {
+        // the impact's damage may run another body's move (DoImpact), which points pm at that move's structure and leaves it
+        // cleared: this move's put back, or the slide that follows reads a null gent (as Jedi Academy's)
+        pmove_t* const thisMove = pm;
         DoImpact(pm->gent, &g_entities[otherEntityNum], damageSelf);
+        pm = thisMove;
     }
 
     if (otherEntityNum >= ENTITYNUM_WORLD) {
@@ -5075,6 +5079,9 @@ static void PM_FinishWeaponChange(void)
             if (pm->gent->weaponModel >= 0) {
                 gi.G2API_RemoveGhoul2Model(pm->gent->ghoul2, pm->gent->weaponModel);
             }
+            // the saber's model chosen before it is attached: a saber the player never held (given by give) has none until
+            // then, as a picked up or scripted saber's is chosen before its switch
+            WP_SaberInitBladeData(pm->gent);
         }
 
         if (!pm->ps->saberInFlight) { // if it's not in flight or lying around, turn it on!
@@ -5093,7 +5100,6 @@ static void PM_FinishWeaponChange(void)
         }
 
         if (pm->gent) {
-            WP_SaberInitBladeData(pm->gent);
             if (!pm->ps->clientNum && cg_saberAutoThird.value) {
                 gi.cvar_set("cg_thirdperson", "1");
             }

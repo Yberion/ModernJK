@@ -37,6 +37,15 @@ endif()
 # extracted into build/ghoul2/models (GHOUL2_FUZZ_MODELS for another folder). Clang only, instrumented for libFuzzer as
 # the other fuzzers (llvm-mingw's driver refuses -fsanitize=fuzzer: the coverage it implies and libFuzzer's archive)
 if(modernjk_BUILD_FUZZ_TESTS)
+	# Ghoul2's engine side keeps the engine's shape and is not run through clang-tidy (GUIDELINES section 5): the library's
+	# checks (src/shared/ghoul2/.clang-tidy, every finding an error) would otherwise apply to its files here
+	set_source_files_properties(
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
+		PROPERTIES SKIP_LINTING ON)
 	add_executable(ghoul2_fuzz_calls
 		ghoul2/fuzz/fuzz_calls.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp

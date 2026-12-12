@@ -718,6 +718,12 @@ contentsFlags_t CG_PointContents(const vec3_t point, int passEntityNum);
 void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int skipNumber, const contentsFlags_t mask,
               const EG2_Collision eG2TraceType = EG2_Collision::G2_NOCOLLIDE);
 void CG_PredictPlayerState(void);
+// The player's missiles the game made that the drawn snapshot does not hold yet, added from the game's state.
+void CG_AddPlayerMissiles();
+// A missile whose flight the game changed ahead of the drawn world: its place along the flight as drawn.
+bool CG_MissileFlightBeforeChange(const centity_t* cent, const gentity_t* ent, vec3_t out);
+void CG_AddCEntity(centity_t* cent);
+void CG_ResetEntity(centity_t* cent);
 // the tree's own parts of cg_predict.cpp (code/cgame), in cg_ents.cpp and cg_view.cpp
 int CG_AddPermanentSolids(centity_t** solids, int count);
 bool CG_PlayerCarrierOffset(vec3_t offset);

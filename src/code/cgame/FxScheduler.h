@@ -657,6 +657,13 @@ private:
     // the entity whose shot the effect being played is (a weapon's muzzle effect): its sounds created at once that
     // entity's weapon sounds at the shots' volume, those scheduled later the world's
     std::optional<int> mShooter;
+    // the start of the missile whose effects are being played (CFxMissileStart) and its direction: nothing of them is
+    // made behind the plane through that start across that direction
+    struct SMissileStart {
+        vec3_t mPoint;
+        vec3_t mForward;
+    };
+    std::optional<SMissileStart> mMissileStart;
     [[nodiscard]] float ShotVolume() const { return BG_EffectSound(mShooter.has_value()).volume; }
 
     // Private function prototypes
@@ -693,6 +700,18 @@ public:
     void StopEffect(const char* file, const int boltInfo, bool isPortal = false); // find a scheduled Looping effect with these parms and kill it
     // The entity whose shot the effects played next are, none by default (CFxShooter).
     void SetShooter(std::optional<int> shooter) { mShooter = shooter; }
+    // The start of the missile whose effects are played next (its trajectory's base: the muzzle, or the wall it bounced
+    // off) and its direction, normalized: a line or a tail of them shortened at the plane through that start across that
+    // direction, any other primitive whose origin is behind it not made, so that a missile drawn soon after its launch
+    // shows no trail behind the muzzle. The primitives an effect schedules for later are made whole.
+    void SetMissileStart(const vec3_t start, const vec3_t forward)
+    {
+        SMissileStart missileStart{};
+        VectorCopy(start, missileStart.mPoint);
+        VectorCopy(forward, missileStart.mForward);
+        mMissileStart = missileStart;
+    }
+    void ClearMissileStart() { mMissileStart.reset(); }
 
     void AddScheduledEffects(bool portal); // call once per CGame frame [rww ammendment - twice now actually, but first only renders portal effects]
 
@@ -721,6 +740,17 @@ public:
     CFxShooter& operator=(const CFxShooter&) = delete;
     CFxShooter(CFxShooter&&) = delete;
     CFxShooter& operator=(CFxShooter&&) = delete;
+};
+
+// A missile's effects, played while it is drawn, cut at its start (CFxScheduler::SetMissileStart).
+class CFxMissileStart {
+public:
+    CFxMissileStart(const vec3_t start, const vec3_t forward) { theFxScheduler.SetMissileStart(start, forward); }
+    ~CFxMissileStart() { theFxScheduler.ClearMissileStart(); }
+    CFxMissileStart(const CFxMissileStart&) = delete;
+    CFxMissileStart& operator=(const CFxMissileStart&) = delete;
+    CFxMissileStart(CFxMissileStart&&) = delete;
+    CFxMissileStart& operator=(CFxMissileStart&&) = delete;
 };
 
 #endif // FX_SCHEDULER_H_INC

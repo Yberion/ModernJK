@@ -39,7 +39,7 @@ void FX_BlasterProjectileThink(centity_t* cent, const struct weaponInfo_s* weapo
         forward[2] = 1.0f;
     }
 
-    trap->FX_PlayEffectID(cgs.effects.blasterShotEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.blasterShotEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }
 
 /*
@@ -55,7 +55,7 @@ void FX_BlasterAltFireThink(centity_t* cent, const struct weaponInfo_s* weapon)
         forward[2] = 1.0f;
     }
 
-    trap->FX_PlayEffectID(cgs.effects.blasterShotEffect, cent->lerpOrigin, forward, -1, -1, false);
+    trap->FX_PlayMissileEffectID(cgs.effects.blasterShotEffect, cent->lerpOrigin, forward, cent->currentState.pos.trBase);
 }
 
 /*
