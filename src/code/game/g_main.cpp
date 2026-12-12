@@ -23,7 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 #include "g_local.h"
-#include <code/game/g_pose.h>
+#include "g_pose.h"
 #include "g_functions.h"
 #include "Q3_Interface.h"
 #include "g_nav.h"
@@ -737,6 +737,8 @@ ShutdownGame
 */
 void ShutdownGame(void)
 {
+    G_PoseShutdown();
+
     // write all the client session data so we can get it back
     G_WriteSessionData();
 

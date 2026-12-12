@@ -59,8 +59,9 @@ inline constexpr int FRAMETIME = 100; // msec
 // Two clocks. The game module was tuned on the 50 ms frames of sv_fps 20; the server ticks at 100 Hz,
 // and every 20 Hz instant (a multiple of 50 ms) is a tick. level.time is the logic clock: the last 20 Hz instant, which
 // all game code reads (timers, thinks, damage, user commands), so it keeps the timing of sv_fps 20. level.tickTime is the
-// tick's time, read for the bots' command times, the sanity clamp of a command's time and the movers' places. The logic
-// tuned on 50 ms frames (thinks, force powers, the saber, pain, missiles, the movers' thinks and ends of moves, the
+// tick's time, read for the bots' command times, the sanity clamp of a command's time and the places of the movers, the
+// missiles and the items. The logic tuned on 50 ms frames (thinks, force powers, the saber, pain, the movers' thinks and
+// ends of moves, the
 // missiles' and items' thinks, the bots' AI) runs on the frames where G_GRID20_STEP is true; the movers, the missiles
 // and the items move at each tick (G_MoverTeam, G_RunMissile, G_RunItem).
 #define G_GRID20_STEP (level.logicFrame)
@@ -319,6 +320,11 @@ struct gentity_s {
 
     // movers
     moverState_t moverState;
+    int moverTime; // the time its place (r.currentOrigin) is at: its last move (G_MoverTeam) or state's change
+    // a missile or an item: launched on the logic clock (CreateMissile, LaunchItem), its first tick to come; the time its
+    // trace of the tick starts at (G_StartTickTrace), which a bounce's time is taken from
+    bool launchedOnLogicClock;
+    int tickTraceStart;
     int soundPos1;
     int sound1to2;
     int sound2to1;
@@ -934,7 +940,7 @@ typedef struct level_locals_s {
 
     int framenum;
     int time;             // in msec: the logic clock, the last 20 Hz instant
-    int previousTime;     // so movers can back up when blocked: the logic clock's previous instant
+    int previousTime;     // the logic clock's previous instant: whether this frame is one (logicFrame)
     int tickTime;         // the tick's time: the bots' command times, the clamp of a command's time
     int previousTickTime; // the previous tick's: a blocked mover backs up by a tick, a bounce's instant
     bool logicFrame;      // this frame is a 20 Hz instant: the logic clock moved (G_GRID20_STEP)
@@ -1225,6 +1231,7 @@ void G_ReflectMissile(gentity_t* ent, gentity_t* missile, vec3_t forward);
 void G_RunMissile(gentity_t* ent);
 
 gentity_t* CreateMissile(vec3_t org, vec3_t dir, float vel, int life, gentity_t* owner, bool altFire);
+void G_StartTickTrace(gentity_t* ent);
 void G_BounceProjectile(vec3_t start, vec3_t impact, vec3_t dir, vec3_t endout);
 void G_ExplodeMissile(gentity_t* ent);
 

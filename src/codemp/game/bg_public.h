@@ -1773,12 +1773,13 @@ constexpr int SABER_LOCK_BLEND_TIME = 150;
 
 // What one half of a model was last set to play (BG_G2UpdateAnims): the legs' bone (model_root) or the torso's
 // (lower_lumbar, with the Motion bone), its animation, its restart flag, the speed given to Ghoul2 and the time it was set
-// at; all zero before the first set, speed 0 to have it set again at the next update
+// at, and whether they are set on the bone: none before the first set, nor while a saber lock's frame holds the bones
 struct bgG2AnimPart_t {
     animNumber_t anim;
     bool flip;
     float speed;
     int time;
+    bool set;
 };
 
 // What a model's bones were last set to play: its legs, its torso and a saber lock's frame (0: none)
@@ -1814,17 +1815,17 @@ struct bgG2AnimState_t {
 // blends BG_AnimBlendTime's when animBlend.
 void BG_G2UpdateAnims(void* ghoul2, bgG2Anims_t* played, const bgG2AnimState_t& st, int legsTime, int torsoTime, int speedTime, int lockTime, bool animBlend);
 
-void BG_G2PlayerSwing(entityState_t* cent, const vec3_t cent_lerpOrigin, const vec3_t cent_lerpAngles, const entityState_t* emplaced, bool* tYawing,
-                      bool* tPitching, bool* lYawing, float* tPitchAngle, float* lYawAngle, int frametime);
+void BG_G2PlayerSwing(entityState_t* cent, const vec3_t cent_lerpOrigin, const vec3_t cent_lerpAngles, const entityState_t* emplaced, bool* tPitching,
+                      bool* lYawing, float* tPitchAngle, float* lYawAngle, int frametime);
 
 // A player's legs' yaw and torso's pitch as they swing from tick to tick (BG_G2PlayerSwing), whether each is swinging,
-// the tick they were swung to (0: never) and the player's teleport bit then
+// whether they were swung, the tick they were swung to and the player's teleport bit then
 struct bgPlayerSwing_t {
     float legsYaw;
     float torsoPitch;
     bool legsYawing;
-    bool torsoYawing;
     bool torsoPitching;
+    bool swung;
     int time;
     entityFlags_t teleport;
 };

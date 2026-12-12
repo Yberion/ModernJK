@@ -854,7 +854,6 @@ typedef struct {
     viewParms_t viewParms;
     orientationr_t ori;
     backEndCounters_t pc;
-    bool isHyperspace;
     trRefEntity_t* currentEntity;
     bool skyRenderedThisView; // flag for drawing sun
 

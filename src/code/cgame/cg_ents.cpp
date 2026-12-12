@@ -2410,6 +2410,46 @@ functionend:
     return;
 }
 
+// the player carried by the vehicle it rides or the monster that holds it (a rancor, a wampa, a sand creature): how far
+// the frame draws the carrier from the server's place, as CG_CalcEntityLerpPositions places it at cg.time between the two
+// snapshots around it (CG_PredictPlayerState runs before the frame's interpolation is set); false when nothing carries
+// the player or the carrier is not in the snapshot
+bool CG_PlayerCarrierOffset(vec3_t offset)
+{
+    gentity_t* player = &g_entities[0];
+    const gentity_t* carrier = nullptr;
+    if (G_IsRidingVehicle(player)) { // the vehicle it rides by its number, as G_IsRidingVehicle finds it
+        carrier = &g_entities[player->s.m_iVehicleNum];
+    }
+    else if (player->client && player->activator &&
+             Any(player->client->ps.eFlags & (entityFlags_t::EF_HELD_BY_RANCOR | entityFlags_t::EF_HELD_BY_WAMPA | entityFlags_t::EF_HELD_BY_SAND_CREATURE))) {
+        carrier = player->activator;
+    }
+    if (!carrier || !carrier->inuse) {
+        return false;
+    }
+    const centity_t* cent = &cg_entities[carrier->s.number];
+    if (!cent->currentValid) {
+        return false;
+    }
+    vec3_t drawn;
+    if (cent->interpolate && cent->currentState.pos.trType == trType_t::TR_INTERPOLATE && cent->nextState && cg.nextSnap) {
+        const int delta = cg.nextSnap->serverTime - cg.snap->serverTime;
+        const float f = delta ? static_cast<float>(cg.time - cg.snap->serverTime) / static_cast<float>(delta) : 0.0f;
+        vec3_t current, next;
+        EvaluateTrajectory(&cent->currentState.pos, cg.snap->serverTime, current);
+        EvaluateTrajectory(&cent->nextState->pos, cg.nextSnap->serverTime, next);
+        for (int i = 0; i < 3; i++) {
+            drawn[i] = current[i] + f * (next[i] - current[i]);
+        }
+    }
+    else {
+        EvaluateTrajectory(&cent->currentState.pos, cg.time, drawn);
+    }
+    VectorSubtract(drawn, carrier->client ? carrier->client->ps.origin : carrier->currentOrigin, offset);
+    return true;
+}
+
 // the permanent entities near the player (the terrain, the level's kept models) added to the solid list
 int CG_AddPermanentSolids(centity_t** solids, int count)
 {

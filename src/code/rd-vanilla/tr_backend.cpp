@@ -358,28 +358,6 @@ void GL_State(glStateBits_t stateBits)
     glState.glStateBits = stateBits;
 }
 
-/*
-================
-RB_Hyperspace
-
-A player has predicted a teleport, but hasn't arrived yet
-================
-*/
-static void RB_Hyperspace(void)
-{
-    float c;
-
-    if (!backEnd.isHyperspace) {
-        // do initialization shit
-    }
-
-    c = (backEnd.refdef.time & 255) / 255.0f;
-    qglClearColor(c, c, c, 1);
-    qglClear(GL_COLOR_BUFFER_BIT);
-
-    backEnd.isHyperspace = true;
-}
-
 void SetViewportAndScissor(void)
 {
     qglMatrixMode(GL_PROJECTION);
@@ -475,14 +453,6 @@ static void RB_BeginDrawingView(void)
 
     if (clearBits) {
         qglClear(clearBits);
-    }
-
-    if (Any(backEnd.refdef.rdflags & refdefFlags_t::RDF_HYPERSPACE)) {
-        RB_Hyperspace();
-        return;
-    }
-    else {
-        backEnd.isHyperspace = false;
     }
 
     glState.faceCulling = cullType_t::CT_UNSET; // force face culling to set next time

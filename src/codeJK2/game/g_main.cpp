@@ -656,6 +656,7 @@ ShutdownGame
 void ShutdownGame(void)
 {
     Q_Println("==== ShutdownGame ====");
+    G_PoseShutdown();
 
     Q_Println("... ICARUS_Shutdown");
     ICARUS_Shutdown(); // Shut ICARUS down

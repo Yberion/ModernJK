@@ -2193,6 +2193,12 @@ functionend:
     return;
 }
 
+// Jedi Outcast's player is carried by nothing: no vehicle to ride, no monster that holds it (CG_PredictPlayerState)
+bool CG_PlayerCarrierOffset(vec3_t /*offset*/)
+{
+    return false;
+}
+
 // Jedi Outcast keeps no permanent entities: the solid list is the snapshot's
 int CG_AddPermanentSolids(centity_t** solids, int count)
 {

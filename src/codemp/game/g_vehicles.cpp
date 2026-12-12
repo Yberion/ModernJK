@@ -1376,7 +1376,7 @@ maintainSelfDuringBoarding:
 
     // Shifting Sounds
     //=====================================================================
-    if (pVeh->m_iTurboTime < curTime && pVeh->m_iSoundDebounceTimer < curTime &&
+    if (pVeh->m_iTurboTime < pUmcd->serverTime && pVeh->m_iSoundDebounceTimer < curTime && // the turbo's end on its command clock
         ((nextSpeed > prevSpeed && nextSpeed > halfMaxSpeed && prevSpeed < halfMaxSpeed) || (nextSpeed > halfMaxSpeed && !Q_irand(0, 1000)))) {
         int shiftSound = Q_irand(1, 4);
         switch (shiftSound) {

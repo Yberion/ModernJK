@@ -2436,7 +2436,7 @@ bool PM_RunningAnim(animNumber_t anim);
 // started it at; the local player's at the drawn time (its animations come from its prediction).
 static int CG_AnimStartTime(const centity_t* cent, int changeTime)
 {
-    if (cent->currentState.number == cg.predictedPlayerState.clientNum || changeTime <= 0 || changeTime > cg.time) {
+    if (cent->currentState.number == cg.predictedPlayerState.clientNum || !cent->animTimesSet || changeTime > cg.time) {
         return cg.time;
     }
     return changeTime;
@@ -2548,13 +2548,9 @@ static void CG_RunLerpFrame(centity_t* cent, clientInfo_t* ci, lerpFrame_t* lf, 
     // see if the animation sequence is switching
     if (cent->currentState.forceFrame) {
         // the lock's frame set on the bones by BG_G2UpdateAnims
-        lf->lastForcedFrame = cent->currentState.forceFrame;
-
         lf->animationNumber = 0;
     }
     else {
-        lf->lastForcedFrame = -1;
-
         if ((newAnimation != LF_Anim(*lf) || cent->currentState.brokenLimbs != ci->brokenLimbs || lf->lastFlip != flipState || !lf->animation) ||
             (CG_FirstAnimFrame(lf, torsoOnly, speedScale))) {
             CG_SetLerpFrameAnimation(cent, ci, lf, newAnimation, speedScale, torsoOnly);
@@ -2678,10 +2674,10 @@ static void CG_PlayerAnimation(centity_t* cent, int* legsOld, int* legs, float* 
                                     cent->currentState.brokenLimbs};
         BG_G2UpdateAnims(cent->ghoul2, &cent->g2Anims, st, CG_AnimStartTime(cent, cent->legsAnimTime), CG_AnimStartTime(cent, cent->torsoAnimTime),
                          CG_AnimStartTime(cent, cent->animSpeedTime), CG_AnimStartTime(cent, cent->forceFrameTime), cg_animBlend.integer != 0);
-        if (cent->g2Anims.legs.speed != 0.0f) {
+        if (cent->g2Anims.legs.set) {
             ci->legsAnim = cent->g2Anims.legs.anim;
         }
-        if (cent->g2Anims.torso.speed != 0.0f) {
+        if (cent->g2Anims.torso.set) {
             ci->torsoAnim = cent->g2Anims.torso.anim;
         }
     }
@@ -3566,12 +3562,12 @@ static void CG_G2PlayerAngles(centity_t* cent, matrix3_t legs, vec3_t legsAngles
             emplaced = &cg_entities[cent->currentState.otherEntityNum2].currentState;
         }
 
-        if (cent->currentState.number != cg.predictedPlayerState.clientNum && cent->swing.time) {
+        if (cent->currentState.number != cg.predictedPlayerState.clientNum && cent->swing.swung) {
             CG_PlayerSwingDrawn(cent);
         }
         else {
-            BG_G2PlayerSwing(&cent->currentState, cent->lerpOrigin, cent->lerpAngles, emplaced, &cent->pe.torso.yawing, &cent->pe.torso.pitching,
-                             &cent->pe.legs.yawing, &cent->pe.torso.pitchAngle, &cent->pe.legs.yawAngle, cg.frametime);
+            BG_G2PlayerSwing(&cent->currentState, cent->lerpOrigin, cent->lerpAngles, emplaced, &cent->pe.torso.pitching, &cent->pe.legs.yawing,
+                             &cent->pe.torso.pitchAngle, &cent->pe.legs.yawAngle, cg.frametime);
         }
         BG_G2PlayerAngles(cent->ghoul2, ci->bolt_motion, &cent->currentState, cg.time, cent->lerpOrigin, cent->lerpAngles, legs, legsAngles,
                           &cent->pe.torso.yawAngle, &cent->pe.torso.pitchAngle, &cent->pe.legs.yawAngle, cent->turAngles, cent->modelScale, ci->legsAnim,

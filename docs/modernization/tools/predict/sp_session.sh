@@ -9,7 +9,12 @@
 #        PREFIX="<program> <arguments>" runs the game through it (a profiler), NOLOG=1 the logs left closed (a timed session), FAST=1 the frames back to back, each advancing the game by
 #        1000 / fps ms (fixedtime, with com_debugSeed SEED, 7 by default, on the command line: the same run replays the same game; a level whose
 #        opening cinematic has no skip script never ends its skip, fixedtime taking precedence over the skip's timescale, and is
-#        not drawn: Jedi Outcast's yavin_swamp, use duel_pit), EXTRA="<cvar> <value>;..." set once the map runs, MOVES=lift (short jumps and steps on a mover), still or speed (the force speed, the saber swung)
+#        not drawn: Jedi Outcast's yavin_swamp, use duel_pit), EXTRA="<cvar> <value>;..." set once the map runs, POST="<command>;..." run
+#        after the NPCs, WEAPON the weapon (1 the saber, 3 the blaster; a weapon in the third person view with EXTRA="cg_gunAutoFirst 0"),
+#        THIRD the third person view (1, 0 the first), MOVES=lift (short jumps and steps on a mover), plat (off t2_dpred's plat
+#        and back onto it), turn (the view turned one way, then the other), strafe (a strafe one way, then the other), throw
+#        (the saber thrown, then swung), toggle (the saber off, then on), save (a save and its load, then a swing), still or
+#        speed (the force speed, the saber swung); none: running, strafing, jumping, turning and attacking
 set -u
 BIN=$1
 HOME_DIR=$2

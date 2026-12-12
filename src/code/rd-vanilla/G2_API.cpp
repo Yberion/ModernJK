@@ -899,6 +899,7 @@ bool G2API_SetAnimIndex(CGhoul2Info* ghlInfo, const int index)
             }
             ghlInfo->animModelIndexOffset = index;
             ghlInfo->currentAnimModelSize = 0; // Clear anim size so SetupModelPointers recalcs
+            ghlInfo->mSetupGeneration = 0;     // the animation file's pointers set up again at the next call, at the new offset
 
             //			RemoveBoneCache(ghlInfo[0].mBoneCache);
             //			ghlInfo[0].mBoneCache=0;

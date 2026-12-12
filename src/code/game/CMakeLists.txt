@@ -174,6 +174,7 @@ add_library(jagame MODULE
 	../cgame/cg_marks.cpp
 	../cgame/cg_players.cpp
 	../cgame/cg_playerstate.cpp
+	../cgame/cg_pose.cpp
 	../cgame/cg_predict.cpp
 	../cgame/cg_scoreboard.cpp
 	../cgame/cg_servercmds.cpp

@@ -110,6 +110,7 @@ template <std::invocable<int> BoneOf>
     bounds.min = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
     bounds.max = {std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
     for (const BoneBox& box : bones.boxes) {
+        assert(box.reference < boneReferences.size()); // the boxes and the references of the same surface
         const mdxaBone_t& m = bone(boneReferences[box.reference]);
         for (std::size_t c = 0; c < 3; c++) {
             const float center = (m.matrix[c][0] * box.center[0]) + (m.matrix[c][1] * box.center[1]) + (m.matrix[c][2] * box.center[2]) + m.matrix[c][3];

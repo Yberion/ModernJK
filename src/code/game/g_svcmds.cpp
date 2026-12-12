@@ -26,7 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "Q3_Interface.h"
 
 #include "g_local.h"
-#include <code/game/g_pose.h>
+#include "g_pose.h"
 #include "wp_saber.h"
 #include "g_functions.h"
 

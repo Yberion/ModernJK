@@ -528,6 +528,7 @@ void CL_InitCGame(void)
 
     // the engine's stream, which the effects and the sound's ambient sets and music draw from, from com_debugSeed when set
     Sys_InitRandForLevel();
+    NET_SeedSimulator();
 
     // init for this gamestate
     // use the lastExecutedServerCommand instead of the serverCommandSequence

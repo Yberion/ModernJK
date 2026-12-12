@@ -2,7 +2,7 @@
 dmg_<build>_<game>_arena_<seed>.txt: dmg <level.time> <attacker> <target> <damage> <hit location> <attacker's torso
 animation> <saber move> <legs animation>; lock <level.time> <attacker> <defender> <lock mode>.
 
-Usage: sp_saber94.py <folder> <Jedi Academy anims.h> <Jedi Outcast anims.h>  Prints per game and build: the locks a
+Usage: sp_saber.py <folder> <Jedi Academy anims.h> <Jedi Outcast anims.h>  Prints per game and build: the locks a
 minute and per game, the hits between NPCs a minute, their damage, the super break wins (BOTH_LK_*_SB_1_W) and stab
 downs (BOTH_STABDOWN*, BOTH_JUMPFLIPSLASHDOWN1) with their damage, and the attackers' torso animations by count.
 

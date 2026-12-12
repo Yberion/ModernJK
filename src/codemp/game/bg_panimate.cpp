@@ -2687,10 +2687,10 @@ static void BG_G2AnimPart(void* ghoul2, const bgG2AnimState_t& st, bool legs, bg
     const bool flip = legs ? st.legsFlip : st.torsoFlip;
     const animation_t& anim = (*bgAllAnims[st.localAnimIndex].anims)[animNum];
     const float speed = BG_G2AnimSpeed(st, anim, animNum, legs);
-    if (part.speed != 0.0f && part.anim == animNum && part.flip == flip && part.speed == speed) {
+    if (part.set && part.anim == animNum && part.flip == flip && part.speed == speed) {
         return;
     }
-    const bool speedAlone = part.speed != 0.0f && part.anim == animNum && part.flip == flip;
+    const bool speedAlone = part.set && part.anim == animNum && part.flip == flip;
     const int time = speedAlone ? (speedTime > part.time ? speedTime : part.time) : animTime;
 
     const char* const bone = legs ? "model_root" : "lower_lumbar";
@@ -2714,10 +2714,10 @@ static void BG_G2AnimPart(void* ghoul2, const bgG2AnimState_t& st, bool legs, bg
     // other half's frame when it plays this animation already, from no later than this time; at its own frame when only
     // its speed changed
     float beginFrame = -1.0f;
-    if (part.speed != 0.0f && part.flip == flip && speed > 0) {
+    if (part.set && part.flip == flip && speed > 0) {
         float frame = 0.0f;
         if (part.anim != animNum) {
-            if (otherGoesOn && other.speed != 0.0f && other.anim == animNum && other.time <= time &&
+            if (otherGoesOn && other.set && other.anim == animNum && other.time <= time &&
                 BG_G2BoneFrame(ghoul2, legs ? "lower_lumbar" : "model_root", time, &frame)) {
                 beginFrame = frame;
             }
@@ -2795,6 +2795,7 @@ static void BG_G2AnimPart(void* ghoul2, const bgG2AnimState_t& st, bool legs, bg
     part.flip = flip;
     part.speed = speed;
     part.time = time;
+    part.set = true;
 }
 
 void BG_G2UpdateAnims(void* ghoul2, bgG2Anims_t* played, const bgG2AnimState_t& st, int legsTime, int torsoTime, int speedTime, int lockTime, bool animBlend)
@@ -2807,7 +2808,7 @@ void BG_G2UpdateAnims(void* ghoul2, bgG2Anims_t* played, const bgG2AnimState_t& 
             }
             played->lockFrame = st.lockFrame;
         }
-        played->legs.speed = played->torso.speed = 0.0f; // set again when the lock ends
+        played->legs.set = played->torso.set = false; // set again when the lock ends
         return;
     }
     played->lockFrame = 0;
@@ -2818,7 +2819,7 @@ void BG_G2UpdateAnims(void* ghoul2, bgG2Anims_t* played, const bgG2AnimState_t& 
         return st.localAnimIndex > 1 && anim.firstFrame == 0 && anim.numFrames == 0;
     };
     if (!lacks(st.legsAnim)) {
-        const bool torsoGoesOn = played->torso.speed != 0.0f && played->torso.anim == st.torsoAnim && played->torso.flip == st.torsoFlip;
+        const bool torsoGoesOn = played->torso.set && played->torso.anim == st.torsoAnim && played->torso.flip == st.torsoFlip;
         BG_G2AnimPart(ghoul2, st, true, played->legs, played->torso, torsoGoesOn, legsTime, speedTime, animBlend);
     }
     if (st.vehicle || st.noLumbar || lacks(st.torsoAnim)) {

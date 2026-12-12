@@ -2455,6 +2455,7 @@ gentity_t* LaunchItem(gitem_t* item, vec3_t origin, vec3_t velocity)
     G_SetOrigin(dropped, origin);
     dropped->s.pos.trType = trType_t::TR_GRAVITY;
     dropped->s.pos.trTime = level.time;
+    dropped->launchedOnLogicClock = true;
     VectorCopy(velocity, dropped->s.pos.trDelta);
 
     dropped->flags |= gentityFlags_t::FL_BOUNCE_HALF;
@@ -2873,7 +2874,7 @@ void G_BounceItem(gentity_t* ent, trace_t* trace)
     int hitTime;
 
     // reflect the velocity on the trace plane
-    hitTime = level.previousTickTime + (level.tickTime - level.previousTickTime) * trace->fraction;
+    hitTime = ent->tickTraceStart + (level.tickTime - ent->tickTraceStart) * trace->fraction;
     BG_EvaluateTrajectoryDelta(&ent->s.pos, hitTime, velocity);
     dot = DotProduct(velocity, trace->plane.normal);
     VectorMA(velocity, -2 * dot, trace->plane.normal, ent->s.pos.trDelta);
@@ -2938,6 +2939,7 @@ void G_RunItem(gentity_t* ent)
     }
 
     // get current position
+    G_StartTickTrace(ent);
     BG_EvaluateTrajectory(&ent->s.pos, level.tickTime, origin);
 
     // trace a line from the previous position to the current position

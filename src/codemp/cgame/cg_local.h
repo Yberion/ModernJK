@@ -136,8 +136,6 @@ typedef struct lerpFrame_s {
 
     bool lastFlip; // if does not match torsoFlip/legsFlip, restart the anim.
 
-    int lastForcedFrame;
-
     float yawAngle;
     bool yawing;
     float pitchAngle;
@@ -327,7 +325,8 @@ typedef struct cgLoopSound_s {
 struct playerExtrapState_t {
     trajectory_t pos;     // TR_LINEAR_STOP from the command's time, with the velocity (BG_PlayerStateToEntityStateExtraPolate)
     vec3_t angles;        // apos.trBase
-    int time;             // the snapshot's serverTime; 0: none yet
+    bool set;             // received: none yet before a player's or an NPC's first state
+    int time;             // the snapshot's serverTime
     int groundEntityNum;  // ENTITYNUM_NONE in the air
     int solid;            // the box (DecodeSolidBox)
     entityFlags_t eFlags; // EF_TELEPORT_BIT toggles at a teleport or a respawn
@@ -372,6 +371,7 @@ typedef struct centity_s {
     int torsoAnimTime;
     int animSpeedTime;
     int forceFrameTime;
+    bool animTimesSet; // the four above dated: none before the first snapshot that shows the entity
     // a player's or an NPC's swings at the current snapshot's tick and at the next one's (CG_PlayerSwingAt), drawn between
     // the two as the server swings them at each tick; the local player's swing at each frame (pe)
     bgPlayerSwing_t swing;
@@ -1848,7 +1848,6 @@ void CG_SetEntitySoundPosition(centity_t* cent);
 void CG_AddPacketEntities(bool isPortal);
 void CG_ManualEntityRender(centity_t* cent);
 void CG_Beam(centity_t* cent);
-void CG_AdjustPositionForMover(const vec3_t in, int moverNum, int fromTime, int toTime, vec3_t out);
 
 void CG_PositionEntityOnTag(refEntity_t* entity, const refEntity_t* parent, qhandle_t parentModel, const char* tagName);
 void CG_PositionRotatedEntityOnTag(refEntity_t* entity, const refEntity_t* parent, qhandle_t parentModel, const char* tagName);

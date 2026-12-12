@@ -183,6 +183,8 @@ bool NET_StringToAdr(const char* s, netadr_t* a);
 bool NET_GetLoopPacket(netsrc_t sock, netadr_t* net_from, msg_t* net_message, int64_t* time);
 // the latency simulator (net_delaysim, net_jittersim, net_losssim): whether it is on, and a received datagram's fate
 bool NET_SimulatorOn(void);
+// at a level's start: the latency simulator's streams from com_debugSeed when it is set, so that a run replays them
+void NET_SeedSimulator(void);
 bool NET_SimulatedArrival(int64_t time, int64_t previous, int64_t* arrival);
 // The datagrams received since the last call handled, by the server when one runs, else by the client; a thread reads
 // the socket and dates each datagram when it comes
@@ -616,7 +618,7 @@ extern cvar_t* com_dedicated;
 extern cvar_t* com_speeds;
 extern cvar_t* com_timescale;
 extern cvar_t* com_fixedtime;
-extern cvar_t* com_demoAllSnapshots; // TMP33
+extern cvar_t* com_demoAllSnapshots;
 extern cvar_t* com_debugSeed;
 extern cvar_t* com_sv_running;
 extern cvar_t* com_cl_running;

@@ -275,7 +275,6 @@ typedef struct {
 
     float frameInterpolation; // (float)( cg.time - cg.frame->serverTime ) / (cg.nextFrame->serverTime - cg.frame->serverTime)
 
-    bool thisFrameTeleport;
     bool nextFrameTeleport;
 
     int frametime; // cg.time - cg.oldTime
@@ -690,6 +689,13 @@ void CG_DrawCenterString(void);
 //
 void CG_Player(centity_t* cent);
 void CG_ResetPlayerEntity(centity_t* cent);
+// the pose's shared code (code/cgame/cg_pose.cpp) and this game's own parts of it (cg_players.cpp)
+void CG_PoseDrawn(centity_t* cent, vec3_t legs[3], vec3_t angles);
+void CG_BodyPoints(gentity_t* gent, const vec3_t origin, const vec3_t angles, const vec3_t viewAngles, int time, const vec3_t modelScale, bool bodyEyes,
+                   renderInfo_t& out);
+void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles);
+bool CG_DrawnAnglesFlat(const gentity_t* gent);
+orientations_t CG_EyeForwardAxis(const gentity_t* gent);
 void CG_AddRefEntityWithPowerups(refEntity_t* ent, int powerups, centity_t* cent);
 void CG_GetTagWorldPosition(refEntity_t* model, const char* tag, vec3_t pos, vec3_t axis[3]);
 
@@ -702,6 +708,7 @@ void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3
 void CG_PredictPlayerState(void);
 // the tree's own parts of cg_predict.cpp (code/cgame), in cg_ents.cpp and cg_view.cpp
 int CG_AddPermanentSolids(centity_t** solids, int count);
+bool CG_PlayerCarrierOffset(vec3_t offset);
 bool CG_VehicleModifyUCmd(usercmd_t* cmd);
 int CG_AnimationStartTime(const gentity_t* gent);
 

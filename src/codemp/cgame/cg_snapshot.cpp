@@ -74,8 +74,10 @@ static void CG_TransitionEntity(centity_t* cent)
 {
     const entityState_t& from = cent->currentState;
     const entityState_t& to = cent->nextState;
-    // the piloted vehicle's changes are dated by its prediction (CG_PilotedVehicleAnimTimes): its drawn state is predicted
-    const bool piloted = cent->currentState.number == cg.predictedPlayerState.m_iVehicleNum && to.owner == cg.predictedPlayerState.clientNum;
+    // the piloted vehicle's changes are dated by its prediction (CG_PilotedVehicleAnimTimes): its drawn state is predicted;
+    // in a demo, following a player or without the prediction (cg_noPredict) by the snapshots, as the others'
+    const bool predicting = !cg.demoPlayback && !Any(cg.snap->ps.pm_flags & pmoveFlags_t::PMF_FOLLOW) && !cg_noPredict.integer;
+    const bool piloted = predicting && cent->currentState.number == cg.predictedPlayerState.m_iVehicleNum && to.owner == cg.predictedPlayerState.clientNum;
     if (!piloted && (!cent->interpolate || to.legsAnim != from.legsAnim || to.legsFlip != from.legsFlip)) {
         cent->legsAnimTime = cg.snap->serverTime;
     }
@@ -89,7 +91,10 @@ static void CG_TransitionEntity(centity_t* cent)
     if (!piloted && (!cent->interpolate || to.forceFrame != from.forceFrame)) {
         cent->forceFrameTime = cg.snap->serverTime;
     }
-    if (cent->nextSwing.time == cg.snap->serverTime) { // swung when the snapshot came (CG_SetNextSnap)
+    if (!piloted && !cent->interpolate) {
+        cent->animTimesSet = true;
+    }
+    if (cent->nextSwing.swung && cent->nextSwing.time == cg.snap->serverTime) { // swung when the snapshot came (CG_SetNextSnap)
         cent->swing = cent->nextSwing;
     }
     cent->currentState = cent->nextState;
@@ -156,6 +161,7 @@ void CG_SetInitialSnapshot(snapshot_t* snap)
         cent->interpolate = false;
         cent->currentValid = true;
         cent->legsAnimTime = cent->torsoAnimTime = cent->animSpeedTime = cent->forceFrameTime = snap->serverTime;
+        cent->animTimesSet = true;
         cent->swing = {};
         CG_PlayerSwingAt(cent, &cent->swing, &cent->currentState, snap->serverTime);
 
@@ -272,7 +278,7 @@ static void CG_SetNextSnap(snapshot_t* snap)
         // gap (a lost snapshot) from this snapshot's state, as the server swings at each tick; after a gap longer than the
         // restart's pause they start again
         cent->nextSwing = cent->swing;
-        if (cent->swing.time && snap->serverTime - cent->swing.time <= SWING_RESTART_MSEC) {
+        if (cent->swing.swung && snap->serverTime - cent->swing.time <= SWING_RESTART_MSEC) {
             for (int t = cent->swing.time + TICK_MSEC; t < snap->serverTime; t += TICK_MSEC) {
                 CG_PlayerSwingAt(cent, &cent->nextSwing, &cent->nextState, t);
             }

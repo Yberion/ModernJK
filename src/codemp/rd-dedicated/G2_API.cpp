@@ -1845,7 +1845,6 @@ void G2API_CopySpecificG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2
     }
 }
 
-// This version will automatically copy everything about this model, and make a new one if necessary.
 // an instance's models copied with their skeletons into another of the same models (G2_CopyPose); false when the
 // two do not hold the same number of models
 bool G2API_CopyGhoul2Pose(CGhoul2Info_v& g2From, CGhoul2Info_v& g2To)
@@ -1859,6 +1858,7 @@ bool G2API_CopyGhoul2Pose(CGhoul2Info_v& g2From, CGhoul2Info_v& g2To)
     return true;
 }
 
+// This version will automatically copy everything about this model, and make a new one if necessary.
 void G2API_DuplicateGhoul2Instance(CGhoul2Info_v& g2From, CGhoul2Info_v** g2To)
 {
     // int ignore;

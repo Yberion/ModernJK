@@ -2728,13 +2728,6 @@ static void CG_Portal(centity_t* cent)
     trap->R_AddRefEntityToScene(&ent);
 }
 
-/*
-=========================
-CG_AdjustPositionForMover
-
-Also called by client movement prediction code
-=========================
-*/
 // how far a mover moves between two times; zero if moverNum is not a mover
 static void CG_MoverMove(int moverNum, int fromTime, int toTime, vec3_t delta)
 {
@@ -2756,19 +2749,6 @@ static void CG_MoverMove(int moverNum, int fromTime, int toTime, vec3_t delta)
     VectorSubtract(origin, oldOrigin, delta);
 
     // FIXME: origin change when on a rotating object
-}
-
-void CG_AdjustPositionForMover(const vec3_t in, int moverNum, int fromTime, int toTime, vec3_t out)
-{
-    vec3_t deltaOrigin;
-
-    if (PS_Team(cg.predictedPlayerState) == team_t::TEAM_SPECTATOR) {
-        VectorCopy(in, out);
-        return;
-    }
-
-    CG_MoverMove(moverNum, fromTime, toTime, deltaOrigin);
-    VectorAdd(in, deltaOrigin, out);
 }
 
 /*
@@ -2948,6 +2928,7 @@ void CG_ReceivePlayerState(centity_t* cent, entityState_t* state, int serverTime
     playerExtrapState_t& newest = cent->extrapNewest;
     newest.pos = state->pos;
     VectorCopy(state->apos.trBase, newest.angles);
+    newest.set = true;
     newest.time = serverTime;
     newest.groundEntityNum = state->groundEntityNum;
     newest.solid = state->solid;
@@ -2998,7 +2979,7 @@ void CG_ExtrapolatePlayer(const playerExtrapState_t& newest, const playerExtrapS
     }
 
     // the angles: the turn of the last two snapshots, when they follow each other without a teleport
-    if (!previous || !previous->time || previous->time >= newest.time || newest.time - previous->time > 100 ||
+    if (!previous || !previous->set || previous->time >= newest.time || newest.time - previous->time > 100 ||
         Any((previous->eFlags ^ newest.eFlags) & entityFlags_t::EF_TELEPORT_BIT)) {
         return;
     }
@@ -3059,27 +3040,28 @@ void CG_ExtrapMissSnapshot(const snapshot_t* snap)
     for (int n = 0; n < snap->numEntities; n++) {
         const entityState_t& es = snap->entities[n];
         const playerExtrapState_t& truth = cg_entities[es.number].extrapNewest;
-        if (truth.time != snap->serverTime) {
+        if (!truth.set || truth.time != snap->serverTime) {
             continue; // not a player's or an NPC's received state (CG_ReceivePlayerState)
         }
         std::array<playerExtrapState_t, EXTRAP_HISTORY>& history = m.history[es.number];
         for (size_t k = 0; k < EXTRAP_HORIZONS.size(); k++) {
             const playerExtrapState_t& from = history[CG_ExtrapSlot(snap->serverTime - EXTRAP_HORIZONS[k])];
-            if (from.time != snap->serverTime - EXTRAP_HORIZONS[k] || Any((from.eFlags ^ truth.eFlags) & entityFlags_t::EF_TELEPORT_BIT) ||
+            if (!from.set || from.time != snap->serverTime - EXTRAP_HORIZONS[k] || Any((from.eFlags ^ truth.eFlags) & entityFlags_t::EF_TELEPORT_BIT) ||
                 Distance(from.pos.trBase, truth.pos.trBase) > 1000.0f) {
                 continue; // a teleport or a respawn
             }
             const playerExtrapState_t& before = history[CG_ExtrapSlot(from.time - TICK_MSEC)];
             vec3_t origin, angles, sent;
-            CG_ExtrapolatePlayer(from, before.time == from.time - TICK_MSEC ? &before : nullptr, snap->serverTime, es.number, origin, angles);
+            CG_ExtrapolatePlayer(from, before.set && before.time == from.time - TICK_MSEC ? &before : nullptr, snap->serverTime, es.number, origin, angles);
             BG_EvaluateTrajectory(&from.pos, snap->serverTime, sent);
             ExtrapErrors& e = m.errors[k];
             std::vector<float>* place = from.groundEntityNum == ENTITYNUM_NONE ? e.air : e.ground;
             place[0].push_back(Distance(origin, truth.pos.trBase));
             place[1].push_back(Distance(sent, truth.pos.trBase));
             place[2].push_back(Distance(from.pos.trBase, truth.pos.trBase));
-            e.angles[0].push_back(Q_max(fabsf(AngleDelta(angles[PITCH], truth.angles[PITCH])), fabsf(AngleDelta(angles[YAW], truth.angles[YAW]))));
-            e.angles[1].push_back(Q_max(fabsf(AngleDelta(from.angles[PITCH], truth.angles[PITCH])), fabsf(AngleDelta(from.angles[YAW], truth.angles[YAW]))));
+            e.angles[0].push_back(Q_max(Q_fabsf(AngleDelta(angles[PITCH], truth.angles[PITCH])), Q_fabsf(AngleDelta(angles[YAW], truth.angles[YAW]))));
+            e.angles[1].push_back(
+                Q_max(Q_fabsf(AngleDelta(from.angles[PITCH], truth.angles[PITCH])), Q_fabsf(AngleDelta(from.angles[YAW], truth.angles[YAW]))));
         }
         history[CG_ExtrapSlot(snap->serverTime)] = truth;
     }

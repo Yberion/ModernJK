@@ -8067,24 +8067,24 @@ bool BG_InRoll2(entityState_t* es)
 
 extern bool BG_SaberLockBreakAnim(animNumber_t anim); // bg_panimate.cpp
 
-void BG_G2PlayerSwing(entityState_t* cent, const vec3_t cent_lerpOrigin, const vec3_t cent_lerpAngles, const entityState_t* emplaced, bool* tYawing,
-                      bool* tPitching, bool* lYawing, float* tPitchAngle, float* lYawAngle, int frametime);
+void BG_G2PlayerSwing(entityState_t* cent, const vec3_t cent_lerpOrigin, const vec3_t cent_lerpAngles, const entityState_t* emplaced, bool* tPitching,
+                      bool* lYawing, float* tPitchAngle, float* lYawAngle, int frametime);
 
 bool BG_G2PlayerSwingTo(bgPlayerSwing_t* swing, entityState_t* cent, const vec3_t origin, const vec3_t viewAngles, const entityState_t* emplaced, int time)
 {
     const entityFlags_t teleport = cent->eFlags & entityFlags_t::EF_TELEPORT_BIT;
     int frametime = time - swing->time;
-    const bool restart = !swing->time || frametime < 0 || frametime > SWING_RESTART_MSEC || teleport != swing->teleport;
+    const bool restart = !swing->swung || frametime < 0 || frametime > SWING_RESTART_MSEC || teleport != swing->teleport;
     if (restart) {
         swing->legsYaw = viewAngles[YAW];
         swing->torsoPitch = cent->eType == entityType_t::ET_NPC ? 0.0f : viewAngles[PITCH];
-        swing->legsYawing = swing->torsoYawing = swing->torsoPitching = false;
+        swing->legsYawing = swing->torsoPitching = false;
         frametime = TICK_MSEC;
     }
+    swing->swung = true;
     swing->time = time;
     swing->teleport = teleport;
-    BG_G2PlayerSwing(cent, origin, viewAngles, emplaced, &swing->torsoYawing, &swing->torsoPitching, &swing->legsYawing, &swing->torsoPitch, &swing->legsYaw,
-                     frametime);
+    BG_G2PlayerSwing(cent, origin, viewAngles, emplaced, &swing->torsoPitching, &swing->legsYawing, &swing->torsoPitch, &swing->legsYaw, frametime);
     return restart;
 }
 
@@ -8097,8 +8097,8 @@ static bool BG_G2PlayerAnglesGiven(const entityState_t* cent)
 // The legs' yaw and the torso's pitch swung over frametime milliseconds towards the movement's direction and the view
 // (the torso's yaw follows the view at once, in BG_G2PlayerAngles): the server swings them at each tick, the client at
 // each snapshot's tick for the other players and at each frame for its own.
-void BG_G2PlayerSwing(entityState_t* cent, const vec3_t cent_lerpOrigin, const vec3_t cent_lerpAngles, const entityState_t* emplaced, bool* tYawing,
-                      bool* tPitching, bool* lYawing, float* tPitchAngle, float* lYawAngle, int frametime)
+void BG_G2PlayerSwing(entityState_t* cent, const vec3_t cent_lerpOrigin, const vec3_t cent_lerpAngles, const entityState_t* emplaced, bool* tPitching,
+                      bool* lYawing, float* tPitchAngle, float* lYawAngle, int frametime)
 {
     if (BG_G2PlayerAnglesGiven(cent)) {
         return;
@@ -8112,7 +8112,6 @@ void BG_G2PlayerSwing(entityState_t* cent, const vec3_t cent_lerpOrigin, const v
     if (((ES_LegsAnim(*cent)) != animNumber_t::BOTH_STAND1) || (ES_TorsoAnim(*cent)) != WeaponReadyAnim[cent->weapon]) {
         // if not standing still, always point all in the same direction
         // cent->pe.torso.yawing = true;	// always center
-        *tYawing = true;
         // cent->pe.torso.pitching = true;	// always center
         *tPitching = true;
         // cent->pe.legs.yawing = true;	// always center
@@ -8437,10 +8436,9 @@ void BG_G2PlayerAngles(void* ghoul2, int motionBolt, entityState_t* cent, int ti
             trap->G2API_SetBoneAngles(ghoul2, 0, "thoracic", facingAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
                                       orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0, time);
 
-            // Now we want the head angled toward where we are facing: by the legs' turn towards the movement, none at a mounted
-            // gun (BG_G2PlayerSwing), where the code before took the last turn computed, another player's
-            VectorSet(facingAngles, 0.0f, 0.0f, 0.0f);
-            VectorScale(facingAngles, 0.6f, facingAngles);
+            // the head angled toward where we are facing: by the legs' turn towards the movement, none at a mounted gun
+            // (BG_G2PlayerSwing)
+            VectorClear(facingAngles);
             trap->G2API_SetBoneAngles(ghoul2, 0, "cervical", facingAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
                                       orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0, time);
 

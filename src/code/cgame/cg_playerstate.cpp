@@ -219,9 +219,6 @@ A respawn happened this snapshot
 */
 void CG_Respawn(void)
 {
-    // no error decay on player movement
-    cg.thisFrameTeleport = true;
-
     // display weapons available
     //	cg.weaponSelectTime = cg.time;
     SetWeaponSelectTime();
@@ -331,17 +328,8 @@ CG_TransitionPlayerState
 */
 void CG_TransitionPlayerState(playerState_t* ps, playerState_t* ops)
 {
-    // teleporting
-    if (Any((ps->eFlags ^ ops->eFlags) & entityFlags_t::EF_TELEPORT_BIT)) {
-        cg.thisFrameTeleport = true;
-    }
-    else {
-        cg.thisFrameTeleport = false;
-    }
-
     // check for changing follow mode
     if (ps->clientNum != ops->clientNum) {
-        cg.thisFrameTeleport = true;
         // make sure we don't get any unwanted transition effects
         *ops = *ps;
     }

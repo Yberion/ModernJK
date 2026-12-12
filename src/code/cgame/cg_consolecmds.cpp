@@ -28,7 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "cg_headers.h"
 
 #include "cg_media.h" //just for cgs....
-#include <code/game/g_pose.h>
+#include <game/g_pose.h>
 
 void CG_TargetCommand_f(void);
 extern bool player_locked;

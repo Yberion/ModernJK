@@ -1157,7 +1157,7 @@ void R_SortDrawSurfs(drawSurf_t* drawSurfs, int numDrawSurfs)
 
     // it is possible for some views to not have any surfaces
     if (numDrawSurfs < 1) {
-        // we still need to add it for hyperspace cases
+        // still added, so that the view is begun (its clear) without a surface
         R_AddDrawSurfCmd(drawSurfs, numDrawSurfs);
         return;
     }

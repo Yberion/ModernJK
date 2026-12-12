@@ -37,8 +37,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <vector>
 
 class CBoneCache;
-
-class CBoneCache;
 class CGhoul2Info_v;
 class IHeapAllocator;
 

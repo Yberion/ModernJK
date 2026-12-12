@@ -81,7 +81,6 @@ template <> inline constexpr bool enableEnumFlags<renderFxFlags_t> = true;
 enum class refdefFlags_t {
     RDF_NONE = 0,
     RDF_NOWORLDMODEL = 1, // used for player configuration screen
-    RDF_HYPERSPACE = 4,   // teleportation effect
 
     RDF_SKYBOXPORTAL = 8,
     RDF_DRAWSKYBOX = 16, // the above marks a scene as being a 'portal sky'.  this flag says to draw it or not

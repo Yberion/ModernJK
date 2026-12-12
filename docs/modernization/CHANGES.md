@@ -1,6 +1,6 @@
 # What this branch changes compared with OpenJK
 
-Last update: 9 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 67).
+Last update: 12 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 67), the blends from the pose they leave (section 70).
 
 This page lists every change of the branch, with its reason and what it gives. The work follows the goals stated in the [README](README.md): no loss of precision, no compatibility constraint, as few network settings as possible, a netcode other JKA forks can reuse, Windows and Linux. The measurements in full, and the history of each change, are in the step documents of [progress/](progress/README.md).
 
@@ -53,8 +53,9 @@ This page lists every change of the branch, with its reason and what it gives. T
 36. **Your player predicted against the server's world**: the client predicts your moves against the other players where the server's newest state has them, not where the last frame drew them, the lifts moving as the server moves them, a saber lock's view, the saber styles and a duel's countdown as the server runs them; at 25 ms each way and in contact with the others, the largest error of what you see of your own player is 3 to 6 units where it was 7 to 12 (section [68](#68-your-player-predicted-against-the-servers-world)).
 37. **The other players drawn as the server poses them**: their animations, legs and torso, and so their blades, are drawn as the server poses them for its hits, at the same tick and the same at every frame rate: at 125 frames per second and 25 ms each way, a blade's tip drawn 1.8 units from the server's on average and 9 in one frame of a hundred, where it was 4.3 and 54; a head turned to you looks where the server turns it, no longer to where your prediction has you (section [69](#69-the-other-players-drawn-as-the-server-poses-them)).
 38. **The saber's hits judged where the bodies were, the blends without a jump**: each tick of a blade's sweep meets the bodies where they were at that tick, no longer where they are up to 40 ms later (13 to 16 % of the contacts judged otherwise); every animation's blend starts from the pose it leaves, in the three games (a blade jumped up to 100 units when a swing bounced); the thrown saber hits where it is, the NPCs are posed after they move; Ghoul2's test skins only the surfaces a sweep may reach, 4 to 5 % of the server's tick saved (section [70](#70-the-sabers-hits-at-each-tick-the-blends-from-the-pose-they-leave)).
-39. **The doors, lifts and missiles where the server has them**: the server moves them 100 times a second, so they are drawn at most a tick from where it tests them (a lift at 500 units a second 4 units off at most, where it was 24; a blaster bolt 18, where it was 110); a missile is drawn stopped at the wall it hits, no longer through it until its explosion, and a missile that starts its step inside a player's box hits where it touches the model (section [71](#71-the-doors-lifts-missiles-and-objects-where-the-server-has-them)).
-40. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+39. **The doors, lifts and missiles where the server has them**: the server moves them 100 times a second, so they are drawn at most a tick from where it tests them (a lift at 500 units a second 4 units off, where it was 24; a blaster bolt 18, where it was 110, in one frame of a hundred); a missile is drawn stopped at the first wall or mover its path meets, no longer through it until its explosion (some 5 units past it at most), and a missile that starts its step inside a player's box hits where it touches the model (section [71](#71-the-doors-lifts-missiles-and-objects-where-the-server-has-them)).
+40. **Your vehicle predicted as the server moves it**: its own state put back at the snapshot's tick, the turbo timed by the command on both sides, its and its rider's animations posed at each predicted tick: on a walking AT-ST your place 0.77 units from the server's on average, where it was 15.8; a swoop's prediction no longer off after a wall or at its turbo (section [72](#72-your-vehicle-predicted-as-the-server-moves-it)).
+41. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -79,7 +80,7 @@ In OpenJK one cvar, `sv_fps`, sets everything at once: how often the players mov
 |---|---|
 | the movement of every player, one command per player | the saber: contacts, damage, blocks, bounces |
 | the movement of the bots | the force powers and their timers |
-| a snapshot to every client | the missiles, the items, the doors and lifts |
+| a snapshot to every client | the thinks of the missiles, the items, the doors and lifts |
 | a packet from every client | the bots' decisions, the level's rules (votes, end of a round, siege) |
 | | pain, falling and drowning damage, the end of powerups |
 
@@ -102,8 +103,8 @@ The client side is OpenJK with its defaults (`cl_maxpackets 63`, `cl_timeNudge 0
 | Length of a movement step | a drawn frame: 8 ms at 125 frames per second, 3 ms at 333 | the same | 10 ms for everyone | [2](#2-one-command-per-tick) |
 | Your own player put right where the prediction did not follow the server's rules: your view in a saber lock, a lock's break, a private duel's countdown, a lift starting or stopping under you | a round trip later, when the server's snapshot comes back: until then the view follows the mouse, your player in the opponent's break animation, a jump made then undone, your player off the lift by its move (5 units) | the same | none: predicted by the server's rules (the view in a lock still off at 7 ticks a minute of locks, 29 before); what the server alone decides (a lock's start, its push) still a round trip later | [68](#68-your-player-predicted-against-the-servers-world) |
 | Another player's animation started, as drawn | at the first frame that draws the snapshot holding it: 0 to 8 ms after the server's tick at 125 frames per second, 0 to 3 ms at 333 | the same | at the tick the snapshot gives, the server's, at every frame rate | [69](#69-the-other-players-drawn-as-the-server-poses-them) |
-| A door, a lift or a missile as drawn, against where the server has it | up to a server frame of its move: 50 ms (computed) | 25 ms | at most a tick: 10 ms (a lift at 500 units a second 4 units off at most, a blaster bolt 18: measured) | [71](#71-the-doors-lifts-missiles-and-objects-where-the-server-has-them) |
-| A missile that hits a wall, as drawn | through the wall until the snapshot of its explosion: up to 50 ms (45 ms measured with this branch's first rule) | up to 25 ms | stopped at the wall | [71](#71-the-doors-lifts-missiles-and-objects-where-the-server-has-them) |
+| A door, a lift or a missile as drawn, against where the server has it | up to a server frame of its move: 50 ms (computed) | 25 ms | at most a tick: 10 ms (a lift at 500 units a second 4 units off, a blaster bolt 18, in one frame of a hundred: measured) | [71](#71-the-doors-lifts-missiles-and-objects-where-the-server-has-them) |
+| A missile that hits a wall, as drawn | through the wall until the snapshot of its explosion: up to 50 ms (46 ms measured with this branch's first rule) | up to 25 ms | stopped at the first wall or mover on its path (a rocket 2.6 units past it on average, 5.4 at most) | [71](#71-the-doors-lifts-missiles-and-objects-where-the-server-has-them) |
 | A decision of the game (a saber hit, damage, a block) | at the next server frame: 25 ms | 12.5 ms, at a rate the game was not tuned on | at the next 20 Hz instant: 25 ms, as the base game | [1](#1-server-tick-of-100-hz-with-the-rules-of-the-game-at-20-hz) |
 | Where the server's blade is when a decision of the game judges it | the skeleton of the frame before, placed where the player is now and up to 70 units ahead along its velocity, the animation started at the frame after the command: 50 to 90 ms behind the command | the same with frames of 25 ms (not measured) | the pose of the tick, the animation started at the tick of the command, the blade where the clients draw it | [54](#54-the-sabers-path-from-the-animation-at-every-tick-the-players-order-gone) |
 | The ping shown | counted in server frames: steps of 50 ms | steps of 25 ms | the real round trip, to the millisecond | [7](#7-ping-measured-in-real-time) |
@@ -255,10 +256,10 @@ Each line links to its section.
 |---|---|---|
 | Server rate | `sv_fps`, default 40 | `TICK_MSEC` 10 (`qcommon/q_shared.h`); the cvar is removed |
 | Game clock | `level.time`, one step per frame | two clocks (`game/g_local.h`, `g_main.c`): `level.time`, read by all game code, is the logic clock, the last multiple of 50 ms; `level.tickTime` is the tick's time, used only for the bots' command times and the sanity clamp of a command's time |
-| On the 20 Hz instants | everything, every frame | thinks, the saber, the force powers and missile blocks, space, hacking, jetpack and cloak fuel, the end of powerups, world damage (lava, drowning) and the pain feedback, the level's rules (votes, exit rules, tournament, siege waves and timers), the bots' AI, all missiles, items and movers (doors, lifts, trains: movement, pushes, crush damage) |
-| Every tick | | the players' commands, the bots' commands, the snapshots |
+| On the 20 Hz instants | everything, every frame | thinks, the saber, the force powers and missile blocks, space, hacking, jetpack and cloak fuel, the end of powerups, world damage (lava, drowning) and the pain feedback, the level's rules (votes, exit rules, tournament, siege waves and timers), the bots' AI, all missiles, items and movers (doors, lifts, trains: movement, pushes, crush damage; since section 71 their thinks, the ends of the movers' moves and the damage of their pushes, their movement at each tick) |
+| Every tick | | the players' commands, the bots' commands, the snapshots; since section 71 the movement of the missiles, the items and the movers |
 | Clock of the server's models (ghoul2: bolts and model traces) | `sv.time`, set after the frame | the logic instant of the frame just run (`server/sv_main.cpp`), so an instant evaluates the models 50 ms after the previous one, as every frame did at 20 Hz. With `sv.time` at 100 Hz the blades ran 40 ms ahead of their 20 Hz path (5 times less saber damage) |
-| Missiles | moved every frame | moved on the 20 Hz instants only: the engine's model trace depends on the step, so per-tick steps changed which shots hit, where, and the damage (the bryar 38 % less, the homing rocket lethal every time) |
+| Missiles | moved every frame | moved on the 20 Hz instants only: the engine's model trace depends on the step, so per-tick steps changed which shots hit, where, and the damage (the bryar 38 % less, the homing rocket lethal every time); moved at each tick since section 71, their trace against the models of that tick |
 | Bots | their AI and one movement per server frame, inside the frame | one command per tick, run as a player's; their AI every 50 ms on the instants. The debug cvar `bot_debugClientRate` is removed |
 | After a stall | catches up to 5 s of frames at once | at most 25 ticks (250 ms); the rest is dropped with a "Hitch" message and the clients follow the server's clock as after a `map_restart` |
 | `map_restart`, map load | three frames of 100 ms | the same |
@@ -272,7 +273,7 @@ What OpenJK's code does when run unchanged at 100 Hz, and what this branch does:
 | Force power timers (grip, rage, protect, absorb drains, grip damage, force jump charge, seeker drone) | re-armed with "now + n", so every n + 10 ms instead of n + 50 | the 20 Hz lengths |
 | Mind trick broken by an attack in view | within 4 frames (40 ms) | within 200 ms (written as a time: the frame-length variable is removed) |
 | Pain sound and view kick | 10 points within one frame, which a blow spread over 5 frames rarely reaches | 10 points within a 50 ms window |
-| Movers (doors, lifts) | move and crush every frame | on the 20 Hz instants; the client places them accordingly (section 6) |
+| Movers (doors, lifts) | move and crush every frame | on the 20 Hz instants; the client places them accordingly (section 6); since section 71 they move at each tick, their ends and their damage on the instants |
 
 The scenarios: the server command `scenario` and the script `tools/gamestats/scenarios.sh` (`scenarios40.sh` until plan step 20 widened it), which compares the cases with recorded counts (section 27). Details: [progress/step-14-fixed-tick.md](progress/step-14-fixed-tick.md) sections 9 and 10, [progress/step-14-audit-100hz.md](progress/step-14-audit-100hz.md) sections 9 to 11.
 
@@ -424,7 +425,7 @@ The first rule of this branch (plan step 11) took the second latest arrival of t
 <summary>Technical details</summary>
 
 - cgame: `CG_CalcEntityLerpPositions` (`cgame/cg_ents.c`) always interpolates, which is what `cg_smoothClients 0` did. The filter on the drawn origin (`cgame/cg_players.c`) is gone; it stays for a player held or thrown by another.
-- Game module: `g_smoothClients` is removed and the player's entity state keeps the form of its default (the velocity and the command's time, `BG_PlayerStateToEntityStateExtraPolate`). So the messages do not change: the same bytes, and the form the codec's position prediction and tables were made for.
+- Game module: `g_smoothClients` is removed and the player's entity state keeps the form of its default (the velocity and the command's time, `BG_PlayerStateToEntityStateExtraPolate`). So the messages do not change: the same bytes, and the form the codec's position prediction and tables were made for (since section 68's extrapolation's review, its `trDuration` the server's bound of 250 ms in place of 50).
 - This removal takes the other value than the default of `cg_smoothClients`,'s decision, against the usual rule (a removed cvar keeps its default's behaviour).
 - Details: [progress/step-14-fixed-tick.md](progress/step-14-fixed-tick.md) section 13.
 
@@ -461,14 +462,14 @@ The first rule of this branch (plan step 11) took the second latest arrival of t
 
 - Every field is predicted right in more than 97 % of the ticks. What differs most is what the game decides on the server: the force's regeneration, the jetpack's fuel, the idle animation, hits, blocks, deaths.
 - With 20 % of the snapshots dropped: 17,634 frames predicted from a newer snapshot, and one position difference in 13,484 ticks (a respawn).
-- Not removed: the contact with another player. The client collides with the others where it draws them (the past), the server where they are.
+- Not removed: the contact with another player. The client collided with the others where it drew them (the past), the server where they are; since section 68 the client collides with them where the newest snapshot has them.
 
 <details>
 <summary>Technical details</summary>
 
 | | OpenJK | this branch |
 |---|---|---|
-| Movers for the client's collisions | placed at the snapshot's time, the same as the server's while a snapshot comes per server frame | placed at the server's last 20 Hz instant (`CG_MoverTime`, `cgame/cg_predict.c`): the server moves its movers on the instants only (section 1). Also for the ride of the local player, for the other players and entities standing on a mover (`CG_CarryWithMover`, `cgame/cg_ents.c`), for a spectator, a followed player and a demo |
+| Movers for the client's collisions | placed at the snapshot's time, the same as the server's while a snapshot comes per server frame | placed at the server's last 20 Hz instant (`CG_MoverTime`, `cgame/cg_predict.c`): the server moves its movers on the instants only (section 1); since section 71 at each tick (`CG_PredictMoverTick`), `CG_MoverTime` and `CG_CarryWithMover` gone. Also for the ride of the local player, for the other players and entities standing on a mover (`CG_CarryWithMover`, `cgame/cg_ents.c`), for a spectator, a followed player and a demo |
 | An animation left and taken again within one step | restarted by the server only (`BG_StartLegsAnim`, `BG_StartTorsoAnim`, `game/bg_panimate.c`) | the prediction applies the same rule, with the animations the command starts from |
 | Zoomed with the disruptor | the torso animation is left and taken again at every movement step, on both sides, so its restart bit changes at every tick and is sent at every tick | the animation is kept (`PM_TorsoAnimation`, `game/bg_pmove.c`; shared code, so the server too) |
 | Fields of the player state that are not sent (187 of its 388 words) | 0 at every snapshot | those the movement code keeps between steps (force jump drain delay, zoom lock time, use delay, rocket lock time, jump pad frame) are taken from the client's own prediction of the snapshot's tick (`CG_CarryUnsentFields`), unless a respawn or a teleport lies between |
@@ -1192,7 +1193,7 @@ Added cvars, all for debugging or measuring:
 | `cl_debugInterpForce`, `cl_debugInterpDelay` | client, cheat-protected | force a display delay (section 4) |
 | `cg_testChase` | client, cheat-protected, default 0 | an aid of the measuring sessions: the view turned at each frame to the nearest other living player or NPC, so that a scripted player meets the bots (`docs/modernization/tools/predict/prediction_session.sh`) |
 | `com_demoAllSnapshots` | engine (multiplayer), cheat-protected, default 0 | a demo recorded with every snapshot, where it keeps one in two (section 14's size), so that a measure of the drawing plays each snapshot at its time (section 69) |
-| `net_delaysim`, `net_jittersim` | engine (multiplayer), default 0 | a latency on a listen server, to measure the prediction and the interpolation on one machine: the milliseconds each packet between the local client and the local server takes, each way, and up to how many more at random, the order kept; the packets dated when they come, as a datagram (a game over the network is not delayed) |
+| `net_delaysim`, `net_jittersim`, `net_losssim` | engine (multiplayer), default 0 | a latency and a loss to measure the prediction and the interpolation on one machine: the milliseconds each packet takes, each way, up to how many more at random, the order kept, and the percent lost; the loopback's packets of a listen server delayed when sent, the datagrams of a dedicated server and its client when received; the packets dated when they come, as a datagram; the draws from `com_debugSeed` when it is set |
 | `s_muteWhenUnfocused` | client, archived, default 1 | the sound muted while the window has not the focus (section 33) |
 | `s_reverb` | client, archived, default 1 | the reverb of the zones; 0 switches it off, the walls and the water still muffling (section 34) |
 | `s_musicMult` | client (multiplayer cgame) | the music's level, which the cgame lowers to 0.3 under a short tune (becoming the Jedi Master, dying as the Jedi Master) and raises back over a second; at most 1, back to 1 at a disconnection (section 38) |
@@ -2322,7 +2323,7 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | Blade against blade | `WP_SabersIntersect` on the instants' quads, 16 units longer | the quads at the sub-step's two ticks (`WP_SaberSampleAt`) |
 | The resolution | the clash written in `CheckSaberDamage`, the damage applied by each player | `saberClash_t`, `saberDamage_t`, sorted by `WP_SaberContactTime` |
 | The damage | `Q_ceil` at each trace | summed in floats (`WP_SaberDamageAdd`), rounded once in `WP_SaberDamageVictim` |
-| The Ghoul2 time | `G2API_SetTime(sv.time / 50 * 50, 0)` after the frame; the renderers' `G2API_GetBoltMatrix`, `G2API_GetBoneAnim`, `G2API_AnimateG2ModelsRag`, `G2_DoIK`, `G2_Set_Bone_Angles_IK` and `G2_Set_Bone_Angles_Rag` read the global clock | the server's wrappers pass `sv.time` (the bolts, the tests, the animations, the bones' angles, the inverse kinematics), `G2API_SetTime(sv.time, 0)` before the frame; the renderers take the time they are given, the client's wrappers pass `G2API_GetTime` |
+| The Ghoul2 time | `G2API_SetTime(sv.time / 50 * 50, 0)` after the frame; the renderers' `G2API_GetBoltMatrix`, `G2API_GetBoneAnim`, `G2API_AnimateG2ModelsRag`, `G2_DoIK`, `G2_Set_Bone_Angles_IK` and `G2_Set_Bone_Angles_Rag` read the global clock | the server's wrappers pass `sv.time` (the bolts, the tests, the animations, the bones' angles, the inverse kinematics), `G2API_SetTime(sv.time, 0)` before the frame; since sections 70 and 72 the animations, the tests and the bolts at the time the game gives (a change's tick, a sub-step's tick, the command's time); the renderers take the time they are given, the client's wrappers pass `G2API_GetTime` |
 | The models' lookup | `G2_SetupModelPointers` found the model by its name at each call | kept while the models' cache is unchanged (`R_ModelGeneration`, `CGhoul2Info::mModelGeneration`) |
 | The interfaces | `GAME_API_VERSION` 6, `REF_API_VERSION` 14 | 7 and 15 |
 | The measures | the gamestats servers in fast mode waited 1 ms between two frames | their frames back to back (`Com_Frame` with `timedemo`): the scenarios in 24 s instead of 2 min 37 s, the same bytes |
@@ -2801,11 +2802,11 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 
 **Before.** The client shows your own player before the server confirms its moves: it runs the same movement code on your commands, from the server's newest state of your player. But the world it ran them against was not the server's: the other players and the NPCs stood where the last frame had drawn them (the prediction runs before the frame places them), 3 to 10 ms older than the drawing by the frame rate, itself behind the newest snapshot, where the server moves you against them at the tick; a door or a lift stayed where the snapshot had it for all the commands predicted, where the server moves it at each of its 20 Hz instants and carries you with it; in a saber lock your view followed the mouse until the next snapshot turned it back to the opponent; the saber styles came from a rule of the client's own; a private duel's countdown let you jump; and at a saber lock's break your player was predicted in its opponent's animation.
 
-**Now.** The prediction runs against what the server's newest state shows, by the server's rules: the other players and NPCs where the snapshot the prediction starts from has them, with their box from it; the movers moved at each 20 Hz instant the predicted commands pass, your player carried by the one it stands on; in a saber lock the view turned to the opponent as the server turns it; the items touched where and when the server touches them; the saber styles by the server's own rule, now one function both sides call; a duel's countdown applied; at a lock's break each duelist its own animation; the saber spinning in the air with a jetpack pushed by the same random draw on both sides. What the client does not know stays as it was: where the others move during the round trip (nothing guessed), what the server decides (a hit, a lock's start, its push).
+**Now.** The prediction runs against what the server's newest state shows, by the server's rules: the other players and NPCs where the snapshot the prediction starts from has them, with their box from it; the movers moved at each tick the predicted commands pass, your player carried by the one it stands on; in a saber lock the view turned to the opponent as the server turns it; the items touched where and when the server touches them; the saber styles by the server's own rule, now one function both sides call; a duel's countdown applied; at a lock's break each duelist its own animation; the saber spinning in the air with a jetpack pushed by the same random draw on both sides. What the client does not know stays as it was: where the others move during the round trip (nothing guessed), what the server decides (a hit, a lock's start, its push).
 
 **Why.** What you see of your own player is what the server will compute, wherever the client has the data (plan step 33, part 1).
 
-**Gain.** Measured with `predictmiss` on scripted sessions with bots on a local server, 25 ms each way, each change against the code before it on the same ticks (a second prediction with the change, `cg_predictShadow`): see the table. **Cost**: none in the bytes; the prediction's world built once per frame from the snapshot.
+**Gain.** Measured with `predictmiss` on scripted sessions with bots on a local server, 25 ms each way, each change against the code before it on the same ticks (a second prediction with the change, a measuring tool since removed): see the table; the rows of a lock's break, the saber styles, a duel's countdown and the spin with a jetpack come from reading the code, which no session reached. **Cost**: none in the bytes; the prediction's world built once per frame from the snapshot.
 
 | fix | before | now |
 |---|---|---|
@@ -2824,7 +2825,7 @@ The work: [progress/step-24-collision.md](progress/step-24-collision.md) section
 | | before | now |
 |---|---|---|
 | the entities the prediction clips | the drawn list (`cg_solidEntities`, the next snapshot's entities with the drawn one's states), boxes at `lerpOrigin` | `CG_BuildPredictSolids`: the entities of the snapshot the prediction starts from, each by its state there (a player or an NPC at `pos.trBase`, another box at its trajectory at `cg.physicsTime`, a brush model's trajectories), the local player and the map's permanent entities as before; the other traces keep the drawn world |
-| the movers during the prediction | at the instant of the snapshot it starts from (`cg.physicsTime`) for every command | `CG_PredictMoverInstant`: after the command of each tick that is a 20 Hz instant, moved to it and the player standing on one carried (`G_MoverPush`); the drawing by the trajectory predicted against and the drawn one (`CG_PredictedToDrawn`), the local player's last two ticks brought to one instant before they are interpolated |
+| the movers during the prediction | at the instant of the snapshot it starts from (`cg.physicsTime`) for every command | `CG_PredictMoverTick`: after the command of each tick, moved to it and the player standing on one carried (`G_MoverPush`); the drawing by the trajectory predicted against and the drawn one (`CG_PredictedToDrawn`), the local player's last two ticks brought to one instant before they are interpolated |
 | the other players' states the movement code reads (`cgSendPS`) | the drawn states, into which the prediction wrote back what it changed, read again by the next frame | the snapshot's states at each frame; only what the prediction changes written into the drawn states |
 | the saber lock's view | the view set from the drawn snapshot and the opponent's drawn place while the lock lasts past the command's time; replaced by the movement code's view update | `SetClientViewAngle`'s rule: the view and `delta_angles`, from the places in the snapshot, while the lock lasts past the server's logic clock (`level.time`, the last instant before the tick) |
 | the items | their drawn state at the drawing time (`cg.time`) | their state in the snapshot at the logic clock (`G_TouchTriggers`) |
@@ -2851,13 +2852,13 @@ The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) secti
 |---|---|---|
 | a blade's tip as drawn against the server's (`mp/duel1`, mean, p99) | 4.3, 54 units | 1.8, 9 |
 | the same, `mp/ffa3` (players coming into view: their animations' start not sent, plan step 13) | 3.9, 50 | 2.5, 36 |
-| the same at 10, 8, 7 and 3 ms a frame (mean) | 3.9, 4.6, 4.6, 4.3 | 1.7, 1.7, 1.8, 1.7 |
+| the same at 10, 8, 7 and 3 ms a frame (mean; a demo played again, before section 70's changes) | 3.9, 4.6, 4.6, 4.3 | 1.7, 1.7, 1.8, 1.7 |
 | the legs' yaw (p99) | 7.5 to 10 degrees | 0.001 |
 | a torso joining the run after a swing (`BOTH_RUN2`) | 1,126 of 3,075 frames off, 2.6 frames on average | on the legs' frame |
 | a wall run's flip ending | frozen on its last frame for its whole length | played |
-| the strong style's transitions | the legs on the client 1.5 times faster than on the server | the same speed |
+| the fast and strong styles' transitions | the legs on the client 1.5 times as fast as on the server (fast), 0.75 times (strong) | the same speed |
 | the client with a broken arm on a humanoid | its animations set again at every frame | once |
-| a head turned to you (the yaw, mean, p99) | 3.9 and 2.1 degrees off, up to 21 | 0.000 and 0.06, 1.2 |
+| a head turned to you (the yaw: a bot's mean; an NPC's mean, p99) | 3.9; 2.1, 21 degrees off | 0.000; 0.06, 1.2 |
 | a dying player's blade (62 deaths) | drawn 1 to 4 frames in the first pose of the fall, up to 113 units from where the server last traced it, then gone | gone from the fall's first frame, as on the server, which neither traces nor places a dead player's blade |
 
 <details>
@@ -2892,9 +2893,9 @@ The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) secti
 | fix | before | now |
 |---|---|---|
 | a blade meeting a body (`mp/ffa3` and `mp/duel1`, 1,392 and 2,366 contacts) | 92 and 197 hits where the body would be later, 91 and 184 contacts missed where it was | each at its tick |
-| the balance (wounds, damage, deaths a minute) | 270.2, 4,654, 30.2 | 270.2, 4,644, 30.2 |
+| the balance (wounds, damage, deaths a minute) | 268.1, 4,599, 29.5 | 270.2, 4,644, 30.2 |
 | a blade at a change of animation (the jump across a change, p99, largest) | 16.5, 94.6 units (the server's poses) | 5.3, 10.3 |
-| a saber lock's start, the drawn blade against the server's | 50 to 105 units off over its first 150 ms | 0 to 4 |
+| a saber lock's start, the drawn blade against the server's | 50 to 105 units off at its first frame | 0 to 4 |
 | the thrown saber | traced 20 to 25 units ahead along its flight, 40 degrees ahead in its spin | where it is |
 | an NPC's pose | a tick behind its snapshot (the drawn NPC fitting best 10 ms later) | its tick |
 | Ghoul2's test of the bodies | every surface skinned, 93 % never reached by a sweep | the reached ones; the server's tick -4.0 to -4.9 % |
@@ -2934,11 +2935,10 @@ The golden: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) sections 3.16
 | a rocket (mean, p99) | 18.7, 43 units | 3.6, 7.2 |
 | a rocket drawn past a wall (mean, largest) | 21, 38 units, 35 rockets of 37 | 2.6, 5.4, 11 of 31 |
 | a blaster bolt drawn into a body (a scenario's 58 hits) | 55 units on average, 76 at most, every bolt | 0.8, 19 bolts of 58 |
-| a bolt deflected by a saber | drawn 61 units past the saber, then back | 5.6 at most |
 | a missile starting its step inside a player's box | hits the box where it starts | hits the model where it touches it (6 scenarios at 20 Hz, the same hits, 11 points of damage less in 3,207) |
 | the other players' turns across a lost snapshot (5 % of loss, frames with the torso's pitch off by more than 0.2 degree) | 302 and 544 | 239 and 448 |
 | a dropped saber or a limb | 492 to 770 bounces a game | 183 to 281: comes to rest sooner |
-| the balance with every weapon (deaths a minute, 30 games of 16 bots) | 29.1 | 29.4 (± 0.8) |
+| the balance with every weapon (deaths a minute, 30 games of 16 bots; the missiles at each tick against them at 20 Hz) | 29.1 | 29.4 (± 0.8) |
 
 <details>
 <summary>Technical details</summary>
@@ -2974,7 +2974,7 @@ The golden: [tools/gamestats/GOLDEN.md](tools/gamestats/GOLDEN.md) sections 3.21
 | a swoop's turbo ending, 20 ms of jitter | up to 6.5 units off, even a tick from the server's state | none |
 | a swoop's hard brake (the slide brake) | 5.5 units off | none |
 | a tauntaun's turbo | 8.3 units off | none |
-| your place on a walking AT-ST (mean, largest) | 15.8, 25.2 units | 0.78, 2.8 |
+| your place on a walking AT-ST (mean, largest) | 15.8, 25.2 units | 0.77, 2.8 |
 | your place on a running tauntaun (mean, largest) | 2.4, 13.1 units | 0.42, 4.1 |
 | a fighter's gravity over a planet | wrong at 95 of 309 ticks of flight | right (1 tick at the take-off) |
 

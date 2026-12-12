@@ -47,7 +47,7 @@ cvar_t* com_developer;
 cvar_t* com_dedicated;
 cvar_t* com_timescale;
 cvar_t* com_fixedtime;
-cvar_t* com_demoAllSnapshots; // TMP33
+cvar_t* com_demoAllSnapshots;
 cvar_t* com_debugSeed;
 cvar_t* com_timedemo;
 cvar_t* com_sv_running;
@@ -1144,7 +1144,7 @@ void Com_Init(char* commandLine)
 
         com_timescale = Cvar_Get("timescale", "1", cvarFlags_t::CVAR_CHEAT | cvarFlags_t::CVAR_SYSTEMINFO);
         com_fixedtime = Cvar_Get("fixedtime", "0", cvarFlags_t::CVAR_CHEAT);
-        // TMP33: the measures of the drawn poses replay a demo that holds the stream's every snapshot
+        // the measures of the drawn poses replay a demo that holds the stream's every snapshot
         com_demoAllSnapshots = Cvar_Get("com_demoAllSnapshots", "0", cvarFlags_t::CVAR_CHEAT,
                                         "Demos recorded with every snapshot of the stream, not one in two (a measuring aid)");
         com_debugSeed =

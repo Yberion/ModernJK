@@ -113,9 +113,14 @@ Q_RAND_NOINLINE void Rand_Init(int seed)
     Q_RandSeed(&s_rand, (uint32_t)seed);
 }
 
+void Q_RandSeedStream(qrand_t* rng, int seed, randStream_t stream)
+{
+    Q_RandSeed(rng, ((uint64_t)std::to_underlying(stream) << 32) | (uint32_t)seed);
+}
+
 Q_RAND_NOINLINE void Rand_InitFixed(int seed, randStream_t stream)
 {
-    Q_RandSeed(&s_rand, ((uint64_t)std::to_underlying(stream) << 32) | (uint32_t)seed);
+    Q_RandSeedStream(&s_rand, seed, stream);
 }
 
 int Q_irand(int min, int max)

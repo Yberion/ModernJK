@@ -219,7 +219,6 @@ void G2_TransformBone(int child, CBoneCache& BC)
     BC.mFinalBones[child].boneMatrix = result.matrix;
 }
 
-// start the recursive hirearchial bone transform and lerp process for this model
 void G2_CopyPose(CGhoul2Info& to, const CGhoul2Info& from)
 {
     CBoneCache* const cache = to.mBoneCache;
@@ -249,6 +248,7 @@ void G2_CopyPose(CGhoul2Info& to, const CGhoul2Info& from)
     last.boneListVersion = to.mBlist.Version();
 }
 
+// start the recursive hirearchial bone transform and lerp process for this model
 void G2_TransformGhoulBones(boneInfo_v& rootBoneList, mdxaBone_t& rootMatrix, CGhoul2Info& ghoul2, int time, bool smooth)
 {
 #ifdef G2_PERFORMANCE_ANALYSIS

@@ -5461,7 +5461,7 @@ void PM_SetAnimFrame(gentity_t* gent, int frame, bool torso, bool legs)
     if (!gi.G2API_HaveWeGhoul2Models(gent->ghoul2)) {
         return;
     }
-    int actualTime = (cg.time ? cg.time : level.time);
+    const int actualTime = CG_AnimationStartTime(gent);
     if (torso && gent->lowerLumbarBone != -1) // gent->upperLumbarBone
     {
         gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone, // gent->upperLumbarBone

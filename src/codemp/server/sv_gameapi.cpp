@@ -1952,6 +1952,7 @@ void SV_InitGame(bool restart)
     // the game's random seed: com_debugSeed when it is set, so that a run replays the same game, else the clock's; the
     // engine's stream, which the NPCs' navigation draws from, from it too
     Sys_InitRandForLevel();
+    NET_SeedSimulator();
     GVM_InitGame(sv.time, com_debugSeed->integer != 0 ? com_debugSeed->integer : Com_Milliseconds(), restart);
 }
 

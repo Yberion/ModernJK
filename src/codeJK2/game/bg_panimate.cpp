@@ -2320,11 +2320,10 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
                             Q_Println("trson {}     {} {} {:4.2f} {:4.2f} {}", actualTime, firstFrame, lastFrame, animSpeed, -1, -1);
 #endif
                             gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone, // gent->upperLumbarBone
-                                                      firstFrame, lastFrame, animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed,
-                                                      (cg.time ? cg.time : level.time), -1, -1);
+                                                      firstFrame, lastFrame, animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, actualTime, -1, -1);
                             if (gent->motionBone != -1) {
                                 gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->motionBone, firstFrame, lastFrame,
-                                                          animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, (cg.time ? cg.time : level.time), -1, -1);
+                                                          animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, actualTime, -1, -1);
                             }
                         }
                     }
@@ -2494,7 +2493,7 @@ setAnimLegs:
                         Q_Println("legsn {}     {} {} {:4.2f} {:4.2f} {}", actualTime, firstFrame, lastFrame, animSpeed, -1, -1);
 #endif
                         gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->rootBone, firstFrame, lastFrame,
-                                                  animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, (cg.time ? cg.time : level.time), -1, -1);
+                                                  animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, actualTime, -1, -1);
                     }
                 }
             }

@@ -63,12 +63,19 @@ enum class randStream_t {
     RAND_ENGINE,
     RAND_CGAME,
     RAND_UI,
-    RAND_RENDERER
+    RAND_RENDERER,
+    // the multiplayer engine's latency simulator (net_chan.cpp): a loopback packet's loss and jitter, a datagram's
+    RAND_NET_LOOP_LOSS,
+    RAND_NET_LOOP_JITTER,
+    RAND_NET_DATAGRAM_LOSS,
+    RAND_NET_DATAGRAM_JITTER
 };
 
 // the module's stream from a fixed seed, so that a run replays the same draws: the stream's number above the seed's
 // 32 bits, so that two modules never draw the same sequence
 void Rand_InitFixed(int seed, randStream_t stream);
+// a stream of its own (qrand_t) seeded the same way
+void Q_RandSeedStream(qrand_t* rng, int seed, randStream_t stream);
 
 // an enumerator from min to max, both included: the draw of Q_irand on their values
 template <typename E>

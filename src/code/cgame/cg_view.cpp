@@ -32,7 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "FxScheduler.h"
 #include <game/wp_saber.h>
 #include <game/g_vehicles.h>
-#include <code/game/g_pose.h>
+#include <game/g_pose.h>
 
 constexpr contentsFlags_t MASK_CAMERACLIP = MASK_SOLID;
 constexpr int CAMERA_SIZE = 4;
@@ -511,8 +511,7 @@ static void CG_UpdateThirdPersonTargetDamp(void)
     if (CG_OnMovingPlat(&cg.snap->ps)) { // if moving on a plat, camera is *tight*
         VectorCopy(cameraIdealTarget, cameraCurTarget);
     }
-    else if (cg_thirdPersonTargetDamp.value >= 1.0) //||cg.thisFrameTeleport)
-    {                                               // No damping.
+    else if (cg_thirdPersonTargetDamp.value >= 1.0) { // No damping.
         VectorCopy(cameraIdealTarget, cameraCurTarget);
     }
     else if (cg_thirdPersonTargetDamp.value >= 0.0) {
@@ -605,8 +604,7 @@ static void CG_UpdateThirdPersonCameraDamp(void)
         }
     }
 
-    if (dampfactor >= 1.0) //||cg.thisFrameTeleport)
-    {                      // No damping.
+    if (dampfactor >= 1.0) { // No damping.
         VectorCopy(cameraIdealLoc, cameraCurLoc);
     }
     else if (dampfactor >= 0.0) {

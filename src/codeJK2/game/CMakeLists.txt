@@ -144,6 +144,7 @@ add_library(jospgame MODULE
 	../cgame/cg_marks.cpp
 	../cgame/cg_players.cpp
 	../cgame/cg_playerstate.cpp
+	../../code/cgame/cg_pose.cpp
 	../../code/cgame/cg_predict.cpp
 	../../code/game/g_pose.cpp
 	../cgame/cg_scoreboard.cpp

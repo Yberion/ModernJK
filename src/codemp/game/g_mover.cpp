@@ -195,7 +195,9 @@ bool G_TryPushingEntity(gentity_t* check, gentity_t* pusher, vec3_t move, vec3_t
     if (pusher->s.apos.trType != trType_t::TR_STATIONARY         // rotating
         && (pusher->spawnflags & 16)                             // IMPACT
         && Q_stricmp("func_rotating", pusher->classname) == 0) { // just blow the fuck out of them
-        G_Damage(check, pusher, pusher, nullptr, nullptr, pusher->damage, damageFlags_t::DAMAGE_NO_KNOCKBACK, meansOfDeath_t::MOD_CRUSH);
+        if (G_GRID20_STEP) {                                     // the damage on the 20 Hz instants, as the game's other decisions; the push at each tick
+            G_Damage(check, pusher, pusher, nullptr, nullptr, pusher->damage, damageFlags_t::DAMAGE_NO_KNOCKBACK, meansOfDeath_t::MOD_CRUSH);
+        }
         return true;
     }
 
@@ -372,12 +374,16 @@ bool G_MoverPush(gentity_t* pusher, vec3_t move, vec3_t amove, gentity_t** obsta
         }
 
         if (pusher->damage && check->client && (pusher->spawnflags & 32)) {
-            G_Damage(check, pusher, pusher, nullptr, nullptr, pusher->damage, damageFlags_t::DAMAGE_NORMAL, meansOfDeath_t::MOD_CRUSH);
+            if (G_GRID20_STEP) { // the damage on the 20 Hz instants, as its blocked function
+                G_Damage(check, pusher, pusher, nullptr, nullptr, pusher->damage, damageFlags_t::DAMAGE_NORMAL, meansOfDeath_t::MOD_CRUSH);
+            }
             continue;
         }
 
         if (check->s.eType == entityType_t::ET_BODY || (check->s.eType == entityType_t::ET_PLAYER && check->health < 1)) { // whatever, just crush it
-            G_Damage(check, pusher, pusher, nullptr, nullptr, 999, damageFlags_t::DAMAGE_NORMAL, meansOfDeath_t::MOD_CRUSH);
+            if (G_GRID20_STEP) {                                                                                           // the damage on the 20 Hz instants
+                G_Damage(check, pusher, pusher, nullptr, nullptr, 999, damageFlags_t::DAMAGE_NORMAL, meansOfDeath_t::MOD_CRUSH);
+            }
             continue;
         }
 
@@ -471,6 +477,7 @@ void G_MoverTeam(gentity_t* ent)
             part->s.apos.trTime += time - previousTime;
             BG_EvaluateTrajectory(&part->s.pos, time, part->r.currentOrigin);
             BG_EvaluateTrajectory(&part->s.apos, time, part->r.currentAngles);
+            part->moverTime = time;
             trap->LinkEntity((sharedEntity_t*)part);
         }
 
@@ -481,6 +488,9 @@ void G_MoverTeam(gentity_t* ent)
         return;
     }
 
+    for (part = ent; part; part = part->teamchain) {
+        part->moverTime = time;
+    }
     if (!G_GRID20_STEP) {
         return;
     }
@@ -611,7 +621,19 @@ void SetMoverState(gentity_t* ent, moverState_t moverState, int time)
         break;
     }
     BG_EvaluateTrajectory(&ent->s.pos, level.time, ent->r.currentOrigin);
+    ent->moverTime = level.time;
     trap->LinkEntity((sharedEntity_t*)ent);
+}
+
+// a mover's team placed on its trajectories at a time: a team turned back while it moves, at the time of the place it
+// holds (moverTime), where MatchTeam placed it at the logic clock's
+static void G_MoverTeamPlaceAt(gentity_t* teamLeader, int time)
+{
+    for (gentity_t* part = teamLeader; part; part = part->teamchain) {
+        BG_EvaluateTrajectory(&part->s.pos, time, part->r.currentOrigin);
+        part->moverTime = time;
+        trap->LinkEntity((sharedEntity_t*)part);
+    }
 }
 
 /*
@@ -768,6 +790,8 @@ void Use_BinaryMover_Go(gentity_t* ent)
 
     // only partway down before reversing
     if (ent->moverState == moverState_t::MOVER_2TO1) {
+        // turned back from its place at that place's time, so that its next tick moves it by a tick
+        const int placeTime = ent->moverTime;
         if (ent->s.pos.trType == trType_t::TR_NONLINEAR_STOP) {
             vec3_t curDelta;
             float fPartial;
@@ -783,15 +807,16 @@ void Use_BinaryMover_Go(gentity_t* ent)
         }
         else {
             total = ent->s.pos.trDuration;
-            partial = level.time - ent->s.pos.trTime;
+            partial = placeTime - ent->s.pos.trTime;
         }
 
         if (partial > total) {
             partial = total;
         }
-        ent->s.pos.trTime = level.time - (total - partial); // ent->s.time;
+        ent->s.pos.trTime = placeTime - (total - partial); // ent->s.time;
 
         MatchTeam(ent, moverState_t::MOVER_1TO2, ent->s.pos.trTime);
+        G_MoverTeamPlaceAt(ent, placeTime);
 
         G_PlayDoorSound(ent, BMS_START);
 
@@ -800,6 +825,8 @@ void Use_BinaryMover_Go(gentity_t* ent)
 
     // only partway up before reversing
     if (ent->moverState == moverState_t::MOVER_1TO2) {
+        // turned back from its place at that place's time, so that its next tick moves it by a tick
+        const int placeTime = ent->moverTime;
         if (ent->s.pos.trType == trType_t::TR_NONLINEAR_STOP) {
             vec3_t curDelta;
             float fPartial;
@@ -815,14 +842,15 @@ void Use_BinaryMover_Go(gentity_t* ent)
         }
         else {
             total = ent->s.pos.trDuration;
-            partial = level.time - ent->s.pos.trTime;
+            partial = placeTime - ent->s.pos.trTime;
         }
         if (partial > total) {
             partial = total;
         }
 
-        ent->s.pos.trTime = level.time - (total - partial); // ent->s.time;
+        ent->s.pos.trTime = placeTime - (total - partial); // ent->s.time;
         MatchTeam(ent, moverState_t::MOVER_2TO1, ent->s.pos.trTime);
+        G_MoverTeamPlaceAt(ent, placeTime);
 
         G_PlayDoorSound(ent, BMS_START);
 

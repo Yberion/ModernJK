@@ -624,7 +624,8 @@ int svcmdcmp(const void* a, const void* b)
     return Q_stricmp((const char*)a, ((svcmd_t*)b)->name);
 }
 
-// TMP33: probeopen <x0> <y0> <x1> <y1> <step> <z top> <z bottom>: a top view of where a box of 96 by 96 units stands free
+// probeopen <x0> <y0> <x1> <y1> <step> <z top> <z bottom>, an aid of the vehicles' sessions: a top view of where a box of
+// 96 by 96 units stands free
 // 48 units above the ground (# blocked, . free, a space no ground), rows from y1 down to y0
 static void Svcmd_ProbeOpen_f(void)
 {
@@ -632,7 +633,7 @@ static void Svcmd_ProbeOpen_f(void)
     for (int i = 0; i < 7; i++) {
         char arg[64];
         trap->Argv(i + 1, arg, sizeof(arg));
-        v[i] = atof(arg);
+        v[i] = static_cast<float>(Q_atof(arg));
     }
     const vec3_t mins = {-48.0f, -48.0f, -16.0f}, maxs = {48.0f, 48.0f, 16.0f};
     for (float y = v[3]; y >= v[1]; y -= v[4]) {
@@ -670,7 +671,7 @@ svcmd_t svcmds[] = {
     {"gamestats", Svcmd_GameStats_f, false},
     {"listip", Svcmd_ListIP_f, false},
     {"posetruth", Svcmd_PoseTruth_f, false},
-    {"probeopen", Svcmd_ProbeOpen_f, false}, // TMP33
+    {"probeopen", Svcmd_ProbeOpen_f, false},
     {"removeip", Svcmd_RemoveIP_f, false},
     {"say", Svcmd_Say_f, true},
     {"scenario", Svcmd_Scenario_f, false},

@@ -133,6 +133,15 @@ void G_DeflectMissile(gentity_t* ent, gentity_t* missile, vec3_t forward)
     }
 }
 
+// the time a missile's or an item's trace of this tick starts at, which its place is at: its launch's in the first tick
+// after it (launched on the logic clock, up to 40 ms before the previous tick), the previous tick's after; taken once,
+// at the start of the tick's step
+void G_StartTickTrace(gentity_t* ent)
+{
+    ent->tickTraceStart = ent->launchedOnLogicClock ? ent->s.pos.trTime : level.previousTickTime;
+    ent->launchedOnLogicClock = false;
+}
+
 /*
 ================
 G_BounceMissile
@@ -146,7 +155,7 @@ void G_BounceMissile(gentity_t* ent, trace_t* trace)
     int hitTime;
 
     // reflect the velocity on the trace plane
-    hitTime = level.previousTickTime + (level.tickTime - level.previousTickTime) * trace->fraction;
+    hitTime = ent->tickTraceStart + (level.tickTime - ent->tickTraceStart) * trace->fraction;
     BG_EvaluateTrajectoryDelta(&ent->s.pos, hitTime, velocity);
     dot = DotProduct(velocity, trace->plane.normal);
     VectorMA(velocity, -2 * dot, trace->plane.normal, ent->s.pos.trDelta);
@@ -288,6 +297,7 @@ gentity_t* CreateMissile(vec3_t org, vec3_t dir, float vel, int life, gentity_t*
 
     missile->s.pos.trType = trType_t::TR_LINEAR;
     missile->s.pos.trTime = level.time; // - MISSILE_PRESTEP_TIME;	// NOTENOTE This is a Quake 3 addition over JK2
+    missile->launchedOnLogicClock = true;
     missile->target_ent = nullptr;
 
     VectorCopy(org, missile->s.pos.trBase);
@@ -721,6 +731,7 @@ void G_RunMissile(gentity_t* ent)
     }
 
     // get current position
+    G_StartTickTrace(ent);
     BG_EvaluateTrajectory(&ent->s.pos, level.tickTime, origin);
 
     // if this missile bounced off an invulnerability sphere

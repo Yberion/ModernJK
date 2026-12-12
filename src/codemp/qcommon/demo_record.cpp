@@ -160,7 +160,7 @@ void DemoRecorder::Message(const eng::ServerMessage& msg, int lastCommand, const
         }
     }
 
-    if (plain && keptSeq >= 0 && msg.time - keptTime < DEMO_SNAPSHOT_MSEC && !com_demoAllSnapshots->integer) { // TMP33
+    if (plain && keptSeq >= 0 && msg.time - keptTime < DEMO_SNAPSHOT_MSEC && !com_demoAllSnapshots->integer) {
         held = true;
         heldMsg = msg;
         heldMsg.download = false;

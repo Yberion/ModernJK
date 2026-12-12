@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "cg_media.h"
 #include <game/objectives.h>
 #include <game/g_vehicles.h>
-#include <code/game/g_pose.h>
+#include <game/g_pose.h>
 
 extern vmCvar_t cg_debugHealthBars;
 

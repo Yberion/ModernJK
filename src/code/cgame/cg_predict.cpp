@@ -323,6 +323,14 @@ void CG_PredictPlayerState(void)
         }
     }
 
+    // carried by a vehicle it rides or a monster that holds it (the game's own part, CG_PlayerCarrierOffset), which the
+    // server moves at its ticks and the frame draws between two snapshots: moved as far as the drawn carrier is from the
+    // server's, so that the view stays on the carrier as the frame draws it, the body drawn at its drawn bolt
+    vec3_t carried;
+    if (CG_PlayerCarrierOffset(carried)) {
+        VectorAdd(out->origin, carried, out->origin);
+    }
+
     // fire events and other transition triggered things, from the game's state at the last frame
     playerState_t gameState = player->client->ps;
     if (cg.validPPS) {

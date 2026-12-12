@@ -12,8 +12,8 @@ of the home path. Lines:
   e <time> <snapshot time> <entity> <event> <origin x y z>
 
 A drawn frame at a time between two ticks is compared with the server's state at the last tick before it, which the
-server keeps until its next tick (a mover and a missile move on the 20 Hz instants only, so their place steps every 50
-ms); a drawn entity added twice in a frame (a portal's view) counts once. Printed, for each type: the frames compared and
+server keeps until its next tick (the movers, the missiles and the items move at each tick, so their place steps every
+10 ms); a drawn entity added twice in a frame (a portal's view) counts once. Printed, for each type: the frames compared and
 the distribution of the distance (mean, median, 95th and 99th percentiles, largest), the largest speed seen, and for the
 movers the angles' difference (the only angles the server's hits use: a body and a missile are boxes there). A saber in
 flight (a general entity or a missile with the saber's weapon) is left out: its hits are its blades', which pose_cmp.py

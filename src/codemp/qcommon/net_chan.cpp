@@ -70,6 +70,25 @@ Netchan_Init
 
 ===============
 */
+// the latency simulator's streams, of their own so that the engine's draws stay as they are: a loopback packet's loss
+// and jitter, a received datagram's (NET_SeedSimulator)
+static qrand_t s_loopLoss, s_loopJitter, s_datagramLoss, s_datagramJitter;
+
+static void NET_SeedSimulatorFrom(int seed)
+{
+    Q_RandSeedStream(&s_loopLoss, seed, randStream_t::RAND_NET_LOOP_LOSS);
+    Q_RandSeedStream(&s_loopJitter, seed, randStream_t::RAND_NET_LOOP_JITTER);
+    Q_RandSeedStream(&s_datagramLoss, seed, randStream_t::RAND_NET_DATAGRAM_LOSS);
+    Q_RandSeedStream(&s_datagramJitter, seed, randStream_t::RAND_NET_DATAGRAM_JITTER);
+}
+
+void NET_SeedSimulator(void)
+{
+    if (com_debugSeed->integer != 0) {
+        NET_SeedSimulatorFrom(com_debugSeed->integer);
+    }
+}
+
 void Netchan_Init(int port)
 {
     port &= 0xffff;
@@ -79,6 +98,7 @@ void Netchan_Init(int port)
     net_delaysim = Cvar_Get("net_delaysim", "0", cvarFlags_t::CVAR_TEMP);
     net_jittersim = Cvar_Get("net_jittersim", "0", cvarFlags_t::CVAR_TEMP);
     net_losssim = Cvar_Get("net_losssim", "0", cvarFlags_t::CVAR_TEMP);
+    NET_SeedSimulatorFrom(Com_Milliseconds());
 }
 
 /*
@@ -475,6 +495,7 @@ LOOPBACK BUFFERS FOR LOCAL PLAYER
 // there needs to be enough loopback messages to hold a complete
 // gamestate of maximum size, and the packets in flight of net_delaysim (a snapshot and a command per tick each way)
 constexpr int MAX_LOOPBACK = 64;
+constexpr int LOOPBACK_UNDELAYED = 16; // the packets kept while none is delayed: a gamestate of maximum size
 
 typedef struct loopmsg_s {
     byte data[MAX_PACKETLEN];
@@ -502,22 +523,15 @@ bool NET_SimulatorOn(void)
 // The latency simulator on a datagram received at `time` (Sys_Nanoseconds' clock), after one that arrives at
 // `previous`: false when it is lost; else its arrival, never before the one before it. A loopback packet is delayed when
 // it is sent (NET_SendLoopPacket); a datagram when it is received, so that a dedicated server and a client on one machine
-// each delay what they receive. Streams of their own, as the loopback's.
+// each delay what they receive.
 bool NET_SimulatedArrival(int64_t time, int64_t previous, int64_t* arrival)
 {
-    static qrand_t loss, jitter;
-    static bool seeded = false;
-    if (!seeded) {
-        Q_RandSeed(&loss, 4);
-        Q_RandSeed(&jitter, 3);
-        seeded = true;
-    }
-    if (net_losssim->integer > 0 && Q_RandInt(&loss, 1, 100) <= net_losssim->integer) {
+    if (net_losssim->integer > 0 && Q_RandInt(&s_datagramLoss, 1, 100) <= net_losssim->integer) {
         return false;
     }
     int msec = Q_max(net_delaysim->integer, 0);
     if (net_jittersim->integer > 0) {
-        msec += Q_RandInt(&jitter, 0, net_jittersim->integer);
+        msec += Q_RandInt(&s_datagramJitter, 0, net_jittersim->integer);
     }
     *arrival = Q_max(time + msec * 1'000'000LL, previous);
     return true;
@@ -530,8 +544,11 @@ bool NET_GetLoopPacket(netsrc_t sock, netadr_t* net_from, msg_t* net_message, in
 
     loop = &loopbacks[sock];
 
-    if (loop->send - loop->get > MAX_LOOPBACK)
-        loop->get = loop->send - MAX_LOOPBACK;
+    // the packets a reader has not taken: as many as the simulator holds in flight while it delays them, else the
+    // newest LOOPBACK_UNDELAYED, as without the simulator
+    const int kept = NET_LoopDelayed() ? MAX_LOOPBACK : LOOPBACK_UNDELAYED;
+    if (loop->send - loop->get > kept)
+        loop->get = loop->send - kept;
 
     if (loop->get >= loop->send)
         return false;
@@ -556,32 +573,20 @@ void NET_SendLoopPacket(netsrc_t sock, int length, const void* data)
 {
     int i;
     loopback_t* loop;
-    static qrand_t jitter;
-    static bool jitterSeeded = false;
 
     loop = &loopbacks[sock == netsrc_t::NS_CLIENT ? netsrc_t::NS_SERVER : netsrc_t::NS_CLIENT];
 
-    if (net_losssim && net_losssim->integer > 0) { // lost on the way, from a stream of its own as the jitter's
-        static qrand_t loss;
-        static bool lossSeeded = false;
-        if (!lossSeeded) {
-            Q_RandSeed(&loss, 2);
-            lossSeeded = true;
-        }
-        if (Q_RandInt(&loss, 1, 100) <= net_losssim->integer) {
+    if (net_losssim && net_losssim->integer > 0) { // lost on the way
+        if (Q_RandInt(&s_loopLoss, 1, 100) <= net_losssim->integer) {
             return;
         }
     }
 
     int64_t arrival = 0;
     if (NET_LoopDelayed()) {
-        if (!jitterSeeded) { // its own stream: the engine's draws stay as they are
-            Q_RandSeed(&jitter, 1);
-            jitterSeeded = true;
-        }
         int msec = Q_max(net_delaysim->integer, 0);
         if (net_jittersim->integer > 0) {
-            msec += Q_RandInt(&jitter, 0, net_jittersim->integer);
+            msec += Q_RandInt(&s_loopJitter, 0, net_jittersim->integer);
         }
         arrival = Sys_Nanoseconds() + msec * 1'000'000LL;
         if (loop->send > loop->get) { // never before the packet sent before it

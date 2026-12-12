@@ -455,7 +455,8 @@ public:
     const model_s* animModel;
     int currentAnimModelSize;
     const mdxaHeader_t* aHeader;
-    int mSetupGeneration; // the renderer's models (R_ModelGeneration) the above were set up under, 0 when not since its file was set
+    int mSetupGeneration; // the renderer's models (R_ModelGeneration) the above were set up under, 0 when not since its file or
+                          // its animation file's offset (animModelIndexOffset) was set
 
     CGhoul2Info()
         : mModelindex(-1), animModelIndexOffset(0), mCustomShader(0), mCustomSkin(0), mModelBoltLink(0), mSurfaceRoot(0), mLodBias(0), mNewOrigin(-1),

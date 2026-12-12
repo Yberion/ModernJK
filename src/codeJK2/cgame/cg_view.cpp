@@ -520,8 +520,7 @@ static void CG_UpdateThirdPersonTargetDamp(void)
     if (CG_OnMovingPlat(&cg.snap->ps)) { // if moving on a plat, camera is *tight*
         VectorCopy(cameraIdealTarget, cameraCurTarget);
     }
-    else if (cg_thirdPersonTargetDamp.value >= 1.0) //||cg.thisFrameTeleport)
-    {                                               // No damping.
+    else if (cg_thirdPersonTargetDamp.value >= 1.0) { // No damping.
         VectorCopy(cameraIdealTarget, cameraCurTarget);
     }
     else if (cg_thirdPersonTargetDamp.value >= 0.0) {
@@ -606,8 +605,7 @@ static void CG_UpdateThirdPersonCameraDamp(void)
         }
     }
 
-    if (dampfactor >= 1.0) //||cg.thisFrameTeleport)
-    {                      // No damping.
+    if (dampfactor >= 1.0) { // No damping.
         VectorCopy(cameraIdealLoc, cameraCurLoc);
     }
     else if (dampfactor >= 0.0) {

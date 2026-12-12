@@ -26,7 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <game/g_local.h>
 #include <cgame/cg_local.h>
-#include <code/game/g_pose.h>
+#include "g_pose.h"
 #include <cgame/cg_media.h>
 
 namespace {
@@ -36,10 +36,11 @@ struct poseHistory_t {
     poseRecord_t records[POSE_RECORDS];
     int count;
     int newest;
+    entityFlags_t teleport; // the body's teleport bit at its newest pose
 };
 
 poseHistory_t g_poses[MAX_GENTITIES];
-int g_poseTime;                   // the time of the pose being made, 0 when none
+int g_poseTime;                   // the time of the pose being made (while g_posing is set)
 int g_poseMsec;                   // the time it turns over
 poseRecord_t* g_posing;           // its record, which BG_G2SetBoneAngles writes the bones into
 bool g_poseTested[MAX_GENTITIES]; // the bodies a test posed while the frame is drawn
@@ -54,6 +55,14 @@ struct poseTorso_t {
     float pitch;
 };
 poseTorso_t g_poseTorso[MAX_GENTITIES][POSE_RECORDS];
+
+void G_PoseLogClose(fileHandle_t& file)
+{
+    if (file) {
+        gi.FS_FCloseFile(file);
+        file = 0;
+    }
+}
 
 void G_PoseLogToggle(fileHandle_t& file, const char* command, const char* name)
 {
@@ -118,10 +127,17 @@ void G_PoseOne(gentity_t* ent, int time)
 {
     poseHistory_t& h = g_poses[ent->s.number];
     const poseRecord_t* last = h.count ? &h.records[h.newest] : nullptr;
-    if (last && (time < last->time || time - last->time > POSE_GAP)) { // a body new at this number, or the time turned back
+    const bool newBody = !last || time < last->time || time - last->time > POSE_GAP; // a body new at this number, or the time turned back
+    const entityFlags_t teleport = ent->client->ps.eFlags & entityFlags_t::EF_TELEPORT_BIT;
+    if (newBody || teleport != h.teleport) { // its poses and turns from none, at its angles
         h.count = 0;
         last = nullptr;
+        CG_PoseResetTurns(ent, ent->s.number == 0 ? ent->client->ps.viewangles : ent->s.apos.trBase);
     }
+    if (newBody) {
+        CG_PoseNewBody(ent);
+    }
+    h.teleport = teleport;
     const bool again = last && time == last->time; // the player's command at the same time: its pose made again
     const int slot = again ? h.newest : (h.count ? (h.newest + 1) % POSE_RECORDS : 0);
     const int msec = !last ? POSE_FIRST_MSEC : again ? 0 : time - last->time;
@@ -199,6 +215,21 @@ int G_PoseTime()
 int G_PoseMsec()
 {
     return g_poseMsec;
+}
+
+float G_PoseRealMsec()
+{
+    return cg_timescale.value > 0.0f ? static_cast<float>(g_poseMsec) / cg_timescale.value : static_cast<float>(g_poseMsec);
+}
+
+void G_PoseShutdown()
+{
+    G_PoseLogClose(g_poseTruth);
+    G_PoseLogClose(g_poseDrawn);
+    for (poseHistory_t& h : g_poses) {
+        h.count = 0;
+    }
+    std::ranges::fill(g_poseTested, false);
 }
 
 void G_PoseBodies()
@@ -419,7 +450,7 @@ void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const v
     if (boneIndex == -1) {
         return;
     }
-    const int time = g_poseTime ? g_poseTime : (cg.time ? cg.time : level.time);
+    const int time = g_posing ? g_poseTime : (cg.time ? cg.time : level.time);
     gi.G2API_SetBoneAnglesIndex(&cent->gent->ghoul2[0], boneIndex, angles, flags, up, right, forward, modelList, 0, time);
     if (!g_posing) {
         return;
