@@ -473,8 +473,8 @@ static void AnimalTailSwipe(Vehicle_t* pVeh, gentity_t *parent, gentity_t *pilot
                 nullptr, parent->modelScale );
     BG_GiveMeVectorFromMatrix( &boltMatrix, orientations_t::ORIGIN, vTail );
 #else
-    iRootBone = gi.G2API_GetBoneIndex( &parent->ghoul2[parent->playerModel], "tail_01", true );
-    iRootTail = gi.G2API_GetBoneIndex( &parent->ghoul2[parent->playerModel], "tail_04", true );
+    iRootBone = gi.G2API_GetBoneIndex( parent->ghoul2, parent->playerModel, "tail_01", true );
+    iRootTail = gi.G2API_GetBoneIndex( parent->ghoul2, parent->playerModel, "tail_04", true );
 
     // Get the positions of the root of the tail and the tail end of it.
     gi.G2API_GetBoltMatrix( parent->ghoul2, parent->playerModel, iRootBone,
@@ -765,7 +765,7 @@ static void AnimateRiders(Vehicle_t* pVeh)
         if (pilotPS->torsoAnim >= animNumber_t::BOTH_VT_ATL_S && pilotPS->torsoAnim <= animNumber_t::BOTH_VT_ATF_G) {
             float bodyCurrent = 0.0f;
             int bodyEnd = 0;
-            if (!!gi.G2API_GetBoneAnimIndex(&pVeh->m_pPilot->ghoul2[pVeh->m_pPilot->playerModel], pVeh->m_pPilot->rootBone, (cg.time ? cg.time : level.time),
+            if (!!gi.G2API_GetBoneAnimIndex(pVeh->m_pPilot->ghoul2, pVeh->m_pPilot->playerModel, pVeh->m_pPilot->rootBone, (cg.time ? cg.time : level.time),
                                             &bodyCurrent, nullptr, &bodyEnd, nullptr, nullptr, nullptr)) {
                 if (bodyCurrent <= ((float)(bodyEnd)-1.5f)) {
                     return;

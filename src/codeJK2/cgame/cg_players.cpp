@@ -1055,7 +1055,7 @@ void CGG2_AnimSounds(centity_t* cent)
         boneFlags_t junkFlags;
         float currentFrame = 0, animSpeed;
 
-        if (cent->gent->rootBone >= 0 && gi.G2API_GetBoneAnimIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->rootBone, cg.time, &currentFrame,
+        if (cent->gent->rootBone >= 0 && gi.G2API_GetBoneAnimIndex(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->rootBone, cg.time, &currentFrame,
                                                                    &junk, &junk, &junkFlags, &animSpeed, cgs.model_draw)) {
             // the above may have failed, not sure what to do about it, current frame will be zero in that case
             curFrame = Q_floorf(currentFrame);
@@ -1067,7 +1067,7 @@ void CGG2_AnimSounds(centity_t* cent)
         cent->gent->client->renderInfo.legsFrame = curFrame;
         cent->pe.legs.frame = curFrame;
 
-        if (cent->gent->lowerLumbarBone >= 0 && gi.G2API_GetBoneAnimIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->lowerLumbarBone, cg.time,
+        if (cent->gent->lowerLumbarBone >= 0 && gi.G2API_GetBoneAnimIndex(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->lowerLumbarBone, cg.time,
                                                                           &currentFrame, &junk, &junk, &junkFlags, &animSpeed, cgs.model_draw)) {
             curFrame = Q_floorf(currentFrame);
         }
@@ -1784,7 +1784,7 @@ void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
     // Dead entity
     if (cent->gent && cent->gent->health <= 0) {
         if (cent->gent->hipsBone != -1) {
-            gi.G2API_StopBoneAnimIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->hipsBone);
+            gi.G2API_StopBoneAnimIndex(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->hipsBone);
         }
 
         VectorCopy(cent->lerpAngles, angles);
@@ -1857,11 +1857,11 @@ void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
                 // and clear it when we're not... does blend from and to parent actually work?
                 int startFrame, endFrame;
                 const bool animatingHips =
-                    gi.G2API_GetAnimRangeIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->hipsBone, &startFrame, &endFrame);
+                    gi.G2API_GetAnimRangeIndex(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->hipsBone, &startFrame, &endFrame);
 
                 // FIXME: make legs lag behind when turning in place, only play turn anim when legs have to catch up
                 if (angles[YAW] == cent->pe.legs.yawAngle) {
-                    gi.G2API_StopBoneAnimIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->hipsBone);
+                    gi.G2API_StopBoneAnimIndex(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->hipsBone);
                 }
                 else if (VectorCompare(vec3_origin, cent->gent->client->ps.velocity)) { // FIXME: because of LegsYawFromMovement, we play the turnAnims when we
                                                                                         // stop running, which looks really bad.
@@ -1875,18 +1875,18 @@ void CG_G2PlayerAngles(centity_t* cent, vec3_t legs[3], vec3_t angles)
                             float animSpeed = 50.0f / animations[*turnAnim].frameLerp * PM_GetTimeScaleMod(cent->gent);
 
                             gi.G2API_SetBoneAnimIndex(
-                                &cent->gent->ghoul2[cent->gent->playerModel], cent->gent->hipsBone, animations[*turnAnim].firstFrame,
+                                cent->gent->ghoul2, cent->gent->playerModel, cent->gent->hipsBone, animations[*turnAnim].firstFrame,
                                 animations[*turnAnim].firstFrame + animations[*turnAnim].numFrames,
                                 boneFlags_t::BONE_ANIM_OVERRIDE_LOOP /*|boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE|boneFlags_t::BONE_ANIM_BLEND*/, animSpeed,
                                 G_PoseTime(), -1, 100);
                         }
                     }
                     else {
-                        gi.G2API_StopBoneAnimIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->hipsBone);
+                        gi.G2API_StopBoneAnimIndex(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->hipsBone);
                     }
                 }
                 else {
-                    gi.G2API_StopBoneAnimIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->hipsBone);
+                    gi.G2API_StopBoneAnimIndex(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->hipsBone);
                 }
             }
 
@@ -3227,7 +3227,7 @@ static void CG_G2SetHeadBlink(centity_t* cent, bool bStart)
     gentity_t* gent = cent->gent;
     // FIXME: get these boneIndices game-side and pass it down?
     // FIXME: need a version of this that *doesn't* need the mFileName in the ghoul2
-    const int hLeye = gi.G2API_GetBoneIndex(&gent->ghoul2[0], "leye", true);
+    const int hLeye = gi.G2API_GetBoneIndex(gent->ghoul2, 0, "leye", true);
     if (hLeye == -1) {
         return;
     }
@@ -3243,15 +3243,15 @@ static void CG_G2SetHeadBlink(centity_t* cent, bool bStart)
             blendTime /= 3;
         }
     }
-    gi.G2API_SetBoneAnglesIndex(&gent->ghoul2[gent->playerModel], hLeye, desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    gi.G2API_SetBoneAnglesIndex(gent->ghoul2, gent->playerModel, hLeye, desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                                 orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, blendTime, cg.time);
-    const int hReye = gi.G2API_GetBoneIndex(&gent->ghoul2[0], "reye", true);
+    const int hReye = gi.G2API_GetBoneIndex(gent->ghoul2, 0, "reye", true);
     if (hReye == -1) {
         return;
     }
 
     if (!bWink)
-        gi.G2API_SetBoneAnglesIndex(&gent->ghoul2[gent->playerModel], hReye, desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+        gi.G2API_SetBoneAnglesIndex(gent->ghoul2, gent->playerModel, hReye, desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                                     orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, blendTime, cg.time);
 }
 
@@ -3293,11 +3293,11 @@ static void CG_G2SetHeadAnim(centity_t* cent, animNumber_t anim)
 
     // first decide if we are doing an animation on the head already
     //	int startFrame, endFrame;
-    //	const bool animatingHead =  gi.G2API_GetAnimRangeIndex(&gent->ghoul2[gent->playerModel], cent->gent->faceBone, &startFrame, &endFrame);
+    //	const bool animatingHead =  gi.G2API_GetAnimRangeIndex(gent->ghoul2, gent->playerModel, cent->gent->faceBone, &startFrame, &endFrame);
 
     //	if (!animatingHead || ( animations[anim].firstFrame != startFrame ) )// only set the anim if we aren't going to do the same animation again
     {
-        gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], cent->gent->faceBone, firstFrame, lastFrame, animFlags, animSpeed, cg.time, -1, blendTime);
+        gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, cent->gent->faceBone, firstFrame, lastFrame, animFlags, animSpeed, cg.time, -1, blendTime);
     }
 }
 
@@ -4488,7 +4488,7 @@ void CG_PosePoints(gentity_t* gent, const vec3_t angles)
             }
         }
         else { // held, the hand on the body (a cut hand's limb carries the saber, drawn only)
-            posed = gi.G2API_GetSurfaceRenderStatus(&gent->ghoul2[gent->playerModel], "r_hand") == g2SurfaceFlags_t::G2SURFACEFLAG_NONE;
+            posed = gi.G2API_GetSurfaceRenderStatus(gent->ghoul2, gent->playerModel, "r_hand") == g2SurfaceFlags_t::G2SURFACEFLAG_NONE;
         }
         bool pointed = false;
         if (posed && (client->ps.saberActive || client->ps.saberLength > 0) &&
@@ -4752,11 +4752,11 @@ void CG_Player(centity_t* cent)
                 // NOTE: call this so it updates on the server and client
                 BG_G2SetBoneAngles(chair, chair->gent, chair->gent->lowerLumbarBone, temp, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                                    orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, cgs.model_draw);
-                // gi.G2API_SetBoneAngles( &chair->gent->ghoul2[0], "swivel_bone", temp, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                // gi.G2API_SetBoneAngles( chair->gent->ghoul2, 0, "swivel_bone", temp, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                 // orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, cgs.model_draw );
                 VectorCopy(temp, chair->gent->lastAngles);
 
-                gi.G2API_StopBoneAnimIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->hipsBone);
+                gi.G2API_StopBoneAnimIndex(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->hipsBone);
 
                 // Getting the seat bolt here
                 gi.G2API_GetBoltMatrix(chair->gent->ghoul2, chair->gent->playerModel, chair->gent->headBolt, &boltMatrix, chair->gent->s.apos.trBase,
@@ -4818,14 +4818,14 @@ void CG_Player(centity_t* cent)
             !cent->gent->s.number) {                                                     // Yeah um, this needs to not do this quite this way
             ent.customSkin = cgi_R_RegisterSkin("models/players/kyle/model_fpls2.skin"); // precached in g_client.cpp
             // turn on arm caps
-            gi.G2API_SetSurfaceOnOff(&cent->gent->ghoul2[cent->gent->playerModel], "r_arm_cap_torso_off", g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
-            gi.G2API_SetSurfaceOnOff(&cent->gent->ghoul2[cent->gent->playerModel], "l_arm_cap_torso_off", g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
+            gi.G2API_SetSurfaceOnOff(cent->gent->ghoul2, cent->gent->playerModel, "r_arm_cap_torso_off", g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
+            gi.G2API_SetSurfaceOnOff(cent->gent->ghoul2, cent->gent->playerModel, "l_arm_cap_torso_off", g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
         }
         else {
             ent.customSkin = 0;
             // turn off arm caps
-            gi.G2API_SetSurfaceOnOff(&cent->gent->ghoul2[cent->gent->playerModel], "r_arm_cap_torso_off", g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
-            gi.G2API_SetSurfaceOnOff(&cent->gent->ghoul2[cent->gent->playerModel], "l_arm_cap_torso_off", g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
+            gi.G2API_SetSurfaceOnOff(cent->gent->ghoul2, cent->gent->playerModel, "r_arm_cap_torso_off", g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
+            gi.G2API_SetSurfaceOnOff(cent->gent->ghoul2, cent->gent->playerModel, "l_arm_cap_torso_off", g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
         }
 
         // We want to be able to do cool full-body type effects
@@ -4876,7 +4876,7 @@ void CG_Player(centity_t* cent)
                     //						CGhoul2Info *nextModel = &cent->gent->ghoul2[1];
                     // FIXME: need a version of this that *doesn't* need the mFileName in the ghoul2
                     // FIXME: use an actual surfaceIndex?
-                    if (gi.G2API_GetSurfaceRenderStatus(&cent->gent->ghoul2[cent->gent->playerModel], "r_hand") ==
+                    if (gi.G2API_GetSurfaceRenderStatus(cent->gent->ghoul2, cent->gent->playerModel, "r_hand") ==
                         g2SurfaceFlags_t::G2SURFACEFLAG_NONE) // surf is still on
                     {
                         CG_AddSaberBlade(cent, cent, nullptr, ent.renderfx, cent->gent->weaponModel, ent.origin, tempAngles);

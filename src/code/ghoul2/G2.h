@@ -25,10 +25,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #if !defined(G2_H_INC)
 #define G2_H_INC
 
-#include <optional>
-
-class CMiniHeap;
-
 // defines to setup the
 #include <shared/qcommon/q_renderer.h>
 
@@ -53,94 +49,16 @@ inline constexpr int G2_RAG_SOLID_PASSES = 16;
 inline constexpr bool G2_RAG_FALL_DOUBLES_ITERATIONS = false;
 inline constexpr bool G2_RAG_PUSHED_OFF_WALLS = true;
 
-// the saved games' models (G2_save.cpp)
+// the saved games' models (G2_save.cpp), the game's calls
 void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2);
 void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer);
-
-// API calls - G2_API.cpp
-void RestoreGhoul2InfoArray();
-void SaveGhoul2InfoArray();
-
-qhandle_t G2API_PrecacheGhoul2Model(const char* fileName);
-
-int G2API_InitGhoul2Model(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin = NULL_HANDLE, qhandle_t customShader = NULL_HANDLE,
-                          int modelFlags = 0, int lodBias = 0);
-bool G2API_SetLodBias(CGhoul2Info* ghlInfo, int lodBias);
-bool G2API_SetSkin(CGhoul2Info* ghlInfo, qhandle_t customSkin, qhandle_t renderSkin = 0);
-bool G2API_SetShader(CGhoul2Info* ghlInfo, qhandle_t customShader);
-bool G2API_RemoveGhoul2Model(CGhoul2Info_v& ghlInfo, const int modelIndex);
-bool G2API_SetSurfaceOnOff(CGhoul2Info* ghlInfo, const char* surfaceName, const g2SurfaceFlags_t flags);
-bool G2API_SetRootSurface(CGhoul2Info_v& ghlInfo, const int modelIndex, const char* surfaceName);
-bool G2API_SetBoneAnim(CGhoul2Info* ghlInfo, const char* boneName, const int startFrame, const int endFrame, const boneFlags_t flags, const float animSpeed,
-                       const int currentTime, const float setFrame = -1, const int blendTime = -1);
-bool G2API_GetBoneAnim(CGhoul2Info* ghlInfo, const char* boneName, const int currentTime, float* currentFrame, int* startFrame, int* endFrame,
-                       boneFlags_t* flags, float* animSpeed, qhandle_t* modelList);
-bool G2API_GetBoneAnimIndex(CGhoul2Info* ghlInfo, const int iBoneIndex, const int currentTime, float* currentFrame, int* startFrame, int* endFrame,
-                            boneFlags_t* flags, float* animSpeed, qhandle_t* modelList);
-bool G2API_GetAnimRange(CGhoul2Info* ghlInfo, const char* boneName, int* startFrame, int* endFrame);
-bool G2API_GetAnimRangeIndex(CGhoul2Info* ghlInfo, const int boneIndex, int* startFrame, int* endFrame);
-bool G2API_PauseBoneAnim(CGhoul2Info* ghlInfo, const char* boneName, const int currentTime);
-bool G2API_PauseBoneAnimIndex(CGhoul2Info* ghlInfo, const int boneIndex, const int currentTime);
-bool G2API_IsPaused(CGhoul2Info* ghlInfo, const char* boneName);
-bool G2API_StopBoneAnim(CGhoul2Info* ghlInfo, const char* boneName);
-bool G2API_SetBoneAngles(CGhoul2Info* ghlInfo, const char* boneName, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
-                         const orientations_t right, const orientations_t forward, qhandle_t* modelList, int blendTime = 0, int currentTime = 0);
-bool G2API_StopBoneAngles(CGhoul2Info* ghlInfo, const char* boneName);
-bool G2API_RemoveBone(CGhoul2Info* ghlInfo, const char* boneName);
-int G2API_AddBolt(CGhoul2Info* ghlInfo, const char* boneName);
-bool G2API_AttachG2Model(CGhoul2Info* ghlInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int toModel);
-bool G2API_DetachG2Model(CGhoul2Info* ghlInfo);
-bool G2API_AttachEnt(int* boltInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int entNum, int toModelNum);
-
-bool G2API_GetBoltMatrix(CGhoul2Info_v& ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
-                         const int frameNum, qhandle_t* modelList, const vec3_t scale);
-
-void G2API_ListSurfaces(CGhoul2Info* ghlInfo);
-void G2API_ListBones(CGhoul2Info* ghlInfo, int frame);
-bool G2API_HaveWeGhoul2Models(CGhoul2Info_v& ghoul2);
-void G2API_SetGhoul2ModelIndexes(CGhoul2Info_v& ghoul2, qhandle_t* modelList, qhandle_t* skinList);
-bool G2API_SetGhoul2ModelFlags(CGhoul2Info* ghlInfo, const ghoul2Flags_t flags);
-ghoul2Flags_t G2API_GetGhoul2ModelFlags(CGhoul2Info* ghlInfo);
-
-bool G2API_GetAnimFileName(CGhoul2Info* ghlInfo, char** filename);
-void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
-                           vec3_t rayStart, vec3_t rayEnd, vec3_t scale, CMiniHeap* G2VertSpace, EG2_Collision eG2TraceType, float fRadius);
-void G2API_GiveMeVectorFromMatrix(mdxaBone_t& boltMatrix, orientations_t flags, vec3_t& vec);
-void G2API_CopyGhoul2Instance(CGhoul2Info_v& Ghoul2From, CGhoul2Info_v& Ghoul2To, int modelIndex = -1);
-void G2API_CleanGhoul2Models(CGhoul2Info_v& ghoul2);
-int G2API_GetSurfaceIndex(CGhoul2Info* ghlInfo, const char* surfaceName);
-char* G2API_GetSurfaceName(CGhoul2Info* ghlInfo, int surfNumber);
-char* G2API_GetGLAName(CGhoul2Info* ghlInfo);
-bool G2API_SetBoneAnglesMatrix(CGhoul2Info* ghlInfo, const char* boneName, const mdxaBone_t& matrix, const boneFlags_t flags, qhandle_t* modelList,
-                               int blendTime = 0, int currentTime = 0);
-bool G2API_SetNewOrigin(CGhoul2Info* ghlInfo, const int boltIndex);
-int G2API_GetBoneIndex(CGhoul2Info* ghlInfo, const char* boneName, bool bAddIfNotFound);
-bool G2API_StopBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index);
-bool G2API_StopBoneAnimIndex(CGhoul2Info* ghlInfo, const int index);
-bool G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_t angles, const boneFlags_t flags, const orientations_t yaw,
-                              const orientations_t pitch, const orientations_t roll, qhandle_t* modelList, int blendTime, int currentTime);
-bool G2API_SetBoneAnglesMatrixIndex(CGhoul2Info* ghlInfo, const int index, const mdxaBone_t& matrix, const boneFlags_t flags, qhandle_t* modelList,
-                                    int blendTime, int currentTime);
-bool G2API_SetBoneAnimIndex(CGhoul2Info* ghlInfo, const int index, const int startFrame, const int endFrame, const boneFlags_t flags, const float animSpeed,
-                            const int currentTime, const float setFrame, const int blendTime);
-bool G2API_SetAnimIndex(CGhoul2Info* ghlInfo, const int index);
-int G2API_GetAnimIndex(CGhoul2Info* ghlInfo);
 void G2API_SaveGhoul2Models(CGhoul2Info_v& ghoul2);
 void G2API_LoadGhoul2Models(CGhoul2Info_v& ghoul2, char* buffer);
 void G2API_LoadSaveCodeDestructGhoul2Info(CGhoul2Info_v& ghoul2);
-const char* G2API_GetAnimFileNameIndex(qhandle_t modelIndex);
-const char* G2API_GetAnimFileInternalNameIndex(qhandle_t modelIndex);
-std::optional<g2SurfaceFlags_t> G2API_GetSurfaceRenderStatus(CGhoul2Info* ghlInfo, const char* surfaceName);
 
 // From tr_ghoul2.cpp
 void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool checkForNewOrigin, const vec3_t scale);
 void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, mdxaBone_t& retMatrix);
 bool G2_TimingModel(boneInfo_t& bone, int time, int numFramesInFile, int& currentFrame, int& newFrame, float& lerp);
-
-bool G2_SetupModelPointers(CGhoul2Info_v& ghoul2); // returns true if any model is properly set up
-bool G2_SetupModelPointers(CGhoul2Info* ghlInfo);  // returns true if the model is properly set up
-
-void G2API_AddSkinGore(CGhoul2Info_v& ghoul2, SSkinGoreData& gore);
-void G2API_ClearSkinGore(CGhoul2Info_v& ghoul2);
 
 #endif // G2_H_INC

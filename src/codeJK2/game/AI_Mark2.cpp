@@ -103,11 +103,11 @@ void NPC_Mark2_Pain(gentity_t* self, gentity_t* inflictor, gentity_t* other, vec
         if ((hitLoc == hitLocation_t::HL_GENERIC1 + i) && (self->locationDamage[hitLocation_t::HL_GENERIC1 + i] > AMMO_POD_HEALTH)) // Blow it up?
         {
             if (self->locationDamage[hitLoc] >= AMMO_POD_HEALTH) {
-                newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], Q_Format("torso_canister{}", (i + 1)).c_str());
+                newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, Q_Format("torso_canister{}", (i + 1)).c_str());
                 if (newBolt != -1) {
                     NPC_Mark2_Part_Explode(self, newBolt);
                 }
-                gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], Q_Format("torso_canister{}", (i + 1)).c_str(), TURN_OFF);
+                gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, Q_Format("torso_canister{}", (i + 1)).c_str(), TURN_OFF);
                 break;
             }
         }

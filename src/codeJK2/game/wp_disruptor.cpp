@@ -44,7 +44,7 @@ hitLocation_t G_GetHitLocFromTrace(trace_t* trace, meansOfDeath_t mod)
         CollisionRecord_t& coll = trace->G2CollisionMap[i];
         if ((coll.mFlags & G2_FRONTFACE)) {
             G_GetHitLocFromSurfName(&g_entities[coll.mEntityNum],
-                                    gi.G2API_GetSurfaceName(&g_entities[coll.mEntityNum].ghoul2[coll.mModelIndex], coll.mSurfaceIndex), &hitLoc,
+                                    gi.G2API_GetSurfaceName(g_entities[coll.mEntityNum].ghoul2, coll.mModelIndex, coll.mSurfaceIndex), &hitLoc,
                                     coll.mCollisionPosition, nullptr, nullptr, mod);
             // we only want the first "entrance wound", so break
             break;

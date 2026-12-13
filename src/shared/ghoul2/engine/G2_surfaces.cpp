@@ -337,18 +337,11 @@ bool G2_SetRootSurface(CGhoul2Info_v& ghoul2, const int modelIndex, const char* 
             // if either the bolt list is too small, or the bolt we are pointing at references nothing, remove this model
             if (((int)ghoul2[boltMod].mBltlist.size() <= boltNum) ||
                 ((ghoul2[boltMod].mBltlist[boltNum].boneNumber == -1) && (ghoul2[boltMod].mBltlist[boltNum].surfaceNumber == -1))) {
-                G2_RemoveInstanceModel(ghoul2, i);
+                G2API_RemoveGhoul2Model(ghoul2, i);
             }
         }
     }
     return true;
-}
-
-int G2_GetSurfaceIndex(CGhoul2Info* ghlInfo, const char* surfaceName)
-{
-    g2SurfaceFlags_t flags;
-    assert(ghlInfo->currentModel);
-    return G2_IsSurfaceLegal(ghlInfo->currentModel, surfaceName, &flags);
 }
 
 std::optional<g2SurfaceFlags_t> G2_IsSurfaceRendered(CGhoul2Info* ghlInfo, const char* surfaceName, surfaceInfo_v& slist)

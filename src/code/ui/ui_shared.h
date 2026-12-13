@@ -77,16 +77,16 @@ using uiGhoul2_t = CGhoul2Info_v;
 // the display context's functions of this game alone: the Ghoul2 functions of the menus' models
 struct displayContextGame_t {
     // rww - ghoul2 stuff. Add whatever you need here, remember to set it in _UI_Init or it will crash when you try to use it.
-    bool (*g2_SetSkin)(CGhoul2Info* ghlInfo, qhandle_t customSkin, qhandle_t renderSkin);
+    bool (*g2_SetSkin)(CGhoul2Info_v& ghoul2, int modelIndex, qhandle_t customSkin, qhandle_t renderSkin);
     bool (*g2_RemoveGhoul2Model)(CGhoul2Info_v& ghlInfo, const int modelIndex);
     int (*g2_InitGhoul2Model)(CGhoul2Info_v& ghoul2, const char* fileName, int, qhandle_t customSkin, qhandle_t customShader, int modelFlags, int lodBias);
-    int (*g2_AddBolt)(CGhoul2Info* ghlInfo, const char* boneName);
+    int (*g2_AddBolt)(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName);
     bool (*g2_GetBoltMatrix)(CGhoul2Info_v& ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
                              const int frameNum, qhandle_t* modelList, const vec3_t scale);
     void (*g2_GiveMeVectorFromMatrix)(mdxaBone_t& boltMatrix, orientations_t flags, vec3_t& vec);
 
     // Utility functions that don't immediately redirect to ghoul2 functions
-    int (*g2hilev_SetAnim)(CGhoul2Info* ghlInfo, const char* boneName, animNumber_t animNum, const bool freeze);
+    int (*g2hilev_SetAnim)(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneName, animNumber_t animNum, const bool freeze);
 };
 
 // the commands the controls menus bind, in the order of the controls' rows

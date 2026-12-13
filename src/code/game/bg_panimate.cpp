@@ -3822,7 +3822,7 @@ std::optional<animNumber_t> PM_LegsAnimForFrame(gentity_t* ent, int legsFrame)
         return std::nullopt;
 
     auto& animations = level.knownAnimFileSets[ent->client->clientInfo.animFileIndex].animations;
-    int glaIndex = gi.G2API_GetAnimIndex(&(ent->ghoul2[0]));
+    int glaIndex = gi.G2API_GetAnimIndex(ent->ghoul2, 0);
 
     for (animNumber_t animation = animNumber_t::FACE_TALK0; animation < animNumber_t::BOTH_CIN_1; animation++) // first anim after last legs
     {
@@ -3868,7 +3868,7 @@ std::optional<animNumber_t> PM_TorsoAnimForFrame(gentity_t* ent, int torsoFrame)
         return std::nullopt;
 
     auto& animations = level.knownAnimFileSets[ent->client->clientInfo.animFileIndex].animations;
-    int glaIndex = gi.G2API_GetAnimIndex(&(ent->ghoul2[0]));
+    int glaIndex = gi.G2API_GetAnimIndex(ent->ghoul2, 0);
 
     for (animNumber_t animation = animNumber_t::FACE_TALK0; animation < animNumber_t::LEGS_TURN1; animation++) // first legs only anim
     {
@@ -3902,7 +3902,7 @@ bool PM_FinishedCurrentLegsAnim(gentity_t* self)
         return true;
     }
 
-    gi.G2API_GetBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, (cg.time ? cg.time : level.time), &currentFrame, &junk, &junk, &junkFlags,
+    gi.G2API_GetBoneAnimIndex(self->ghoul2, self->playerModel, self->rootBone, (cg.time ? cg.time : level.time), &currentFrame, &junk, &junk, &junkFlags,
                               &animSpeed, nullptr);
     curFrame = Q_floorf(currentFrame);
 
@@ -4346,8 +4346,8 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
     int bodyBone = (gent->rootBone);
     bool bodyTimerOn = ((*legsAnimTimer > 0) || (*legsAnimTimer) == -1);
     bool bodyPlay = (Any(setAnimParts & setAnimParts_t::SETANIM_LEGS) && (bodyBone != -1) && (animOverride || !bodyTimerOn));
-    bool bodyAnimating = !!gi.G2API_GetBoneAnimIndex(&gent->ghoul2[gent->playerModel], bodyBone, actualTime, &bodyCurrent, &bodyStart, &bodyEnd, &bodyFlags,
-                                                     &bodySpeed, nullptr);
+    bool bodyAnimating =
+        !!gi.G2API_GetBoneAnimIndex(gent->ghoul2, gent->playerModel, bodyBone, actualTime, &bodyCurrent, &bodyStart, &bodyEnd, &bodyFlags, &bodySpeed, nullptr);
     bool bodyOnAnimNow = (bodyAnimating && bodyAnim == anim && bodyStart == animStart && bodyEnd == animEnd);
     bool bodyMatchTorsFrame = false;
 
@@ -4363,8 +4363,8 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
     bool torsTimerOn = ((*torsoAnimTimer) > 0 || (*torsoAnimTimer) == -1);
     bool torsPlay = (gent->client->NPC_class != class_t::CLASS_RANCOR && Any(setAnimParts & setAnimParts_t::SETANIM_TORSO) && (torsBone != -1) &&
                      (animOverride || !torsTimerOn));
-    bool torsAnimating = !!gi.G2API_GetBoneAnimIndex(&gent->ghoul2[gent->playerModel], torsBone, actualTime, &torsCurrent, &torsStart, &torsEnd, &torsFlags,
-                                                     &torsSpeed, nullptr);
+    bool torsAnimating =
+        !!gi.G2API_GetBoneAnimIndex(gent->ghoul2, gent->playerModel, torsBone, actualTime, &torsCurrent, &torsStart, &torsEnd, &torsFlags, &torsSpeed, nullptr);
     bool torsOnAnimNow = (torsAnimating && torsAnim == anim && torsStart == animStart && torsEnd == animEnd);
     bool torsMatchBodyFrame = false;
 
@@ -4439,13 +4439,13 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
             animCurrent = torsCurrent;
         }
 
-        gi.G2API_SetAnimIndex(&gent->ghoul2[gent->playerModel], curAnim.glaIndex);
-        gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], torsBone, animStart, animEnd,
+        gi.G2API_SetAnimIndex(gent->ghoul2, gent->playerModel, curAnim.glaIndex);
+        gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, torsBone, animStart, animEnd,
                                   (torsOnAnimNow && !animRestart) ? (animFlags & ~boneFlags_t::BONE_ANIM_BLEND) : (animFlags), animSpeed, actualTime,
                                   animCurrent, blendTime);
 
         if (gent->motionBone != -1) {
-            gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->motionBone, animStart, animEnd,
+            gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->motionBone, animStart, animEnd,
                                       (torsOnAnimNow && !animRestart) ? (animFlags & ~boneFlags_t::BONE_ANIM_BLEND) : (animFlags), animSpeed, actualTime,
                                       animCurrent, blendTime);
         }
@@ -4468,8 +4468,8 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
             animCurrent = bodyCurrent;
         }
 
-        gi.G2API_SetAnimIndex(&gent->ghoul2[gent->playerModel], curAnim.glaIndex);
-        gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], bodyBone, animStart, animEnd,
+        gi.G2API_SetAnimIndex(gent->ghoul2, gent->playerModel, curAnim.glaIndex);
+        gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, bodyBone, animStart, animEnd,
                                   (bodyOnAnimNow && !animRestart) ? (animFlags & ~boneFlags_t::BONE_ANIM_BLEND) : (animFlags), animSpeed, actualTime,
                                   animCurrent, blendTime);
 

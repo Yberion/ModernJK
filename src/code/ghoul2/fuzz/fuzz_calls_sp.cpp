@@ -20,8 +20,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // fuzz_calls_sp.cpp -- libFuzzer target on the single player's renderer (rd-vanilla, Jedi Academy's or, built with
 // JK2_MODE, Jedi Outcast's): the Ghoul2 calls its game module makes through the engine's imports (server/sv_game.cpp's
-// wrappers pass them to the renderer as they are: the instance the game holds, or one of its models by its address, the
-// game indexing the instance itself), one after the other with any values the input gives: models created on the game's
+// wrappers pass them to the renderer as they are: the instance the game holds and a model's index in it, which the
+// renderer checks), one after the other with any values the input gives: models created on the game's
 // own models, removed, copied; bones' animations, angles and matrices, read, paused, stopped and removed; bolts added and
 // removed, their matrices, the attachments of a model or an entity to a bolt; the surfaces on and off, added, removed,
 // the root surface; a new origin; the ragdoll set, animated, pushed; the inverse kinematics; the gore; the engine's test
@@ -54,15 +54,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <string>
 #include <vector>
 
-// the renderer's calls its headers leave to the engine's import table (G2_API.cpp)
-void G2API_AnimateG2Models(CGhoul2Info_v& ghoul2, int currentTime, CRagDollUpdateParams* params);
-void G2API_SetRagDoll(CGhoul2Info_v& ghoul2, CRagDollParams* parms, int currentTime);
-bool G2API_RagPCJConstraint(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t min, vec3_t max);
-bool G2API_RagPCJGradientSpeed(CGhoul2Info_v& ghoul2, const char* boneName, const float speed);
-bool G2API_RagEffectorGoal(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t pos);
-bool G2API_GetRagBonePos(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t pos, vec3_t entAngles, vec3_t entPos, vec3_t entScale);
-bool G2API_RagEffectorKick(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t velocity);
-bool G2API_RagForceSolve(CGhoul2Info_v& ghoul2, bool force);
+// the drawing's calls (tr_ghoul2.cpp)
 void R_AddGhoulSurfaces(trRefEntity_t* ent);
 void RB_SurfaceGhoul(CRenderableSurface* surf);
 
@@ -418,12 +410,12 @@ struct Session {
     int time = 1000;
 
     CGhoul2Info_v& Instance(Reader& in) { return instances[in.Byte() % instances.size()]; }
-    // one of the instance's models by its address, as the game gives it (&ent->ghoul2[ent->playerModel]): any of the
-    // places the instance holds, a free one included; none for an empty instance
-    static CGhoul2Info* Model(Reader& in, CGhoul2Info_v& g2)
+    // one of the instance's models by its index, as the game gives it (ent->ghoul2, ent->playerModel): any of the places
+    // the instance holds, a free one included; -1 for an empty instance
+    static int Model(Reader& in, const CGhoul2Info_v& g2)
     {
         const std::uint8_t b = in.Byte();
-        return g2.size() != 0 ? &g2[b % g2.size()] : nullptr;
+        return g2.size() != 0 ? b % g2.size() : -1;
     }
     // the instance freed (G2API_CleanGhoul2Models ends its life), then made again empty, as a game entity is cleared
     static void Clean(CGhoul2Info_v& g2)
@@ -456,7 +448,8 @@ void Session::Call(Reader& in)
         Clean(Instance(in));
         break;
     case 2: { // SV_G2API_SetBoneAnim, SV_G2API_SetBoneAnimIndex
-        CGhoul2Info* model = Model(in, Instance(in));
+        CGhoul2Info_v& g2 = Instance(in);
+        const int model = Model(in, g2);
         const int index = ListIndex(in);
         const int start = Frame(in);
         const int end = Frame(in);
@@ -465,18 +458,19 @@ void Session::Call(Reader& in)
         const float setFrame = (in.Byte() & 1U) != 0 ? -1.0f : Value(in, 21400.0f);
         const int blend = in.IntWithin(-100, 1000, (in.Byte() & 7U) == 0);
         const bool byIndex = (in.Byte() & 1U) != 0;
-        if (model != nullptr) {
+        if (model >= 0) {
             if (byIndex) {
-                G2Digest_Call<G2API_SetBoneAnimIndex>(model, index, start, end, flags, speed, time, setFrame, blend);
+                G2Digest_Call<G2API_SetBoneAnimIndex>(g2, model, index, start, end, flags, speed, time, setFrame, blend);
             }
             else {
-                G2Digest_Call<G2API_SetBoneAnim>(model, bone, start, end, flags, speed, time, setFrame, blend);
+                G2Digest_Call<G2API_SetBoneAnim>(g2, model, bone, start, end, flags, speed, time, setFrame, blend);
             }
         }
         break;
     }
     case 3: { // SV_G2API_SetBoneAngles, SV_G2API_SetBoneAnglesIndex
-        CGhoul2Info* model = Model(in, Instance(in));
+        CGhoul2Info_v& g2 = Instance(in);
+        const int model = Model(in, g2);
         const int index = ListIndex(in);
         vec3_t angles;
         Vector(in, 360.0f, angles);
@@ -486,18 +480,19 @@ void Session::Call(Reader& in)
         const orientations_t forward = Orientation(in);
         const int blend = in.IntWithin(-100, 1000, (in.Byte() & 7U) == 0);
         const bool byIndex = (in.Byte() & 1U) != 0;
-        if (model != nullptr) {
+        if (model >= 0) {
             if (byIndex) {
-                G2Digest_Call<G2API_SetBoneAnglesIndex>(model, index, angles, flags, up, left, forward, nullptr, blend, time);
+                G2Digest_Call<G2API_SetBoneAnglesIndex>(g2, model, index, angles, flags, up, left, forward, nullptr, blend, time);
             }
             else {
-                G2Digest_Call<G2API_SetBoneAngles>(model, bone, angles, flags, up, left, forward, nullptr, blend, time);
+                G2Digest_Call<G2API_SetBoneAngles>(g2, model, bone, angles, flags, up, left, forward, nullptr, blend, time);
             }
         }
         break;
     }
-    case 4: { // SV_G2API_SetBoneAnglesMatrix, SV_G2API_SetBoneAnglesMatrixIndex
-        CGhoul2Info* model = Model(in, Instance(in));
+    case 4: { // the bones' matrices, which no game sets: the input read as before
+        CGhoul2Info_v& g2 = Instance(in);
+        const int model = Model(in, g2);
         const int index = ListIndex(in);
         mdxaBone_t matrix;
         for (auto& row : matrix.matrix) {
@@ -508,59 +503,57 @@ void Session::Call(Reader& in)
         const auto flags = static_cast<boneFlags_t>(in.Word());
         const int blend = in.IntWithin(-100, 1000, (in.Byte() & 7U) == 0);
         const bool byIndex = (in.Byte() & 1U) != 0;
-        if (model != nullptr) {
-            if (byIndex) {
-                G2Digest_Call<G2API_SetBoneAnglesMatrixIndex>(model, index, matrix, flags, nullptr, blend, time);
-            }
-            else {
-                G2Digest_Call<G2API_SetBoneAnglesMatrix>(model, bone, matrix, flags, nullptr, blend, time);
-            }
-        }
+        // the bones' matrices, which no game sets: the input read as before
+        static_cast<void>(g2);
+        static_cast<void>(model);
+        static_cast<void>(index);
+        static_cast<void>(flags);
+        static_cast<void>(blend);
+        static_cast<void>(byIndex);
+        static_cast<void>(matrix);
         break;
     }
-    case 5: { // SV_G2API_GetBoneAnim, SV_G2API_GetBoneAnimIndex, SV_G2API_GetAnimRange, SV_G2API_GetAnimRangeIndex, SV_G2API_IsPaused
-        CGhoul2Info* model = Model(in, Instance(in));
+    case 5: { // SV_G2API_GetBoneAnim, SV_G2API_GetBoneAnimIndex, SV_G2API_GetAnimRange, SV_G2API_GetAnimRangeIndex
+        CGhoul2Info_v& g2 = Instance(in);
+        const int model = Model(in, g2);
         const int index = ListIndex(in);
         float frame = 0.0f;
         int start = 0;
         int end = 0;
         boneFlags_t flags{};
         float speed = 0.0f;
-        if (model != nullptr) {
-            G2Digest_Call<G2API_GetBoneAnim>(model, bone, time, &frame, &start, &end, &flags, &speed, nullptr);
-            G2Digest_Call<G2API_GetBoneAnimIndex>(model, index, time, &frame, &start, &end, &flags, &speed, nullptr);
-            G2Digest_Call<G2API_GetAnimRange>(model, bone, &start, &end);
-            G2Digest_Call<G2API_GetAnimRangeIndex>(model, index, &start, &end);
-            static_cast<void>(G2Digest_Call<G2API_IsPaused>(model, bone));
+        if (model >= 0) {
+            G2Digest_Call<G2API_GetBoneAnim>(g2, model, bone, time, &frame, &start, &end, &flags, &speed, nullptr);
+            G2Digest_Call<G2API_GetBoneAnimIndex>(g2, model, index, time, &frame, &start, &end, &flags, &speed, nullptr);
+            G2Digest_Call<G2API_GetAnimRange>(g2, model, bone, &start, &end);
+            G2Digest_Call<G2API_GetAnimRangeIndex>(g2, model, index, &start, &end);
         }
         break;
     }
-    case 6: { // SV_G2API_PauseBoneAnim(Index), SV_G2API_StopBoneAnim(Index), SV_G2API_StopBoneAngles(Index), SV_G2API_RemoveBone
-        CGhoul2Info* model = Model(in, Instance(in));
+    case 6: { // SV_G2API_PauseBoneAnim(Index), SV_G2API_StopBoneAnim(Index), SV_G2API_RemoveBone
+        CGhoul2Info_v& g2 = Instance(in);
+        const int model = Model(in, g2);
         const int index = ListIndex(in);
         const std::uint8_t which = in.Byte();
-        if (model != nullptr) {
+        if (model >= 0) {
             switch (which % 7) {
             case 0:
-                G2Digest_Call<G2API_PauseBoneAnim>(model, bone, time);
+                G2Digest_Call<G2API_PauseBoneAnim>(g2, model, bone, time);
                 break;
             case 1:
-                G2Digest_Call<G2API_PauseBoneAnimIndex>(model, index, time);
+                G2Digest_Call<G2API_PauseBoneAnimIndex>(g2, model, index, time);
                 break;
             case 2:
-                G2Digest_Call<G2API_StopBoneAnim>(model, bone);
+                G2Digest_Call<G2API_StopBoneAnim>(g2, model, bone);
                 break;
             case 3:
-                G2Digest_Call<G2API_StopBoneAnimIndex>(model, index);
+                G2Digest_Call<G2API_StopBoneAnimIndex>(g2, model, index);
                 break;
             case 4:
-                G2Digest_Call<G2API_StopBoneAngles>(model, bone);
-                break;
-            case 5:
-                G2Digest_Call<G2API_StopBoneAnglesIndex>(model, index);
+            case 5: // the angles' stops, which no game makes
                 break;
             default:
-                G2Digest_Call<G2API_RemoveBone>(model, bone);
+                G2Digest_Call<G2API_RemoveBone>(g2, model, bone);
                 break;
             }
         }
@@ -568,13 +561,14 @@ void Session::Call(Reader& in)
     }
     case 7: { // SV_G2API_AddBolt
         const std::size_t slot = in.Byte() % instances.size();
-        CGhoul2Info* model = Model(in, instances[slot]);
+        CGhoul2Info_v& g2 = instances[slot];
+        const int model = Model(in, g2);
         const std::uint8_t which = in.Byte();
         static_cast<void>(ListIndex(in)); // the index of the calls no game makes, read as before
-        if (model != nullptr) {
+        if (model >= 0) {
             switch (which % 3) {
             case 0:
-                bolts[slot] = G2Digest_Call<G2API_AddBolt>(model, (which & 8U) != 0 ? bone : surface);
+                bolts[slot] = G2Digest_Call<G2API_AddBolt>(g2, model, (which & 8U) != 0 ? bone : surface);
                 break;
             default: // a bolt on a surface's number, a bolt removed, which no game makes
                 break;
@@ -594,53 +588,53 @@ void Session::Call(Reader& in)
         Vector(in, 2.0f, scale);
         const orientations_t orientation = Orientation(in);
         mdxaBone_t matrix{};
-        if (G2Digest_Call<G2API_GetBoltMatrix>(instances[slot], modelIndex, bolt, &matrix, angles, position, time, nullptr, scale)) {
+        if (G2Digest_Call<G2API_GetBoltMatrix>(instances[slot], modelIndex, bolt, &matrix, angles, position, time, nullptr, scale, g2BoltAxes_t::MODEL)) {
             vec3_t v{}; // an orientation out of the set leaves it as it is
             G2Digest_Call<G2API_GiveMeVectorFromMatrix>(matrix, orientation, v);
         }
         break;
     }
-    case 9: { // SV_G2API_AttachG2Model, SV_G2API_DetachG2Model
-        CGhoul2Info* model = Model(in, Instance(in));
-        CGhoul2Info* to = Model(in, Instance(in));
+    case 9: { // SV_G2API_AttachG2Model
+        CGhoul2Info_v& g2 = Instance(in);
+        const int model = Model(in, g2);
+        CGhoul2Info_v& g2To = Instance(in);
+        const int to = Model(in, g2To);
         const int toBolt = (in.Byte() & 3U) != 0 ? bolts[in.Byte() % bolts.size()] : ListIndex(in);
         const int toModel = ModelIndex(in);
         const bool detach = (in.Byte() & 7U) == 0;
-        if (model != nullptr) {
-            if (detach) {
-                G2Digest_Call<G2API_DetachG2Model>(model);
-            }
-            else if (to != nullptr) {
-                G2Digest_Call<G2API_AttachG2Model>(model, to, toBolt, toModel);
-            }
+        // a model detached, which no game asks: the input read as before
+        if (model >= 0 && !detach && to >= 0) {
+            G2Digest_Call<G2API_AttachG2Model>(g2, model, g2To, toBolt, toModel);
         }
         break;
     }
     case 10: { // SV_G2API_AttachEnt, and the game's entity forgotten
-        CGhoul2Info* to = Model(in, Instance(in));
+        CGhoul2Info_v& g2To = Instance(in);
+        const int to = Model(in, g2To);
         const int toBolt = (in.Byte() & 3U) != 0 ? bolts[in.Byte() % bolts.size()] : ListIndex(in);
         const int entNum = in.IntWithin(0, 1023, (in.Byte() & 7U) == 0);
         const int toModel = ModelIndex(in);
-        if (to != nullptr) {
-            G2Digest_Call<G2API_AttachEnt>(&boltInfo, to, toBolt, entNum, toModel);
+        if (to >= 0) {
+            G2Digest_Call<G2API_AttachEnt>(&boltInfo, g2To, to, toBolt, entNum, toModel);
         }
         if ((in.Byte() & 7U) == 0) {
             boltInfo = 0;
         }
         break;
     }
-    case 11: { // SV_G2API_SetSurfaceOnOff, SV_G2API_GetSurfaceRenderStatus, SV_G2API_GetSurfaceIndex
-        CGhoul2Info* model = Model(in, Instance(in));
+    case 11: { // SV_G2API_SetSurfaceOnOff, SV_G2API_GetSurfaceRenderStatus
+        CGhoul2Info_v& g2 = Instance(in);
+        const int model = Model(in, g2);
         const auto flags = static_cast<g2SurfaceFlags_t>(in.Word());
-        if (model != nullptr) {
-            G2Digest_Call<G2API_SetSurfaceOnOff>(model, surface, flags);
-            static_cast<void>(G2Digest_Call<G2API_GetSurfaceRenderStatus>(model, surface));
-            static_cast<void>(G2Digest_Call<G2API_GetSurfaceIndex>(model, surface));
+        if (model >= 0) {
+            G2Digest_Call<G2API_SetSurfaceOnOff>(g2, model, surface, flags);
+            static_cast<void>(G2Digest_Call<G2API_GetSurfaceRenderStatus>(g2, model, surface));
         }
         break;
     }
     case 12: { // SV_G2API_GetSurfaceName
-        CGhoul2Info* model = Model(in, Instance(in));
+        CGhoul2Info_v& g2 = Instance(in);
+        const int model = Model(in, g2);
         const int index = ListIndex(in);
         // the place of a generated surface, read as before
         static_cast<void>(in.IntWithin(0, 1000, (in.Byte() & 7U) == 0));
@@ -648,14 +642,14 @@ void Session::Call(Reader& in)
         static_cast<void>(Value(in, 1.0f));
         static_cast<void>(in.IntWithin(-1, 4, (in.Byte() & 7U) == 0));
         const std::uint8_t which = in.Byte();
-        if (model != nullptr) {
+        if (model >= 0) {
             switch (which % 4) {
             case 0:
             case 1:
             case 2: // a generated surface, a surface's parent, which no game asks
                 break;
             default:
-                static_cast<void>(G2Digest_Call<G2API_GetSurfaceName>(model, index));
+                static_cast<void>(G2Digest_Call<G2API_GetSurfaceName>(g2, model, index));
                 break;
             }
         }
@@ -668,10 +662,11 @@ void Session::Call(Reader& in)
     }
     case 14: { // SV_G2API_SetNewOrigin
         const std::size_t slot = in.Byte() % instances.size();
-        CGhoul2Info* model = Model(in, instances[slot]);
+        CGhoul2Info_v& g2 = instances[slot];
+        const int model = Model(in, g2);
         const int bolt = (in.Byte() & 3U) != 0 ? bolts[slot] : in.IntWithin(-2, 64, (in.Byte() & 1U) != 0);
-        if (model != nullptr) {
-            G2Digest_Call<G2API_SetNewOrigin>(model, bolt);
+        if (model >= 0) {
+            G2Digest_Call<G2API_SetNewOrigin>(g2, model, bolt);
         }
         break;
     }
@@ -730,8 +725,7 @@ void Session::Call(Reader& in)
         case 2:
             G2Digest_Call<G2API_RagEffectorGoal>(g2, bone, (which & 8U) != 0 ? nullptr : a);
             break;
-        case 3:
-            G2Digest_Call<G2API_GetRagBonePos>(g2, bone, a, c, b, d);
+        case 3: // the call no game made (G2API_GetRagBonePos, no effect)
             break;
         case 4:
             G2Digest_Call<G2API_RagEffectorKick>(g2, bone, a);
@@ -760,7 +754,7 @@ void Session::Call(Reader& in)
         for (CollisionRecord_t& record : records) {
             record = G2_EMPTY_RECORD;
         }
-        G2Digest_Call<G2API_CollisionDetect>(records.data(), g2, angles, position, time, ENTITYNUM_NONE, start, end, scale, &VertSpace(), flags, radius);
+        G2Digest_Call<G2API_CollisionDetect>(records.data(), g2, angles, position, time, ENTITYNUM_NONE, start, end, scale, flags, radius);
         break;
     }
     case 19: { // SV_G2API_CopyGhoul2Instance
@@ -777,41 +771,33 @@ void Session::Call(Reader& in)
         G2Digest_Call<G2API_RemoveGhoul2Model>(g2, ModelIndex(in));
         break;
     }
-    case 21: { // a model's settings and names: SV_G2API_SetSkin, SetShader, SetLodBias, SetGhoul2ModelFlags, GetGhoul2ModelFlags,
-               // GetGLAName, GetAnimFileName, GetBoneIndex, SetAnimIndex, GetAnimIndex, HaveWeGhoul2Models
+    case 21: { // a model's skin and names: SV_G2API_SetSkin, GetGLAName, GetBoneIndex, SetAnimIndex, GetAnimIndex,
+               // HaveWeGhoul2Models (the shader, the level of detail and the flags no game sets, read as before)
         CGhoul2Info_v& g2 = Instance(in);
-        CGhoul2Info* model = Model(in, g2);
+        const int model = Model(in, g2);
         const auto flags = static_cast<ghoul2Flags_t>(in.Word());
         const int value = in.IntWithin(-2, 4, (in.Byte() & 7U) == 0);
         const std::uint8_t which = in.Byte();
         static_cast<void>(G2Digest_Call<G2API_HaveWeGhoul2Models>(g2));
-        if (model != nullptr) {
+        if (model >= 0) {
             switch (which % 8) {
             case 0:
-                G2Digest_Call<G2API_SetSkin>(model, 0, 0);
+                G2Digest_Call<G2API_SetSkin>(g2, model, 0, 0);
                 break;
             case 1:
-                G2Digest_Call<G2API_SetShader>(model, 0);
-                break;
             case 2:
-                G2Digest_Call<G2API_SetLodBias>(model, value);
-                break;
             case 3:
-                G2Digest_Call<G2API_SetGhoul2ModelFlags>(model, flags);
-                static_cast<void>(G2Digest_Call<G2API_GetGhoul2ModelFlags>(model));
+                static_cast<void>(flags);
                 break;
-            case 4: {
-                static_cast<void>(G2Digest_Call<G2API_GetGLAName>(model));
-                char* name = nullptr;
-                G2Digest_Call<G2API_GetAnimFileName>(model, &name);
+            case 4:
+                static_cast<void>(G2Digest_Call<G2API_GetGLAName>(g2, model));
                 break;
-            }
             case 5:
-                static_cast<void>(G2Digest_Call<G2API_GetBoneIndex>(model, bone, (which & 8U) != 0));
+                static_cast<void>(G2Digest_Call<G2API_GetBoneIndex>(g2, model, bone, (which & 8U) != 0));
                 break;
             case 6:
-                G2Digest_Call<G2API_SetAnimIndex>(model, value);
-                static_cast<void>(G2Digest_Call<G2API_GetAnimIndex>(model));
+                G2Digest_Call<G2API_SetAnimIndex>(g2, model, value);
+                static_cast<void>(G2Digest_Call<G2API_GetAnimIndex>(g2, model));
                 break;
             default:
                 break;

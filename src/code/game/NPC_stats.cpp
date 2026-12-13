@@ -634,7 +634,7 @@ static void ParseAnimationEvtBlock(int glaIndex, unsigned short modelIndex, cons
                 }
             }
             // NOTE: this string will later be used to add a bolt and store the index, as below:
-            // animEvent->eventData[AED_BOLTINDEX] = gi.G2API_AddBolt( &cent->gent->ghoul2[cent->gent->playerModel], animEvent->stringData );
+            // animEvent->eventData[AED_BOLTINDEX] = gi.G2API_AddBolt( cent->gent->ghoul2, cent->gent->playerModel, animEvent->stringData );
             // get probability
             token = COM_Parse(text_p);
             if (!token) { // WARNING!  BAD TABLE!
@@ -1079,7 +1079,7 @@ void G_LoadAnimFileSet(gentity_t* ent, const char* pModelName)
         modelName = (char*)pModelName;
     }
     // get the location of the animation.cfg
-    GLAName = gi.G2API_GetGLAName(&ent->ghoul2[ent->playerModel]);
+    GLAName = gi.G2API_GetGLAName(ent->ghoul2, ent->playerModel);
     // now load and parse the animation.cfg, animevents.cfg and set the animFileIndex
     if (!GLAName) {
         Q_Println(S_COLOR_RED "Failed find animation file name models/players/{}", modelName);

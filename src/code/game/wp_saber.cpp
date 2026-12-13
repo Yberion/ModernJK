@@ -330,10 +330,9 @@ void G_CreateG2AttachedWeaponModel(gentity_t* ent, const char* psWeaponModel, in
         ent->weaponModel[weaponNum] = gi.G2API_InitGhoul2Model(ent->ghoul2, weaponModel, wModelIndex, NULL_HANDLE, NULL_HANDLE, 0, 0);
         if (ent->weaponModel[weaponNum] != -1) {
             // attach it to the hand
-            gi.G2API_AttachG2Model(&ent->ghoul2[ent->weaponModel[weaponNum]], &ent->ghoul2[ent->playerModel], boltNum, ent->playerModel);
+            gi.G2API_AttachG2Model(ent->ghoul2, ent->weaponModel[weaponNum], ent->ghoul2, boltNum, ent->playerModel);
             // set up a bolt on the end so we can get where the sabre muzzle is - we can assume this is always bolt 0
-            gi.G2API_AddBolt(&ent->ghoul2[ent->weaponModel[weaponNum]], "*flash");
-            // gi.G2API_SetLodBias( &ent->ghoul2[ent->weaponModel[weaponNum]], 0 );
+            gi.G2API_AddBolt(ent->ghoul2, ent->weaponModel[weaponNum], "*flash");
         }
     }
 }
@@ -347,7 +346,7 @@ void WP_SaberAddG2SaberModels(gentity_t* ent, int specificSaberNum)
     for (; saberNum <= maxSaber; saberNum++) {
         if (ent->weaponModel[saberNum] > 0) { // we already have a weapon model in this slot
             // remove it
-            gi.G2API_SetSkin(&ent->ghoul2[ent->weaponModel[saberNum]], -1, 0);
+            gi.G2API_SetSkin(ent->ghoul2, ent->weaponModel[saberNum], -1, 0);
             gi.G2API_RemoveGhoul2Model(ent->ghoul2, ent->weaponModel[saberNum]);
             ent->weaponModel[saberNum] = -1;
         }
@@ -365,10 +364,10 @@ void WP_SaberAddG2SaberModels(gentity_t* ent, int specificSaberNum)
         int handBolt = ((saberNum == 0) ? ent->handRBolt : ent->handLBolt);
         if (Any(ent->client->ps.saber[saberNum].saberFlags & saberFlags_t::SFL_BOLT_TO_WRIST)) { // special case, bolt to forearm
             if (saberNum == 0) {
-                handBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*r_hand_cap_r_arm");
+                handBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*r_hand_cap_r_arm");
             }
             else {
-                handBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*l_hand_cap_l_arm");
+                handBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*l_hand_cap_l_arm");
             }
         }
         G_CreateG2AttachedWeaponModel(ent, ent->client->ps.saber[saberNum].model, handBolt, saberNum);
@@ -379,7 +378,7 @@ void WP_SaberAddG2SaberModels(gentity_t* ent, int specificSaberNum)
             if (saberSkin) {
                 // put it in the config strings
                 // and set the ghoul2 model to use it
-                gi.G2API_SetSkin(&ent->ghoul2[ent->weaponModel[saberNum]], G_SkinIndex(ent->client->ps.saber[saberNum].skin), saberSkin);
+                gi.G2API_SetSkin(ent->ghoul2, ent->weaponModel[saberNum], G_SkinIndex(ent->client->ps.saber[saberNum].skin), saberSkin);
             }
         }
     }
@@ -506,7 +505,7 @@ void WP_SetSaberEntModelSkin(gentity_t* ent, gentity_t* saberent)
     }
     // set skin, too
     if (ent->client->ps.saber[0].skin == nullptr) {
-        gi.G2API_SetSkin(&saberent->ghoul2[0], -1, 0);
+        gi.G2API_SetSkin(saberent->ghoul2, 0, -1, 0);
     }
     else { // if this saber has a customSkin, use it
         // lets see if it's out there
@@ -514,7 +513,7 @@ void WP_SetSaberEntModelSkin(gentity_t* ent, gentity_t* saberent)
         if (saberSkin && (newModel || saberent->s.modelindex2 != saberSkin)) {
             // put it in the config strings
             // and set the ghoul2 model to use it
-            gi.G2API_SetSkin(&saberent->ghoul2[0], G_SkinIndex(ent->client->ps.saber[0].skin), saberSkin);
+            gi.G2API_SetSkin(saberent->ghoul2, 0, G_SkinIndex(ent->client->ps.saber[0].skin), saberSkin);
             saberent->s.modelindex2 = saberSkin;
         }
     }
@@ -807,15 +806,13 @@ int WP_SaberInitBladeData(gentity_t* ent)
             WP_SetSaberEntModelSkin(ent, saberent);
 
             // set up a bolt on the end so we can get where the sabre muzzle is - we can assume this is always bolt 0
-            gi.G2API_AddBolt(&saberent->ghoul2[0], "*flash");
-            // gi.G2API_SetLodBias( &saberent->ghoul2[0], 0 );
+            gi.G2API_AddBolt(saberent->ghoul2, 0, "*flash");
             if (ent->client->ps.dualSabers) {
                 // int saber2 =
                 G_ModelIndex(ent->client->ps.saber[1].model);
                 // gi.G2API_InitGhoul2Model( saberent->ghoul2, ent->client->ps.saber[1].model, saber2 );
                 //  set up a bolt on the end so we can get where the sabre muzzle is - we can assume this is always bolt 0
-                // gi.G2API_AddBolt( &saberent->ghoul2[0], "*flash" );
-                // gi.G2API_SetLodBias( &saberent->ghoul2[0], 0 );
+                // gi.G2API_AddBolt( saberent->ghoul2, 0, "*flash" );
             }
 
             /*
@@ -1895,7 +1892,7 @@ bool WP_SaberDamageEffects(trace_t* tr, const vec3_t start, float length, float 
                 // FIXME: find closest impact surf *first* (per ent), then call G_GetHitLocFromSurfName?
                 // FIXED: if hit multiple ents in this collision record, these trSurfName, trDismember and trDismemberLoc will get stomped/confused over the
                 // multiple ents I hit
-                trSurfName = gi.G2API_GetSurfaceName(&g_entities[coll.mEntityNum].ghoul2[coll.mModelIndex], coll.mSurfaceIndex);
+                trSurfName = gi.G2API_GetSurfaceName(g_entities[coll.mEntityNum].ghoul2, coll.mModelIndex, coll.mSurfaceIndex);
                 trDismember[numHitEnts] = G_GetHitLocFromSurfName(&g_entities[coll.mEntityNum], trSurfName, &trHitLoc[numHitEnts], coll.mCollisionPosition,
                                                                   dmgDir, bladeDir, meansOfDeath_t::MOD_SABER, saberType);
                 if (trDismember[numHitEnts]) {

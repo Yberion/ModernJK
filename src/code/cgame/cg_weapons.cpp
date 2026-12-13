@@ -1099,7 +1099,7 @@ void CG_AddViewWeapon(playerState_t* ps)
         int startFrame, endFrame;
         boneFlags_t flags;
         float animSpeed;
-        if (cent->gent->lowerLumbarBone >= 0 && gi.G2API_GetBoneAnimIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->lowerLumbarBone, cg.time,
+        if (cent->gent->lowerLumbarBone >= 0 && gi.G2API_GetBoneAnimIndex(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->lowerLumbarBone, cg.time,
                                                                           &currentFrame, &startFrame, &endFrame, &flags, &animSpeed, nullptr)) {
             hand.oldframe = CG_MapTorsoToWeaponFrame(ci, Q_floorf(currentFrame), torsoAnim, cent->currentState.weapon,
                                                      Any(cent->currentState.eFlags & entityFlags_t::EF_FIRING));

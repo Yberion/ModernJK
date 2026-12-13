@@ -486,7 +486,7 @@ void NPC_Touch(gentity_t* self, gentity_t* other, trace_t* trace)
                 }
             }
             if (keyTaken) { // remove my key
-                gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "l_arm_key", g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
+                gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "l_arm_key", g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
                 self->message = nullptr;
                 // FIXME: temp pickup sound
                 G_Sound(player, sound::SoundClass::Weapon, G_SoundIndex("sound/weapons/key_pkup.wav"));

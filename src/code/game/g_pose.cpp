@@ -99,7 +99,7 @@ void G_PoseLogBody(fileHandle_t file, gentity_t* ent, int time, int animTime, co
         int endFrame = 0;
         boneFlags_t flags = boneFlags_t::BONE_NONE;
         float speed;
-        gi.G2API_GetBoneAnim(&ent->ghoul2[ent->playerModel], bones[i], animTime, &frame[i], &startFrame, &endFrame, &flags, &speed, cgs.model_draw);
+        gi.G2API_GetBoneAnim(ent->ghoul2, ent->playerModel, bones[i], animTime, &frame[i], &startFrame, &endFrame, &flags, &speed, cgs.model_draw);
         loop[i] = Any(flags & boneFlags_t::BONE_ANIM_OVERRIDE_LOOP) ? std::abs(endFrame - startFrame) : 0;
     }
     const playerState_t& ps = ent->client->ps;
@@ -201,7 +201,7 @@ void G_PoseSetBones(gentity_t* ent, const poseRecord_t& pose, int time)
 {
     for (int i = 0; i < pose.numBones; i++) {
         const poseBone_t& b = pose.bones[i];
-        gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[0], b.bone, b.angles, b.flags, b.up, b.right, b.forward, cgs.model_draw, 0, time);
+        gi.G2API_SetBoneAnglesIndex(ent->ghoul2, 0, b.bone, b.angles, b.flags, b.up, b.right, b.forward, cgs.model_draw, 0, time);
     }
 }
 
@@ -451,7 +451,7 @@ void BG_G2SetBoneAngles(centity_t* cent, gentity_t* gent, int boneIndex, const v
         return;
     }
     const int time = g_posing ? g_poseTime : (cg.time ? cg.time : level.time);
-    gi.G2API_SetBoneAnglesIndex(&cent->gent->ghoul2[0], boneIndex, angles, flags, up, right, forward, modelList, 0, time);
+    gi.G2API_SetBoneAnglesIndex(cent->gent->ghoul2, 0, boneIndex, angles, flags, up, right, forward, modelList, 0, time);
     if (!g_posing) {
         return;
     }

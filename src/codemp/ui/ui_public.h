@@ -31,7 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <span>
 
-inline constexpr int UI_API_VERSION = 13;
+inline constexpr int UI_API_VERSION = 14;
 
 enum class fakeAscii_t; // shared/qcommon/q_keycodes.h
 
@@ -169,9 +169,6 @@ typedef struct uiImport_s {
     void (*R_SetColor)(const float* rgba);
     void (*R_ShaderNameFromIndex)(char* name, int index);
 
-    void (*G2_ListModelSurfaces)(void* ghlInfo);
-    void (*G2_ListModelBones)(void* ghlInfo, int frame);
-    void (*G2_SetGhoul2ModelIndexes)(void* ghoul2, qhandle_t* modelList, qhandle_t* skinList);
     bool (*G2_HaveWeGhoul2Models)(void* ghoul2);
     bool (*G2API_GetBoltMatrix)(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
                                 const int frameNum, qhandle_t* modelList, vec3_t scale);
@@ -192,7 +189,7 @@ typedef struct uiImport_s {
                               boneFlags_t* flags, float* animSpeed, int* modelList, const int modelIndex);
     bool (*G2API_GetBoneFrame)(void* ghoul2, const char* boneName, const int currentTime, float* currentFrame, int* modelList, const int modelIndex);
     void (*G2API_GetGLAName)(void* ghoul2, int modelIndex, char* fillBuf);
-    int (*G2API_CopyGhoul2Instance)(void* g2From, void* g2To, int modelIndex);
+    void (*G2API_CopyGhoul2Instance)(void* g2From, void* g2To, int modelIndex);
     void (*G2API_CopySpecificGhoul2Model)(void* g2From, int modelFrom, void* g2To, int modelTo);
     void (*G2API_DuplicateGhoul2Instance)(void* g2From, void** g2To);
     bool (*G2API_HasGhoul2ModelOnIndex)(void* ghlInfo, int modelIndex);
@@ -202,8 +199,6 @@ typedef struct uiImport_s {
     bool (*G2API_SetRootSurface)(void* ghoul2, const int modelIndex, const char* surfaceName);
     bool (*G2API_SetSurfaceOnOff)(void* ghoul2, const char* surfaceName, const g2SurfaceFlags_t flags);
     bool (*G2API_SetNewOrigin)(void* ghoul2, const int boltIndex);
-    int (*G2API_GetTime)(void);
-    void (*G2API_SetTime)(int time, int clock);
     void (*G2API_SetRagDoll)(void* ghoul2, sharedRagDollParams_t* params);
     void (*G2API_AnimateG2Models)(void* ghoul2, int time, sharedRagDollUpdateParams_t* params);
     bool (*G2API_SetBoneIKState)(void* ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params);

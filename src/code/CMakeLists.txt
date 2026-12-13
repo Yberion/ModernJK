@@ -103,6 +103,7 @@ if(modernjk_BUILD_FUZZ_TESTS)
 	# Ghoul2's engine side keeps the engine's shape and is not run through clang-tidy (GUIDELINES section 5): the library's
 	# checks (src/shared/ghoul2/.clang-tidy, every finding an error) would otherwise apply to its files here
 	set_source_files_properties(
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_API.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bones.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
@@ -119,10 +120,10 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		add_executable(${fuzzer}
 			ghoul2/fuzz/fuzz_calls_sp.cpp
 			qcommon/q_shared.cpp
-			rd-vanilla/G2_API.cpp
 			rd-vanilla/G2_save.cpp
 			rd-vanilla/tr_ghoul2.cpp
 			rd-vanilla/tr_model.cpp
+			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_API.cpp
 			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bones.cpp
 			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp

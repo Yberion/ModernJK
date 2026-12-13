@@ -202,7 +202,7 @@ void G_PlayEffect(int fxID, const int modelIndex, const int boltIndex, const int
     tent->s.eventParm = fxID;
 
     tent->svFlags |= svFlags_t::SVF_BROADCAST;
-    gi.G2API_AttachEnt(&tent->s.boltInfo, &g_entities[entNum].ghoul2[modelIndex], boltIndex, entNum, modelIndex);
+    gi.G2API_AttachEnt(&tent->s.boltInfo, g_entities[entNum].ghoul2, modelIndex, boltIndex, entNum, modelIndex);
 }
 
 //-----------------------------

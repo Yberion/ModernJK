@@ -2122,7 +2122,7 @@ void WP_RemoveSaber(gentity_t* ent, int saberNum)
     ent->client->ps.saber[saberNum].Deactivate();
     ent->client->ps.saber[saberNum].SetLength(0.0f);
     if (ent->weaponModel[saberNum] > 0) {
-        gi.G2API_SetSkin(&ent->ghoul2[ent->weaponModel[saberNum]], -1, 0);
+        gi.G2API_SetSkin(ent->ghoul2, ent->weaponModel[saberNum], -1, 0);
         gi.G2API_RemoveGhoul2Model(ent->ghoul2, ent->weaponModel[saberNum]);
         ent->weaponModel[saberNum] = -1;
     }

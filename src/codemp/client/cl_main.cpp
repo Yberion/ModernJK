@@ -130,8 +130,6 @@ typedef struct serverStatus_s {
 serverStatus_t cl_serverStatusList[MAX_SERVERSTATUSREQUESTS];
 int serverStatusCount;
 
-IHeapAllocator* G2VertSpaceClient = nullptr;
-
 extern void SV_BotFrame(int time);
 void CL_CheckForResend(void);
 void CL_ShowIP_f(void);
@@ -2507,8 +2505,6 @@ static void CL_AddFavorite_f(void)
     }
 }
 
-constexpr int G2_VERT_SPACE_CLIENT_SIZE = 256;
-
 /*
 ===============
 CL_GenerateQKey
@@ -2722,8 +2718,6 @@ void CL_Init(void)
 
     Cvar_Set("cl_running", "1");
 
-    G2VertSpaceClient = new CMiniHeap(G2_VERT_SPACE_CLIENT_SIZE * 1024);
-
     CL_GenerateQKey();
     CL_UpdateGUID(nullptr, 0);
 
@@ -2747,11 +2741,6 @@ void CL_Shutdown(void)
         return;
     }
     recursive = true;
-
-    if (G2VertSpaceClient) {
-        delete G2VertSpaceClient;
-        G2VertSpaceClient = nullptr;
-    }
 
     CL_Disconnect(true);
 

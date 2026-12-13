@@ -705,7 +705,7 @@ void RenderSurfaces(CRenderSurface& RS) // also ended up just ripping right from
             R_AddDrawSurf((surfaceType_t*)newSurf, (shader_t*)shader, RS.fogNum, false);
 
             if (RS.gore_set && drawGore) {
-                int curTime = G2API_GetTime(tr.refdef.time);
+                int curTime = tr.refdef.time;
                 std::pair<std::multimap<int, SGoreSurface>::iterator, std::multimap<int, SGoreSurface>::iterator> range =
                     RS.gore_set->mGoreRecords.equal_range(RS.surfaceNum);
                 std::multimap<int, SGoreSurface>::iterator k, kcur;
@@ -1084,7 +1084,7 @@ void R_AddGhoulSurfaces(trRefEntity_t* ent)
         return;
     }
 
-    int currentTime = G2API_GetTime(tr.refdef.time);
+    int currentTime = tr.refdef.time;
 
     // cull the entire model if merged bounding box of both frames
     // is outside the view frustum.
@@ -1747,4 +1747,76 @@ bool R_LoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
     }
 
     return true;
+}
+
+//=====================================================================================================================
+// the multiplayer client's part of the Ghoul2 calls (G2_API.h)
+
+// The cvar "dedicated", found once rather than by its name at every model's registration
+static int G2_Dedicated(void)
+{
+    static cvar_t* dedicated;
+
+    if (!dedicated) {
+        dedicated = ri.Cvar_Get("dedicated", "0", cvarFlags_t::CVAR_NONE, "");
+    }
+    return dedicated->integer;
+}
+
+// whether a model is registered by the listen server's registration: the game's calls, but while the client's assets load
+static bool G2_ShouldRegisterServer(void)
+{
+    vm_t* currentVM = ri.GetCurrentVM();
+
+    if (currentVM && currentVM->slot == vmSlots_t::VM_GAME) {
+        if (ri.Cvar_VariableIntegerValue("cl_running") && ri.Com_TheHunkMarkHasBeenMade() &&
+            ShaderHashTableExists()) { // if the hunk has been marked then we are now loading client assets so don't load on server.
+            return false;
+        }
+
+        return true;
+    }
+    return false;
+}
+
+qhandle_t G2_RegisterModel(const char* fileName)
+{
+    if (G2_Dedicated() || G2_ShouldRegisterServer()) { // supreme hackery!
+        return RE_RegisterServerModel(fileName);
+    }
+    return RE_RegisterModel(fileName);
+}
+
+void* G2_PersistentMalloc(size_t size)
+{
+    return Z_Malloc(size, memtag::TAG_GHOUL2);
+}
+
+void G2_PersistentFree(const void* data)
+{
+    Z_Free(const_cast<void*>(data));
+}
+
+// the ragdoll's traces: the cgame's (its entities and the world), the world alone without a cgame (a listen server's game
+// before its client's)
+void Rag_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int passEntityNum,
+               const contentsFlags_t contentmask, const EG2_Collision eG2TraceType)
+{
+    if (ri.CGVMLoaded()) {
+        ri.CGVM_RagTrace(results, start, mins, maxs, end, passEntityNum, contentmask);
+        return;
+    }
+    results->entityNum = ENTITYNUM_NONE;
+    ri.CM_BoxTrace(results, start, end, mins, maxs, 0, contentmask);
+    results->entityNum = results->fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
+}
+
+// whether a gore mark is made on every model of an instance
+bool G2_GoreMarksAllModels()
+{
+    static cvar_t* cg_g2MarksAllModels = nullptr;
+    if (cg_g2MarksAllModels == nullptr) {
+        cg_g2MarksAllModels = ri.Cvar_Get("cg_g2MarksAllModels", "0", cvarFlags_t::CVAR_NONE, "");
+    }
+    return cg_g2MarksAllModels != nullptr && cg_g2MarksAllModels->integer;
 }

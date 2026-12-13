@@ -138,7 +138,7 @@ void TurboLaser_SetBoneAnim(gentity_t* eweb, int startFrame, int endFrame)
 
     // now set the animation on the server ghoul2 instance.
     assert(&eweb->ghoul2[0]);
-    gi.G2API_SetBoneAnim(&eweb->ghoul2[0], "model_root", startFrame, endFrame, (boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND), 1.0f,
+    gi.G2API_SetBoneAnim(eweb->ghoul2, 0, "model_root", startFrame, endFrame, (boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND), 1.0f,
                          (cg.time ? cg.time : level.time), -1, 100);
 }
 
@@ -227,8 +227,8 @@ void turret_head_think(gentity_t* self)
         // Getting the flash bolt here
         gi.G2API_GetBoltMatrix(self->ghoul2, 0,
                                (self->spawnflags & SPF_TURRETG2_TURBO)
-                                   ? ((self->alt_fire ? gi.G2API_AddBolt(&self->ghoul2[0], "*muzzle2") : gi.G2API_AddBolt(&self->ghoul2[0], "*muzzle1")))
-                                   : gi.G2API_AddBolt(&self->ghoul2[0], "*flash03"),
+                                   ? ((self->alt_fire ? gi.G2API_AddBolt(self->ghoul2, 0, "*muzzle2") : gi.G2API_AddBolt(self->ghoul2, 0, "*muzzle1")))
+                                   : gi.G2API_AddBolt(self->ghoul2, 0, "*flash03"),
                                &boltMatrix, self->currentAngles, self->currentOrigin, (cg.time ? cg.time : level.time), nullptr, self->modelScale);
         if ((self->spawnflags & SPF_TURRETG2_TURBO)) {
             self->alt_fire = !self->alt_fire;
@@ -285,8 +285,8 @@ static void turret_aim(gentity_t* self)
         // Getting the "eye" here
         gi.G2API_GetBoltMatrix(self->ghoul2, 0,
                                (self->spawnflags & SPF_TURRETG2_TURBO)
-                                   ? ((self->alt_fire ? gi.G2API_AddBolt(&self->ghoul2[0], "*muzzle2") : gi.G2API_AddBolt(&self->ghoul2[0], "*muzzle1")))
-                                   : gi.G2API_AddBolt(&self->ghoul2[0], "*flash03"),
+                                   ? ((self->alt_fire ? gi.G2API_AddBolt(self->ghoul2, 0, "*muzzle2") : gi.G2API_AddBolt(self->ghoul2, 0, "*muzzle1")))
+                                   : gi.G2API_AddBolt(self->ghoul2, 0, "*flash03"),
                                &boltMatrix, self->currentAngles, self->s.origin, (cg.time ? cg.time : level.time), nullptr, self->modelScale);
 
         gi.G2API_GiveMeVectorFromMatrix(boltMatrix, orientations_t::ORIGIN, org2);
@@ -345,7 +345,7 @@ static void turret_aim(gentity_t* self)
             else {
                 VectorSet(desiredAngles, -self->speed, 0.0f, 0.0f);
             }
-            gi.G2API_SetBoneAngles(&self->ghoul2[0], "Bone_body", desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+            gi.G2API_SetBoneAngles(self->ghoul2, 0, "Bone_body", desiredAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                                    orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
         }
     }
@@ -663,7 +663,7 @@ void turret_SetBoneAngles(gentity_t* ent, const char* bone, const vec3_t angles)
     // first 3 bits is forward, second 3 bits is right, third 3 bits is up
     // ent->s.boneOrient = ((forward)|(right<<3)|(up<<6));
 
-    gi.G2API_SetBoneAngles(&ent->ghoul2[0], bone, angles, flags, up, right, forward, nullptr, 100, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAngles(ent->ghoul2, 0, bone, angles, flags, up, right, forward, nullptr, 100, (cg.time ? cg.time : level.time));
 }
 
 void turret_set_models(gentity_t* self, bool dying)
@@ -770,9 +770,9 @@ void SP_misc_turret(gentity_t* base)
     base->s.radius = 80.0f;*/
     turret_set_models(base, false);
 
-    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "Bone_body", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    gi.G2API_SetBoneAngles(base->ghoul2, base->playerModel, "Bone_body", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                            orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
-    base->torsoBolt = gi.G2API_AddBolt(&base->ghoul2[base->playerModel], "*flash03");
+    base->torsoBolt = gi.G2API_AddBolt(base->ghoul2, base->playerModel, "*flash03");
 
     finish_spawning_turret(base);
 
@@ -998,9 +998,9 @@ void SP_misc_ns_turret(gentity_t* base)
         gi.G2API_InitGhoul2Model(base->ghoul2, "models/map_objects/nar_shaddar/turret/turret.glm", base->s.modelindex, NULL_HANDLE, NULL_HANDLE, 0, 0);
     base->s.radius = 80.0f;
 
-    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "Bone_body", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    gi.G2API_SetBoneAngles(base->ghoul2, base->playerModel, "Bone_body", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                            orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
-    base->torsoBolt = gi.G2API_AddBolt(&base->ghoul2[base->playerModel], "*flash02");
+    base->torsoBolt = gi.G2API_AddBolt(base->ghoul2, base->playerModel, "*flash02");
 
     finish_spawning_turret(base);
 }
@@ -1463,7 +1463,7 @@ void pas_think(gentity_t* ent)
     if (!ent->damage) {
         // let us do our animation, then we are good to go in terms of pounding the crap out of enemies.
         ent->damage = 1;
-        gi.G2API_SetBoneAnimIndex(&ent->ghoul2[ent->playerModel], ent->rootBone, 0, 11, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 0.8f,
+        gi.G2API_SetBoneAnimIndex(ent->ghoul2, ent->playerModel, ent->rootBone, 0, 11, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 0.8f,
                                   (cg.time ? cg.time : level.time), -1, -1);
         ent->nextthink = level.time + 1200;
         return;
@@ -1546,11 +1546,11 @@ void pas_think(gentity_t* ent)
     VectorSet(frontAngles, -ent->random, 0.0f, 0.0f);
     VectorSet(backAngles, 0.0f, 0.0f, ent->speed - ent->s.angles[YAW]);
 
-    gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "bone_barrel", frontAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    gi.G2API_SetBoneAngles(ent->ghoul2, ent->playerModel, "bone_barrel", frontAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                            orientations_t::POSITIVE_Z, orientations_t::NEGATIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
-    gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "bone_gback", frontAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    gi.G2API_SetBoneAngles(ent->ghoul2, ent->playerModel, "bone_gback", frontAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                            orientations_t::POSITIVE_Z, orientations_t::NEGATIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
-    gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "bone_hinge", backAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    gi.G2API_SetBoneAngles(ent->ghoul2, ent->playerModel, "bone_hinge", backAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                            orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 100, (cg.time ? cg.time : level.time));
 
     if (moved) {
@@ -1612,15 +1612,15 @@ void SP_PAS(gentity_t* base)
     base->s.radius = 30.0f;
     VectorSet(base->s.modelScale, 1.0f, 1.0f, 1.0f);
 
-    base->rootBone = gi.G2API_GetBoneIndex(&base->ghoul2[base->playerModel], "model_root", true);
-    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "bone_hinge", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    base->rootBone = gi.G2API_GetBoneIndex(base->ghoul2, base->playerModel, "model_root", true);
+    gi.G2API_SetBoneAngles(base->ghoul2, base->playerModel, "bone_hinge", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                            orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
-    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "bone_gback", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    gi.G2API_SetBoneAngles(base->ghoul2, base->playerModel, "bone_gback", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                            orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
-    gi.G2API_SetBoneAngles(&base->ghoul2[base->playerModel], "bone_barrel", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    gi.G2API_SetBoneAngles(base->ghoul2, base->playerModel, "bone_barrel", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                            orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
-    base->torsoBolt = gi.G2API_AddBolt(&base->ghoul2[base->playerModel], "*flash02");
+    base->torsoBolt = gi.G2API_AddBolt(base->ghoul2, base->playerModel, "*flash02");
 
     base->s.eType = entityType_t::ET_GENERAL;
 
@@ -1775,7 +1775,7 @@ void ion_cannon_think(gentity_t* self)
         G_UseTargets2(self, self, self->target2);
     }
 
-    gi.G2API_SetBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, 0, 8, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 0.6f,
+    gi.G2API_SetBoneAnimIndex(self->ghoul2, self->playerModel, self->rootBone, 0, 8, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 0.6f,
                               (cg.time ? cg.time : level.time), -1, -1);
     self->nextthink = level.time + self->wait + Q_flrand(-1.0f, 1.0f) * self->random;
 }
@@ -1873,8 +1873,8 @@ void SP_misc_ion_cannon(gentity_t* base)
     base->s.radius = 320.0f;
     VectorSet(base->s.modelScale, 2.0f, 2.0f, 2.0f);
 
-    base->rootBone = gi.G2API_GetBoneIndex(&base->ghoul2[base->playerModel], "model_root", true);
-    base->torsoBolt = gi.G2API_AddBolt(&base->ghoul2[base->playerModel], "*flash02");
+    base->rootBone = gi.G2API_GetBoneIndex(base->ghoul2, base->playerModel, "model_root", true);
+    base->torsoBolt = gi.G2API_AddBolt(base->ghoul2, base->playerModel, "*flash02");
 
     // register damage model
     base->s.modelindex2 = G_ModelIndex("models/map_objects/imp_mine/ion_cannon_damage.md3");

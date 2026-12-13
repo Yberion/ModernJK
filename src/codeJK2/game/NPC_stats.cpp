@@ -427,7 +427,7 @@ void G_LoadAnimFileSet(gentity_t* ent, const char* modelName)
         return;
     }
     // get the location of the animation.cfg
-    GLAName = gi.G2API_GetGLAName(&ent->ghoul2[ent->playerModel]);
+    GLAName = gi.G2API_GetGLAName(ent->ghoul2, ent->playerModel);
     // now load and parse the animation.cfg, animsounds.cfg and set the animFileIndex
     if (!GLAName) {
         Q_Println(S_COLOR_RED "Failed find animation file name models/players/{}/animation.cfg", modelName);
@@ -519,7 +519,7 @@ void NPC_PrecacheAnimationCFG(const char* NPC_type)
                 continue;
             }
             char animName[MAX_QPATH];
-            char* GLAName;
+            const char* GLAName;
             char* slash = nullptr;
             char* strippedName;
 

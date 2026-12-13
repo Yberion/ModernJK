@@ -3028,7 +3028,7 @@ bool CG_RagDoll(centity_t* cent, vec3_t forcedAngles)
         tParms.RagPhase = sharedERagPhase::RP_DEATH_COLLISION;
         tParms.fShotStrength = 4;
 
-        trap->G2API_SetRagDoll(cent->ghoul2, &tParms);
+        trap->G2API_SetRagDoll(cent->ghoul2, &tParms, cg.time);
 
         VectorCopy(forcedAngles, tuParms.angles);
         VectorCopy(usedOrg, tuParms.position);
@@ -3530,7 +3530,7 @@ static void CG_G2PlayerAngles(centity_t* cent, matrix3_t legs, vec3_t legsAngles
     }
     else if (cent->isRagging) {
         cent->isRagging = false;
-        trap->G2API_SetRagDoll(cent->ghoul2, nullptr); // calling with null parms resets to no ragdoll.
+        trap->G2API_SetRagDoll(cent->ghoul2, nullptr, cg.time); // calling with null parms resets to no ragdoll.
     }
 
     if (cent->currentState.eType == entityType_t::ET_NPC) {
@@ -7616,7 +7616,7 @@ void CG_Player(centity_t* cent)
     if (cent->isRagging && !Any(cent->currentState.eFlags & entityFlags_t::EF_DEAD) &&
         !Any(cent->currentState.eFlags & entityFlags_t::EF_RAG)) { // make sure we don't ragdoll ever while alive unless directly told to with eFlags
         cent->isRagging = false;
-        trap->G2API_SetRagDoll(cent->ghoul2, nullptr); // calling with null parms resets to no ragdoll.
+        trap->G2API_SetRagDoll(cent->ghoul2, nullptr, cg.time); // calling with null parms resets to no ragdoll.
     }
 
     if (cent->ghoul2 && cent->torsoBolt && ((cent->torsoBolt & RARMBIT) || (cent->torsoBolt & RHANDBIT) || (cent->torsoBolt & WAISTBIT)) &&

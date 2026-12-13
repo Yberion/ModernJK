@@ -210,7 +210,7 @@ void G_PlayEffect(int fxID, const int modelIndex, const int boltIndex, const int
     ES_SetWeaponParm(tent->s, isRelative);
 
     tent->svFlags |= svFlags_t::SVF_BROADCAST;
-    gi.G2API_AttachEnt(&tent->s.boltInfo, &g_entities[entNum].ghoul2[modelIndex], boltIndex, entNum, modelIndex);
+    gi.G2API_AttachEnt(&tent->s.boltInfo, g_entities[entNum].ghoul2, modelIndex, boltIndex, entNum, modelIndex);
 }
 
 //-----------------------------
@@ -247,7 +247,7 @@ void G_StopEffect(int fxID, const int modelIndex, const int boltIndex, const int
     tent = G_TempEntity(g_entities[entNum].currentOrigin, entity_event_t::EV_STOP_EFFECT);
     tent->s.eventParm = fxID;
     tent->svFlags |= svFlags_t::SVF_BROADCAST;
-    gi.G2API_AttachEnt(&tent->s.boltInfo, &g_entities[entNum].ghoul2[modelIndex], boltIndex, entNum, modelIndex);
+    gi.G2API_AttachEnt(&tent->s.boltInfo, g_entities[entNum].ghoul2, modelIndex, boltIndex, entNum, modelIndex);
 }
 
 void G_StopEffect(const char* name, const int modelIndex, const int boltIndex, const int entNum)

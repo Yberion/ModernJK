@@ -61,7 +61,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 44. **Ghoul2's records written once, its limits the same**: the three games share one definition of the animated models' records, with 1,024 instances and 8 models an instance in each: the single player no longer stops at its 513th instance ("Out of ghoul2 info slots"), the multiplayer no longer refuses an instance's sixth model; about 6,300 lines no game reached removed (section [76](#76-ghoul2s-records-written-once-its-limits-the-same-in-the-three-games)).
 45. **Ghoul2's surfaces, bolts and gore written once**: a limb cut off a body keeps hidden the parts its skin hides (a customisable character's other hands and heads were drawn again on its cut-off limb), in the three games one code for the surfaces, the bolts, the traces' walk and the gore marks, Jedi Outcast's skins applied as Jedi Academy's, about 4,900 lines fewer (section [77](#77-ghoul2s-surfaces-bolts-and-gore-written-once-a-cut-limb-keeping-its-hidden-parts-hidden)).
 46. **Ghoul2's bones, ragdoll and inverse kinematics written once**: in Jedi Academy a body falling into the ragdoll makes a fall sound when its joints snap, as in the multiplayer; in the three games one code for the bones' animations and angles, the ragdoll and the inverse kinematics, about 8,900 lines fewer (section [78](#78-ghoul2s-bones-ragdoll-and-inverse-kinematics-written-once-a-body-heard-falling-in-jedi-academy)).
-47. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+47. **Ghoul2's calls written once**: in the multiplayer a model drawn just after a listen server's map loads is posed at its frame's time (it was posed 365 ms in the past, the server's clock), a missing bolt no longer ends the game; in the three games one code for the calls the engines make, each naming its model by the instance and its index and giving its time, about 4,600 lines fewer (section [79](#79-ghoul2s-calls-written-once-each-call-giving-its-model-and-its-time)).
+48. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -208,6 +209,7 @@ Each line links to its section.
 | [76. Ghoul2's records written once](#76-ghoul2s-records-written-once-its-limits-the-same-in-the-three-games) | a definition of the records in each game; the single player stopped at its 513th instance, the multiplayer refused an instance's sixth model; about 6,300 lines no game reached | one definition, 1,024 instances and 8 models an instance in the three games; the code no game reaches removed |
 | [77. Ghoul2's surfaces, bolts and gore written once](#77-ghoul2s-surfaces-bolts-and-gore-written-once-a-cut-limb-keeping-its-hidden-parts-hidden) | a copy of the surfaces, bolts, traces' walk and gore in each game; a limb cut off in the multiplayer lost the overrides that hid its skin's other parts; the single player's limbs kept the whole body's; Jedi Outcast applied no skin's hidden surfaces | one code; a limb keeps its own parts' overrides, hidden ones included, and drops the rest of the body's in the three games; Jedi Outcast's skins applied |
 | [78. Ghoul2's bones, ragdoll and inverse kinematics written once](#78-ghoul2s-bones-ragdoll-and-inverse-kinematics-written-once-a-body-heard-falling-in-jedi-academy) | a copy of the bones, the ragdoll and the inverse kinematics in each game; Jedi Academy's ragdoll silent at a joint's snap; the multiplayer's bones' list grown by a read, its frames bounded at 100,000, its blends cut by a set without one | one code; the fall sound in Jedi Academy; the list trimmed, the frames bounded by the animation's file, the blend kept; about 8,900 lines fewer |
+| [79. Ghoul2's calls written once](#79-ghoul2s-calls-written-once-each-call-giving-its-model-and-its-time) | a copy of the Ghoul2 calls in each game, the single player's naming a model by its address, unchecked; the multiplayer's renderer posing on two clocks of its own, a model drawn after a listen server's map loads 365 ms in the past; a missing bolt ending the multiplayer's game; the bolts' axes on a global flag a failed call left set | one code; each call names its model by the instance and its index, checked, and gives its time; a missing bolt refused; each call asks its bolts' axes |
 
 **The sound**
 
@@ -3219,5 +3221,45 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 6, de
 | the checks | | the scenarios, the single player's four sessions and the demo the same as part 3's code; the calls' fuzzers and the session `ja_ragdoll` the same as part 3's code patched with the part's changes of a result |
 
 The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 7, decisions 5, 7 to 10, 21 and 35 to 43.
+
+</details>
+
+### 79. Ghoul2's calls written once, each call giving its model and its time
+
+**Before.** Each game had its own copy of the Ghoul2 calls the engines make for their games (`G2_API.cpp`, three copies of about 2,000 lines). The single player's games named a model by its address (`&ent->ghoul2[ent->playerModel]`), which only a debug build's `assert` checked; the multiplayer named it by the instance and its index. The multiplayer's renderer kept two clocks of its own, the client's and the server's, and took the server's when the client's ran more than 200 ms ahead, as after a listen server's map loads: the models drawn then were posed 365 ms in the past. A bolt's axes were chosen by a global flag, which a call that failed left set for the next. A missing bolt given to the multiplayer's `G2API_SetNewOrigin` ended the game. The single player kept an instance whose models were all removed, and ended the game on a model whose animation was not one.
+
+**Now.** One code for the three games. Every call naming a model takes the instance and the model's index, checked there; the single players' games' 596 calls rewritten. Every call depending on the time takes its caller's: the multiplayer's two clocks are removed. Each call asks its bolts' axes. An instance is freed with its last model, in the three games; a model that does not load adds nothing to an instance; a mesh whose animation is not one is refused, the game going on. The multiplayer's engine allocates and frees its games' instances. The code no game reaches is removed with its interfaces' entries.
+
+**Why.** Plan step 34 writes the three games' Ghoul2 code once; of two behaviours, the most correct is kept (plan step 34, part 5).
+
+**Gain.** A model drawn at its frame's time in every case; a missing bolt no longer ends the multiplayer's game; about 4,600 lines fewer. **Cost**: none measured in the games: the single player's sessions and a saved game of before the same; the scenarios' and the demo's results the same as the code before patched with the part's changes, their digests counting fewer calls (the clocks' and the bolts' flags' calls removed); the server's tick the same within the measure's noise (Windows, clang, 16 bots, the same games played, the least of three runs: `mp/ffa3` 118.3 to 118.1 µs, `mp/ctf5` 125.2 to 125.2, `mp/ffa2` 112.9 to 112.8).
+
+| fix | before | now |
+|---|---|---|
+| a model drawn just after a listen server's map loads (the multiplayer; 48 of 37,500 drawings over 40 seconds with 8 bots) | posed at the server's clock, 365 ms behind its frame | posed at its frame's time |
+| a bolt's matrix asked in the model's axes by a call that fails (the multiplayer) | the flag left set: the next call's matrix not turned as its caller expects | each call asks its axes |
+| a missing bolt given to `G2API_SetNewOrigin` (the multiplayer's cgame gives `G2API_AddBolt`'s -1, `cg_ents.cpp:1158`) | the game ended (`ERR_DROP`) | refused, the model's origin unchanged |
+| a model's collisions at equal distances (the multiplayer) | sorted again by a comparison that never returns 0: in any order | the trace's stable order, as in the single player |
+| a model attached to a bolt from or onto a free model (the multiplayer) | the link written | refused, as in the single player |
+| a model that does not load (the multiplayer) | a free entry left at the instance's end | nothing added, as in the single player |
+| the last model removed from an instance (the single player) | the instance kept, `G2API_HaveWeGhoul2Models` true without a model | the instance freed, false (the games' calls on it refused as before) |
+| a mesh whose animation is not one (the single player, a broken mod's model) | the game ended (`ERR_DROP`) | the model refused, the game going on, as in the multiplayer |
+| the animation's name while the single player plays a level's copy of the humanoid's | the copy's (`_humanoid_kor1`): the ragdoll's humanoid parts missed (read) | the humanoid's, the mesh's, as in the multiplayer |
+| a game's index out of its instance (the single player) | read and written out of the list in a release build | refused (none in the sessions) |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the code | `G2_API.cpp` in each renderer (the multiplayer's client, its dedicated server, the single player), 5,858 lines | `src/shared/ghoul2/engine/G2_API.cpp` (1,519 lines) and `G2_API.h`, which `G2_model.h` includes; each tree's own part in its `tr_ghoul2.cpp`: `G2_RegisterModel` (the listen server's registration), `G2_PersistentMalloc` and `G2_PersistentFree` (the instances kept over a renderer's restart), `Rag_Trace`, `G2_GoreMarksAllModels` |
+| a model in a call | the single player's address (`CGhoul2Info*`), the multiplayer's instance and index; the multiplayer's renderer allocating its games' instances (`CGhoul2Info_v**`) | the instance and the index in every call (`CGhoul2Info_v&, int`), checked once; the single players' imports and their 596 calls, the multiplayer's engine's wrappers allocating and freeing the instances (`src/codemp/qcommon/g2_game_instances.h`, the renderer's array reached by `TheGhoul2InfoArray`) |
+| the time | the multiplayer's `G2API_SetTime`, `G2API_GetTime` (the client's clock unless 200 ms ahead of the server's), read by the drawing, the ragdoll's start, the gore, the cgame's and the UI's calls and the effects | each call's: the cgame's `cg.time` (`G2API_SetRagDoll`'s new argument), the UI's, the server's `sv.time`, the effects' frame's, the drawing's `tr.refdef.time` |
+| the bolts' axes | `gG2_GBMUseSPMethod`, `gG2_GBMNoReconstruct` (read nowhere), set by the engine's wrappers before the call | `g2BoltAxes_t` given by each call: the multiplayer's games' calls turned 90° about Z, `G2API_GetBoltMatrix_NoRecNoRot` and the single player's the model's |
+| the interfaces | | `REF_API_VERSION` 21 (multiplayer), 26 (single player); `CGAME_API_VERSION` 20, `UI_API_VERSION` 14, `GAME_API_VERSION` 12 (multiplayer), 19 (Jedi Academy, Jedi Outcast) |
+| the code no game reaches | 13 calls no game makes (`G2API_DetachG2Model`, `G2API_GetAnimFileName`, `G2API_Get/SetGhoul2ModelFlags`, `G2API_GetSurfaceIndex`, `G2API_SetLodBias`, `G2API_SetShader`, `G2API_IsPaused`, `G2API_StopBoneAngles(Index)`, `G2API_SetBoneAnglesMatrix(Index)`, `G2API_GetRagBonePos`); Jedi Outcast's six imports of the ragdoll; the single player's debug reporter (`G2API_DEBUG`) and `r_ghoul2timebase`; the multiplayer client's vertex heap (256 KB, never read) | removed |
+| the checks | | the single player's five sessions and a saved game of part 0 the same as part 4's code; the scenarios (the golden SAME), the demo and the calls' fuzzers the same as part 4's code patched with the part's changes of a result |
+
+The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 8, decisions 2, 3, 5, 7, 11, 30 and 44 to 51.
 
 </details>

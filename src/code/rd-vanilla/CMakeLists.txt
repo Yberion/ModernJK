@@ -20,7 +20,6 @@
 # The single player's renderers (OpenGL): Jedi Academy's, and Jedi Outcast's from the same sources with JK2_MODE
 add_library(sp_renderer_common INTERFACE)
 target_sources(sp_renderer_common INTERFACE
-	G2_API.cpp
 	G2_save.cpp
 	tr_WorldEffects.cpp
 	tr_arb.cpp
@@ -51,6 +50,7 @@ target_sources(sp_renderer_common INTERFACE
 	tr_world.cpp
 	../qcommon/q_shared.cpp
 	../rd-common/tr_font.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_API.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bones.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp

@@ -48,7 +48,7 @@ void R2D2_PartsMove(void)
         NPC->pos1[2] = Q_irand(-20, 20);
 
         if (NPC->genericBone1) {
-            gi.G2API_SetBoneAnglesIndex(&NPC->ghoul2[NPC->playerModel], NPC->genericBone1, NPC->pos1, boneFlags_t::BONE_ANGLES_POSTMULT,
+            gi.G2API_SetBoneAnglesIndex(NPC->ghoul2, NPC->playerModel, NPC->genericBone1, NPC->pos1, boneFlags_t::BONE_ANGLES_POSTMULT,
                                         orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                         (cg.time ? cg.time : level.time));
         }
@@ -201,7 +201,7 @@ void Droid_Spin(void)
     // Head is gone, spin and spark
     if (NPC->client->NPC_class == class_t::CLASS_R5D2) {
         // No head?
-        if (gi.G2API_GetSurfaceRenderStatus(&NPC->ghoul2[NPC->playerModel], "head") != g2SurfaceFlags_t::G2SURFACEFLAG_NONE) {
+        if (gi.G2API_GetSurfaceRenderStatus(NPC->ghoul2, NPC->playerModel, "head") != g2SurfaceFlags_t::G2SURFACEFLAG_NONE) {
             if (TIMER_Done(NPC, "smoke") && !TIMER_Done(NPC, "droidsmoketotal")) {
                 TIMER_Set(NPC, "smoke", 100);
                 G_PlayEffect("droid_smoke", NPC->currentOrigin, dir);
@@ -264,8 +264,8 @@ void NPC_Droid_Pain(gentity_t* self, gentity_t* inflictor, gentity_t* other, vec
                 if (!(self->spawnflags & 2)) // Doesn't have to ALWAYSDIE
                 {
                     if ((NPC_LocalState<droidLocalState_t>(*self->NPC) != droidLocalState_t::LSTATE_SPINNING) &&
-                        (gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "head") == g2SurfaceFlags_t::G2SURFACEFLAG_NONE)) {
-                        gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "head", TURN_OFF);
+                        (gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "head") == g2SurfaceFlags_t::G2SURFACEFLAG_NONE)) {
+                        gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "head", TURN_OFF);
 
                         //						G_PlayEffect( "small_chunks" , self->currentOrigin );
                         G_PlayEffect("r5d2head", self->currentOrigin);

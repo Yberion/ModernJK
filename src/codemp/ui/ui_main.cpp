@@ -9551,10 +9551,6 @@ void UI_Refresh(int realtime)
     //	return;
     // }
 
-    trap->G2API_SetTime(realtime, 0);
-    trap->G2API_SetTime(realtime, 1);
-    // ghoul2 timer must be explicitly updated during ui rendering.
-
     uiInfo.uiDC.frameTime = realtime - uiInfo.uiDC.realTime;
     uiInfo.uiDC.realTime = realtime;
 

@@ -409,50 +409,6 @@ bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* bon
     return false;
 }
 
-// Given a model handle, and a bone name, we want to set angles specifically for overriding - using a matrix directly
-bool G2_Set_Bone_Angles_Matrix_Index(boneInfo_v& blist, const int index, const mdxaBone_t& matrix, const boneFlags_t flags, const int blendTime,
-                                     const int currentTime)
-{
-
-    if (index < 0 || (index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
-        // we are attempting to set a bone override that doesn't exist
-        return false;
-    }
-    if (G2_RagdollOwns(blist[index])) {
-        return true;
-    }
-    // yes, so set the angles and flags correctly
-    blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
-    blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
-    blist[index].boneBlendStart = currentTime;
-    blist[index].boneBlendTime = blendTime;
-
-    memcpy(&blist[index].matrix, &matrix, sizeof(mdxaBone_t));
-    memcpy(&blist[index].newMatrix, &matrix, sizeof(mdxaBone_t));
-    return true;
-}
-
-// Given a model handle, and a bone name, we want to set angles specifically for overriding - using a matrix directly
-bool G2_Set_Bone_Angles_Matrix(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const mdxaBone_t& matrix, const boneFlags_t flags,
-                               const int blendTime, const int currentTime)
-{
-    int index = G2_Find_Bone(ghlInfo, blist, boneName);
-    if (index == -1) {
-        index = G2_Add_Bone(ghlInfo->animModel, blist, boneName);
-    }
-    if (index != -1) {
-        if (G2_RagdollOwns(blist[index])) {
-            return true;
-        }
-        blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
-        blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
-        memcpy(&blist[index].matrix, &matrix, sizeof(mdxaBone_t));
-        memcpy(&blist[index].newMatrix, &matrix, sizeof(mdxaBone_t));
-        return true;
-    }
-    return false;
-}
-
 // given a model, bone name, a bonelist, a start/end frame number, a anim speed and some anim flags, set up or modify an existing bone entry for a new set of
 // anims
 bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int AstartFrame, const int AendFrame, const boneFlags_t flags, const float animSpeed,
@@ -746,21 +702,6 @@ bool G2_Pause_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* bon
     return (G2_Pause_Bone_Anim_Index(blist, index, currentTime, ghlInfo->aHeader->numFrames));
 }
 
-bool G2_IsPaused(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName)
-{
-    int index = G2_Find_Bone(ghlInfo, blist, boneName);
-    if (index != -1) {
-        // are we paused?
-        if (blist[index].pauseTime) {
-            // yup. paused.
-            return true;
-        }
-        return false;
-    }
-
-    return false;
-}
-
 // a bone's flags of a family cleared (its animation's or its angles'), the override freed when it keeps no flag: true
 // once they are cleared, whether the override is freed or kept for its other flags
 static bool G2_Stop_Bone_Index(boneInfo_v& blist, const int index, const boneFlags_t family)
@@ -784,18 +725,6 @@ bool G2_Stop_Bone_Anim_Index(boneInfo_v& blist, const int index)
 bool G2_Stop_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName)
 {
     return G2_Stop_Bone_Index(blist, G2_Find_Bone(ghlInfo, blist, boneName), boneFlags_t::BONE_ANIM_TOTAL);
-}
-
-// given a model, bonelist and bonename, lets stop an anim if it's playing.
-bool G2_Stop_Bone_Angles_Index(boneInfo_v& blist, const int index)
-{
-    return G2_Stop_Bone_Index(blist, index, boneFlags_t::BONE_ANGLES_TOTAL);
-}
-
-// given a model, bonelist and bonename, lets stop an anim if it's playing.
-bool G2_Stop_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName)
-{
-    return G2_Stop_Bone_Index(blist, G2_Find_Bone(ghlInfo, blist, boneName), boneFlags_t::BONE_ANGLES_TOTAL);
 }
 
 // rww - RAGDOLL_BEGIN

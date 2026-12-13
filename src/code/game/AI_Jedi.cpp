@@ -364,7 +364,7 @@ void Tavion_ScepterSlam(void)
         return;
     }
 
-    int boltIndex = gi.G2API_AddBolt(&NPC->ghoul2[NPC->weaponModel[1]], "*weapon");
+    int boltIndex = gi.G2API_AddBolt(NPC->ghoul2, NPC->weaponModel[1], "*weapon");
     if (boltIndex != -1) {
         mdxaBone_t boltMatrix;
         vec3_t handle, bottom, angles = {0, NPC->currentAngles[YAW], 0};
@@ -491,7 +491,7 @@ void Tavion_SithSwordRecharge(void)
 {
     if (NPC->client->ps.torsoAnim != animNumber_t::BOTH_TAVION_SWORDPOWER && NPC->count && TIMER_Done(NPC, "rechargeDebounce") && NPC->weaponModel[0] != -1) {
         NPC->s.loopSound = G_SoundIndex("sound/weapons/scepter/recharge.wav");
-        int boltIndex = gi.G2API_AddBolt(&NPC->ghoul2[NPC->weaponModel[0]], "*weapon");
+        int boltIndex = gi.G2API_AddBolt(NPC->ghoul2, NPC->weaponModel[0], "*weapon");
         NPC->client->ps.legsAnimTimer = NPC->client->ps.torsoAnimTimer = 0;
         NPC_SetAnim(NPC, setAnimParts_t::SETANIM_BOTH, animNumber_t::BOTH_TAVION_SWORDPOWER,
                     setAnimFlags_t::SETANIM_FLAG_OVERRIDE | setAnimFlags_t::SETANIM_FLAG_HOLD);
@@ -1824,7 +1824,7 @@ bool Jedi_DodgeEvasion(gentity_t* self, gentity_t* shooter, trace_t* tr, hitLoca
 
                 CollisionRecord_t& coll = tr->G2CollisionMap[z];
                 G_GetHitLocFromSurfName(&g_entities[coll.mEntityNum],
-                                        gi.G2API_GetSurfaceName(&g_entities[coll.mEntityNum].ghoul2[coll.mModelIndex], coll.mSurfaceIndex), &hitLoc,
+                                        gi.G2API_GetSurfaceName(g_entities[coll.mEntityNum].ghoul2, coll.mModelIndex, coll.mSurfaceIndex), &hitLoc,
                                         coll.mCollisionPosition, nullptr, nullptr, meansOfDeath_t::MOD_UNKNOWN);
                 // only want the first
                 break;

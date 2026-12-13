@@ -1165,7 +1165,7 @@ static void CG_BodyQueueCopy(centity_t* cent, int clientNum, weapon_t knownWeapo
 
     if (source->isRagging) { // just reset it now.
         source->isRagging = false;
-        trap->G2API_SetRagDoll(source->ghoul2, nullptr); // calling with null parms resets to no ragdoll.
+        trap->G2API_SetRagDoll(source->ghoul2, nullptr, cg.time); // calling with null parms resets to no ragdoll.
     }
 
     // either force the weapon from when we died or remove it if it was a dropped weapon
@@ -1394,7 +1394,7 @@ static void CG_RestoreClientGhoul_f(void)
     // make sure ragdoll state is reset
     if (clent->isRagging) {
         clent->isRagging = false;
-        trap->G2API_SetRagDoll(clent->ghoul2, nullptr); // calling with null parms resets to no ragdoll.
+        trap->G2API_SetRagDoll(clent->ghoul2, nullptr, cg.time); // calling with null parms resets to no ragdoll.
     }
 
     // clear all the decals as well

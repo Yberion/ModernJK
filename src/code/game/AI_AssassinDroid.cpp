@@ -52,7 +52,7 @@ void BubbleShield_TurnOn()
     if (!BubbleShield_IsOn()) {
         NPC->flags |= gentityFlags_t::FL_SHIELDED;
         NPC->client->ps.powerups[powerup_t::PW_GALAK_SHIELD] = Q3_INFINITE;
-        gi.G2API_SetSurfaceOnOff(&NPC->ghoul2[NPC->playerModel], "force_shield", TURN_ON);
+        gi.G2API_SetSurfaceOnOff(NPC->ghoul2, NPC->playerModel, "force_shield", TURN_ON);
     }
 }
 
@@ -64,7 +64,7 @@ void BubbleShield_TurnOff()
     if (BubbleShield_IsOn()) {
         NPC->flags &= ~gentityFlags_t::FL_SHIELDED;
         NPC->client->ps.powerups[powerup_t::PW_GALAK_SHIELD] = 0;
-        gi.G2API_SetSurfaceOnOff(&NPC->ghoul2[NPC->playerModel], "force_shield", TURN_OFF);
+        gi.G2API_SetSurfaceOnOff(NPC->ghoul2, NPC->playerModel, "force_shield", TURN_OFF);
     }
 }
 

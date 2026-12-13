@@ -5358,7 +5358,7 @@ static void Q3_AddRHandModel(int entID, char* addModel)
     ent->cinematicModel = gi.G2API_InitGhoul2Model(ent->ghoul2, addModel, G_ModelIndex(addModel), 0, 0, 0, 0);
     if (ent->cinematicModel != -1) {
         // attach it to the hand
-        gi.G2API_AttachG2Model(&ent->ghoul2[ent->cinematicModel], &ent->ghoul2[ent->playerModel], ent->handRBolt, ent->playerModel);
+        gi.G2API_AttachG2Model(ent->ghoul2, ent->cinematicModel, ent->ghoul2, ent->handRBolt, ent->playerModel);
     }
 }
 
@@ -5374,7 +5374,7 @@ static void Q3_AddLHandModel(int entID, char* addModel)
     ent->cinematicModel = gi.G2API_InitGhoul2Model(ent->ghoul2, addModel, G_ModelIndex(addModel), 0, 0, 0, 0);
     if (ent->cinematicModel != -1) {
         // attach it to the hand
-        gi.G2API_AttachG2Model(&ent->ghoul2[ent->cinematicModel], &ent->ghoul2[ent->playerModel], ent->handLBolt, ent->playerModel);
+        gi.G2API_AttachG2Model(ent->ghoul2, ent->cinematicModel, ent->ghoul2, ent->handLBolt, ent->playerModel);
     }
 }
 
@@ -8734,7 +8734,7 @@ void CQuake3GameInterface::Set(int taskID, int entID, const char* type_name, con
             }
             int iSkinID = gi.RE_RegisterSkin(strSkin);
             if (iSkinID) {
-                gi.G2API_SetSkin(&ent->ghoul2[ent->playerModel], G_SkinIndex(strSkin), iSkinID);
+                gi.G2API_SetSkin(ent->ghoul2, ent->playerModel, G_SkinIndex(strSkin), iSkinID);
             }
         }
         break;
@@ -8756,7 +8756,7 @@ void CQuake3GameInterface::Set(int taskID, int entID, const char* type_name, con
             if (ent && ent->inuse && ent->ghoul2.size()) {
                 int iSkinID = gi.RE_RegisterSkin((char*)data);
                 if (iSkinID) {
-                    gi.G2API_SetSkin(&ent->ghoul2[ent->playerModel], G_SkinIndex((char*)data), iSkinID);
+                    gi.G2API_SetSkin(ent->ghoul2, ent->playerModel, G_SkinIndex((char*)data), iSkinID);
                 }
             }
         }

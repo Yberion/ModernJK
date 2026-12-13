@@ -503,14 +503,14 @@ void FireWeapon(gentity_t* ent, bool alt_fire)
             }
             else { // ATST SIDE weapons
                 if (ent->alt_fire) {
-                    if (gi.G2API_GetSurfaceRenderStatus(&ent->ghoul2[ent->playerModel], "head_light_blaster_cann") !=
+                    if (gi.G2API_GetSurfaceRenderStatus(ent->ghoul2, ent->playerModel, "head_light_blaster_cann") !=
                         g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // don't have it!
                         return;
                     }
                     bolt = ent->genericBolt2;
                 }
                 else {
-                    if (gi.G2API_GetSurfaceRenderStatus(&ent->ghoul2[ent->playerModel], "head_concussion_charger") !=
+                    if (gi.G2API_GetSurfaceRenderStatus(ent->ghoul2, ent->playerModel, "head_concussion_charger") !=
                         g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // don't have it!
                         return;
                     }
@@ -933,7 +933,7 @@ void emplaced_gun_die(gentity_t* self, gentity_t* inflictor, gentity_t* attacker
     ugly[YAW] = 4;
     ugly[PITCH] = self->lastAngles[PITCH] * 0.8f + Q_flrand(-1.0f, 1.0f) * 6;
     ugly[ROLL] = Q_flrand(-1.0f, 1.0f) * 7;
-    gi.G2API_SetBoneAnglesIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, ugly, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    gi.G2API_SetBoneAnglesIndex(self->ghoul2, self->playerModel, self->lowerLumbarBone, ugly, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                                 orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     VectorCopy(self->currentOrigin, org);
@@ -1019,12 +1019,12 @@ void SP_emplaced_gun(gentity_t* ent)
     ent->playerModel = gi.G2API_InitGhoul2Model(ent->ghoul2, name, ent->s.modelindex, NULL_HANDLE, NULL_HANDLE, 0, 0);
 
     // Activate our tags and bones
-    ent->headBolt = gi.G2API_AddBolt(&ent->ghoul2[0], "*seat");
-    ent->handLBolt = gi.G2API_AddBolt(&ent->ghoul2[0], "*flash01");
-    ent->handRBolt = gi.G2API_AddBolt(&ent->ghoul2[0], "*flash02");
-    ent->rootBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "base_bone", true);
-    ent->lowerLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[0], "swivel_bone", true);
-    gi.G2API_SetBoneAngles(&ent->ghoul2[0], "swivel_bone", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    ent->headBolt = gi.G2API_AddBolt(ent->ghoul2, 0, "*seat");
+    ent->handLBolt = gi.G2API_AddBolt(ent->ghoul2, 0, "*flash01");
+    ent->handRBolt = gi.G2API_AddBolt(ent->ghoul2, 0, "*flash02");
+    ent->rootBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "base_bone", true);
+    ent->lowerLumbarBone = gi.G2API_GetBoneIndex(ent->ghoul2, 0, "swivel_bone", true);
+    gi.G2API_SetBoneAngles(ent->ghoul2, 0, "swivel_bone", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                            orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     RegisterItem(FindItemForWeapon(weapon_t::WP_EMPLACED_GUN));

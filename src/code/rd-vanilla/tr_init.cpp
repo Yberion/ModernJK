@@ -1984,8 +1984,6 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
     G2EX(CollisionDetect);
     G2EX(CleanGhoul2Models);
     G2EX(CopyGhoul2Instance);
-    G2EX(DetachG2Model);
-    G2EX(GetAnimFileName);
     G2EX(GetAnimFileNameIndex);
     G2EX(GetAnimFileInternalNameIndex);
     G2EX(GetAnimIndex);
@@ -1995,16 +1993,12 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
     G2EX(GetBoneAnimIndex);
     G2EX(GetBoneIndex);
     G2EX(GetBoltMatrix);
-    G2EX(GetGhoul2ModelFlags);
     G2EX(GetGLAName);
-    G2EX(GetRagBonePos);
-    G2EX(GetSurfaceIndex);
     G2EX(GetSurfaceName);
     G2EX(GetSurfaceRenderStatus);
     G2EX(GiveMeVectorFromMatrix);
     G2EX(HaveWeGhoul2Models);
     G2EX(InitGhoul2Model);
-    G2EX(IsPaused);
     G2EX(ListBones);
     G2EX(ListSurfaces);
     G2EX(LoadGhoul2Models);
@@ -2025,21 +2019,14 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
     G2EX(SetBoneAnimIndex);
     G2EX(SetBoneAngles);
     G2EX(SetBoneAnglesIndex);
-    G2EX(SetBoneAnglesMatrix);
-    G2EX(SetGhoul2ModelFlags);
     G2EX(SetGhoul2ModelIndexes);
-    G2EX(SetLodBias);
-    // G2EX(SetModelIndexes);
     G2EX(SetNewOrigin);
     G2EX(SetRagDoll);
     G2EX(SetRootSurface);
-    G2EX(SetShader);
     G2EX(SetSkin);
     G2EX(SetSurfaceOnOff);
     G2EX(StopBoneAnim);
     G2EX(StopBoneAnimIndex);
-    G2EX(StopBoneAngles);
-    G2EX(StopBoneAnglesIndex);
     G2EX(AddSkinGore);
     G2EX(ClearSkinGore);
 

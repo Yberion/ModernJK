@@ -96,27 +96,27 @@ void G_ATSTCheckPain(gentity_t* self, gentity_t* other, vec3_t point, int damage
     if ((hitLoc == hitLocation_t::HL_ARM_LT) && (self->locationDamage[hitLocation_t::HL_ARM_LT] > LEFT_ARM_HEALTH)) {
         if (self->locationDamage[hitLoc] >= LEFT_ARM_HEALTH) // Blow it up?
         {
-            newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*flash3");
+            newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*flash3");
             if (newBolt != -1) {
                 //				G_PlayEffect( "small_chunks", self->playerModel, self->genericBolt1, self->s.number);
                 ATST_PlayEffect(self, self->genericBolt1, "env/med_explode2");
                 G_PlayEffect("blaster/smoke_bolton", self->playerModel, newBolt, self->s.number);
             }
 
-            gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "head_light_blaster_cann", TURN_OFF);
+            gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "head_light_blaster_cann", TURN_OFF);
         }
     }
     else if ((hitLoc == hitLocation_t::HL_ARM_RT) && (self->locationDamage[hitLocation_t::HL_ARM_RT] > RIGHT_ARM_HEALTH)) // Blow it up?
     {
         if (self->locationDamage[hitLoc] >= RIGHT_ARM_HEALTH) {
-            newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*flash4");
+            newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*flash4");
             if (newBolt != -1) {
                 //				G_PlayEffect( "small_chunks", self->playerModel, self->genericBolt2, self->s.number);
                 ATST_PlayEffect(self, self->genericBolt2, "env/med_explode2");
                 G_PlayEffect("blaster/smoke_bolton", self->playerModel, newBolt, self->s.number);
             }
 
-            gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "head_concussion_charger", TURN_OFF);
+            gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "head_concussion_charger", TURN_OFF);
         }
     }
 }
@@ -218,8 +218,8 @@ void ATST_Attack(void)
         NPC_ChangeWeapon(weapon_t::WP_ATST_SIDE);
 
         // See if the side weapons are there
-        blasterTest = gi.G2API_GetSurfaceRenderStatus(&NPC->ghoul2[NPC->playerModel], "head_light_blaster_cann");
-        chargerTest = gi.G2API_GetSurfaceRenderStatus(&NPC->ghoul2[NPC->playerModel], "head_concussion_charger");
+        blasterTest = gi.G2API_GetSurfaceRenderStatus(NPC->ghoul2, NPC->playerModel, "head_light_blaster_cann");
+        chargerTest = gi.G2API_GetSurfaceRenderStatus(NPC->ghoul2, NPC->playerModel, "head_concussion_charger");
 
         // It has both side weapons
         if (blasterTest && !Any(*blasterTest & TURN_OFF) && chargerTest && !Any(*chargerTest & TURN_OFF)) {

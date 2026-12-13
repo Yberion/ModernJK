@@ -1057,7 +1057,7 @@ bool G_GetHitLocFromSurfName(gentity_t* ent, const char* surfName, hitLocation_t
                     break;
                 }
                 if (tagName) {
-                    int tagBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], tagName);
+                    int tagBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, tagName);
                     if (tagBolt != -1) {
                         mdxaBone_t boltMatrix;
                         vec3_t tagOrg, tagDir, angles;
@@ -1563,7 +1563,7 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
     trace_t trace;
 
     // make sure this limb hasn't been lopped off already!
-    if (gi.G2API_GetSurfaceRenderStatus(&ent->ghoul2[ent->playerModel], limbName) != g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // already lost this limb
+    if (gi.G2API_GetSurfaceRenderStatus(ent->ghoul2, ent->playerModel, limbName) != g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // already lost this limb
         return false;
     }
 
@@ -1593,7 +1593,7 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
     limb->rootBone = ent->rootBone;
     // 2) set the root surf on the limb
     if (limbTagName) { // add smoke to cap tag
-        newBolt = gi.G2API_AddBolt(&limb->ghoul2[limb->playerModel], limbTagName);
+        newBolt = gi.G2API_AddBolt(limb->ghoul2, limb->playerModel, limbTagName);
         if (newBolt != -1) {
             G_PlayEffect("blaster/smoke_bolton", limb->playerModel, newBolt, limb->s.number);
         }
@@ -1601,12 +1601,12 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
     /*
     if ( limbBone && hitLoc == hitLocation_t::HL_HEAD )
     {//stop the current anim on the limb?
-        gi.G2API_StopBoneAnim( &limb->ghoul2[limb->playerModel], "model_root" );
-        gi.G2API_StopBoneAnim( &limb->ghoul2[limb->playerModel], "motion" );
-        gi.G2API_StopBoneAnim( &limb->ghoul2[limb->playerModel], "upper_lumbar" );
+        gi.G2API_StopBoneAnim( limb->ghoul2, limb->playerModel, "model_root" );
+        gi.G2API_StopBoneAnim( limb->ghoul2, limb->playerModel, "motion" );
+        gi.G2API_StopBoneAnim( limb->ghoul2, limb->playerModel, "upper_lumbar" );
     }
     */
-    gi.G2API_StopBoneAnimIndex(&limb->ghoul2[limb->playerModel], limb->hipsBone);
+    gi.G2API_StopBoneAnimIndex(limb->ghoul2, limb->playerModel, limb->hipsBone);
 
     gi.G2API_SetRootSurface(limb->ghoul2, limb->playerModel, limbName);
     /*
@@ -1615,28 +1615,28 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
         //FIXME: screws up origin
         auto &animations = level.knownAnimFileSets[ent->client->clientInfo.animFileIndex].animations;
         //play the proper dismember anim on the limb
-        gi.G2API_SetBoneAnim(&limb->ghoul2[limb->playerModel], 0, animations[limbAnim].firstFrame - 1,
+        gi.G2API_SetBoneAnim(limb->ghoul2, limb->playerModel, 0, animations[limbAnim].firstFrame - 1,
                             animations[limbAnim].numFrames + animations[limbAnim].firstFrame - 1,
                             boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 1, cg.time);
     }
     */
     if (limbBone && hitLoc == hitLocation_t::HL_WAIST && ent->client->NPC_class == class_t::CLASS_PROTOCOL) { // play the dismember anim on the limb?
-        gi.G2API_StopBoneAnim(&limb->ghoul2[limb->playerModel], "model_root");
-        gi.G2API_StopBoneAnim(&limb->ghoul2[limb->playerModel], "motion");
-        gi.G2API_StopBoneAnim(&limb->ghoul2[limb->playerModel], "pelvis");
-        gi.G2API_StopBoneAnim(&limb->ghoul2[limb->playerModel], "upper_lumbar");
+        gi.G2API_StopBoneAnim(limb->ghoul2, limb->playerModel, "model_root");
+        gi.G2API_StopBoneAnim(limb->ghoul2, limb->playerModel, "motion");
+        gi.G2API_StopBoneAnim(limb->ghoul2, limb->playerModel, "pelvis");
+        gi.G2API_StopBoneAnim(limb->ghoul2, limb->playerModel, "upper_lumbar");
         // FIXME: screws up origin
         auto& animations = level.knownAnimFileSets[ent->client->clientInfo.animFileIndex].animations;
         // play the proper dismember anim on the limb
-        gi.G2API_SetBoneAnim(&limb->ghoul2[limb->playerModel], nullptr, animations[limbAnim].firstFrame,
+        gi.G2API_SetBoneAnim(limb->ghoul2, limb->playerModel, nullptr, animations[limbAnim].firstFrame,
                              animations[limbAnim].numFrames + animations[limbAnim].firstFrame, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 1,
                              (cg.time ? cg.time : level.time), -1, -1);
     }
     if (rotateBone) {
-        gi.G2API_SetNewOrigin(&limb->ghoul2[0], gi.G2API_AddBolt(&limb->ghoul2[0], rotateBone));
+        gi.G2API_SetNewOrigin(limb->ghoul2, 0, gi.G2API_AddBolt(limb->ghoul2, 0, rotateBone));
 
         // now let's try to position the limb at the *exact* right spot
-        int newBolt = gi.G2API_AddBolt(&ent->ghoul2[0], rotateBone);
+        int newBolt = gi.G2API_AddBolt(ent->ghoul2, 0, rotateBone);
         if (newBolt != -1) {
             int actualTime = (cg.time ? cg.time : level.time);
             mdxaBone_t boltMatrix;
@@ -1650,7 +1650,7 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
             // angles, too
             /*
             vec3_t	limbF, limbR;
-            newBolt = gi.G2API_AddBolt( &ent->ghoul2[0], limbBone );
+            newBolt = gi.G2API_AddBolt( ent->ghoul2, 0, limbBone );
             if ( newBolt != -1 )
             {
                 gi.G2API_GetBoltMatrix( ent->ghoul2, ent->playerModel, newBolt,
@@ -1667,7 +1667,7 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
         }
     }
     if (limbCapName) { // turn on caps
-        gi.G2API_SetSurfaceOnOff(&limb->ghoul2[limb->playerModel], limbCapName, g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
+        gi.G2API_SetSurfaceOnOff(limb->ghoul2, limb->playerModel, limbCapName, g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
     }
     // 3) turn off w/descendants that surf in original model
     // NOTE: we actually change the ent's stuff on the cgame side so that there is no 50ms lag
@@ -1675,7 +1675,7 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
     if (stubTagName) { // add smoke to cap surf, spawn effect
         limb->target = G_NewString(stubTagName);
         /*
-        newBolt = gi.G2API_AddBolt( &ent->ghoul2[ent->playerModel], stubTagName );
+        newBolt = gi.G2API_AddBolt( ent->ghoul2, ent->playerModel, stubTagName );
         if ( newBolt != -1 )
         {
             G_PlayEffect( "blaster/smoke_bolton", ent->playerModel, newBolt, ent->s.number);
@@ -1684,11 +1684,11 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
     }
     if (limbName) {
         limb->target2 = G_NewString(limbName);
-        // gi.G2API_SetSurfaceOnOff( &ent->ghoul2[ent->playerModel], limbName, g2SurfaceFlags_t::G2SURFACEFLAG_NODESCENDANTS );//G2SURFACEFLAG_NODESCENDANTS
+        // gi.G2API_SetSurfaceOnOff( ent->ghoul2, ent->playerModel, limbName, g2SurfaceFlags_t::G2SURFACEFLAG_NODESCENDANTS );//G2SURFACEFLAG_NODESCENDANTS
     }
     if (stubCapName) { // turn on caps
         limb->target3 = G_NewString(stubCapName);
-        // gi.G2API_SetSurfaceOnOff( &ent->ghoul2[ent->playerModel], stubCapName, g2SurfaceFlags_t::G2SURFACEFLAG_NONE );
+        // gi.G2API_SetSurfaceOnOff( ent->ghoul2, ent->playerModel, stubCapName, g2SurfaceFlags_t::G2SURFACEFLAG_NONE );
     }
     G_SetLimbAnim(*limb, limbAnim);
     //
@@ -1701,7 +1701,7 @@ static bool G_Dismember(gentity_t* ent, vec3_t point, const char* limbBone, cons
         if (limbAnim == animNumber_t::BOTH_DISMEMBER_RARM ||
             limbAnim == animNumber_t::BOTH_DISMEMBER_TORSO1) //&& ent->s.weapon == weapon_t::WP_SABER && ent->weaponModel != -1 )
         {                                                    // FIXME: is this first check needed with this lower one?
-            if (gi.G2API_GetSurfaceRenderStatus(&limb->ghoul2[0], "r_hand") ==
+            if (gi.G2API_GetSurfaceRenderStatus(limb->ghoul2, 0, "r_hand") ==
                 g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // only copy the weapon over if the right hand is actually on this limb...
                 // copy it to limb
                 if (ent->s.weapon != weapon_t::WP_NONE) { // only if they actually still have a weapon
@@ -3442,9 +3442,9 @@ void player_die(gentity_t* self, gentity_t* inflictor, gentity_t* attacker, int 
 
             if (self->playerModel >= 0) {
                 // don't let 'em animate
-                gi.G2API_PauseBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, (cg.time ? cg.time : level.time));
-                gi.G2API_PauseBoneAnimIndex(&self->ghoul2[self->playerModel], self->motionBone, (cg.time ? cg.time : level.time));
-                gi.G2API_PauseBoneAnimIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, (cg.time ? cg.time : level.time));
+                gi.G2API_PauseBoneAnimIndex(self->ghoul2, self->playerModel, self->rootBone, (cg.time ? cg.time : level.time));
+                gi.G2API_PauseBoneAnimIndex(self->ghoul2, self->playerModel, self->motionBone, (cg.time ? cg.time : level.time));
+                gi.G2API_PauseBoneAnimIndex(self->ghoul2, self->playerModel, self->lowerLumbarBone, (cg.time ? cg.time : level.time));
                 anim = std::nullopt;
             }
 
@@ -3597,8 +3597,8 @@ void PlayerPain(gentity_t* self, gentity_t* inflictor, gentity_t* other, vec3_t 
 {
     if (self->client->NPC_class == class_t::CLASS_ATST) { // different kind of pain checking altogether
         G_ATSTCheckPain(self, other, point, damage, mod, hitLoc);
-        const std::optional<g2SurfaceFlags_t> blasterTest = gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "head_light_blaster_cann");
-        const std::optional<g2SurfaceFlags_t> chargerTest = gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "head_concussion_charger");
+        const std::optional<g2SurfaceFlags_t> blasterTest = gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "head_light_blaster_cann");
+        const std::optional<g2SurfaceFlags_t> chargerTest = gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "head_concussion_charger");
         if (blasterTest != g2SurfaceFlags_t::G2SURFACEFLAG_NONE && chargerTest != g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // lost both side guns
             // take away that weapon
             self->client->ps.stats[statIndex_t::STAT_WEAPONS] &= ~Bit(weapon_t::WP_ATST_SIDE);

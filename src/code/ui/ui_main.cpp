@@ -1077,7 +1077,7 @@ static bool UI_RunMenuScript(const char** args)
                         ItemParse_model_g2anim_go(item, uiInfo.movesBaseAnim);
 
                         uiInfo.moveAnimTime = 0;
-                        DC->g2hilev_SetAnim(&item->ghoul2[0], "model_root", modelPtr->g2anim, true);
+                        DC->g2hilev_SetAnim(item->ghoul2, 0, "model_root", modelPtr->g2anim, true);
                         Q_FormatTo(skin, "models/players/{}/|{}|{}|{}", Cvar_VariableString("g_char_model"), Cvar_VariableString("g_char_skin_head"),
                                    Cvar_VariableString("g_char_skin_torso"), Cvar_VariableString("g_char_skin_legs"));
 
@@ -1655,7 +1655,7 @@ static bool UI_FeederSelection(float feederID, int index, itemDef_t* item)
                 if (modelPtr) {
                     if (datapadMoveData[uiInfo.movesTitleIndex][index].anim) {
                         ItemParse_model_g2anim_go(item, datapadMoveData[uiInfo.movesTitleIndex][index].anim);
-                        uiInfo.moveAnimTime = DC->g2hilev_SetAnim(&item->ghoul2[0], "model_root", modelPtr->g2anim, true);
+                        uiInfo.moveAnimTime = DC->g2hilev_SetAnim(item->ghoul2, 0, "model_root", modelPtr->g2anim, true);
 
                         uiInfo.moveAnimTime += uiInfo.uiDC.realTime;
 
@@ -1718,7 +1718,7 @@ static bool UI_FeederSelection(float feederID, int index, itemDef_t* item)
                 modelPtr = item->typeData.model;
                 if (modelPtr) {
                     ItemParse_model_g2anim_go(item, uiInfo.movesBaseAnim);
-                    uiInfo.moveAnimTime = DC->g2hilev_SetAnim(&item->ghoul2[0], "model_root", modelPtr->g2anim, true);
+                    uiInfo.moveAnimTime = DC->g2hilev_SetAnim(item->ghoul2, 0, "model_root", modelPtr->g2anim, true);
                 }
             }
         }
@@ -2066,7 +2066,14 @@ bool UI_ParseAnimFileSet(const char* animCFG, int* animFileIndex)
     return true;
 }
 
-int UI_G2SetAnim(CGhoul2Info* ghlInfo, const char* boneName, animNumber_t animNum, const bool freeze)
+// a bolt's matrix in the model's axes, as the menus read it
+static bool UI_G2GetBoltMatrix(CGhoul2Info_v& ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
+                               const int frameNum, qhandle_t* modelList, const vec3_t scale)
+{
+    return re.G2API_GetBoltMatrix(ghoul2, modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale, g2BoltAxes_t::MODEL);
+}
+
+int UI_G2SetAnim(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneName, animNumber_t animNum, const bool freeze)
 {
     int animIndex, blendTime;
     char* GLAName;
@@ -2075,7 +2082,7 @@ int UI_G2SetAnim(CGhoul2Info* ghlInfo, const char* boneName, animNumber_t animNu
         return 0;
     }
 
-    GLAName = re.G2API_GetGLAName(ghlInfo);
+    GLAName = re.G2API_GetGLAName(ghoul2, modelIndex);
 
     if (!GLAName || !GLAName[0]) {
         return 0;
@@ -2111,7 +2118,7 @@ int UI_G2SetAnim(CGhoul2Info* ghlInfo, const char* boneName, animNumber_t animNu
         flags |= boneFlags_t::BONE_ANIM_BLEND;
         blendTime = 150;
 
-        re.G2API_SetBoneAnim(ghlInfo, boneName, sFrame, eFrame, flags, animSpeed, time, -1, blendTime);
+        re.G2API_SetBoneAnim(ghoul2, modelIndex, boneName, sFrame, eFrame, flags, animSpeed, time, -1, blendTime);
 
         return ((anim->frameLerp * (anim->numFrames - 2)));
     }
@@ -2569,7 +2576,7 @@ void _UI_Init(bool inGameLoad)
     uiInfo.uiDC.g2_RemoveGhoul2Model = re.G2API_RemoveGhoul2Model;
     uiInfo.uiDC.g2_InitGhoul2Model = re.G2API_InitGhoul2Model;
     uiInfo.uiDC.g2_AddBolt = re.G2API_AddBolt;
-    uiInfo.uiDC.g2_GetBoltMatrix = re.G2API_GetBoltMatrix;
+    uiInfo.uiDC.g2_GetBoltMatrix = UI_G2GetBoltMatrix;
     uiInfo.uiDC.g2_GiveMeVectorFromMatrix = re.G2API_GiveMeVectorFromMatrix;
 
     uiInfo.uiDC.g2hilev_SetAnim = UI_G2SetAnim;

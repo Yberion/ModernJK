@@ -6408,11 +6408,11 @@ void PM_ResetAnkleAngles(void)
         return;
     }
     if (pm->gent->footLBone != -1) {
-        gi.G2API_SetBoneAnglesIndex(&pm->gent->ghoul2[0], pm->gent->footLBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+        gi.G2API_SetBoneAnglesIndex(pm->gent->ghoul2, 0, pm->gent->footLBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
                                     orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
     }
     if (pm->gent->footRBone != -1) {
-        gi.G2API_SetBoneAnglesIndex(&pm->gent->ghoul2[0], pm->gent->footRBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+        gi.G2API_SetBoneAnglesIndex(pm->gent->ghoul2, 0, pm->gent->footRBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
                                     orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
     }
 }
@@ -6500,13 +6500,13 @@ void PM_FootSlopeTrace(float* pDiff, float* pInterval)
         mdxaBone_t	boltMatrix;
         vec3_t		G2Angles = {0, pm->gent->client->ps.legsYaw, 0};
         //get the feet
-        gi.G2API_SetBoneAnglesIndex( &pm->gent->ghoul2[0], pm->gent->footLBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+        gi.G2API_SetBoneAnglesIndex( pm->gent->ghoul2, 0, pm->gent->footLBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
     orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr ); gi.G2API_GetBoltMatrix( pm->gent->ghoul2, pm->gent->playerModel, pm->gent->footLBolt,
                 &boltMatrix, G2Angles, pm->ps->origin, (cg.time?cg.time:level.time),
                         nullptr, pm->gent->s.modelScale );
         gi.G2API_GiveMeVectorFromMatrix( boltMatrix, orientations_t::ORIGIN, pm->gent->client->renderInfo.footLPoint );
 
-        gi.G2API_SetBoneAnglesIndex( &pm->gent->ghoul2[0], pm->gent->footRBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+        gi.G2API_SetBoneAnglesIndex( pm->gent->ghoul2, 0, pm->gent->footRBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
     orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr ); gi.G2API_GetBoltMatrix( pm->gent->ghoul2, pm->gent->playerModel, pm->gent->footRBolt,
                         &boltMatrix, G2Angles, pm->ps->origin, (cg.time?cg.time:level.time),
                         nullptr, pm->gent->s.modelScale );
@@ -6551,13 +6551,13 @@ void PM_FootSlopeTrace(float* pDiff, float* pInterval)
         if (!VectorCompare(footLSlope, vec3_origin)) { // rotate the ATST's left foot pad to match the slope
             PM_AnglesForSlope(pm->gent->client->renderInfo.legsYaw, footLSlope, footAngles);
             // Hmm... lerp this?
-            gi.G2API_SetBoneAnglesIndex(&pm->gent->ghoul2[0], pm->gent->footLBone, footAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+            gi.G2API_SetBoneAnglesIndex(pm->gent->ghoul2, 0, pm->gent->footLBone, footAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
                                         orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
         }
         if (!VectorCompare(footRSlope, vec3_origin)) { // rotate the ATST's right foot pad to match the slope
             PM_AnglesForSlope(pm->gent->client->renderInfo.legsYaw, footRSlope, footAngles);
             // Hmm... lerp this?
-            gi.G2API_SetBoneAnglesIndex(&pm->gent->ghoul2[0], pm->gent->footRBone, footAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+            gi.G2API_SetBoneAnglesIndex(pm->gent->ghoul2, 0, pm->gent->footRBone, footAngles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
                                         orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
         }
     }
@@ -8679,15 +8679,15 @@ void PM_SetAnimFrame(gentity_t* gent, int frame, bool torso, bool legs)
     const int actualTime = CG_AnimationStartTime(gent);
     if (torso && gent->lowerLumbarBone != -1) // gent->upperLumbarBone
     {
-        gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone, // gent->upperLumbarBone
+        gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->lowerLumbarBone, // gent->upperLumbarBone
                                   frame, frame + 1, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, 1, actualTime, frame, 150);
         if (gent->motionBone != -1) {
-            gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->motionBone, // gent->upperLumbarBone
+            gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->motionBone, // gent->upperLumbarBone
                                       frame, frame + 1, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, 1, actualTime, frame, 150);
         }
     }
     if (legs && gent->rootBone != -1) {
-        gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->rootBone, frame, frame + 1,
+        gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->rootBone, frame, frame + 1,
                                   boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, 1, actualTime, frame, 150);
     }
 }
@@ -9255,7 +9255,7 @@ bool PM_SaberLocked(void)
 #ifdef _DEBUG
                     bool ret =
 #endif
-                        gi.G2API_GetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone, (cg.time ? cg.time : level.time), &currentFrame,
+                        gi.G2API_GetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->lowerLumbarBone, (cg.time ? cg.time : level.time), &currentFrame,
                                                   &junk, &junk, &junkFlags, &junk2, nullptr);
 #ifdef _DEBUG
                     assert(ret); // this would be pretty bad, the below code seems to assume the call succeeds. -gil
@@ -9369,7 +9369,7 @@ bool PM_SaberLocked(void)
                     int			junk;
                     boneFlags_t			junkFlags;
 
-                    gi.G2API_GetBoneAnimIndex( &genemy->ghoul2[genemy->playerModel], genemy->lowerLumbarBone, (cg.time?cg.time:level.time), &currentFrame,
+                    gi.G2API_GetBoneAnimIndex( genemy->ghoul2, genemy->playerModel, genemy->lowerLumbarBone, (cg.time?cg.time:level.time), &currentFrame,
                     &junk, &junk, &junkFlags, &junk2, nullptr );
                     */
 

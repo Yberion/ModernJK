@@ -1008,14 +1008,6 @@ intptr_t CL_CgameSystemCalls(intptr_t* args)
         Ghoul2 Insert Start
         */
 
-    case cgameImport_t::CG_G2_LISTSURFACES:
-        re.G2API_ListSurfaces((CGhoul2Info*)VMA(1));
-        return 0;
-
-    case cgameImport_t::CG_G2_LISTBONES:
-        re.G2API_ListBones((CGhoul2Info*)VMA(1), args[2]);
-        return 0;
-
     case cgameImport_t::CG_G2_HAVEWEGHOULMODELS:
         return re.G2API_HaveWeGhoul2Models(*((CGhoul2Info_v*)VMA(1)));
 

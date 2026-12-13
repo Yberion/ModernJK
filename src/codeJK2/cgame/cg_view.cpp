@@ -132,7 +132,7 @@ void CG_ListModelSurfaces_f(void)
 {
     CGhoul2Info_v& ghoul2 = *((CGhoul2Info_v*)cg.testModelEntity.ghoul2);
 
-    gi.G2API_ListSurfaces(&ghoul2[cg.testModel]);
+    gi.G2API_ListSurfaces(ghoul2, cg.testModel);
 }
 
 void CG_ListModelBones_f(void)
@@ -143,7 +143,7 @@ void CG_ListModelBones_f(void)
     }
     CGhoul2Info_v& ghoul2 = *((CGhoul2Info_v*)cg.testModelEntity.ghoul2);
 
-    gi.G2API_ListBones(&ghoul2[cg.testModel], atoi(CG_Argv(1)));
+    gi.G2API_ListBones(ghoul2, cg.testModel, atoi(CG_Argv(1)));
 }
 
 void CG_TestModelSurfaceOnOff_f(void)
@@ -154,7 +154,7 @@ void CG_TestModelSurfaceOnOff_f(void)
     }
     CGhoul2Info_v& ghoul2 = *((CGhoul2Info_v*)cg.testModelEntity.ghoul2);
 
-    gi.G2API_SetSurfaceOnOff(&ghoul2[cg.testModel], CG_Argv(1), static_cast<g2SurfaceFlags_t>(atoi(CG_Argv(2))));
+    gi.G2API_SetSurfaceOnOff(ghoul2, cg.testModel, CG_Argv(1), static_cast<g2SurfaceFlags_t>(atoi(CG_Argv(2))));
 }
 
 void CG_TestModelSetAnglespre_f(void)
@@ -169,7 +169,7 @@ void CG_TestModelSetAnglespre_f(void)
     angles[0] = Q_atof(CG_Argv(2));
     angles[1] = Q_atof(CG_Argv(3));
     angles[2] = Q_atof(CG_Argv(4));
-    gi.G2API_SetBoneAngles(&ghoul2[cg.testModel], CG_Argv(1), angles, boneFlags_t::BONE_ANGLES_PREMULT, orientations_t::POSITIVE_X, orientations_t::POSITIVE_Z,
+    gi.G2API_SetBoneAngles(ghoul2, cg.testModel, CG_Argv(1), angles, boneFlags_t::BONE_ANGLES_PREMULT, orientations_t::POSITIVE_X, orientations_t::POSITIVE_Z,
                            orientations_t::POSITIVE_Y, nullptr, 0, cg.time);
 }
 
@@ -185,7 +185,7 @@ void CG_TestModelSetAnglespost_f(void)
     angles[0] = Q_atof(CG_Argv(2));
     angles[1] = Q_atof(CG_Argv(3));
     angles[2] = Q_atof(CG_Argv(4));
-    gi.G2API_SetBoneAngles(&ghoul2[cg.testModel], CG_Argv(1), angles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X, orientations_t::POSITIVE_Z,
+    gi.G2API_SetBoneAngles(ghoul2, cg.testModel, CG_Argv(1), angles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X, orientations_t::POSITIVE_Z,
                            orientations_t::POSITIVE_Y, nullptr, 0, cg.time);
 }
 
@@ -195,7 +195,7 @@ void CG_TestModelAnimate_f(void)
     CGhoul2Info_v& ghoul2 = *((CGhoul2Info_v*)cg.testModelEntity.ghoul2);
 
     Q_strncpyz(boneName, CG_Argv(1), sizeof(boneName));
-    gi.G2API_SetBoneAnim(&ghoul2[cg.testModel], boneName, atoi(CG_Argv(2)), atoi(CG_Argv(3)), boneFlags_t::BONE_ANIM_OVERRIDE_LOOP, Q_atof(CG_Argv(4)), cg.time,
+    gi.G2API_SetBoneAnim(ghoul2, cg.testModel, boneName, atoi(CG_Argv(2)), atoi(CG_Argv(3)), boneFlags_t::BONE_ANIM_OVERRIDE_LOOP, Q_atof(CG_Argv(4)), cg.time,
                          -1, -1);
 }
 

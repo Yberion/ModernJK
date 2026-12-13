@@ -1195,11 +1195,6 @@ void SV_Frame(int msec)
         svs.time += frameMsec;
         sv.time += frameMsec;
 
-        // the game poses its Ghoul2 models at the tick it runs: the animations started at the tick of the commands that
-        // changed them, the bolts and the model traces evaluated there (the server's calls take sv.time); the players'
-        // commands of the next tick, run before it, meet the models as this frame posed them
-        re->G2API_SetTime(sv.time, 0);
-
         // let everything in the world think and move
         const long long start = SV_Microseconds();
         GVM_RunFrame(sv.time);

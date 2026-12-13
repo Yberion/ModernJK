@@ -926,8 +926,8 @@ static void CG_General(centity_t* cent)
         cent->isRagging = false;
 
         if (cent->ghoul2 &&
-            trap->G2_HaveWeGhoul2Models(cent->ghoul2)) {   // May not be valid, in the case of a ragged entity being removed and a non-g2 ent filling its slot.
-            trap->G2API_SetRagDoll(cent->ghoul2, nullptr); // calling with null parms resets to no ragdoll.
+            trap->G2_HaveWeGhoul2Models(cent->ghoul2)) { // May not be valid, in the case of a ragged entity being removed and a non-g2 ent filling its slot.
+            trap->G2API_SetRagDoll(cent->ghoul2, nullptr, cg.time); // calling with null parms resets to no ragdoll.
         }
     }
 

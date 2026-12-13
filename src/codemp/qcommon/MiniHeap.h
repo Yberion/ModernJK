@@ -69,4 +69,3 @@ public:
 
 // this is in the parent executable, so access ri->GetG2VertSpaceServer() from the rd backends!
 extern IHeapAllocator* G2VertSpaceServer;
-extern IHeapAllocator* G2VertSpaceClient;

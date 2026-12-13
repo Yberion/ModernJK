@@ -138,29 +138,6 @@ void G2_List_Model_Bones(const char* fileName, int frame)
     }
 }
 
-/************************************************************************************************
- * G2_GetAnimFileName
- *    obtain the .gla filename for a model
- *
- * Input
- *    filename of model
- *
- * Output
- *    true if we successfully obtained a filename, false otherwise
- *
- ************************************************************************************************/
-bool G2_GetAnimFileName(const char* fileName, char** filename)
-{
-    // find the model we want
-    model_t* mod = R_GetModelByHandle(RE_RegisterModel(fileName));
-
-    if (mod && mod->mdxm && (mod->mdxm->animName[0] != 0)) {
-        *filename = mod->mdxm->animName;
-        return true;
-    }
-    return false;
-}
-
 /////////////////////////////////////////////////////////////////////
 //
 //	Code for collision detection for models gameside
@@ -513,7 +490,7 @@ static void G2_GorePolys(const mdxmSurface_t* surface, CTraceSurface& TS, const 
         }
         assert(goreSet);
         // the mark's time, its caller's
-        const int markTime = G2_GoreMarkTime(*TS.gore);
+        const int markTime = TS.gore->currentTime;
         SGoreSurface add;
         add.shader = TS.goreShader;
         add.mDeleteTime = 0;

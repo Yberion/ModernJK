@@ -96,21 +96,21 @@ void NPC_GalakMech_Init(gentity_t* ent)
         TIMER_Set(ent, "noLob", 0);
         TIMER_Set(ent, "noRapid", 0);
         TIMER_Set(ent, "talkDebounce", 0);
-        gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "torso_shield_off", TURN_ON);
-        gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "torso_galakface_off", TURN_OFF);
-        gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "torso_galakhead_off", TURN_OFF);
-        gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "torso_eyes_mouth_off", TURN_OFF);
-        gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "torso_collar_off", TURN_OFF);
-        gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "torso_galaktorso_off", TURN_OFF);
+        gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "torso_shield_off", TURN_ON);
+        gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "torso_galakface_off", TURN_OFF);
+        gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "torso_galakhead_off", TURN_OFF);
+        gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "torso_eyes_mouth_off", TURN_OFF);
+        gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "torso_collar_off", TURN_OFF);
+        gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "torso_galaktorso_off", TURN_OFF);
     }
     else {
-        //		gi.G2API_SetSurfaceOnOff( &ent->ghoul2[ent->playerModel], "helmet", TURN_OFF );
-        gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "torso_shield_off", TURN_OFF);
-        gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "torso_galakface_off", TURN_ON);
-        gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "torso_galakhead_off", TURN_ON);
-        gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "torso_eyes_mouth_off", TURN_ON);
-        gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "torso_collar_off", TURN_ON);
-        gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "torso_galaktorso_off", TURN_ON);
+        //		gi.G2API_SetSurfaceOnOff( ent->ghoul2, ent->playerModel, "helmet", TURN_OFF );
+        gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "torso_shield_off", TURN_OFF);
+        gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "torso_galakface_off", TURN_ON);
+        gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "torso_galakhead_off", TURN_ON);
+        gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "torso_eyes_mouth_off", TURN_ON);
+        gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "torso_collar_off", TURN_ON);
+        gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "torso_galaktorso_off", TURN_ON);
     }
 }
 
@@ -152,51 +152,51 @@ void GM_Dying(gentity_t* self)
             switch (Q_irand(1, 14)) {
             // Find place to generate explosion
             case 1:
-                if (gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "r_hand") == g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // r_hand still there
+                if (gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "r_hand") == g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // r_hand still there
                     GM_CreateExplosion(self, self->handRBolt, true);
-                    gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "r_hand", TURN_OFF);
+                    gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "r_hand", TURN_OFF);
                 }
-                else if (gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "r_arm_middle") ==
+                else if (gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "r_arm_middle") ==
                          g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // r_arm_middle still there
-                    newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*r_arm_elbow");
-                    gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "r_arm_middle", TURN_OFF);
+                    newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*r_arm_elbow");
+                    gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "r_arm_middle", TURN_OFF);
                 }
                 break;
             case 2:
                 // FIXME: do only once?
-                if (gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "l_hand") == g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // l_hand still there
+                if (gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "l_hand") == g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // l_hand still there
                     GM_CreateExplosion(self, self->handLBolt);
-                    gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "l_hand", TURN_OFF);
+                    gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "l_hand", TURN_OFF);
                 }
-                else if (gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "l_arm_wrist") ==
+                else if (gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "l_arm_wrist") ==
                          g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // l_arm_wrist still there
-                    newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*l_arm_cap_l_hand");
-                    gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "l_arm_wrist", TURN_OFF);
+                    newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*l_arm_cap_l_hand");
+                    gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "l_arm_wrist", TURN_OFF);
                 }
-                else if (gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "l_arm_middle") ==
+                else if (gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "l_arm_middle") ==
                          g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // l_arm_middle still there
-                    newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*l_arm_cap_l_hand");
-                    gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "l_arm_middle", TURN_OFF);
+                    newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*l_arm_cap_l_hand");
+                    gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "l_arm_middle", TURN_OFF);
                 }
-                else if (gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "l_arm_augment") ==
+                else if (gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "l_arm_augment") ==
                          g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // l_arm_augment still there
-                    newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*l_arm_elbow");
-                    gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "l_arm_augment", TURN_OFF);
+                    newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*l_arm_elbow");
+                    gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "l_arm_augment", TURN_OFF);
                 }
                 break;
             case 3:
             case 4:
-                newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*hip_fr");
+                newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*hip_fr");
                 GM_CreateExplosion(self, newBolt);
                 break;
             case 5:
             case 6:
-                newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*shldr_l");
+                newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*shldr_l");
                 GM_CreateExplosion(self, newBolt);
                 break;
             case 7:
             case 8:
-                newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*uchest_r");
+                newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*uchest_r");
                 GM_CreateExplosion(self, newBolt);
                 break;
             case 9:
@@ -204,19 +204,19 @@ void GM_Dying(gentity_t* self)
                 GM_CreateExplosion(self, self->headBolt);
                 break;
             case 11:
-                newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*l_leg_knee");
+                newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*l_leg_knee");
                 GM_CreateExplosion(self, newBolt, true);
                 break;
             case 12:
-                newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*r_leg_knee");
+                newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*r_leg_knee");
                 GM_CreateExplosion(self, newBolt, true);
                 break;
             case 13:
-                newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*l_leg_foot");
+                newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*l_leg_foot");
                 GM_CreateExplosion(self, newBolt, true);
                 break;
             case 14:
-                newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*r_leg_foot");
+                newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*r_leg_foot");
                 GM_CreateExplosion(self, newBolt, true);
                 break;
             }
@@ -245,14 +245,14 @@ void NPC_GM_Pain(gentity_t* self, gentity_t* inflictor, gentity_t* attacker, vec
     if (self->client->ps.powerups[powerup_t::PW_GALAK_SHIELD] == 0) { // shield is currently down
         // FIXME: allow for radius damage?
         if ((hitLoc == hitLocation_t::HL_GENERIC1) && (self->locationDamage[hitLocation_t::HL_GENERIC1] > GENERATOR_HEALTH)) {
-            int newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*antenna_base");
+            int newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*antenna_base");
             if (newBolt != -1) {
                 GM_CreateExplosion(self, newBolt);
             }
 
-            gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "torso_shield_off", TURN_OFF);
-            gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "torso_antenna", TURN_OFF);
-            gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "torso_antenna_base_cap_off", TURN_ON);
+            gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "torso_shield_off", TURN_OFF);
+            gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "torso_antenna", TURN_OFF);
+            gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "torso_antenna_base_cap_off", TURN_ON);
             self->client->ps.powerups[powerup_t::PW_GALAK_SHIELD] = 0; // temp, for effect
             self->client->ps.stats[statIndex_t::STAT_ARMOR] = 0;       // no more armor
             self->NPC->investigateDebounceTime = 0;                    // stop recharging
@@ -523,11 +523,11 @@ void NPC_GM_StartLaser(void)
 void GM_StartGloat(void)
 {
     NPC->wait = 0;
-    gi.G2API_SetSurfaceOnOff(&NPC->ghoul2[NPC->playerModel], "torso_galakface_off", TURN_ON);
-    gi.G2API_SetSurfaceOnOff(&NPC->ghoul2[NPC->playerModel], "torso_galakhead_off", TURN_ON);
-    gi.G2API_SetSurfaceOnOff(&NPC->ghoul2[NPC->playerModel], "torso_eyes_mouth_off", TURN_ON);
-    gi.G2API_SetSurfaceOnOff(&NPC->ghoul2[NPC->playerModel], "torso_collar_off", TURN_ON);
-    gi.G2API_SetSurfaceOnOff(&NPC->ghoul2[NPC->playerModel], "torso_galaktorso_off", TURN_ON);
+    gi.G2API_SetSurfaceOnOff(NPC->ghoul2, NPC->playerModel, "torso_galakface_off", TURN_ON);
+    gi.G2API_SetSurfaceOnOff(NPC->ghoul2, NPC->playerModel, "torso_galakhead_off", TURN_ON);
+    gi.G2API_SetSurfaceOnOff(NPC->ghoul2, NPC->playerModel, "torso_eyes_mouth_off", TURN_ON);
+    gi.G2API_SetSurfaceOnOff(NPC->ghoul2, NPC->playerModel, "torso_collar_off", TURN_ON);
+    gi.G2API_SetSurfaceOnOff(NPC->ghoul2, NPC->playerModel, "torso_galaktorso_off", TURN_ON);
     NPC_SetAnim(NPC, setAnimParts_t::SETANIM_BOTH, animNumber_t::BOTH_STAND2TO1, setAnimFlags_t::SETANIM_FLAG_OVERRIDE | setAnimFlags_t::SETANIM_FLAG_HOLD);
     NPC->client->ps.legsAnimTimer += 500;
     NPC->client->ps.torsoAnimTimer += 500;
@@ -1068,7 +1068,7 @@ void NPC_BSGM_Default(void)
 
     if (NPC->client->ps.stats[statIndex_t::STAT_ARMOR] <= 0) { // armor gone
         if (!NPCInfo->investigateDebounceTime) {               // start regenerating the armor
-            gi.G2API_SetSurfaceOnOff(&NPC->ghoul2[NPC->playerModel], "torso_shield_off", TURN_OFF);
+            gi.G2API_SetSurfaceOnOff(NPC->ghoul2, NPC->playerModel, "torso_shield_off", TURN_OFF);
             NPC->flags &= ~gentityFlags_t::FL_SHIELDED; // no more reflections
             VectorSet(NPC->mins, -20, -20, -24);
             VectorSet(NPC->maxs, 20, 20, 64);
@@ -1092,16 +1092,16 @@ void NPC_BSGM_Default(void)
                 NPCInfo->investigateDebounceTime = 0;
                 NPC->flags |= gentityFlags_t::FL_SHIELDED; // reflect normal shots
                 NPC->fx_time = level.time;
-                gi.G2API_SetSurfaceOnOff(&NPC->ghoul2[NPC->playerModel], "torso_shield_off", TURN_ON);
+                gi.G2API_SetSurfaceOnOff(NPC->ghoul2, NPC->playerModel, "torso_shield_off", TURN_ON);
             }
         }
     }
     if (NPC->client->ps.stats[statIndex_t::STAT_ARMOR] > 0) {               // armor present
         NPC->client->ps.powerups[powerup_t::PW_GALAK_SHIELD] = Q3_INFINITE; // temp, for effect
-        gi.G2API_SetSurfaceOnOff(&NPC->ghoul2[NPC->playerModel], "torso_shield_off", TURN_ON);
+        gi.G2API_SetSurfaceOnOff(NPC->ghoul2, NPC->playerModel, "torso_shield_off", TURN_ON);
     }
     else {
-        gi.G2API_SetSurfaceOnOff(&NPC->ghoul2[NPC->playerModel], "torso_shield_off", TURN_OFF);
+        gi.G2API_SetSurfaceOnOff(NPC->ghoul2, NPC->playerModel, "torso_shield_off", TURN_OFF);
     }
 
     if (!NPC->enemy) { // don't have an enemy, look for one

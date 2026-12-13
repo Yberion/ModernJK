@@ -1059,7 +1059,7 @@ bool Jedi_DodgeEvasion(gentity_t* self, gentity_t* shooter, trace_t* tr, hitLoca
 
                 CollisionRecord_t& coll = tr->G2CollisionMap[z];
                 G_GetHitLocFromSurfName(&g_entities[coll.mEntityNum],
-                                        gi.G2API_GetSurfaceName(&g_entities[coll.mEntityNum].ghoul2[coll.mModelIndex], coll.mSurfaceIndex), &hitLoc,
+                                        gi.G2API_GetSurfaceName(g_entities[coll.mEntityNum].ghoul2, coll.mModelIndex, coll.mSurfaceIndex), &hitLoc,
                                         coll.mCollisionPosition, nullptr, nullptr, meansOfDeath_t::MOD_UNKNOWN);
                 // only want the first
                 break;

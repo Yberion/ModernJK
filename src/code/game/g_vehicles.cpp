@@ -407,7 +407,7 @@ void G_DriveATST(gentity_t* pEnt, gentity_t* atst)
             pEnt->playerModel = 0;
             G_SetG2PlayerModelInfo(pEnt, "atst", nullptr, nullptr, nullptr);
             // turn off hatch underside
-            gi.G2API_SetSurfaceOnOff(&pEnt->ghoul2[pEnt->playerModel], "head_hatchcover", g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
+            gi.G2API_SetSurfaceOnOff(pEnt->ghoul2, pEnt->playerModel, "head_hatchcover", g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
             G_Sound(pEnt, sound::SoundClass::World, G_SoundIndex("sound/chars/atst/atst_hatch_close"));
         }
         pEnt->s.radius = 320;

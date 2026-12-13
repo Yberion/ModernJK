@@ -1582,8 +1582,6 @@ void ExitEmplacedWeapon(gentity_t* ent)
         }
     }
 
-    //	gi.G2API_DetachG2Model( &ent->ghoul2[ent->playerModel] );
-
     ent->s.eFlags &= ~entityFlags_t::EF_LOCKED_TO_WEAPON;
     ent->client->ps.eFlags &= ~entityFlags_t::EF_LOCKED_TO_WEAPON;
 

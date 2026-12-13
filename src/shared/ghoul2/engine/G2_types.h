@@ -354,4 +354,8 @@ public:
 // calling defines for the trace function
 enum class EG2_Collision { G2_NOCOLLIDE, G2_COLLIDE, G2_RETURNONHIT };
 
+// the axes of a bolt's matrix a call asks for: the model's, or turned 90 degrees about Z (its X the model's -Y, its Y
+// the model's X), which the multiplayer's games' calls are written for
+enum class g2BoltAxes_t { MODEL, TURNED_90_Z };
+
 //====================================================================

@@ -32,7 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2.h>
 #include <shared/rd-common/mdx_format.h>
 
-inline constexpr int GAME_API_VERSION = 11;
+inline constexpr int GAME_API_VERSION = 12;
 
 enum class itemType_t;                     // bg_public.h
 enum class variableType_t;                 // icarus/Q3_Registers.h
@@ -681,13 +681,10 @@ typedef struct gameImport_s {
     int (*CM_RegisterTerrain)(const char* config);
     void (*RMG_Init)(void);
 
-    void (*G2API_ListModelBones)(void* ghlInfo, int frame);
-    void (*G2API_ListModelSurfaces)(void* ghlInfo);
     bool (*G2API_HaveWeGhoul2Models)(void* ghoul2);
     // the instance's handle, never given to another instance, 0 for none: an instance known again by it, not by its
     // address, which another instance may have once it is freed
     int (*G2API_InstanceHandle)(void* ghoul2);
-    void (*G2API_SetGhoul2ModelIndexes)(void* ghoul2, qhandle_t* modelList, qhandle_t* skinList);
     // The server poses the models at the tick it runs: the bolts, G2API_GetBoneAnim and G2API_CollisionDetect are evaluated
     // there, G2API_SetBoneAngles starts there, and so do the inverse kinematics (G2API_SetBoneIKState, G2API_IKMove,
     // G2API_AnimateG2Models), whatever time they are passed; G2API_SetBoneAnim starts at the time it is given (the tick,
@@ -711,7 +708,7 @@ typedef struct gameImport_s {
     bool (*G2API_GetBoneAnim)(void* ghoul2, const char* boneName, const int currentTime, float* currentFrame, int* startFrame, int* endFrame,
                               boneFlags_t* flags, float* animSpeed, int* modelList, const int modelIndex);
     void (*G2API_GetGLAName)(void* ghoul2, int modelIndex, char* fillBuf);
-    int (*G2API_CopyGhoul2Instance)(void* g2From, void* g2To, int modelIndex);
+    void (*G2API_CopyGhoul2Instance)(void* g2From, void* g2To, int modelIndex);
     void (*G2API_CopySpecificGhoul2Model)(void* g2From, int modelFrom, void* g2To, int modelTo);
     void (*G2API_DuplicateGhoul2Instance)(void* g2From, void** g2To);
     bool (*G2API_CopyGhoul2Pose)(void* g2From, void* g2To); // an instance's pose copied into another of the same models
@@ -734,7 +731,6 @@ typedef struct gameImport_s {
     bool (*G2API_RagPCJConstraint)(void* ghoul2, const char* boneName, vec3_t min, vec3_t max);
     bool (*G2API_RagPCJGradientSpeed)(void* ghoul2, const char* boneName, const float speed);
     bool (*G2API_RagEffectorGoal)(void* ghoul2, const char* boneName, vec3_t pos);
-    bool (*G2API_GetRagBonePos)(void* ghoul2, const char* boneName, vec3_t pos, vec3_t entAngles, vec3_t entPos, vec3_t entScale);
     bool (*G2API_RagEffectorKick)(void* ghoul2, const char* boneName, vec3_t velocity);
     bool (*G2API_RagForceSolve)(void* ghoul2, bool force);
     bool (*G2API_SetBoneIKState)(void* ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params);

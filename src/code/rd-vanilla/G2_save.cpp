@@ -193,3 +193,20 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
 
     saved_game.ensure_all_data_read();
 }
+
+// the game's calls: an instance's models written to the saved game, read from it, and the instance destroyed in place
+// before the saved game's bytes are loaded over it
+void G2API_SaveGhoul2Models(CGhoul2Info_v& ghoul2)
+{
+    G2_SaveGhoul2Models(ghoul2);
+}
+
+void G2API_LoadGhoul2Models(CGhoul2Info_v& ghoul2, char* buffer)
+{
+    G2_LoadGhoul2Model(ghoul2, buffer);
+}
+
+void G2API_LoadSaveCodeDestructGhoul2Info(CGhoul2Info_v& ghoul2)
+{
+    ghoul2.~CGhoul2Info_v(); // so I can load junk over it then memset to 0 without orphaning
+}

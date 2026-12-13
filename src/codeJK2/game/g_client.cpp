@@ -755,7 +755,7 @@ void G_SetSkin(gentity_t* ent, const char* modelName, const char* customSkin)
     if (skin) {
         // put it in the config strings
         // and set the ghoul2 model to use it
-        gi.G2API_SetSkin(&ent->ghoul2[ent->playerModel], G_SkinIndex(skinName), skin);
+        gi.G2API_SetSkin(ent->ghoul2, ent->playerModel, G_SkinIndex(skinName), skin);
     }
 }
 
@@ -795,7 +795,7 @@ bool G_SetG2PlayerModelInfo(gentity_t* ent, const char* modelName, const char* c
                     break;
                 }
                 // turn off this surf
-                gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], token, g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
+                gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, token, g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
             }
             COM_EndParseSession();
         }
@@ -808,12 +808,12 @@ bool G_SetG2PlayerModelInfo(gentity_t* ent, const char* modelName, const char* c
                     break;
                 }
                 // turn on this surf
-                gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], token, g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
+                gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, token, g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
             }
             COM_EndParseSession();
         }
         if (ent->client->NPC_class == class_t::CLASS_IMPERIAL && ent->message) { // carrying a key, turn on the key sleeve surface (assuming we have one)
-            gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "l_arm_key", g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
+            gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "l_arm_key", g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
         }
 
         G_LoadAnimFileSet(ent, modelName);
@@ -824,26 +824,26 @@ bool G_SetG2PlayerModelInfo(gentity_t* ent, const char* modelName, const char* c
             ent->handLBolt = ent->handRBolt = ent->kneeLBolt = ent->kneeRBolt = ent->footLBolt = ent->footRBolt = -1;
         // now turn on the bolt in the hand - this one would be best always turned on.
         if (G_StandardHumanoid(modelName)) { // temp hack because only the gran are set up right so far
-            ent->headBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*head_eyes");
-            ent->cervicalBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "cervical");
+            ent->headBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*head_eyes");
+            ent->cervicalBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "cervical");
             if (!Q_stricmp("protocol", modelName)) { //*sigh*, no thoracic bone
-                ent->gutBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "upper_lumbar");
+                ent->gutBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "upper_lumbar");
                 ent->chestBolt = ent->gutBolt;
             }
             else {
-                ent->chestBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "thoracic");
-                ent->gutBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "upper_lumbar");
+                ent->chestBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "thoracic");
+                ent->gutBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "upper_lumbar");
             }
-            ent->torsoBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "lower_lumbar");
-            ent->crotchBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "pelvis");
-            ent->elbowLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*l_arm_elbow");
-            ent->elbowRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*r_arm_elbow");
-            ent->handLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*l_hand");
-            ent->handRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*r_hand");
-            ent->kneeLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*hips_l_knee");
-            ent->kneeRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*hips_r_knee");
-            ent->footLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*l_leg_foot");
-            ent->footRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*r_leg_foot");
+            ent->torsoBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "lower_lumbar");
+            ent->crotchBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "pelvis");
+            ent->elbowLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*l_arm_elbow");
+            ent->elbowRBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*r_arm_elbow");
+            ent->handLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*l_hand");
+            ent->handRBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*r_hand");
+            ent->kneeLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*hips_l_knee");
+            ent->kneeRBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*hips_r_knee");
+            ent->footLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*l_leg_foot");
+            ent->footRBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*r_leg_foot");
         }
         else {
             if (!Q_stricmp("gonk", modelName) || !Q_stricmp("seeker", modelName) || !Q_stricmp("remote", modelName) || !Q_strncmp("r2d2", modelName, 4) ||
@@ -854,8 +854,8 @@ bool G_SetG2PlayerModelInfo(gentity_t* ent, const char* modelName, const char* c
                 ent->headBolt = -1;
             }
             else if (!Q_strncmp("probe", modelName, 5)) {
-                ent->headBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "cranium");    // head pivot point
-                ent->genericBolt1 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash"); // Gun 1
+                ent->headBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "cranium");    // head pivot point
+                ent->genericBolt1 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash"); // Gun 1
             }
             /*
             else if (!Q_strncmp( "protocol",modelName, 8))
@@ -865,66 +865,66 @@ bool G_SetG2PlayerModelInfo(gentity_t* ent, const char* modelName, const char* c
             */
             else if (!Q_stricmp("sentry", modelName)) {
                 ent->headBolt = -1;
-                ent->genericBolt1 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash1");  // Gun 1
-                ent->genericBolt2 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash2");  // Gun 2
-                ent->genericBolt3 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash03"); // Gun 3
+                ent->genericBolt1 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash1");  // Gun 1
+                ent->genericBolt2 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash2");  // Gun 2
+                ent->genericBolt3 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash03"); // Gun 3
             }
             else if (!Q_stricmp("mark1", modelName)) {
                 ent->headBolt = -1;
-                ent->handRBolt = ent->genericBolt1 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash1"); // Blaster Gun 1
-                ent->genericBolt2 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash2");                  // Blaster Gun 2
-                ent->genericBolt3 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash3");                  // Blaster Gun 3
-                ent->genericBolt4 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash4");                  // Blaster Gun 4
-                ent->genericBolt5 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash5");                  // Missile Gun 1
+                ent->handRBolt = ent->genericBolt1 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash1"); // Blaster Gun 1
+                ent->genericBolt2 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash2");                  // Blaster Gun 2
+                ent->genericBolt3 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash3");                  // Blaster Gun 3
+                ent->genericBolt4 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash4");                  // Blaster Gun 4
+                ent->genericBolt5 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash5");                  // Missile Gun 1
             }
             else if (!Q_stricmp("mark2", modelName)) {
                 ent->headBolt = -1;
-                ent->handRBolt = ent->genericBolt1 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash"); // Blaster Gun 1
+                ent->handRBolt = ent->genericBolt1 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash"); // Blaster Gun 1
             }
             else if (!Q_stricmp("atst", modelName)) //&& (ent->client->playerTeam != team_t::TEAM_PLAYER))
             {
-                ent->headBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*head");
+                ent->headBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*head");
 
-                ent->handLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash1"); // Front guns
-                ent->handRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash2");
+                ent->handLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash1"); // Front guns
+                ent->handRBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash2");
 
-                ent->genericBolt1 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash3"); // Left side gun
-                ent->genericBolt2 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash4"); // Right side missle launcher
+                ent->genericBolt1 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash3"); // Left side gun
+                ent->genericBolt2 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash4"); // Right side missle launcher
 
-                ent->footLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*l_foot");
-                ent->footRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*r_foot");
+                ent->footLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*l_foot");
+                ent->footRBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*r_foot");
             }
             else if (!Q_stricmp("minemonster", modelName)) {
-                ent->handRBolt = ent->headBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*head_f1");
+                ent->handRBolt = ent->headBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*head_f1");
             }
             else if (!Q_stricmp("howler", modelName)) {
-                ent->headBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "cranium"); // FIXME!
+                ent->headBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "cranium"); // FIXME!
             }
             else if (!Q_stricmp("galak_mech", modelName)) {
-                ent->genericBolt1 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*antenna_effect");
-                ent->headBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*head_eyes");
-                ent->torsoBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "torso");
-                ent->crotchBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "hips");
-                ent->handRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flasha");
-                ent->genericBolt3 = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flashb");
-                ent->handLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flashc");
+                ent->genericBolt1 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*antenna_effect");
+                ent->headBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*head_eyes");
+                ent->torsoBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "torso");
+                ent->crotchBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "hips");
+                ent->handRBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flasha");
+                ent->genericBolt3 = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flashb");
+                ent->handLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flashc");
             }
-            else {                                                                            // TEMP HACK: not a non-humanoid droid
-                ent->handRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*weapon"); // should be r_hand
-                if (Q_stricmp("atst", modelName)) {                                           // not an ATST
-                    ent->headBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*headg");
-                    ent->cervicalBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "cervical");
-                    ent->torsoBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "lower_lumbar");
-                    ent->gutBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "upper_lumbar");
-                    ent->chestBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "thoracic");
-                    ent->crotchBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "pelvis");
-                    ent->elbowLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*bicep_lg");
-                    ent->elbowRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*bicep_rg");
-                    ent->handLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*hand_l");
-                    ent->kneeLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*thigh_lg");
-                    ent->kneeRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*thigh_rg");
-                    ent->footLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*foot_lg");
-                    ent->footRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*foot_rg");
+            else {                                                                           // TEMP HACK: not a non-humanoid droid
+                ent->handRBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*weapon"); // should be r_hand
+                if (Q_stricmp("atst", modelName)) {                                          // not an ATST
+                    ent->headBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*headg");
+                    ent->cervicalBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "cervical");
+                    ent->torsoBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "lower_lumbar");
+                    ent->gutBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "upper_lumbar");
+                    ent->chestBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "thoracic");
+                    ent->crotchBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "pelvis");
+                    ent->elbowLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*bicep_lg");
+                    ent->elbowRBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*bicep_rg");
+                    ent->handLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*hand_l");
+                    ent->kneeLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*thigh_lg");
+                    ent->kneeRBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*thigh_rg");
+                    ent->footLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*foot_lg");
+                    ent->footRBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*foot_rg");
                 }
             }
         }
@@ -937,7 +937,7 @@ bool G_SetG2PlayerModelInfo(gentity_t* ent, const char* modelName, const char* c
         ent->lowerLumbarBone = BONE_INDEX_INVALID;
         ent->motionBone = BONE_INDEX_INVALID;
         ent->hipsBone = BONE_INDEX_INVALID;
-        ent->rootBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "model_root", true);
+        ent->rootBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "model_root", true);
         ent->footLBone = BONE_INDEX_INVALID;
         ent->footRBone = BONE_INDEX_INVALID;
         // now add overrides on specific joints so the client can set angle overrides on the legs, torso and head
@@ -946,15 +946,15 @@ bool G_SetG2PlayerModelInfo(gentity_t* ent, const char* modelName, const char* c
         else if (!Q_stricmp("sentry", modelName)) {
         }
         else if (!Q_strncmp("probe", modelName, 5)) {
-            ent->craniumBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cranium", true);
+            ent->craniumBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cranium", true);
             if (ent->craniumBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->thoracicBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "pelvis", true);
+            ent->thoracicBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "pelvis", true);
             if (ent->thoracicBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
@@ -965,192 +965,190 @@ bool G_SetG2PlayerModelInfo(gentity_t* ent, const char* modelName, const char* c
         }
         */
         else if (!Q_stricmp("interrogator", modelName)) {
-            ent->genericBone1 = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "left_arm", true);
+            ent->genericBone1 = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "left_arm", true);
             if (ent->genericBone1 >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->genericBone1, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->genericBone1, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->genericBone2 = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "right_arm", true);
+            ent->genericBone2 = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "right_arm", true);
             if (ent->genericBone2 >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->genericBone2, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->genericBone2, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->genericBone3 = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "claw", true);
+            ent->genericBone3 = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "claw", true);
             if (ent->genericBone3 >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->genericBone3, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->genericBone3, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
         }
         else if (!Q_strncmp("r2d2", modelName, 4)) {
-            ent->craniumBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cranium", true);
+            ent->craniumBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cranium", true);
             if (ent->craniumBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->thoracicBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "body", true);
+            ent->thoracicBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "body", true);
             if (ent->thoracicBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->genericBone1 = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "f_eye", true);
+            ent->genericBone1 = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "f_eye", true);
             if (ent->genericBone1 >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->genericBone1, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->genericBone1, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
         }
         else if (!Q_strncmp("r5d2", modelName, 4)) {
-            ent->craniumBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cranium", true);
+            ent->craniumBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cranium", true);
             if (ent->craniumBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->thoracicBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "body", true);
+            ent->thoracicBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "body", true);
             if (ent->thoracicBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
         }
         else if (!Q_stricmp("atst", modelName)) {
-            ent->craniumBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cranium", true);
+            ent->craniumBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cranium", true);
             if (ent->craniumBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->thoracicBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "thoracic", true);
+            ent->thoracicBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "thoracic", true);
             if (ent->thoracicBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->footLBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "l_tarsal", true);
+            ent->footLBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "l_tarsal", true);
             if (ent->footLBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->footLBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->footLBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_Z, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->footRBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "r_tarsal", true);
+            ent->footRBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "r_tarsal", true);
             if (ent->footRBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->footRBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->footRBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_Z, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_X, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
         }
         else if (!Q_stricmp("mark1", modelName)) {
-            ent->craniumBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cranium", true);
+            ent->craniumBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cranium", true);
             if (ent->craniumBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->upperLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cranium", true);
+            ent->upperLumbarBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cranium", true);
             if (ent->upperLumbarBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->upperLumbarBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->upperLumbarBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
         }
         else if (!Q_stricmp("mark2", modelName)) {
-            ent->craniumBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cranium", true);
+            ent->craniumBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cranium", true);
             if (ent->craniumBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->thoracicBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "thoracic", true);
+            ent->thoracicBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "thoracic", true);
             if (ent->thoracicBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
         }
         else if (!Q_stricmp("minemonster", modelName)) {
-            ent->thoracicBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "thoracic1", true);
+            ent->thoracicBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "thoracic1", true);
             if (ent->thoracicBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->craniumBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cranium", true);
+            ent->craniumBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cranium", true);
             if (ent->craniumBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
         }
         else if (!Q_stricmp("howler", modelName)) {
-            ent->thoracicBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "thoracic", true);
+            ent->thoracicBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "thoracic", true);
             if (ent->thoracicBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->craniumBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cranium", true);
+            ent->craniumBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cranium", true);
             if (ent->craniumBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
         }
         else {
             // special case motion bone - to match up split anims
-            ent->motionBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "Motion", true);
+            ent->motionBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "Motion", true);
             if (ent->motionBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->motionBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->motionBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_Z, orientations_t::NEGATIVE_X, orientations_t::NEGATIVE_Y, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->motionBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "Motion");
+            ent->motionBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "Motion");
             // bone needed for turning anims
-            ent->hipsBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "pelvis", true);
+            ent->hipsBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "pelvis", true);
             if (ent->hipsBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->hipsBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
-                                            orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
-                                            (cg.time ? cg.time : level.time));
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->hipsBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                                            orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0, (cg.time ? cg.time : level.time));
             }
             // regular bones we need
-            ent->upperLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "upper_lumbar", true);
+            ent->upperLumbarBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "upper_lumbar", true);
             if (ent->upperLumbarBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->upperLumbarBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->upperLumbarBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->lowerLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "lower_lumbar", true);
+            ent->lowerLumbarBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "lower_lumbar", true);
             if (ent->lowerLumbarBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->lowerLumbarBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->lowerLumbarBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
 
-            ent->faceBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "face", true);
+            ent->faceBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "face", true);
             if (ent->faceBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->faceBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
-                                            orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
-                                            (cg.time ? cg.time : level.time));
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->faceBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+                                            orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0, (cg.time ? cg.time : level.time));
             }
-            ent->craniumBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cranium", true);
+            ent->craniumBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cranium", true);
             if (ent->craniumBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->craniumBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->cervicalBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cervical", true);
+            ent->cervicalBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cervical", true);
             if (ent->cervicalBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->cervicalBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->cervicalBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
-            ent->thoracicBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "thoracic", true);
+            ent->thoracicBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "thoracic", true);
             if (ent->thoracicBone >= 0) {
-                gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
+                gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->thoracicBone, angles, boneFlags_t::BONE_ANGLES_POSTMULT,
                                             orientations_t::POSITIVE_X, orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 0,
                                             (cg.time ? cg.time : level.time));
             }
@@ -1362,7 +1360,7 @@ void G_DriveATST(gentity_t* ent, gentity_t* atst)
             ent->playerModel = 0;
             G_SetG2PlayerModelInfo(ent, "atst", nullptr, nullptr, nullptr);
             // turn off hatch underside
-            gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "head_hatchcover_off", g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
+            gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "head_hatchcover_off", g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
             G_Sound(ent, sound::SoundClass::World, G_SoundIndex("sound/chars/atst/atst_hatch_close"));
         }
         ent->s.radius = 320;

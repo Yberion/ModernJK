@@ -5257,7 +5257,7 @@ static void Q3_AddRHandModel(int entID, char* addModel)
     ent->cinematicModel = gi.G2API_InitGhoul2Model(ent->ghoul2, addModel, G_ModelIndex(addModel), NULL_HANDLE, NULL_HANDLE, 0, 0);
     if (ent->cinematicModel != -1) {
         // attach it to the hand
-        gi.G2API_AttachG2Model(&ent->ghoul2[ent->cinematicModel], &ent->ghoul2[ent->playerModel], ent->handRBolt, ent->playerModel);
+        gi.G2API_AttachG2Model(ent->ghoul2, ent->cinematicModel, ent->ghoul2, ent->handRBolt, ent->playerModel);
     }
 }
 
@@ -5273,7 +5273,7 @@ static void Q3_AddLHandModel(int entID, char* addModel)
     ent->cinematicModel = gi.G2API_InitGhoul2Model(ent->ghoul2, addModel, G_ModelIndex(addModel), NULL_HANDLE, NULL_HANDLE, 0, 0);
     if (ent->cinematicModel != -1) {
         // attach it to the hand
-        gi.G2API_AttachG2Model(&ent->ghoul2[ent->cinematicModel], &ent->ghoul2[ent->playerModel], ent->handLBolt, ent->playerModel);
+        gi.G2API_AttachG2Model(ent->ghoul2, ent->cinematicModel, ent->ghoul2, ent->handLBolt, ent->playerModel);
     }
 }
 

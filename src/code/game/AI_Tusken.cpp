@@ -352,7 +352,7 @@ void Tusken_StaffTrace(void)
         return;
     }
 
-    int boltIndex = gi.G2API_AddBolt(&NPC->ghoul2[NPC->weaponModel[0]], "*weapon");
+    int boltIndex = gi.G2API_AddBolt(NPC->ghoul2, NPC->weaponModel[0], "*weapon");
     if (boltIndex != -1) {
         int curTime = (cg.time ? cg.time : level.time);
         bool hit = false;
@@ -402,7 +402,7 @@ bool G_TuskenAttackAnimDamage(gentity_t* self)
         float current = 0.0f;
         int end = 0;
         int start = 0;
-        if (!!gi.G2API_GetBoneAnimIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, (cg.time ? cg.time : level.time), &current, &start, &end,
+        if (!!gi.G2API_GetBoneAnimIndex(self->ghoul2, self->playerModel, self->lowerLumbarBone, (cg.time ? cg.time : level.time), &current, &start, &end,
                                         nullptr, nullptr, nullptr)) {
             float percentComplete = (current - start) / (end - start);
             // Q_Println("{:f}", percentComplete);

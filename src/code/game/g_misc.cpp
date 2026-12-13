@@ -2384,8 +2384,8 @@ void welder_think(gentity_t* self)
     int newBolt;
 
     // could alternate between the two... or make it random... ?
-    newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*flash");
-    //	newBolt = gi.G2API_AddBolt( &self->ghoul2[self->playerModel], "*flash01" );
+    newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*flash");
+    //	newBolt = gi.G2API_AddBolt( self->ghoul2, self->playerModel, "*flash01" );
 
     if (newBolt != -1) {
         G_Sound(self, sound::SoundClass::World, self->noise_index);
@@ -2462,12 +2462,12 @@ void jabba_cam_use(gentity_t* self, gentity_t* other, gentity_t* activator)
 {
     if (self->spawnflags & 1) {
         self->spawnflags &= ~1;
-        gi.G2API_SetBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, 15, 0, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, -1.5f,
+        gi.G2API_SetBoneAnimIndex(self->ghoul2, self->playerModel, self->rootBone, 15, 0, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, -1.5f,
                                   (cg.time ? cg.time : level.time), -1, 0);
     }
     else {
         self->spawnflags |= 1;
-        gi.G2API_SetBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, 0, 15, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 1.5f,
+        gi.G2API_SetBoneAnimIndex(self->ghoul2, self->playerModel, self->rootBone, 0, 15, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 1.5f,
                                   (cg.time ? cg.time : level.time), -1, 0);
     }
 }
@@ -2499,7 +2499,7 @@ void SP_misc_model_jabba_cam(gentity_t* ent)
     ent->s.radius = 150.0f; //......
     VectorSet(ent->s.modelScale, 1.0f, 1.0f, 1.0f);
 
-    ent->rootBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "model_root", true);
+    ent->rootBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "model_root", true);
 
     ent->e_UseFunc = useFunc_t::useF_jabba_cam_use;
 
@@ -2507,7 +2507,7 @@ void SP_misc_model_jabba_cam(gentity_t* ent)
 
     // start extended..
     if (ent->spawnflags & 1) {
-        gi.G2API_SetBoneAnimIndex(&ent->ghoul2[ent->playerModel], ent->rootBone, 0, 15, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 0.6f,
+        gi.G2API_SetBoneAnimIndex(ent->ghoul2, ent->playerModel, ent->rootBone, 0, 15, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, 0.6f,
                                   (cg.time ? cg.time : level.time), -1, -1);
     }
 
@@ -2744,10 +2744,10 @@ void misc_atst_setanim(gentity_t* self, int bone, animNumber_t anim)
         }
     }
     if (firstFrame != -1 && lastFrame != -1 && animSpeed != 0) {
-        if (!gi.G2API_SetBoneAnimIndex(&self->ghoul2[self->playerModel], bone, firstFrame, lastFrame,
+        if (!gi.G2API_SetBoneAnimIndex(self->ghoul2, self->playerModel, bone, firstFrame, lastFrame,
                                        boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, animSpeed, (cg.time ? cg.time : level.time), -1,
                                        150)) {
-            gi.G2API_SetBoneAnimIndex(&self->ghoul2[self->playerModel], bone, firstFrame, lastFrame, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, animSpeed,
+            gi.G2API_SetBoneAnimIndex(self->ghoul2, self->playerModel, bone, firstFrame, lastFrame, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, animSpeed,
                                       (cg.time ? cg.time : level.time), -1, 150);
         }
     }
@@ -2768,7 +2768,7 @@ void misc_atst_die(gentity_t* self, gentity_t* inflictor, gentity_t* attacker, i
     G_PlayEffect("explosions/droidexplosion1", effectPos);
     //	G_PlayEffect( "small_chunks", effectPos );
     // set these to defaults that work in a worst-case scenario (according to current animation.cfg)
-    gi.G2API_StopBoneAnimIndex(&self->ghoul2[self->playerModel], self->craniumBone);
+    gi.G2API_StopBoneAnimIndex(self->ghoul2, self->playerModel, self->craniumBone);
     misc_atst_setanim(self, self->rootBone, animNumber_t::BOTH_DEATH1);
 }
 
@@ -2798,7 +2798,7 @@ void misc_atst_use(gentity_t* self, gentity_t* other, gentity_t* activator)
         SetClientViewAngle(activator, self->currentAngles);
 
         // set player to my g2 instance
-        gi.G2API_StopBoneAnimIndex(&self->ghoul2[self->playerModel], self->craniumBone);
+        gi.G2API_StopBoneAnimIndex(self->ghoul2, self->playerModel, self->craniumBone);
         G_DriveATST(activator, self);
         activator->activator = self;
         self->s.eFlags |= entityFlags_t::EF_NODRAW;
@@ -2864,7 +2864,7 @@ void misc_atst_use(gentity_t* self, gentity_t* other, gentity_t* activator)
         G_SetOrigin(activator, newOrg);
         // open the hatch
         misc_atst_setanim(self, self->craniumBone, animNumber_t::BOTH_STAND2);
-        gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "head_hatchcover", g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
+        gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "head_hatchcover", g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
         G_Sound(self, sound::SoundClass::World, G_SoundIndex("sound/chars/atst/atst_hatch_open"));
     }
 }
@@ -2876,10 +2876,10 @@ void SP_misc_atst_drivable(gentity_t* ent)
 
     ent->s.modelindex = G_ModelIndex("models/players/atst/model.glm");
     ent->playerModel = gi.G2API_InitGhoul2Model(ent->ghoul2, "models/players/atst/model.glm", ent->s.modelindex, NULL_HANDLE, NULL_HANDLE, 0, 0);
-    ent->rootBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "model_root", true);
+    ent->rootBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "model_root", true);
     ent->craniumBone =
-        gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cranium", true); // FIXME: need to somehow set the anim/frame to the equivalent of BOTH_STAND1...
-                                                                                // use to be that BOTH_STAND1 was the first frame of the glm, but not anymore
+        gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cranium", true); // FIXME: need to somehow set the anim/frame to the equivalent of BOTH_STAND1...
+                                                                               // use to be that BOTH_STAND1 was the first frame of the glm, but not anymore
     ent->s.radius = 320;
     VectorSet(ent->s.modelScale, 1.0f, 1.0f, 1.0f);
 
@@ -2900,7 +2900,7 @@ void SP_misc_atst_drivable(gentity_t* ent)
     NPC_PrecacheAnimationCFG(ent->NPC_type);
     // open the hatch
     misc_atst_setanim(ent, ent->rootBone, animNumber_t::BOTH_STAND2);
-    gi.G2API_SetSurfaceOnOff(&ent->ghoul2[ent->playerModel], "head_hatchcover", g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
+    gi.G2API_SetSurfaceOnOff(ent->ghoul2, ent->playerModel, "head_hatchcover", g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
 
     VectorSet(ent->mins, ATST_MINS0, ATST_MINS1, ATST_MINS2);
     VectorSet(ent->maxs, ATST_MAXS0, ATST_MAXS1, ATST_MAXS2);

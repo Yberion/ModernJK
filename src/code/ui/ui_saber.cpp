@@ -498,12 +498,12 @@ void UI_SaberDrawBlade(itemDef_t* item, char* saberName, int saberModel, saberTy
 
     const formatText_t tagNameText = Q_Format("*blade{}", bladeNum + 1);
     const char* tagName = tagNameText.c_str();
-    int bolt = DC->g2_AddBolt(&item->ghoul2[saberModel], tagName);
+    int bolt = DC->g2_AddBolt(item->ghoul2, saberModel, tagName);
 
     if (bolt == -1) {
         tagHack = true;
         // hmm, just fall back to the most basic tag (this will also make it work with pre-JKA saber models
-        bolt = DC->g2_AddBolt(&item->ghoul2[saberModel], "*flash");
+        bolt = DC->g2_AddBolt(item->ghoul2, saberModel, "*flash");
         if (bolt == -1) { // no tag_flash either?!!
             bolt = 0;
         }
@@ -791,19 +791,19 @@ void UI_SaberAttachToChar(itemDef_t* item)
                 // get the customSkin, if any
                 if (UI_SaberSkinForSaber(saber, skinPath)) {
                     int g2skin = DC->registerSkin(skinPath);
-                    DC->g2_SetSkin(&item->ghoul2[g2Saber], 0, g2skin); // this is going to set the surfs on/off matching the skin file
+                    DC->g2_SetSkin(item->ghoul2, g2Saber, 0, g2skin); // this is going to set the surfs on/off matching the skin file
                 }
                 else {
-                    DC->g2_SetSkin(&item->ghoul2[g2Saber], -1, 0); // turn off custom skin
+                    DC->g2_SetSkin(item->ghoul2, g2Saber, -1, 0); // turn off custom skin
                 }
                 int boltNum;
                 if (saberNum == 0) {
-                    boltNum = DC->g2_AddBolt(&item->ghoul2[0], "*r_hand");
+                    boltNum = DC->g2_AddBolt(item->ghoul2, 0, "*r_hand");
                 }
                 else {
-                    boltNum = DC->g2_AddBolt(&item->ghoul2[0], "*l_hand");
+                    boltNum = DC->g2_AddBolt(item->ghoul2, 0, "*l_hand");
                 }
-                re.G2API_AttachG2Model(&item->ghoul2[g2Saber], &item->ghoul2[0], boltNum, 0);
+                re.G2API_AttachG2Model(item->ghoul2, g2Saber, item->ghoul2, boltNum, 0);
             }
         }
     }

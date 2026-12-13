@@ -575,11 +575,11 @@ void NPC_SetMiscDefaultData(gentity_t* ent)
         if (!ent->weaponModel[1]) { // we have the scepter, so put it in our left hand if we don't already have a second weapon
             G_CreateG2AttachedWeaponModel(ent, weaponData[weapon_t::WP_SCEPTER].weaponMdl, ent->handLBolt, 1);
         }
-        ent->genericBolt1 = gi.G2API_AddBolt(&ent->ghoul2[ent->weaponModel[1]], "*flash");
+        ent->genericBolt1 = gi.G2API_AddBolt(ent->ghoul2, ent->weaponModel[1], "*flash");
     }
 
     if (ent->client->ps.saber[0].type == saberType_t::SABER_SITH_SWORD) {
-        ent->genericBolt1 = gi.G2API_AddBolt(&ent->ghoul2[ent->weaponModel[0]], "*flash");
+        ent->genericBolt1 = gi.G2API_AddBolt(ent->ghoul2, ent->weaponModel[0], "*flash");
         G_PlayEffect(G_EffectIndex("scepter/sword.efx"), ent->weaponModel[0], ent->genericBolt1, ent->s.number, ent->currentOrigin, true, true);
         // how many times can she recharge?
         ent->count = g_spskill->integer * 2;
@@ -588,7 +588,7 @@ void NPC_SetMiscDefaultData(gentity_t* ent)
     }
 
     if (ent->client->ps.weapon == weapon_t::WP_NOGHRI_STICK && ent->weaponModel[0]) {
-        ent->genericBolt1 = gi.G2API_AddBolt(&ent->ghoul2[ent->weaponModel[0]], "*flash");
+        ent->genericBolt1 = gi.G2API_AddBolt(ent->ghoul2, ent->weaponModel[0], "*flash");
     }
 
     G_ClassSetDontFlee(ent);

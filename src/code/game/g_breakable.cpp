@@ -881,7 +881,7 @@ void TieFighterUse(gentity_t* self, gentity_t* other, gentity_t* activator)
 void TouchTieBomb(gentity_t* self, gentity_t* other, trace_t* trace)
 {
     // Stop the effect.
-    G_StopEffect(G_EffectIndex("ships/tiebomber_bomb_falling"), self->playerModel, gi.G2API_AddBolt(&self->ghoul2[0], "model_root"), self->s.number);
+    G_StopEffect(G_EffectIndex("ships/tiebomber_bomb_falling"), self->playerModel, gi.G2API_AddBolt(self->ghoul2, 0, "model_root"), self->s.number);
 
     self->e_ThinkFunc = thinkFunc_t::thinkF_G_FreeEntity;
     self->nextthink = level.time + FRAMETIME;
@@ -933,7 +933,7 @@ void TieBomberThink(gentity_t* self)
         SnapVector(bomb->s.pos.trDelta); // save net bandwidth
 
         // Start the effect.
-        G_PlayEffect(G_EffectIndex("ships/tiebomber_bomb_falling"), bomb->playerModel, gi.G2API_AddBolt(&bomb->ghoul2[0], "model_root"), bomb->s.number,
+        G_PlayEffect(G_EffectIndex("ships/tiebomber_bomb_falling"), bomb->playerModel, gi.G2API_AddBolt(bomb->ghoul2, 0, "model_root"), bomb->s.number,
                      bomb->currentOrigin, 1000, true);
 
         // Set the tie bomb to have a touch function, so when it hits the ground (or whatever), there's a nice 'boom'.

@@ -1940,7 +1940,7 @@ void Noghri_StickTrace(void)
         return;
     }
 
-    int boltIndex = gi.G2API_AddBolt(&NPC->ghoul2[NPC->weaponModel[0]], "*weapon");
+    int boltIndex = gi.G2API_AddBolt(NPC->ghoul2, NPC->weaponModel[0], "*weapon");
     if (boltIndex != -1) {
         int curTime = (cg.time ? cg.time : level.time);
         bool hit = false;

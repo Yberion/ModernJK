@@ -40,6 +40,7 @@ if(modernjk_BUILD_FUZZ_TESTS)
 	# Ghoul2's engine side keeps the engine's shape and is not run through clang-tidy (GUIDELINES section 5): the library's
 	# checks (src/shared/ghoul2/.clang-tidy, every finding an error) would otherwise apply to its files here
 	set_source_files_properties(
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_API.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bones.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
@@ -53,6 +54,7 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		PROPERTIES SKIP_LINTING ON)
 	add_executable(ghoul2_fuzz_calls
 		ghoul2/fuzz/fuzz_calls.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_API.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bones.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
@@ -64,7 +66,6 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 		qcommon/q_shared.cpp
-		rd-dedicated/G2_API.cpp
 		rd-dedicated/tr_backend.cpp
 		rd-dedicated/tr_ghoul2.cpp
 		rd-dedicated/tr_init.cpp
@@ -186,6 +187,7 @@ if(modernjk_BUILD_MP_SERVER)
 	set_target_properties(modernjkded PROPERTIES OUTPUT_NAME "modernjkded.${modernjk_ARCH}")
 	# the dedicated server's renderer (the models' bones and tags, for the server's traces) and the null client
 	target_sources(modernjkded PRIVATE
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_API.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bones.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
@@ -198,7 +200,6 @@ if(modernjk_BUILD_MP_SERVER)
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 		null/null_client.cpp
 		null/null_renderer.cpp
-		rd-dedicated/G2_API.cpp
 		rd-dedicated/tr_backend.cpp
 		rd-dedicated/tr_ghoul2.cpp
 		rd-dedicated/tr_init.cpp

@@ -534,7 +534,7 @@ Ghoul2 Insert Start
 #endif
 
             re->G2API_CollisionDetect(G2Trace, *((CGhoul2Info_v*)touch->ghoul2), angles, touch->r.currentOrigin, sv.time, touch->s.number, clip->start,
-                                      clip->end, touch->modelScale, G2VertSpaceServer, 0, G2_TraceRadius(clip->mins, clip->maxs, clip->traceFlags));
+                                      clip->end, touch->modelScale, EG2_Collision::G2_NOCOLLIDE, G2_TraceRadius(clip->mins, clip->maxs, clip->traceFlags));
 
             // the model's contact, nearer than what the trace had before the entity; else that stays (the client's traces the same)
             if (!G2_TraceTakeHit(clip->trace, merge.Before(), G2Trace[0], touch->s.number, clip->traceFlags)) {

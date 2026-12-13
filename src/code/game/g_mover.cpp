@@ -979,7 +979,7 @@ void InitMover(gentity_t* ent)
             ent->s.modelindex2 = G_ModelIndex(ent->model2);
             ent->playerModel = gi.G2API_InitGhoul2Model(ent->ghoul2, ent->model2, ent->s.modelindex2, NULL_HANDLE, NULL_HANDLE, 0, 0);
             if (ent->playerModel >= 0) {
-                ent->rootBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "model_root", true);
+                ent->rootBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "model_root", true);
             }
 
             ent->s.radius = 120;
@@ -1983,7 +1983,7 @@ void SP_func_train(gentity_t* self)
     {
         self->spawnflags &= ~32; // once only
 
-        gi.G2API_SetBoneAnim(&self->ghoul2[self->playerModel], "model_root", self->startFrame, self->endFrame, boneFlags_t::BONE_ANIM_OVERRIDE_LOOP,
+        gi.G2API_SetBoneAnim(self->ghoul2, self->playerModel, "model_root", self->startFrame, self->endFrame, boneFlags_t::BONE_ANIM_OVERRIDE_LOOP,
                              1.0f + Q_flrand(-1.0f, 1.0f) * 0.1f, (cg.time ? cg.time : level.time), -1, -1);
         self->endFrame = 0; // don't allow it to do anything with the animation function in G_main
     }
@@ -2428,7 +2428,7 @@ void security_panel_use(gentity_t* self, gentity_t* other, gentity_t* activator)
         // take key
         INV_SecurityKeyTake(activator, self->message);
         if (activator->ghoul2.size()) {
-            gi.G2API_SetSurfaceOnOff(&activator->ghoul2[activator->playerModel], "l_arm_key", g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
+            gi.G2API_SetSurfaceOnOff(activator->ghoul2, activator->playerModel, "l_arm_key", g2SurfaceFlags_t::G2SURFACEFLAG_OFF);
         }
         // FIXME: maybe set frame on me to have key sticking out?
         // self->s.frame = 1;

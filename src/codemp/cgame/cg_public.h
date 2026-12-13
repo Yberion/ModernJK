@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <ghoul2/G2.h>
 
-inline constexpr int CGAME_API_VERSION = 19;
+inline constexpr int CGAME_API_VERSION = 20;
 
 enum class uiMenuCommand_t; // ui_public.h
 enum class fakeAscii_t;     // shared/qcommon/q_keycodes.h
@@ -309,9 +309,6 @@ typedef struct cgameImport_s {
     bool (*ROFF_Purge_Ent)(int entID);
 
     // ghoul2
-    void (*G2_ListModelSurfaces)(void* ghlInfo);
-    void (*G2_ListModelBones)(void* ghlInfo, int frame);
-    void (*G2_SetGhoul2ModelIndexes)(void* ghoul2, qhandle_t* modelList, qhandle_t* skinList);
     bool (*G2_HaveWeGhoul2Models)(void* ghoul2);
     bool (*G2API_GetBoltMatrix)(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
                                 const int frameNum, qhandle_t* modelList, vec3_t scale);
@@ -333,7 +330,7 @@ typedef struct cgameImport_s {
                               boneFlags_t* flags, float* animSpeed, int* modelList, const int modelIndex);
     bool (*G2API_GetBoneFrame)(void* ghoul2, const char* boneName, const int currentTime, float* currentFrame, int* modelList, const int modelIndex);
     void (*G2API_GetGLAName)(void* ghoul2, int modelIndex, char* fillBuf);
-    int (*G2API_CopyGhoul2Instance)(void* g2From, void* g2To, int modelIndex);
+    void (*G2API_CopyGhoul2Instance)(void* g2From, void* g2To, int modelIndex);
     void (*G2API_CopySpecificGhoul2Model)(void* g2From, int modelFrom, void* g2To, int modelTo);
     void (*G2API_DuplicateGhoul2Instance)(void* g2From, void** g2To);
     bool (*G2API_HasGhoul2ModelOnIndex)(void* ghlInfo, int modelIndex);
@@ -350,15 +347,13 @@ typedef struct cgameImport_s {
     bool (*G2API_SetSurfaceOnOff)(void* ghoul2, const char* surfaceName, const g2SurfaceFlags_t flags);
     bool (*G2API_SetNewOrigin)(void* ghoul2, const int boltIndex);
     std::optional<g2SurfaceFlags_t> (*G2API_GetSurfaceRenderStatus)(void* ghoul2, const int modelIndex, const char* surfaceName);
-    int (*G2API_GetTime)(void);
-    void (*G2API_SetTime)(int time, int clock);
     void (*G2API_AbsurdSmoothing)(void* ghoul2, bool status);
-    void (*G2API_SetRagDoll)(void* ghoul2, sharedRagDollParams_t* params);
+    // the ragdoll started at the time given (the cgame's), or ended (no parameters)
+    void (*G2API_SetRagDoll)(void* ghoul2, sharedRagDollParams_t* params, int time);
     void (*G2API_AnimateG2Models)(void* ghoul2, int time, sharedRagDollUpdateParams_t* params);
     bool (*G2API_RagPCJConstraint)(void* ghoul2, const char* boneName, vec3_t min, vec3_t max);
     bool (*G2API_RagPCJGradientSpeed)(void* ghoul2, const char* boneName, const float speed);
     bool (*G2API_RagEffectorGoal)(void* ghoul2, const char* boneName, vec3_t pos);
-    bool (*G2API_GetRagBonePos)(void* ghoul2, const char* boneName, vec3_t pos, vec3_t entAngles, vec3_t entPos, vec3_t entScale);
     bool (*G2API_RagEffectorKick)(void* ghoul2, const char* boneName, vec3_t velocity);
     bool (*G2API_RagForceSolve)(void* ghoul2, bool force);
     bool (*G2API_SetBoneIKState)(void* ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params);

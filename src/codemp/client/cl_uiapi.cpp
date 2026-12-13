@@ -24,6 +24,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/stringed_ingame.h>
 #include <qcommon/timing.h>
 #include "client.h"
+#include <qcommon/g2_game_instances.h>
 #include "cl_lan.h"
 #include <botlib/botlib.h>
 #include "FXExport.h"
@@ -31,7 +32,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/platform/engine/engine.h>
 
-extern IHeapAllocator* G2VertSpaceClient;
 extern botlib_export_t* botlib_export;
 
 // ui interface
@@ -239,33 +239,6 @@ static void CL_R_ShaderNameFromIndex(char* name, int index)
         name[0] = '\0';
 }
 
-static void CL_G2API_ListModelSurfaces(void* ghlInfo)
-{
-    if (!ghlInfo) {
-        return;
-    }
-
-    re->G2API_ListSurfaces((CGhoul2Info*)ghlInfo);
-}
-
-static void CL_G2API_ListModelBones(void* ghlInfo, int frame)
-{
-    if (!ghlInfo) {
-        return;
-    }
-
-    re->G2API_ListBones((CGhoul2Info*)ghlInfo, frame);
-}
-
-static void CL_G2API_SetGhoul2ModelIndexes(void* ghoul2, qhandle_t* modelList, qhandle_t* skinList)
-{
-    if (!ghoul2) {
-        return;
-    }
-
-    re->G2API_SetGhoul2ModelIndexes(*((CGhoul2Info_v*)ghoul2), modelList, skinList);
-}
-
 static bool CL_G2API_HaveWeGhoul2Models(void* ghoul2)
 {
     if (!ghoul2) {
@@ -281,7 +254,8 @@ static bool CL_G2API_GetBoltMatrix(void* ghoul2, const int modelIndex, const int
     if (!ghoul2) {
         return false;
     }
-    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, re->G2API_GetTime(frameNum), modelList, scale);
+    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale,
+                                   g2BoltAxes_t::TURNED_90_Z);
 }
 
 static bool CL_G2API_GetBoltMatrix_NoReconstruct(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
@@ -291,8 +265,8 @@ static bool CL_G2API_GetBoltMatrix_NoReconstruct(void* ghoul2, const int modelIn
         return false;
     }
 
-    re->G2API_BoltMatrixReconstruction(false);
-    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, re->G2API_GetTime(frameNum), modelList, scale);
+    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale,
+                                   g2BoltAxes_t::TURNED_90_Z);
 }
 
 static bool CL_G2API_GetBoltMatrix_NoRecNoRot(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
@@ -302,19 +276,13 @@ static bool CL_G2API_GetBoltMatrix_NoRecNoRot(void* ghoul2, const int modelIndex
         return false;
     }
 
-    re->G2API_BoltMatrixReconstruction(false);
-    re->G2API_BoltMatrixSPMethod(true);
-    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, re->G2API_GetTime(frameNum), modelList, scale);
+    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale, g2BoltAxes_t::MODEL);
 }
 
 static int CL_G2API_InitGhoul2Model(void** ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
                                     int lodBias)
 {
-    if (!ghoul2Ptr) {
-        return 0;
-    }
-
-    return re->G2API_InitGhoul2Model((CGhoul2Info_v**)ghoul2Ptr, fileName, modelIndex, customSkin, customShader, modelFlags, lodBias);
+    return G2_GameInitGhoul2Model(ghoul2Ptr, fileName, modelIndex, customSkin, customShader, modelFlags, lodBias);
 }
 
 static bool CL_G2API_SetSkin(void* ghoul2, int modelIndex, qhandle_t customSkin, qhandle_t renderSkin)
@@ -334,17 +302,13 @@ static void CL_G2API_CollisionDetect(CollisionRecord_t* collRecMap, void* ghoul2
         return;
     }
 
-    re->G2API_CollisionDetect(collRecMap, *((CGhoul2Info_v*)ghoul2), angles, position, frameNumber, entNum, rayStart, rayEnd, scale, G2VertSpaceClient,
-                              traceFlags, fRadius);
+    re->G2API_CollisionDetect(collRecMap, *((CGhoul2Info_v*)ghoul2), angles, position, frameNumber, entNum, rayStart, rayEnd, scale,
+                              static_cast<EG2_Collision>(traceFlags), fRadius);
 }
 
 static void CL_G2API_CleanGhoul2Models(void** ghoul2Ptr)
 {
-    if (!ghoul2Ptr) {
-        return;
-    }
-
-    re->G2API_CleanGhoul2Models((CGhoul2Info_v**)ghoul2Ptr);
+    G2_GameCleanGhoul2Models(ghoul2Ptr);
 }
 
 static bool CL_G2API_SetBoneAngles(void* ghoul2, int modelIndex, const char* boneName, const vec3_t angles, const boneFlags_t flags, const orientations_t up,
@@ -376,7 +340,7 @@ static bool CL_G2API_GetBoneAnim(void* ghoul2, const char* boneName, const int c
     }
 
     CGhoul2Info_v& g2 = *((CGhoul2Info_v*)ghoul2);
-    return re->G2API_GetBoneAnim(g2, modelIndex, boneName, re->G2API_GetTime(currentTime), currentFrame, startFrame, endFrame, flags, animSpeed, modelList);
+    return re->G2API_GetBoneAnim(g2, modelIndex, boneName, currentTime, currentFrame, startFrame, endFrame, flags, animSpeed, modelList);
 }
 
 static bool CL_G2API_GetBoneFrame(void* ghoul2, const char* boneName, const int currentTime, float* currentFrame, int* modelList, const int modelIndex)
@@ -390,8 +354,7 @@ static bool CL_G2API_GetBoneFrame(void* ghoul2, const char* boneName, const int 
     boneFlags_t iDontCare3 = boneFlags_t::BONE_NONE;
     float fDontCare1 = 0;
 
-    return re->G2API_GetBoneAnim(g2, modelIndex, boneName, re->G2API_GetTime(currentTime), currentFrame, &iDontCare1, &iDontCare2, &iDontCare3, &fDontCare1,
-                                 modelList);
+    return re->G2API_GetBoneAnim(g2, modelIndex, boneName, currentTime, currentFrame, &iDontCare1, &iDontCare2, &iDontCare3, &fDontCare1, modelList);
 }
 
 static void CL_G2API_GetGLAName(void* ghoul2, int modelIndex, char* fillBuf)
@@ -408,13 +371,11 @@ static void CL_G2API_GetGLAName(void* ghoul2, int modelIndex, char* fillBuf)
         fillBuf[0] = '\0';
 }
 
-static int CL_G2API_CopyGhoul2Instance(void* g2From, void* g2To, int modelIndex)
+static void CL_G2API_CopyGhoul2Instance(void* g2From, void* g2To, int modelIndex)
 {
-    if (!g2From || !g2To) {
-        return 0;
-    }
-
-    return re->G2API_CopyGhoul2Instance(*((CGhoul2Info_v*)g2From), *((CGhoul2Info_v*)g2To), modelIndex);
+    if (!g2From || !g2To)
+        return;
+    re->G2API_CopyGhoul2Instance(*((CGhoul2Info_v*)g2From), *((CGhoul2Info_v*)g2To), modelIndex);
 }
 
 static void CL_G2API_CopySpecificGhoul2Model(void* g2From, int modelFrom, void* g2To, int modelTo)
@@ -428,29 +389,17 @@ static void CL_G2API_CopySpecificGhoul2Model(void* g2From, int modelFrom, void* 
 
 static void CL_G2API_DuplicateGhoul2Instance(void* g2From, void** g2To)
 {
-    if (!g2From || !g2To) {
-        return;
-    }
-
-    re->G2API_DuplicateGhoul2Instance(*((CGhoul2Info_v*)g2From), (CGhoul2Info_v**)g2To);
+    G2_GameDuplicateGhoul2Instance(g2From, g2To);
 }
 
 static bool CL_G2API_HasGhoul2ModelOnIndex(void* ghlInfo, int modelIndex)
 {
-    if (!ghlInfo) {
-        return false;
-    }
-
-    return re->G2API_HasGhoul2ModelOnIndex((CGhoul2Info_v**)ghlInfo, modelIndex);
+    return G2_GameHasGhoul2ModelOnIndex(ghlInfo, modelIndex);
 }
 
 static bool CL_G2API_RemoveGhoul2Model(void* ghlInfo, int modelIndex)
 {
-    if (!ghlInfo) {
-        return false;
-    }
-
-    return re->G2API_RemoveGhoul2Model((CGhoul2Info_v**)ghlInfo, modelIndex);
+    return G2_GameRemoveGhoul2Model(ghlInfo, modelIndex);
 }
 
 static int CL_G2API_AddBolt(void* ghoul2, int modelIndex, const char* boneName)
@@ -486,7 +435,7 @@ static bool CL_G2API_SetSurfaceOnOff(void* ghoul2, const char* surfaceName, cons
         return false;
     }
 
-    return re->G2API_SetSurfaceOnOff(*((CGhoul2Info_v*)ghoul2), surfaceName, flags);
+    return re->G2API_SetSurfaceOnOff(*((CGhoul2Info_v*)ghoul2), 0, surfaceName, flags);
 }
 
 static bool CL_G2API_SetNewOrigin(void* ghoul2, const int boltIndex)
@@ -495,17 +444,7 @@ static bool CL_G2API_SetNewOrigin(void* ghoul2, const int boltIndex)
         return false;
     }
 
-    return re->G2API_SetNewOrigin(*((CGhoul2Info_v*)ghoul2), boltIndex);
-}
-
-static int CL_G2API_GetTime(void)
-{
-    return re->G2API_GetTime(0);
-}
-
-static void CL_G2API_SetTime(int time, int clock)
-{
-    re->G2API_SetTime(time, clock);
+    return re->G2API_SetNewOrigin(*((CGhoul2Info_v*)ghoul2), 0, boltIndex);
 }
 
 static void CL_G2API_SetRagDoll(void* ghoul2, sharedRagDollParams_t* params)
@@ -540,7 +479,7 @@ static void CL_G2API_SetRagDoll(void* ghoul2, sharedRagDollParams_t* params)
     rdParams.RagPhase = (CRagDollParams::ERagPhase)params->RagPhase;
     rdParams.effectorsToTurnOff = params->effectorsToTurnOff;
 
-    re->G2API_SetRagDoll(*((CGhoul2Info_v*)ghoul2), &rdParams);
+    re->G2API_SetRagDoll(*((CGhoul2Info_v*)ghoul2), &rdParams, cls.realtime);
 }
 
 static void CL_G2API_AnimateG2Models(void* ghoul2, int time, sharedRagDollUpdateParams_t* params)
@@ -562,7 +501,7 @@ static void CL_G2API_AnimateG2Models(void* ghoul2, int time, sharedRagDollUpdate
     rduParams.me = params->me;
     rduParams.settleFrame = params->settleFrame;
 
-    re->G2API_AnimateG2ModelsRag(*((CGhoul2Info_v*)ghoul2), re->G2API_GetTime(time), &rduParams);
+    re->G2API_AnimateG2Models(*((CGhoul2Info_v*)ghoul2), time, &rduParams);
 }
 
 static bool CL_G2API_SetBoneIKState(void* ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params)
@@ -739,10 +678,6 @@ void CL_BindUI(void)
         uii.R_RenderScene = re->RenderScene;
         uii.R_SetColor = re->SetColor;
         uii.R_ShaderNameFromIndex = CL_R_ShaderNameFromIndex;
-
-        uii.G2_ListModelSurfaces = CL_G2API_ListModelSurfaces;
-        uii.G2_ListModelBones = CL_G2API_ListModelBones;
-        uii.G2_SetGhoul2ModelIndexes = CL_G2API_SetGhoul2ModelIndexes;
         uii.G2_HaveWeGhoul2Models = CL_G2API_HaveWeGhoul2Models;
         uii.G2API_GetBoltMatrix = CL_G2API_GetBoltMatrix;
         uii.G2API_GetBoltMatrix_NoReconstruct = CL_G2API_GetBoltMatrix_NoReconstruct;
@@ -766,8 +701,6 @@ void CL_BindUI(void)
         uii.G2API_SetRootSurface = CL_G2API_SetRootSurface;
         uii.G2API_SetSurfaceOnOff = CL_G2API_SetSurfaceOnOff;
         uii.G2API_SetNewOrigin = CL_G2API_SetNewOrigin;
-        uii.G2API_GetTime = CL_G2API_GetTime;
-        uii.G2API_SetTime = CL_G2API_SetTime;
         uii.G2API_SetRagDoll = CL_G2API_SetRagDoll;
         uii.G2API_AnimateG2Models = CL_G2API_AnimateG2Models;
         uii.G2API_SetBoneIKState = CL_G2API_SetBoneIKState;

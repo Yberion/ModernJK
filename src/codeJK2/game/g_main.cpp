@@ -886,7 +886,7 @@ void G_Animate(gentity_t* self)
                 boneFlags_t junkFlags;
 
                 // I guess query ghoul2 to find out what the current frame is and see if we are done.
-                gi.G2API_GetBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, (cg.time ? cg.time : level.time), &frame, &junk, &junk, &junkFlags,
+                gi.G2API_GetBoneAnimIndex(self->ghoul2, self->playerModel, self->rootBone, (cg.time ? cg.time : level.time), &frame, &junk, &junk, &junkFlags,
                                           &junk2, nullptr);
 
                 // It NEVER seems to get to what you'd think the last frame would be, so I'm doing this to try and catch when the animation has stopped
@@ -917,7 +917,7 @@ void G_Animate(gentity_t* self)
     if (self->ghoul2.size()) {
         self->s.frame = self->endFrame;
 
-        gi.G2API_SetBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, self->startFrame, self->endFrame, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
+        gi.G2API_SetBoneAnimIndex(self->ghoul2, self->playerModel, self->rootBone, self->startFrame, self->endFrame, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
                                   1.0f, (cg.time ? cg.time : level.time), -1, -1);
         return;
     }

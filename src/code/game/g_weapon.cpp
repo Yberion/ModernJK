@@ -270,7 +270,7 @@ hitLocation_t G_GetHitLocFromTrace(trace_t* trace, meansOfDeath_t mod)
         CollisionRecord_t& coll = trace->G2CollisionMap[i];
         if ((coll.mFlags & G2_FRONTFACE)) {
             G_GetHitLocFromSurfName(&g_entities[coll.mEntityNum],
-                                    gi.G2API_GetSurfaceName(&g_entities[coll.mEntityNum].ghoul2[coll.mModelIndex], coll.mSurfaceIndex), &hitLoc,
+                                    gi.G2API_GetSurfaceName(g_entities[coll.mEntityNum].ghoul2, coll.mModelIndex, coll.mSurfaceIndex), &hitLoc,
                                     coll.mCollisionPosition, nullptr, nullptr, mod);
             // we only want the first "entrance wound", so break
             break;
@@ -1147,14 +1147,14 @@ void FireWeapon(gentity_t* ent, bool alt_fire)
             }
             else { // ATST SIDE weapons
                 if (ent->alt_fire) {
-                    if (gi.G2API_GetSurfaceRenderStatus(&ent->ghoul2[ent->playerModel], "head_light_blaster_cann") !=
+                    if (gi.G2API_GetSurfaceRenderStatus(ent->ghoul2, ent->playerModel, "head_light_blaster_cann") !=
                         g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // don't have it!
                         return;
                     }
                     bolt = ent->genericBolt2;
                 }
                 else {
-                    if (gi.G2API_GetSurfaceRenderStatus(&ent->ghoul2[ent->playerModel], "head_concussion_charger") !=
+                    if (gi.G2API_GetSurfaceRenderStatus(ent->ghoul2, ent->playerModel, "head_concussion_charger") !=
                         g2SurfaceFlags_t::G2SURFACEFLAG_NONE) { // don't have it!
                         return;
                     }

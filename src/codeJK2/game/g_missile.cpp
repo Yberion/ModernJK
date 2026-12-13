@@ -1224,7 +1224,7 @@ void G_RunMissile(gentity_t* ent)
             if ((coll.mFlags & G2_FRONTFACE) /* && !(hitModel)*/ && hitEnt->health) {
                 if (trHitLoc == hitLocation_t::HL_NONE) {
                     G_GetHitLocFromSurfName(&g_entities[coll.mEntityNum],
-                                            gi.G2API_GetSurfaceName(&g_entities[coll.mEntityNum].ghoul2[coll.mModelIndex], coll.mSurfaceIndex), &trHitLoc,
+                                            gi.G2API_GetSurfaceName(g_entities[coll.mEntityNum].ghoul2, coll.mModelIndex, coll.mSurfaceIndex), &trHitLoc,
                                             coll.mCollisionPosition, nullptr, nullptr, ent->methodOfDeath);
                 }
 

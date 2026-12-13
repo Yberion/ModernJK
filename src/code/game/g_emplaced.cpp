@@ -216,7 +216,7 @@ void eweb_die(gentity_t* self, gentity_t* inflictor, gentity_t* attacker, int da
 
     // Turn the top of the eweb off.
     constexpr g2SurfaceFlags_t TURN_OFF = g2SurfaceFlags_t::G2SURFACEFLAG_NODESCENDANTS;
-    gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "eweb_damage", TURN_OFF);
+    gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "eweb_damage", TURN_OFF);
 
     // create some persistent smoke by using a dynamically created fx runner
     gentity_t* ent = G_Spawn();
@@ -429,18 +429,16 @@ void SP_emplaced_eweb(gentity_t* ent)
     ent->playerModel = gi.G2API_InitGhoul2Model(ent->ghoul2, name, ent->s.modelindex, NULL_HANDLE, NULL_HANDLE, 0, 0);
 
     // Activate our tags and bones
-    ent->handLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*cannonflash"); // muzzle bolt
-    ent->headBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "cannon_Xrot");   // for placing the owner relative to rotation
-    ent->rootBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "model_root", true);
-    ent->lowerLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cannon_Yrot", true);
-    ent->upperLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "cannon_Xrot", true);
-    gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->lowerLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT,
-                                orientations_t::POSITIVE_Z, orientations_t::NEGATIVE_X, orientations_t::NEGATIVE_Y, nullptr, 0,
-                                (cg.time ? cg.time : level.time));
-    gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->upperLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT,
-                                orientations_t::POSITIVE_Z, orientations_t::NEGATIVE_X, orientations_t::NEGATIVE_Y, nullptr, 0,
-                                (cg.time ? cg.time : level.time));
-    // gi.G2API_SetBoneAngles( &ent->ghoul2[0], "cannon_Yrot", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    ent->handLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*cannonflash"); // muzzle bolt
+    ent->headBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "cannon_Xrot");   // for placing the owner relative to rotation
+    ent->rootBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "model_root", true);
+    ent->lowerLumbarBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cannon_Yrot", true);
+    ent->upperLumbarBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "cannon_Xrot", true);
+    gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->lowerLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+                                orientations_t::NEGATIVE_X, orientations_t::NEGATIVE_Y, nullptr, 0, (cg.time ? cg.time : level.time));
+    gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->upperLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Z,
+                                orientations_t::NEGATIVE_X, orientations_t::NEGATIVE_Y, nullptr, 0, (cg.time ? cg.time : level.time));
+    // gi.G2API_SetBoneAngles( ent->ghoul2, 0, "cannon_Yrot", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
     // orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr); set the constraints for this guy as an emplaced weapon, and his constraint angles
     // ent->s.origin2[0] = 60.0f; //60 degrees in either direction
 
@@ -692,7 +690,7 @@ void emplaced_gun_die(gentity_t* self, gentity_t* inflictor, gentity_t* attacker
     ugly[YAW] = 4;
     ugly[PITCH] = self->lastAngles[PITCH] * 0.8f + Q_flrand(-1.0f, 1.0f) * 6;
     ugly[ROLL] = Q_flrand(-1.0f, 1.0f) * 7;
-    gi.G2API_SetBoneAnglesIndex(&self->ghoul2[self->playerModel], self->lowerLumbarBone, ugly, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+    gi.G2API_SetBoneAnglesIndex(self->ghoul2, self->playerModel, self->lowerLumbarBone, ugly, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
                                 orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     VectorCopy(self->currentOrigin, org);
@@ -778,14 +776,13 @@ void SP_emplaced_gun(gentity_t* ent)
     ent->playerModel = gi.G2API_InitGhoul2Model(ent->ghoul2, name, ent->s.modelindex, NULL_HANDLE, NULL_HANDLE, 0, 0);
 
     // Activate our tags and bones
-    ent->headBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*seat");
-    ent->handLBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash01");
-    ent->handRBolt = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "*flash02");
-    ent->rootBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "base_bone", true);
-    ent->lowerLumbarBone = gi.G2API_GetBoneIndex(&ent->ghoul2[ent->playerModel], "swivel_bone", true);
-    gi.G2API_SetBoneAnglesIndex(&ent->ghoul2[ent->playerModel], ent->lowerLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT,
-                                orientations_t::POSITIVE_Y, orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0,
-                                (cg.time ? cg.time : level.time));
+    ent->headBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*seat");
+    ent->handLBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash01");
+    ent->handRBolt = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "*flash02");
+    ent->rootBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "base_bone", true);
+    ent->lowerLumbarBone = gi.G2API_GetBoneIndex(ent->ghoul2, ent->playerModel, "swivel_bone", true);
+    gi.G2API_SetBoneAnglesIndex(ent->ghoul2, ent->playerModel, ent->lowerLumbarBone, vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_Y,
+                                orientations_t::POSITIVE_Z, orientations_t::POSITIVE_X, nullptr, 0, (cg.time ? cg.time : level.time));
 
     RegisterItem(FindItemForWeapon(weapon_t::WP_EMPLACED_GUN));
     ent->s.weapon = weapon_t::WP_EMPLACED_GUN;
@@ -983,7 +980,6 @@ void ExitEmplacedWeapon(gentity_t* ent)
     }
     // set the emplaced gun/eweb's weapon back to the emplaced gun
     ent->owner->s.weapon = weapon_t::WP_EMPLACED_GUN;
-    //	gi.G2API_DetachG2Model( &ent->ghoul2[ent->playerModel] );
 
     ent->s.eFlags &= ~entityFlags_t::EF_LOCKED_TO_WEAPON;
     ent->client->ps.eFlags &= ~entityFlags_t::EF_LOCKED_TO_WEAPON;

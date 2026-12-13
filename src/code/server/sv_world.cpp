@@ -521,12 +521,12 @@ static void SV_ClipMoveToEntities(moveclip_t* clip)
                         time = Com_Ghoul2Time();
                     }
                     re.G2API_CollisionDetect(clip->trace.G2CollisionMap, touch->ghoul2, angles, origin, time, touch->s.number, clip->start, clip->end,
-                                             touch->s.modelScale, G2VertSpaceServer, clip->eG2TraceType, radius);
+                                             touch->s.modelScale, clip->eG2TraceType, radius);
                 }
                 // no, so use the normal entity state
                 else {
                     re.G2API_CollisionDetect(clip->trace.G2CollisionMap, touch->ghoul2, touch->currentAngles, touch->currentOrigin, Com_Ghoul2Time(),
-                                             touch->s.number, clip->start, clip->end, touch->s.modelScale, G2VertSpaceServer, clip->eG2TraceType, radius);
+                                             touch->s.number, clip->start, clip->end, touch->s.modelScale, clip->eG2TraceType, radius);
                 }
 
                 // the model's contact, nearer than what the trace had before the entity; else that stays, with its records

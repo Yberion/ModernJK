@@ -75,7 +75,7 @@ void CG_PoseDrawn(centity_t* cent, vec3_t legs[3], vec3_t angles)
     }
     for (int i = 0; i < pose.numBones; i++) {
         const poseBone_t& b = pose.bones[i];
-        gi.G2API_SetBoneAnglesIndex(&cent->gent->ghoul2[0], b.bone, b.angles, b.flags, b.up, b.right, b.forward, cgs.model_draw, 0, cg.time);
+        gi.G2API_SetBoneAnglesIndex(cent->gent->ghoul2, 0, b.bone, b.angles, b.flags, b.up, b.right, b.forward, cgs.model_draw, 0, cg.time);
     }
     VectorCopy(pose.angles, angles);
     AnglesToAxis(angles, legs);

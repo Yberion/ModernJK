@@ -154,13 +154,13 @@ void set_MiscAnim(gentity_t* ent)
         float animSpeed = 50.0f / animations[anim].frameLerp;
 
         // yes, its the same animation, so work out where we are in the leg anim, and blend us
-        gi.G2API_SetBoneAnim(&ent->ghoul2[0], "model_root", animations[anim].firstFrame, (animations[anim].numFrames - 1) + animations[anim].firstFrame,
+        gi.G2API_SetBoneAnim(ent->ghoul2, 0, "model_root", animations[anim].firstFrame, (animations[anim].numFrames - 1) + animations[anim].firstFrame,
                              boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, animSpeed, (cg.time ? cg.time : level.time), -1, 350);
     }
     else {
         animNumber_t anim = animNumber_t::BOTH_PAIN3;
         float animSpeed = 50.0f / animations[anim].frameLerp;
-        gi.G2API_SetBoneAnim(&ent->ghoul2[0], "model_root", animations[anim].firstFrame, (animations[anim].numFrames - 1) + animations[anim].firstFrame,
+        gi.G2API_SetBoneAnim(ent->ghoul2, 0, "model_root", animations[anim].firstFrame, (animations[anim].numFrames - 1) + animations[anim].firstFrame,
                              boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, animSpeed, (cg.time ? cg.time : level.time), -1, 350);
     }
     ent->nextthink = level.time + 900;
@@ -239,22 +239,22 @@ void SP_misc_model_ghoul(gentity_t* ent)
 
     //	ent->s.modelindex = G_ModelIndex( "models/weapons2/blaster_r/g2blaster_w.glm" );
     //	gi.G2API_InitGhoul2Model(ent->ghoul2, "models/weapons2/blaster_r/g2blaster_w.glm", ent->s.modelindex);
-    //	gi.G2API_AddBolt(&ent->ghoul2[0], "*weapon");
-    //	gi.G2API_AttachG2Model(&ent->ghoul2[1],&ent->ghoul2[0], 0, 0);
+    //	gi.G2API_AddBolt(ent->ghoul2, 0, "*weapon");
+    //	gi.G2API_AttachG2Model(ent->ghoul2, 1,ent->ghoul2, 0, 0);
 
     gi.linkentity(ent);
 
     auto& animations = level.knownAnimFileSets[temp_animFileIndex].animations;
     animNumber_t anim = animNumber_t::BOTH_STAND3;
     float animSpeed = 50.0f / animations[anim].frameLerp;
-    gi.G2API_SetBoneAnim(&ent->ghoul2[0], "model_root", animations[anim].firstFrame, (animations[anim].numFrames - 1) + animations[anim].firstFrame,
+    gi.G2API_SetBoneAnim(ent->ghoul2, 0, "model_root", animations[anim].firstFrame, (animations[anim].numFrames - 1) + animations[anim].firstFrame,
                          boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE, animSpeed, (cg.time ? cg.time : level.time));
 
-    //	std::optional<g2SurfaceFlags_t> test = gi.G2API_GetSurfaceRenderStatus(&ent->ghoul2[0], "l_hand");
-    //	gi.G2API_SetSurfaceOnOff(&ent->ghoul2[0], "l_arm",g2SurfaceFlags_t::G2SURFACEFLAG_NODESCENDANTS);
-    //	test = gi.G2API_GetSurfaceRenderStatus(&ent->ghoul2[0], "l_hand");
+    //	std::optional<g2SurfaceFlags_t> test = gi.G2API_GetSurfaceRenderStatus(ent->ghoul2, 0, "l_hand");
+    //	gi.G2API_SetSurfaceOnOff(ent->ghoul2, 0, "l_arm",g2SurfaceFlags_t::G2SURFACEFLAG_NODESCENDANTS);
+    //	test = gi.G2API_GetSurfaceRenderStatus(ent->ghoul2, 0, "l_hand");
 
-    //	gi.G2API_SetNewOrigin(&ent->ghoul2[0], gi.G2API_AddBolt(&ent->ghoul2[0], "rhang_tag_bone"));
+    //	gi.G2API_SetNewOrigin(ent->ghoul2, 0, gi.G2API_AddBolt(ent->ghoul2, 0, "rhang_tag_bone"));
     //	ent->s.apos.trDelta[1] = 10;
     //	ent->s.apos.trType = trType_t::TR_LINEAR;
 

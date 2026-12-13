@@ -990,7 +990,7 @@ void CG_PlayEffectBolted(const char* fxName, const int modelIndex, const int bol
     int boltInfo;
 
     // pack the data into boltInfo as if we were going to send it over the network
-    gi.G2API_AttachEnt(&boltInfo, &g_entities[entNum].ghoul2[modelIndex], boltIndex, entNum, modelIndex);
+    gi.G2API_AttachEnt(&boltInfo, g_entities[entNum].ghoul2, modelIndex, boltIndex, entNum, modelIndex);
     // send direcly to FX scheduler
     theFxScheduler.PlayEffect(fxName, origin, axis, boltInfo, -1, false, iLoopTime,
                               isRelative); // iLoopTime 0 = not looping, 1 for infinite, else duration

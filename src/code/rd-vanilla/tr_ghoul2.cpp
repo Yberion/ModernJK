@@ -1775,3 +1775,38 @@ bool R_LoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
 
     return true;
 }
+
+//=====================================================================================================================
+// the single player's part of the Ghoul2 calls (G2_API.h)
+
+qhandle_t G2_RegisterModel(const char* fileName)
+{
+    return RE_RegisterModel(fileName);
+}
+
+void* G2_PersistentMalloc(size_t size)
+{
+    return R_Malloc(size, memtag::TAG_GHOUL2, false);
+}
+
+void G2_PersistentFree(const void* data)
+{
+    R_Free(const_cast<void*>(data));
+}
+
+// the ragdoll's traces: the server's, where the game's ragdoll runs
+void Rag_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int passEntityNum,
+               const contentsFlags_t contentmask, const EG2_Collision eG2TraceType)
+{
+    ri.SV_Trace(results, start, mins, maxs, end, passEntityNum, contentmask, eG2TraceType);
+}
+
+// whether a gore mark is made on every model of an instance
+bool G2_GoreMarksAllModels()
+{
+    static cvar_t* cg_g2MarksAllModels = nullptr;
+    if (cg_g2MarksAllModels == nullptr) {
+        cg_g2MarksAllModels = ri.Cvar_Get("cg_g2MarksAllModels", "0", cvarFlags_t::CVAR_NONE);
+    }
+    return cg_g2MarksAllModels != nullptr && cg_g2MarksAllModels->integer;
+}

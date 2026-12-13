@@ -255,14 +255,14 @@ void Mark1_dying(gentity_t* self)
             // Find place to generate explosion
             if (num == 1) {
                 num = Q_irand(8, 10);
-                newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], Q_Format("*flash{}", num).c_str());
+                newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, Q_Format("*flash{}", num).c_str());
                 NPC_Mark1_Part_Explode(self, newBolt);
             }
             else {
                 num = Q_irand(1, 6);
-                newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], Q_Format("*torso_tube{}", num).c_str());
+                newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, Q_Format("*torso_tube{}", num).c_str());
                 NPC_Mark1_Part_Explode(self, newBolt);
-                gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], Q_Format("torso_tube{}", num).c_str(), TURN_OFF);
+                gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, Q_Format("torso_tube{}", num).c_str(), TURN_OFF);
             }
 
             TIMER_Set(self, "dyingExplosion", Q_irand(300, 1000));
@@ -277,7 +277,7 @@ void Mark1_dying(gentity_t* self)
 
         // See which weapons are there
         // Randomly fire blaster
-        if (gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "l_arm") ==
+        if (gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "l_arm") ==
             g2SurfaceFlags_t::G2SURFACEFLAG_NONE) // Is the blaster still on the model?
         {
             if (Q_irand(1, 5) == 1) {
@@ -289,7 +289,7 @@ void Mark1_dying(gentity_t* self)
         }
 
         // Randomly fire rocket
-        if (gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "r_arm") ==
+        if (gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "r_arm") ==
             g2SurfaceFlags_t::G2SURFACEFLAG_NONE) // Is the rocket still on the model?
         {
             if (Q_irand(1, 10) == 1) {
@@ -329,25 +329,25 @@ void NPC_Mark1_Pain(gentity_t* self, gentity_t* inflictor, gentity_t* other, con
     else if ((hitLoc == hitLocation_t::HL_ARM_LT) && (self->locationDamage[hitLocation_t::HL_ARM_LT] > LEFT_ARM_HEALTH)) {
         if (self->locationDamage[hitLoc] >= LEFT_ARM_HEALTH) // Blow it up?
         {
-            newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*flash3");
+            newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*flash3");
             if (newBolt != -1) {
                 NPC_Mark1_Part_Explode(self, newBolt);
             }
 
-            gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "l_arm", TURN_OFF);
+            gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "l_arm", TURN_OFF);
         }
     }
     // Hit in the right arm?
     else if ((hitLoc == hitLocation_t::HL_ARM_RT) && (self->locationDamage[hitLocation_t::HL_ARM_RT] > RIGHT_ARM_HEALTH)) // Blow it up?
     {
         if (self->locationDamage[hitLoc] >= RIGHT_ARM_HEALTH) {
-            newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], "*flash4");
+            newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, "*flash4");
             if (newBolt != -1) {
                 //				G_PlayEffect( "small_chunks", self->playerModel, self->genericBolt2, self->s.number);
                 NPC_Mark1_Part_Explode(self, newBolt);
             }
 
-            gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], "r_arm", TURN_OFF);
+            gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, "r_arm", TURN_OFF);
         }
     }
     // Check ammo pods
@@ -356,11 +356,11 @@ void NPC_Mark1_Pain(gentity_t* self, gentity_t* inflictor, gentity_t* other, con
             if ((hitLoc == hitLocation_t::HL_GENERIC1 + i) && (self->locationDamage[hitLocation_t::HL_GENERIC1 + i] > AMMO_POD_HEALTH)) // Blow it up?
             {
                 if (self->locationDamage[hitLoc] >= AMMO_POD_HEALTH) {
-                    newBolt = gi.G2API_AddBolt(&self->ghoul2[self->playerModel], Q_Format("*torso_tube{}", (i + 1)).c_str());
+                    newBolt = gi.G2API_AddBolt(self->ghoul2, self->playerModel, Q_Format("*torso_tube{}", (i + 1)).c_str());
                     if (newBolt != -1) {
                         NPC_Mark1_Part_Explode(self, newBolt);
                     }
-                    gi.G2API_SetSurfaceOnOff(&self->ghoul2[self->playerModel], Q_Format("torso_tube{}", (i + 1)).c_str(), TURN_OFF);
+                    gi.G2API_SetSurfaceOnOff(self->ghoul2, self->playerModel, Q_Format("torso_tube{}", (i + 1)).c_str(), TURN_OFF);
                     NPC_SetAnim(self, setAnimParts_t::SETANIM_BOTH, animNumber_t::BOTH_PAIN1,
                                 setAnimFlags_t::SETANIM_FLAG_OVERRIDE | setAnimFlags_t::SETANIM_FLAG_HOLD);
                     break;
@@ -370,8 +370,8 @@ void NPC_Mark1_Pain(gentity_t* self, gentity_t* inflictor, gentity_t* other, con
     }
 
     // Are both guns shot off?
-    if ((gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "l_arm") != g2SurfaceFlags_t::G2SURFACEFLAG_NONE) &&
-        (gi.G2API_GetSurfaceRenderStatus(&self->ghoul2[self->playerModel], "r_arm") != g2SurfaceFlags_t::G2SURFACEFLAG_NONE)) {
+    if ((gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "l_arm") != g2SurfaceFlags_t::G2SURFACEFLAG_NONE) &&
+        (gi.G2API_GetSurfaceRenderStatus(self->ghoul2, self->playerModel, "r_arm") != g2SurfaceFlags_t::G2SURFACEFLAG_NONE)) {
         G_Damage(self, nullptr, nullptr, nullptr, nullptr, self->health, damageFlags_t::DAMAGE_NORMAL, meansOfDeath_t::MOD_UNKNOWN);
     }
 }
@@ -614,8 +614,8 @@ void Mark1_AttackDecision(void)
     }
 
     // See if the side weapons are there
-    blasterTest = gi.G2API_GetSurfaceRenderStatus(&NPC->ghoul2[NPC->playerModel], "l_arm");
-    rocketTest = gi.G2API_GetSurfaceRenderStatus(&NPC->ghoul2[NPC->playerModel], "r_arm");
+    blasterTest = gi.G2API_GetSurfaceRenderStatus(NPC->ghoul2, NPC->playerModel, "l_arm");
+    rocketTest = gi.G2API_GetSurfaceRenderStatus(NPC->ghoul2, NPC->playerModel, "r_arm");
 
     // It has both side weapons
     if (blasterTest == g2SurfaceFlags_t::G2SURFACEFLAG_NONE && rocketTest == g2SurfaceFlags_t::G2SURFACEFLAG_NONE) {

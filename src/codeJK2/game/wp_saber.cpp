@@ -226,10 +226,9 @@ void G_CreateG2AttachedWeaponModel(gentity_t* ent, const char* psWeaponModel)
     ent->weaponModel = gi.G2API_InitGhoul2Model(ent->ghoul2, weaponModel, G_ModelIndex(weaponModel), NULL_HANDLE, NULL_HANDLE, 0, 0);
     if (ent->weaponModel != -1) {
         // attach it to the hand
-        gi.G2API_AttachG2Model(&ent->ghoul2[ent->weaponModel], &ent->ghoul2[ent->playerModel], ent->handRBolt, ent->playerModel);
+        gi.G2API_AttachG2Model(ent->ghoul2, ent->weaponModel, ent->ghoul2, ent->handRBolt, ent->playerModel);
         // set up a bolt on the end so we can get where the sabre muzzle is - we can assume this is always bolt 0
-        gi.G2API_AddBolt(&ent->ghoul2[ent->weaponModel], "*flash");
-        // gi.G2API_SetLodBias( &ent->ghoul2[ent->weaponModel], 0 );
+        gi.G2API_AddBolt(ent->ghoul2, ent->weaponModel, "*flash");
     }
 }
 
@@ -411,8 +410,7 @@ void WP_SaberInitBladeData(gentity_t* ent)
             saberent->s.modelindex = WP_SetSaberModel(ent->client, ent->client->NPC_class);
             gi.G2API_InitGhoul2Model(saberent->ghoul2, ent->client->ps.saberModel, saberent->s.modelindex, NULL_HANDLE, NULL_HANDLE, 0, 0);
             // set up a bolt on the end so we can get where the sabre muzzle is - we can assume this is always bolt 0
-            gi.G2API_AddBolt(&saberent->ghoul2[0], "*flash");
-            // gi.G2API_SetLodBias( &saberent->ghoul2[0], 0 );
+            gi.G2API_AddBolt(saberent->ghoul2, 0, "*flash");
 
             /*
             Ghoul2 Insert End
@@ -1179,7 +1177,7 @@ bool WP_SaberDamageEffects(trace_t* tr, const vec3_t start, float length, float 
                 (!hitDismember[numHitEnts] && !trDismember)) { // no hit loc set for this ent this damage cycle yet
                 // FIXME: find closest impact surf *first* (per ent), then call G_GetHitLocFromSurfName?
                 trDismember = G_GetHitLocFromSurfName(&g_entities[coll.mEntityNum],
-                                                      gi.G2API_GetSurfaceName(&g_entities[coll.mEntityNum].ghoul2[coll.mModelIndex], coll.mSurfaceIndex),
+                                                      gi.G2API_GetSurfaceName(g_entities[coll.mEntityNum].ghoul2, coll.mModelIndex, coll.mSurfaceIndex),
                                                       &trHitLoc, coll.mCollisionPosition, dmgDir, bladeDir, meansOfDeath_t::MOD_SABER);
                 trDismemberLoc = trHitLoc;
             }

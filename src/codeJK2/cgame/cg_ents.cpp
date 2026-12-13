@@ -461,9 +461,9 @@ static void CG_General(centity_t* cent)
 
             if (!Any(cc->currentState.eFlags & entityFlags_t::EF_FIRING) && !Any(cc->currentState.eFlags & entityFlags_t::EF_ALT_FIRING)) {
                 // not animating..pausing was leaving the barrels in a bad state
-                gi.G2API_PauseBoneAnim(&cent->gent->ghoul2[cent->gent->playerModel], "model_root", cg.time);
+                gi.G2API_PauseBoneAnim(cent->gent->ghoul2, cent->gent->playerModel, "model_root", cg.time);
 
-                //				gi.G2API_SetBoneAnimIndex( &cent->gent->ghoul2[cent->gent->playerModel], cent->gent->rootBone,
+                //				gi.G2API_SetBoneAnimIndex( cent->gent->ghoul2, cent->gent->playerModel, cent->gent->rootBone,
                 //						0, 0, boneFlags_t::BONE_ANIM_OVERRIDE, 1.0f, cg.time );
             }
 
@@ -501,7 +501,7 @@ static void CG_General(centity_t* cent)
                 }
 
                 if (Any(cc->currentState.eFlags & entityFlags_t::EF_FIRING) || Any(cc->currentState.eFlags & entityFlags_t::EF_ALT_FIRING)) {
-                    gi.G2API_SetBoneAnimIndex(&cent->gent->ghoul2[cent->gent->playerModel], cent->gent->rootBone, 0, 3, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
+                    gi.G2API_SetBoneAnimIndex(cent->gent->ghoul2, cent->gent->playerModel, cent->gent->rootBone, 0, 3, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
                                               0.6f, cg.time, -1, -1);
 
                     if (effect) {
@@ -1733,19 +1733,19 @@ void CG_Limb(centity_t* cent)
             // 3) turn off w/descendants that surf in original model
             if (cent->gent->target) // stubTagName )
             {                       // add smoke to cap surf, spawn effect
-                int newBolt = gi.G2API_AddBolt(&owner->ghoul2[owner->playerModel], cent->gent->target);
+                int newBolt = gi.G2API_AddBolt(owner->ghoul2, owner->playerModel, cent->gent->target);
                 if (newBolt != -1) {
                     G_PlayEffect("blaster/smoke_bolton", owner->playerModel, newBolt, owner->s.number);
                 }
             }
             if (cent->gent->target2) // limbName
             {                        // turn the limb off
-                gi.G2API_SetSurfaceOnOff(&owner->ghoul2[owner->playerModel], cent->gent->target2,
+                gi.G2API_SetSurfaceOnOff(owner->ghoul2, owner->playerModel, cent->gent->target2,
                                          g2SurfaceFlags_t::G2SURFACEFLAG_NODESCENDANTS); // G2SURFACEFLAG_NODESCENDANTS
             }
             if (cent->gent->target3) // stubCapName )
             {                        // turn on caps
-                gi.G2API_SetSurfaceOnOff(&owner->ghoul2[owner->playerModel], cent->gent->target3, g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
+                gi.G2API_SetSurfaceOnOff(owner->ghoul2, owner->playerModel, cent->gent->target3, g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
             }
             if (owner->weaponModel >= 0) { // the corpse hasn't dropped their weapon
                 if (G_LimbAnim(*cent->gent) == animNumber_t::BOTH_DISMEMBER_RARM ||

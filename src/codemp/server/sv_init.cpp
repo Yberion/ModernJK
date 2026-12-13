@@ -574,10 +574,6 @@ void SV_SpawnServer(char* server, bool killBots, ForceReload_e eForceReload)
         sv.configstrings[i] = CopyString("");
     }
 
-    // rww - RAGDOLL_BEGIN
-    re->G2API_SetTime(sv.time, 0);
-    // rww - RAGDOLL_END
-
     // make sure we are not paused
     Cvar_Set("cl_paused", "0");
 
@@ -618,17 +614,11 @@ void SV_SpawnServer(char* server, bool killBots, ForceReload_e eForceReload)
 
     // run a few frames to allow everything to settle
     for (i = 0; i < 3; i++) {
-        // rww - RAGDOLL_BEGIN
-        re->G2API_SetTime(sv.time, 0);
-        // rww - RAGDOLL_END
         GVM_RunFrame(sv.time);
         SV_BotFrame(sv.time);
         sv.time += 100;
         svs.time += 100;
     }
-    // rww - RAGDOLL_BEGIN
-    re->G2API_SetTime(sv.time, 0);
-    // rww - RAGDOLL_END
 
     // create a baseline for more efficient communications
     SV_CreateBaseline();
@@ -686,9 +676,6 @@ void SV_SpawnServer(char* server, bool killBots, ForceReload_e eForceReload)
     SV_BotFrame(sv.time);
     sv.time += 100;
     svs.time += 100;
-    // rww - RAGDOLL_BEGIN
-    re->G2API_SetTime(sv.time, 0);
-    // rww - RAGDOLL_END
 
     if (sv_pure->integer) {
         // the server sends these to the clients so they will only

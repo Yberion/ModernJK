@@ -964,7 +964,7 @@ static void G_Animate(gentity_t* self)
                 boneFlags_t junkFlags;
 
                 // I guess query ghoul2 to find out what the current frame is and see if we are done.
-                gi.G2API_GetBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, (cg.time ? cg.time : level.time), &frame, &junk, &junk, &junkFlags,
+                gi.G2API_GetBoneAnimIndex(self->ghoul2, self->playerModel, self->rootBone, (cg.time ? cg.time : level.time), &frame, &junk, &junk, &junkFlags,
                                           &junk2, nullptr);
 
                 // It NEVER seems to get to what you'd think the last frame would be, so I'm doing this to try and catch when the animation has stopped
@@ -995,7 +995,7 @@ static void G_Animate(gentity_t* self)
     if (self->ghoul2.size()) {
         self->s.frame = self->endFrame;
 
-        gi.G2API_SetBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, self->startFrame, self->endFrame, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
+        gi.G2API_SetBoneAnimIndex(self->ghoul2, self->playerModel, self->rootBone, self->startFrame, self->endFrame, boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE,
                                   1.0f, (cg.time ? cg.time : level.time), -1, -1);
         return;
     }
@@ -1240,10 +1240,10 @@ static animNumber_t G_RagAnimForPositioning(gentity_t* ent)
     }
 }
 
-static inline bool G_RagWantsHumanoidsOnly(CGhoul2Info* ghlInfo)
+static inline bool G_RagWantsHumanoidsOnly(CGhoul2Info_v& ghoul2, int modelIndex)
 {
     char* GLAName;
-    GLAName = gi.G2API_GetGLAName(ghlInfo);
+    GLAName = gi.G2API_GetGLAName(ghoul2, modelIndex);
     assert(GLAName);
 
     if (!Q_stricmp("models/players/_humanoid/_humanoid", GLAName)) { // only _humanoid skeleton is expected to have these
@@ -1272,7 +1272,7 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
 
     if (!ent || !ent->inuse || !ent->client || ent->health > 0 || ent->client->noRagTime >= level.time || ent->client->noRagTime == -1 ||
         (ent->s.powerups & Bit(powerup_t::PW_DISRUPTION)) || ent->e_DieFunc == dieFunc_t::dieF_NULL || ent->playerModel < 0 || !ent->ghoul2.size() ||
-        !G_RagWantsHumanoidsOnly(&ent->ghoul2[ent->playerModel])) {
+        !G_RagWantsHumanoidsOnly(ent->ghoul2, ent->playerModel)) {
         return false;
     }
 
@@ -1332,15 +1332,15 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
 
             // if (deathDone)
             if (1) { // only trace from the hands if the death anim is already done.
-                boltChecks[0] = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "rhand");
-                boltChecks[1] = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "lhand");
+                boltChecks[0] = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "rhand");
+                boltChecks[1] = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "lhand");
             }
             else { // otherwise start the trace loop at the cranium.
                 i = 2;
             }
-            boltChecks[2] = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "cranium");
-            boltChecks[3] = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "rtalus");
-            boltChecks[4] = gi.G2API_AddBolt(&ent->ghoul2[ent->playerModel], "ltalus");
+            boltChecks[2] = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "cranium");
+            boltChecks[3] = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "rtalus");
+            boltChecks[4] = gi.G2API_AddBolt(ent->ghoul2, ent->playerModel, "ltalus");
 
             // Do the head first, because the hands reference it anyway.
             gi.G2API_GetBoltMatrix(ent->ghoul2, ent->playerModel, boltChecks[2], &boltMatrix, tAng, ent->client->ps.origin, (cg.time ? cg.time : level.time),
@@ -1422,27 +1422,27 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
             boneFlags_t flags;
             float animSpeed;
 
-            if (gi.G2API_GetBoneAnim(&ent->ghoul2[0], "model_root", (cg.time ? cg.time : level.time), &currentFrame, &startFrame, &endFrame, &flags, &animSpeed,
+            if (gi.G2API_GetBoneAnim(ent->ghoul2, 0, "model_root", (cg.time ? cg.time : level.time), &currentFrame, &startFrame, &endFrame, &flags, &animSpeed,
                                      nullptr)) { // lock the anim on the current frame.
                 int blendTime = 500;
 
-                gi.G2API_SetBoneAnim(&ent->ghoul2[0], "lower_lumbar", currentFrame, currentFrame + 1, flags, animSpeed, (cg.time ? cg.time : level.time),
+                gi.G2API_SetBoneAnim(ent->ghoul2, 0, "lower_lumbar", currentFrame, currentFrame + 1, flags, animSpeed, (cg.time ? cg.time : level.time),
                                      currentFrame, blendTime);
-                gi.G2API_SetBoneAnim(&ent->ghoul2[0], "model_root", currentFrame, currentFrame + 1, flags, animSpeed, (cg.time ? cg.time : level.time),
+                gi.G2API_SetBoneAnim(ent->ghoul2, 0, "model_root", currentFrame, currentFrame + 1, flags, animSpeed, (cg.time ? cg.time : level.time),
                                      currentFrame, blendTime);
-                gi.G2API_SetBoneAnim(&ent->ghoul2[0], "Motion", currentFrame, currentFrame + 1, flags, animSpeed, (cg.time ? cg.time : level.time),
-                                     currentFrame, blendTime);
+                gi.G2API_SetBoneAnim(ent->ghoul2, 0, "Motion", currentFrame, currentFrame + 1, flags, animSpeed, (cg.time ? cg.time : level.time), currentFrame,
+                                     blendTime);
             }
         }
 #endif
 
-        gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "upper_lumbar", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+        gi.G2API_SetBoneAngles(ent->ghoul2, ent->playerModel, "upper_lumbar", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
                                orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 100, (cg.time ? cg.time : level.time));
-        gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "lower_lumbar", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+        gi.G2API_SetBoneAngles(ent->ghoul2, ent->playerModel, "lower_lumbar", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
                                orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 100, (cg.time ? cg.time : level.time));
-        gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "thoracic", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+        gi.G2API_SetBoneAngles(ent->ghoul2, ent->playerModel, "thoracic", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
                                orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 100, (cg.time ? cg.time : level.time));
-        gi.G2API_SetBoneAngles(&ent->ghoul2[ent->playerModel], "cervical", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
+        gi.G2API_SetBoneAngles(ent->ghoul2, ent->playerModel, "cervical", vec3_origin, boneFlags_t::BONE_ANGLES_POSTMULT, orientations_t::POSITIVE_X,
                                orientations_t::NEGATIVE_Y, orientations_t::NEGATIVE_Z, nullptr, 100, (cg.time ? cg.time : level.time));
 
         VectorCopy(G2Angles, tParms.angles);

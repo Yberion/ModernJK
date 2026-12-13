@@ -306,7 +306,7 @@ UI_SetModelAnim
 */
 int UI_SetModelAnim(itemDef_t* item, animNumber_t anim, bool freeze)
 {
-    return DC->g2hilev_SetAnim(&item->ghoul2[0], "model_root", anim, freeze);
+    return DC->g2hilev_SetAnim(item->ghoul2, 0, "model_root", anim, freeze);
 }
 
 /*
@@ -317,10 +317,10 @@ UI_SetModelSkin
 void UI_SetModelSkin(itemDef_t* item, qhandle_t skin)
 {
     if (skin) {
-        DC->g2_SetSkin(&item->ghoul2[0], 0, skin);
+        DC->g2_SetSkin(item->ghoul2, 0, 0, skin);
     }
     else {
-        DC->g2_SetSkin(&item->ghoul2[0], -1, 0); // turn off custom skin
+        DC->g2_SetSkin(item->ghoul2, 0, -1, 0); // turn off custom skin
     }
 }
 
@@ -411,10 +411,10 @@ void UI_TalkingHead(itemDef_t* item)
     if (facial_timer < DC->realTime) { // restart the base anim
         //		modelDef_t *modelPtr = item->typeData.model;
         // ItemParse_model_g2anim_go( item, "BOTH_STAND5IDLE1" );
-        //		facial_timer = DC->realTime + Q_flrand(2000.0, 7000.0) + DC->g2hilev_SetAnim(&item->ghoul2[0], "model_root", modelPtr->g2anim, true);
+        //		facial_timer = DC->realTime + Q_flrand(2000.0, 7000.0) + DC->g2hilev_SetAnim(item->ghoul2, 0, "model_root", modelPtr->g2anim, true);
     }
     if (anim) {
-        DC->g2hilev_SetAnim(&item->ghoul2[0], "face", *anim, false);
+        DC->g2hilev_SetAnim(item->ghoul2, 0, "face", *anim, false);
     }
 }
 

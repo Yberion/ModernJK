@@ -1902,7 +1902,7 @@ bool PM_FinishedCurrentLegsAnim(gentity_t* self)
         return true;
     }
 
-    gi.G2API_GetBoneAnimIndex(&self->ghoul2[self->playerModel], self->rootBone, (cg.time ? cg.time : level.time), &currentFrame, &junk, &junk, &junkFlags,
+    gi.G2API_GetBoneAnimIndex(self->ghoul2, self->playerModel, self->rootBone, (cg.time ? cg.time : level.time), &currentFrame, &junk, &junk, &junkFlags,
                               &animSpeed, nullptr);
     curFrame = Q_floorf(currentFrame);
 
@@ -2189,7 +2189,7 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
             int blah;
             boneFlags_t blahFlags;
             float junk;
-            if (!gi.G2API_GetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone, actualTime, &junk, &blah, &blah, &blahFlags, &oldAnimSpeed,
+            if (!gi.G2API_GetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->lowerLumbarBone, actualTime, &junk, &blah, &blah, &blahFlags, &oldAnimSpeed,
                                            nullptr)) {
                 animSpeed = oldAnimSpeed;
             }
@@ -2218,14 +2218,14 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
                 // don't bother if the animation is missing
                 if (!animations[anim].numFrames) {
                     // remove it if we already have an animation on this bone
-                    if (gi.G2API_GetAnimRange(&gent->ghoul2[gent->playerModel], "lower_lumbar", &startFrame, &endFrame)) //"upper_lumbar"
+                    if (gi.G2API_GetAnimRange(gent->ghoul2, gent->playerModel, "lower_lumbar", &startFrame, &endFrame)) //"upper_lumbar"
                     {
 #if G2_DEBUG_TIMING
                         Q_Println("tstop {}", cg.time);
 #endif
-                        gi.G2API_StopBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone); // gent->upperLumbarBone
+                        gi.G2API_StopBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->lowerLumbarBone); // gent->upperLumbarBone
                         if (gent->motionBone != -1) {
-                            gi.G2API_StopBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->motionBone);
+                            gi.G2API_StopBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->motionBone);
                         }
                     }
                 }
@@ -2243,10 +2243,10 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
                         animFlags |= boneFlags_t::BONE_ANIM_BLEND;
                     }
                     // HACKHACKHACK
-                    // bool animatingLegs =  gi.G2API_GetAnimRange(&gent->ghoul2[gent->playerModel], "model_root", &startFrame, &endFrame);
+                    // bool animatingLegs =  gi.G2API_GetAnimRange(gent->ghoul2, gent->playerModel, "model_root", &startFrame, &endFrame);
                     float currentFrame, legAnimSpeed, firstFrame, lastFrame;
                     boneFlags_t flags;
-                    bool animatingLegs = gi.G2API_GetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->rootBone, actualTime, &currentFrame, &startFrame,
+                    bool animatingLegs = gi.G2API_GetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->rootBone, actualTime, &currentFrame, &startFrame,
                                                                    &endFrame, &flags, &legAnimSpeed, nullptr);
                     if (g_synchSplitAnims->integer && !Any(setAnimFlags & setAnimFlags_t::SETANIM_FLAG_RESTART) && animatingLegs &&
                         (animations[anim].firstFrame == startFrame) && (legAnimSpeed == animSpeed) //|| oldAnimSpeed != animSpeed)
@@ -2254,8 +2254,8 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
                             endFrame)) { // if we're playing this *exact* anim (speed check should fix problems with anims that play other anims backwards) on
                                          // the legs already andwe're not restarting the anim, then match the legs' frame
                         if (0) {         // just stop it
-                            gi.G2API_StopBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone); // gent->upperLumbarBone
-                            gi.G2API_StopBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->motionBone);      // gent->upperLumbarBone
+                            gi.G2API_StopBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->lowerLumbarBone); // gent->upperLumbarBone
+                            gi.G2API_StopBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->motionBone);      // gent->upperLumbarBone
                         }
                         else { // try to synch it
 //							assert((currentFrame <=endFrame) && (currentFrame>=startFrame));
@@ -2277,10 +2277,10 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
                                 firstFrame = animations[anim].firstFrame;
                                 lastFrame = (animations[anim].numFrames) + animations[anim].firstFrame;
                             }
-                            gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone, // gent->upperLumbarBone
+                            gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->lowerLumbarBone, // gent->upperLumbarBone
                                                       firstFrame, lastFrame, animFlags, legAnimSpeed, actualTime, currentFrame, blendTime);
                             if (gent->motionBone != -1) {
-                                gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->motionBone, firstFrame, lastFrame, animFlags, legAnimSpeed,
+                                gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->motionBone, firstFrame, lastFrame, animFlags, legAnimSpeed,
                                                           actualTime, currentFrame, blendTime);
                             }
                         }
@@ -2299,18 +2299,18 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
                             lastFrame = (animations[anim].numFrames) + animations[anim].firstFrame;
                         }
                         // first decide if we are doing an animation on the torso already
-                        bool animatingTorso = gi.G2API_GetAnimRange(&gent->ghoul2[gent->playerModel], "lower_lumbar", &startFrame, &endFrame); //"upper_lumbar"
+                        bool animatingTorso = gi.G2API_GetAnimRange(gent->ghoul2, gent->playerModel, "lower_lumbar", &startFrame, &endFrame); //"upper_lumbar"
 
                         // lets see if a) we are already animating and b) we aren't going to do the same animation again
                         if (animatingTorso && ((firstFrame != startFrame) || (lastFrame != endFrame))) {
 #if G2_DEBUG_TIMING
                             Q_Println("trsob {}     {} {} {:4.2f} {:4.2f} {}", actualTime, firstFrame, lastFrame, animSpeed, -1, blendTime);
 #endif
-                            gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone, // gent->upperLumbarBone
+                            gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->lowerLumbarBone, // gent->upperLumbarBone
                                                       firstFrame, lastFrame, animFlags, animSpeed, actualTime, -1, blendTime);
 
                             if (gent->motionBone != -1) {
-                                gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->motionBone, firstFrame, lastFrame, animFlags, animSpeed,
+                                gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->motionBone, firstFrame, lastFrame, animFlags, animSpeed,
                                                           actualTime, -1, blendTime);
                             }
                         }
@@ -2319,10 +2319,10 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
 #if G2_DEBUG_TIMING
                             Q_Println("trson {}     {} {} {:4.2f} {:4.2f} {}", actualTime, firstFrame, lastFrame, animSpeed, -1, -1);
 #endif
-                            gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone, // gent->upperLumbarBone
+                            gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->lowerLumbarBone, // gent->upperLumbarBone
                                                       firstFrame, lastFrame, animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, actualTime, -1, -1);
                             if (gent->motionBone != -1) {
-                                gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->motionBone, firstFrame, lastFrame,
+                                gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->motionBone, firstFrame, lastFrame,
                                                           animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, actualTime, -1, -1);
                             }
                         }
@@ -2381,7 +2381,7 @@ setAnimLegs:
             int blah;
             boneFlags_t blahFlags;
             float junk;
-            if (!gi.G2API_GetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->rootBone, actualTime, &junk, &blah, &blah, &blahFlags, &oldAnimSpeed,
+            if (!gi.G2API_GetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->rootBone, actualTime, &junk, &blah, &blah, &blahFlags, &oldAnimSpeed,
                                            nullptr)) {
                 animSpeed = oldAnimSpeed;
             }
@@ -2418,11 +2418,11 @@ setAnimLegs:
             // don't bother if the animation is missing
             if (!animations[anim].numFrames) {
                 // remove it if we already have an animation on this bone
-                if (gi.G2API_GetAnimRange(&gent->ghoul2[gent->playerModel], "model_root", &startFrame, &endFrame)) {
+                if (gi.G2API_GetAnimRange(gent->ghoul2, gent->playerModel, "model_root", &startFrame, &endFrame)) {
 #if G2_DEBUG_TIMING
                     Q_Println("lstop {}", cg.time);
 #endif
-                    gi.G2API_StopBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->rootBone);
+                    gi.G2API_StopBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->rootBone);
                 }
             }
             else {
@@ -2438,10 +2438,10 @@ setAnimLegs:
                     lastFrame = (animations[anim].numFrames) + animations[anim].firstFrame;
                 }
                 // HACKHACKHACK
-                // bool animatingTorso =  gi.G2API_GetAnimRangeIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone, &startFrame, &endFrame);
+                // bool animatingTorso =  gi.G2API_GetAnimRangeIndex(gent->ghoul2, gent->playerModel, gent->lowerLumbarBone, &startFrame, &endFrame);
                 float currentFrame, torsoAnimSpeed;
                 boneFlags_t flags;
-                bool animatingTorso = gi.G2API_GetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->lowerLumbarBone, actualTime, &currentFrame, &startFrame,
+                bool animatingTorso = gi.G2API_GetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->lowerLumbarBone, actualTime, &currentFrame, &startFrame,
                                                                 &endFrame, &flags, &torsoAnimSpeed, nullptr);
                 if (g_synchSplitAnims->integer && !Any(setAnimFlags & setAnimFlags_t::SETANIM_FLAG_RESTART) && animatingTorso &&
                     (torsoAnimSpeed == animSpeed) //|| oldAnimSpeed != animSpeed)
@@ -2469,22 +2469,22 @@ setAnimLegs:
                         lastFrame = (animations[anim].numFrames) + animations[anim].firstFrame;
                     }
 
-                    gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->rootBone, firstFrame, lastFrame, animFlags, torsoAnimSpeed, actualTime,
+                    gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->rootBone, firstFrame, lastFrame, animFlags, torsoAnimSpeed, actualTime,
                                               currentFrame, blendTime);
                 }
                 else { // no, we aren't the same anim as the torso is running, so just run it.
                     // before we do this, lets see if this animation is one the legs are already playing?
-                    // bool animatingLegs =  gi.G2API_GetAnimRange(&gent->ghoul2[gent->playerModel], "model_root", &startFrame, &endFrame);
+                    // bool animatingLegs =  gi.G2API_GetAnimRange(gent->ghoul2, gent->playerModel, "model_root", &startFrame, &endFrame);
                     float currentFrame, legAnimSpeed;
                     boneFlags_t flags;
-                    bool animatingLegs = gi.G2API_GetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->rootBone, actualTime, &currentFrame, &startFrame,
+                    bool animatingLegs = gi.G2API_GetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->rootBone, actualTime, &currentFrame, &startFrame,
                                                                    &endFrame, &flags, &legAnimSpeed, nullptr);
                     // lets see if a) we are already animating and b) we aren't going to do the same animation again
                     if (animatingLegs && ((legAnimSpeed != animSpeed) || (firstFrame != startFrame) || (lastFrame != endFrame))) {
 #if G2_DEBUG_TIMING
                         Q_Println("legsb {}     {} {} {:4.2f} {:4.2f} {}", actualTime, firstFrame, lastFrame, animSpeed, -1, blendTime);
 #endif
-                        gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->rootBone, firstFrame, lastFrame, animFlags, animSpeed, actualTime, -1,
+                        gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->rootBone, firstFrame, lastFrame, animFlags, animSpeed, actualTime, -1,
                                                   blendTime);
                     }
                     else {
@@ -2492,7 +2492,7 @@ setAnimLegs:
 #if G2_DEBUG_TIMING
                         Q_Println("legsn {}     {} {} {:4.2f} {:4.2f} {}", actualTime, firstFrame, lastFrame, animSpeed, -1, -1);
 #endif
-                        gi.G2API_SetBoneAnimIndex(&gent->ghoul2[gent->playerModel], gent->rootBone, firstFrame, lastFrame,
+                        gi.G2API_SetBoneAnimIndex(gent->ghoul2, gent->playerModel, gent->rootBone, firstFrame, lastFrame,
                                                   animFlags & ~boneFlags_t::BONE_ANIM_BLEND, animSpeed, actualTime, -1, -1);
                     }
                 }
