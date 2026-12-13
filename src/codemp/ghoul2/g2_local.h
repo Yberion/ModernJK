@@ -51,9 +51,13 @@ inline constexpr int G2_RAG_SOLID_PASSES = 32;
 inline constexpr bool G2_RAG_FALL_DOUBLES_ITERATIONS = true;
 inline constexpr bool G2_RAG_PUSHED_OFF_WALLS = false;
 
+// the humanoid skeleton of the game's animations, Jedi Academy's 53 bones: a mesh of Jedi Outcast's 72 has its bones
+// renamed into it when it loads (G2_load.cpp)
+inline constexpr int G2_GAME_HUMANOID_BONES = 53;
+
 // The models' cache generation: changed whenever a model may be freed, loaded again or its handle change, and at each
 // level's load, where the models in use are registered again (tr_model.cpp)
 int R_ModelGeneration(void);
 
-// From tr_ghoul2.cpp
+// From G2_skeleton.cpp
 void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool checkForNewOrigin, const vec3_t scale);

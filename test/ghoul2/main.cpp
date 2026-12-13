@@ -1886,8 +1886,119 @@ void TestTheMeshFilesAreChecked()
     CHECK_EQUAL(check(longer), fmt::format("its levels of detail end at byte {}, not at its end, byte {}", size, size + 4));
 }
 
-// the files given, each checked as the renderers check a Ghoul2 file they read: the refused ones printed with why, and
-// the longest check (the fastest of 5); the exit status is the count refused
+struct Md3File {
+    FileBuilder f;
+    std::size_t tags = 0;
+    std::size_t surface = 0;
+};
+
+// an MD3 as Quake III's tools lay it out: its header, 2 frames, a tag each frame, then a surface of 1 shader, 1
+// triangle and 3 vertices (its header, shaders, triangles, texture coordinates, then each frame's vertices)
+Md3File SmallMd3()
+{
+    Md3File m;
+    FileBuilder& f = m.f;
+    f.Int(ghoul2::MD3_IDENT);
+    f.Int(MD3_VERSION);
+    f.Name("models/test.md3");
+    f.Int(0); // flags
+    f.Int(2); // numFrames
+    f.Int(1); // numTags
+    f.Int(1); // numSurfaces
+    f.Int(0); // numSkins
+    const std::size_t ofsFrames = f.Int(0);
+    const std::size_t ofsTags = f.Int(0);
+    const std::size_t ofsSurfaces = f.Int(0);
+    const std::size_t ofsEnd = f.Int(0);
+    f.SetInt(ofsFrames, static_cast<std::int64_t>(f.bytes.size()));
+    for (int frame = 0; frame < 2; frame++) {
+        for (int k = 0; k < 14; k++) { // bounds, origin, radius, then a name of 16 bytes
+            f.Int(0);
+        }
+    }
+    m.tags = f.bytes.size();
+    f.SetInt(ofsTags, static_cast<std::int64_t>(m.tags));
+    for (int frame = 0; frame < 2; frame++) {
+        f.Name("tag_flash");
+        for (int k = 0; k < 12; k++) { // origin, axes
+            f.Float(0.0f);
+        }
+    }
+    m.surface = f.bytes.size();
+    f.SetInt(ofsSurfaces, static_cast<std::int64_t>(m.surface));
+    f.Int(ghoul2::MD3_IDENT);
+    f.Name("body");
+    f.Int(0);   // flags
+    f.Int(2);   // numFrames
+    f.Int(1);   // numShaders
+    f.Int(3);   // numVerts
+    f.Int(1);   // numTriangles
+    f.Int(176); // ofsTriangles: after the header and the shader
+    f.Int(108); // ofsShaders: after the header
+    f.Int(188); // ofsSt: after the triangle
+    f.Int(212); // ofsXyzNormals: after the texture coordinates
+    f.Int(260); // ofsEnd: after each frame's vertices
+    f.Name("textures/test");
+    f.Int(0); // shaderIndex
+    for (int corner = 0; corner < 3; corner++) {
+        f.Int(corner);
+    }
+    for (int k = 0; k < 6 + 12; k++) { // the texture coordinates, then each frame's vertices
+        f.Int(0);
+    }
+    f.SetInt(ofsEnd, static_cast<std::int64_t>(f.bytes.size()));
+    return m;
+}
+
+void TestTheMd3FilesAreChecked()
+{
+    const auto check = [](const FileBuilder& f) { return Why(ghoul2::CheckMd3File(f.bytes)); };
+    const Md3File good = SmallMd3();
+    const auto changed = [&](std::size_t at, std::int64_t value) {
+        FileBuilder f = good.f;
+        f.SetInt(at, value);
+        return check(f);
+    };
+    const std::size_t size = good.f.bytes.size();
+    const std::size_t surface = good.surface;
+    CHECK_EQUAL(check(good.f), "");
+
+    FileBuilder shorter = good.f;
+    shorter.bytes.pop_back();
+    CHECK_EQUAL(check(shorter), fmt::format("it ends at byte {} by its header, not at its size {}", size, size - 1));
+    CHECK_EQUAL(check(FileBuilder{.bytes = {good.f.bytes.begin(), good.f.bytes.begin() + 107}}), "its 107 bytes are fewer than its header's 108");
+    CHECK_EQUAL(changed(0, MDXM_IDENT), fmt::format("its identifier {:#x} is not an MD3's", MDXM_IDENT));
+    CHECK_EQUAL(changed(4, 14), "its version 14 is not 15");
+    CHECK_EQUAL(changed(76, 0), "its 0 frames are fewer than 1");
+    CHECK_EQUAL(changed(76, 13), fmt::format("its 13 frames hold more than its {} bytes", size));
+    CHECK_EQUAL(changed(80, 0x7fffffff), fmt::format("its 2147483647 tags hold more than its {} bytes", size));
+    // the frames, the tags and the surfaces within the file and apart
+    CHECK_EQUAL(changed(80, 2),
+                fmt::format("the file's tags and its surfaces overlap (bytes {} to {} and {} to {})", good.tags, good.tags + 448, surface, size));
+    CHECK_EQUAL(changed(96, static_cast<std::int64_t>(size) - 100),
+                fmt::format("the file's tags lie from byte {} to {}, out of 108 to {}", size - 100, size + 124, size));
+    CHECK_EQUAL(changed(92, static_cast<std::int64_t>(good.tags) - 4), fmt::format("the file's frames and its tags overlap (bytes {} to {} and {} to {})",
+                                                                                   good.tags - 4, good.tags + 108, good.tags, good.tags + 224));
+    FileBuilder untagged = good.f;
+    untagged.Unterminate(good.tags + 112);
+    CHECK_EQUAL(check(untagged), "tag 1's name has no end within its 64 bytes");
+    // a surface's arrays within it and apart, its counts within the drawing's limits, its triangles within its vertices
+    CHECK_EQUAL(changed(surface + 72, 1), "surface 0 has 1 frames, not the file's 2");
+    CHECK_EQUAL(changed(surface + 80, 1000), "surface 0 has 1000 vertices, out of 0 to 999");
+    CHECK_EQUAL(changed(surface + 84, 2000), "surface 0 has 2000 triangles, out of 0 to 1999");
+    CHECK_EQUAL(changed(surface + 104, 264), fmt::format("surface 0 ends at its byte 264, out of 108 to the surfaces' end {}", size - surface));
+    CHECK_EQUAL(changed(surface + 88, 172), fmt::format("surface 0's shaders and its triangles overlap (bytes {} to {} and {} to {})", surface + 108,
+                                                        surface + 176, surface + 172, surface + 184));
+    CHECK_EQUAL(changed(surface + 100, 216),
+                fmt::format("surface 0's vertices lie from byte {} to {}, out of {} to {}", surface + 216, surface + 264, surface + 108, surface + 260));
+    FileBuilder unshaded = good.f;
+    unshaded.Unterminate(surface + 108);
+    CHECK_EQUAL(check(unshaded), "surface 0 shader 0's name has no end within its 64 bytes");
+    CHECK_EQUAL(changed(surface + 176 + 8, 3), "surface 0 triangle 0 names vertex 3, out of its 3");
+}
+
+// the files given, each checked as the renderers check a Ghoul2 or MD3 file they read: the refused ones printed with
+// why, and the longest check (the fastest of 5); the exit status is the count refused
 int CheckFiles(std::span<char* const> paths)
 {
     int refused = 0;
@@ -1901,8 +2012,8 @@ int CheckFiles(std::span<char* const> paths)
         if (file.size() >= sizeof(ident)) {
             std::memcpy(&ident, file.data(), sizeof(ident));
         }
-        if (ident != MDXA_IDENT && ident != MDXM_IDENT) {
-            fmt::println("{}: not a Ghoul2 file", path);
+        if (ident != MDXA_IDENT && ident != MDXM_IDENT && ident != ghoul2::MD3_IDENT) {
+            fmt::println("{}: not a Ghoul2 or MD3 file", path);
             refused++;
             continue;
         }
@@ -1910,7 +2021,7 @@ int CheckFiles(std::span<char* const> paths)
         double fastest = std::numeric_limits<double>::max();
         for (int run = 0; run < 5; run++) {
             const auto start = std::chrono::steady_clock::now();
-            checked = ident == MDXA_IDENT ? ghoul2::CheckAnimationFile(file) : ghoul2::CheckMeshFile(file);
+            checked = ident == MDXA_IDENT ? ghoul2::CheckAnimationFile(file) : ident == MDXM_IDENT ? ghoul2::CheckMeshFile(file) : ghoul2::CheckMd3File(file);
             fastest = std::min(fastest, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
         }
         if (fastest > longest) {
@@ -2032,6 +2143,7 @@ int main(int argc, char** argv)
     }
     TestTheAnimationFilesAreChecked();
     TestTheMeshFilesAreChecked();
+    TestTheMd3FilesAreChecked();
     TestTheBonesKernelsAreTheEnginesToTheBit();
     TestTheEvaluationIsTheEnginesToTheBit();
     TestTheBlendFollowsTheJoints();

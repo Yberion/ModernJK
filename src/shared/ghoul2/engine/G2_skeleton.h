@@ -25,7 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // evaluated when first asked in a pose (CBoneCache) by Ghoul2's library (src/shared/ghoul2/skeleton.h), a construction
 // with the last one's inputs kept, an override's angles' matrix computed again only when its inputs change. Each tree's
 // ghoul2/G2_skeleton.h includes this file after its own Ghoul2 types; what differs between the trees is a function of the
-// same name in each renderer (G2_BoneSmoothing, G2_Generate_Matrix, G2_Find_Bone_In_List, R_ModelGeneration)
+// same name in each renderer (G2_Generate_Matrix, G2_Find_Bone_In_List, R_ModelGeneration)
 #pragma once
 
 #include <shared/ghoul2/skeleton.h>
@@ -320,7 +320,7 @@ void G2_TransformGhoulBones(boneInfo_v& rootBoneList, mdxaBone_t& rootMatrix, CG
 void G2_Generate_Matrix_If_Changed(const model_s* mod, const mdxaHeader_t* skeleton, boneInfo_v& blist, int index, const float* angles, boneFlags_t flags,
                                    orientations_t up, orientations_t left, orientations_t forward);
 
-// each renderer's own: the client's smoothing of a skeleton drawn, set at its construction (tr_ghoul2.cpp)
+// the client's smoothing of a skeleton drawn, set at its construction, the drawing's only (G2_skeleton.cpp)
 void G2_BoneSmoothing(CBoneCache& cache, const CGhoul2Info& ghoul2, const boneInfo_v& rootBoneList, int time, bool smooth);
 
 // whether the model's skeleton was smoothed over the frames at its last construction: its bones then depend on the

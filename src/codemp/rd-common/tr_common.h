@@ -93,4 +93,28 @@ inline void R_ImageFree(void* ptr)
     Z_Free(ptr);
 }
 
+// The memory of the models' code the renderers share (shared/rd-common/tr_model.cpp, shared/ghoul2/engine), under the
+// single player renderer's names, in this renderer's allocator: its hunk the engine's, freed at a new map (Hunk_Clear),
+// whose blocks always start at zero
+inline void* R_Malloc(int iSize, memtag_t eTag, bool bZeroit = false)
+{
+    return Z_Malloc(iSize, eTag, bZeroit);
+}
+inline void R_Free(void* ptr)
+{
+    Z_Free(ptr);
+}
+inline int R_MemSize(memtag_t eTag)
+{
+    return Z_MemSize(eTag);
+}
+inline void R_MorphMallocTag(void* pvBuffer, memtag_t eDesiredTag)
+{
+    Z_MorphMallocTag(pvBuffer, eDesiredTag);
+}
+inline void* R_Hunk_Alloc(int iSize, bool /*bZeroit*/ = true)
+{
+    return Hunk_Alloc(iSize, ha_pref::h_low);
+}
+
 #endif

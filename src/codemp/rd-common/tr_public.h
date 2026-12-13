@@ -34,7 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/qcommon.h>
 #include <ghoul2/ghoul2_shared.h>
 
-inline constexpr int REF_API_VERSION = 21;
+inline constexpr int REF_API_VERSION = 22;
 
 //
 // these are the functions exported by the refresh module
@@ -60,7 +60,6 @@ typedef struct refexport_s {
     // again when its size changed, keeps the textures and the rest, and returns the configuration as BeginRegistration
     void (*DisplayChanged)(glconfig_t* config);
     qhandle_t (*RegisterModel)(const char* name);
-    qhandle_t (*RegisterServerModel)(const char* name);
     qhandle_t (*RegisterSkin)(const char* name);
     qhandle_t (*RegisterServerSkin)(const char* name);
     qhandle_t (*RegisterShader)(const char* name);

@@ -18,19 +18,24 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-// A Ghoul2 model's files (mdx_format.h), a mesh (.glm) and its animation (.gla), checked whole before the engines follow
-// their numbers: every offset, count and index they hold, each element where the format places it (the order Raven's
-// Carcass and the Blender exporter write: the tables, then the elements one after the other, the file ending with the
-// last), each hierarchy a tree, each index within its array; a malformed file refused with the element, its number, the
-// value and the array. A file comes from any pk3 a server or a player adds.
+// A Ghoul2 model's files (mdx_format.h), a mesh (.glm) and its animation (.gla), checked whole before the engines
+// follow their numbers: every offset, count and index they hold, each element where the format places it (the order
+// Raven's Carcass and the Blender exporter write: the tables, then the elements one after the other, the file ending
+// with the last), each hierarchy a tree, each index within its array; a malformed file refused with the element, its
+// number, the value and the array. A file comes from any pk3 a server or a player adds. The renderers' other meshes,
+// the MD3 files, checked with them: every array within the file and apart from the others, each index within its array.
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <span>
 #include <string>
 
 namespace ghoul2 {
+
+// an MD3 file's identifier, its first four bytes "IDP3" read as a little-endian number
+inline constexpr std::int32_t MD3_IDENT = 0x33504449;
 
 // the bones an animation may hold: the ragdoll's tables have as many entries, one per bone number (the game's files: 53
 // at most)
@@ -53,5 +58,13 @@ inline constexpr int MAX_SURFACE_DEPTH = 256;
 // triangle's corners within its vertices, each vertex's weights within its bone references, each of those within the
 // file's numBones (the animation's count, which the engines compare when they read the animation)
 [[nodiscard]] std::expected<void, std::string> CheckMeshFile(std::span<const std::byte> file);
+
+// an MD3 mesh's file whole (Quake III's md3Header_t): nothing, or why it is refused. Its frames (at least one), its
+// tags (as many each frame) and its surfaces one after the other, each within the file, after the header and apart from
+// the others (the loader writes into the surfaces); each surface's shaders, triangles, texture coordinates and vertices
+// (each frame's) after its header, within it and apart, the file's frames, fewer than SHADER_MAX_VERTEXES vertices and
+// SHADER_MAX_INDEXES / 3 triangles (the drawing stops the game at either), each triangle's corners within its vertices;
+// every name ending within its bytes
+[[nodiscard]] std::expected<void, std::string> CheckMd3File(std::span<const std::byte> file);
 
 } // namespace ghoul2

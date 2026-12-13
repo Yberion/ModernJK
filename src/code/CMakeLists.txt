@@ -114,6 +114,7 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_surfaces.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_load.cpp
 		PROPERTIES SKIP_LINTING ON)
 	foreach(game IN ITEMS sp jo)
 		set(fuzzer ghoul2_fuzz_calls_${game})
@@ -133,7 +134,9 @@ if(modernjk_BUILD_FUZZ_TESTS)
 			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
 			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_surfaces.cpp
 			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
-			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp)
+			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
+			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_load.cpp
+			${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_model.cpp)
 		# rd-vanilla: the renderer's tr_local.h for Ghoul2's shared files (src/shared/ghoul2/engine)
 		target_include_directories(${fuzzer} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/rd-vanilla" "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
 		target_compile_definitions(${fuzzer} PRIVATE RENDERER _JK2EXE)

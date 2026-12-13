@@ -771,13 +771,9 @@ typedef struct world_s {
 
 //======================================================================
 
-void R_ModelInit(void);
-
-model_t* R_GetModelByHandle(qhandle_t hModel);
-int R_LerpTag(orientation_t* tag, qhandle_t handle, int startFrame, int endFrame, float frac, const char* tagName);
-void R_ModelBounds(qhandle_t handle, vec3_t mins, vec3_t maxs);
-
-void R_Modellist_f(void);
+// the models: their registration, their files' cache, the MD3 meshes, the Ghoul2 files' loaders (tr_model.cpp,
+// G2_load.cpp)
+#include <shared/rd-common/tr_model.h>
 
 //====================================================
 
@@ -1194,24 +1190,15 @@ void RE_LoadWorldMap(const char* mapname);
 
 void RE_SetWorldVisData(const byte* vis);
 
-qhandle_t RE_RegisterServerModel(const char* name);
-qhandle_t RE_RegisterModel(const char* name);
 qhandle_t RE_RegisterSkin(const char* name);
 void RE_Shutdown(bool destroyWindow);
 
 void RE_RegisterMedia_LevelLoadBegin(const char* psMapName, ForceReload_e eForceReload);
 void RE_RegisterMedia_LevelLoadEnd(void);
-int RE_RegisterMedia_GetLevel(void);
-bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel = false);
-void* RE_RegisterModels_Malloc(int iSize, void* pvDiskBufferIfJustLoaded, const char* psModelFileName, bool* pqbAlreadyFound, memtag_t eTag);
-void RE_RegisterModels_StoreShaderRequest(const char* psModelFileName, const char* psShaderName, int* piShaderIndexPoke);
-void RE_RegisterModels_Info_f(void);
 bool RE_RegisterImages_LevelLoadEnd(void);
 void RE_RegisterImages_Info_f(void);
 
 bool R_GetEntityToken(char* buffer, int size);
-
-model_t* R_AllocModel(void);
 
 void R_Init(void);
 
@@ -1678,9 +1665,6 @@ Ghoul2 Insert Start
 */
 // tr_ghoul2.cpp
 void Multiply_3x4Matrix(mdxaBone_t* out, const mdxaBone_t* in2, const mdxaBone_t* in);
-extern bool R_LoadMDXM(model_t* mod, void* buffer, const char* name, bool& bAlreadyCached);
-extern bool R_LoadMDXA(model_t* mod, void* buffer, const char* name, bool& bAlreadyCached);
-void RE_InsertModelIntoHash(const char* name, model_t* mod);
 /*
 Ghoul2 Insert End
 */

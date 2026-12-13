@@ -128,6 +128,12 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
     }
 #endif // JK2_MODE
 
+    // the models an instance holds at most: a saved game naming more is damaged (the skeletons' construction lists the
+    // models of an instance in as many entries)
+    if (model_count < 0 || model_count > G2_MAX_INSTANCE_MODELS) {
+        ::ri.saved_game->throw_error();
+    }
+
     ghoul2.resize(model_count);
 
     // did we actually resize to a value?

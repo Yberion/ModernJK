@@ -1267,6 +1267,12 @@ void CL_DownloadsComplete(void)
     // starting to load a map so we get out of full screen ui mode
     Cvar_Set("r_uiFullScreen", "0");
 
+    // the renderer's models and images count the level the client loads before the registrations of its renderer, its
+    // UI and its cgame below, as a server's load does (once on a listen server): the level's end then frees the files
+    // of the levels before, the client of a remote server's too
+    const char* const serverInfo = cl.gameState.stringData + cl.gameState.stringOffsets[CS_SERVERINFO];
+    re->RegisterMedia_LevelLoadBegin(Info_ValueForKey(serverInfo, "mapname"), ForceReload_e::eForceReload_NOTHING);
+
     // flush client memory and start loading stuff
     // this will also (re)load the UI
     // if this is a local client then only the client part of the hunk

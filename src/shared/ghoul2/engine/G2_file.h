@@ -22,15 +22,15 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 // G2_file.h -- the models' files the renderers read from the disk, checked before their numbers are followed, the same
-// in the three games' renderers: a Ghoul2 mesh or animation checked whole (G2_CheckFile), a mesh's bones against its
-// animation's (G2_CheckMeshBones); and the tables that rename a humanoid's bones from one game's skeleton into the
-// other's, Jedi Outcast's 72 into Jedi Academy's 53 and back
+// in the three games' renderers: a Ghoul2 mesh or animation or an MD3 mesh checked whole (G2_CheckFile), a mesh's bones
+// against its animation's (G2_CheckMeshBones); and the tables that rename a humanoid's bones from one game's skeleton
+// into the other's, Jedi Outcast's 72 into Jedi Academy's 53 and back
 #pragma once
 
 #include <algorithm>
 
-// a model's file read from the disk (G2_file.cpp): a Ghoul2 mesh or animation checked whole, a file named .gla an
-// animation; a refused one printed with why
+// a model's file read from the disk (G2_file.cpp): a Ghoul2 mesh or animation or an MD3 mesh checked whole, a file
+// named .gla an animation; a refused one printed with why
 [[nodiscard]] bool G2_CheckFile(const char* name, const void* buffer, long length);
 
 // the bones a mesh's surfaces name (its numBones, or for a humanoid of the other game's skeleton the bones its renaming

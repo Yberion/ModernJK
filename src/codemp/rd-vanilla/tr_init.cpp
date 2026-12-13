@@ -1788,7 +1788,6 @@ Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* rimp)
     re.BeginRegistration = RE_BeginRegistration;
     re.DisplayChanged = RE_DisplayChanged;
     re.RegisterModel = RE_RegisterModel;
-    re.RegisterServerModel = RE_RegisterServerModel;
     re.RegisterSkin = RE_RegisterSkin;
     re.RegisterServerSkin = RE_RegisterServerSkin;
     re.RegisterShader = RE_RegisterShader;

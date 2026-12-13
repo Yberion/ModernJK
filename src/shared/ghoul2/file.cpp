@@ -30,6 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <fmt/base.h>
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cassert>
 #include <climits>
@@ -381,6 +382,165 @@ struct SurfacePlace {
     return {};
 }
 
+// an MD3 file's records, as Quake III's format lays them out (md3Header_t and the rest)
+constexpr std::size_t MD3_NAME_BYTES = 64;      // MAX_QPATH
+constexpr std::int64_t MD3_FRAME_BYTES = 56;    // md3Frame_t
+constexpr std::int64_t MD3_TAG_BYTES = 112;     // md3Tag_t
+constexpr std::int64_t MD3_SHADER_BYTES = 68;   // md3Shader_t
+constexpr std::int64_t MD3_TRIANGLE_BYTES = 12; // md3Triangle_t
+constexpr std::int64_t MD3_TEXTURE_BYTES = 8;   // md3St_t
+constexpr std::int64_t MD3_VERTEX_BYTES = 8;    // md3XyzNormal_t
+
+struct Md3Header {
+    std::int32_t ident;
+    std::int32_t version;
+    std::array<char, MD3_NAME_BYTES> name;
+    std::int32_t flags;
+    std::int32_t numFrames;
+    std::int32_t numTags;
+    std::int32_t numSurfaces;
+    std::int32_t numSkins;
+    std::int32_t ofsFrames;
+    std::int32_t ofsTags;
+    std::int32_t ofsSurfaces;
+    std::int32_t ofsEnd;
+};
+static_assert(sizeof(Md3Header) == 108);
+
+struct Md3Surface {
+    std::int32_t ident;
+    std::array<char, MD3_NAME_BYTES> name;
+    std::int32_t flags;
+    std::int32_t numFrames;
+    std::int32_t numShaders;
+    std::int32_t numVerts;
+    std::int32_t numTriangles;
+    std::int32_t ofsTriangles;
+    std::int32_t ofsShaders;
+    std::int32_t ofsSt;
+    std::int32_t ofsXyzNormals;
+    std::int32_t ofsEnd;
+};
+static_assert(sizeof(Md3Surface) == 108);
+
+// a run of bytes a part of the file holds, empty when it holds none
+struct Run {
+    std::int64_t start = 0;
+    std::int64_t end = 0;
+    std::string_view what;
+};
+
+// the runs within their owner's (whose name the refusal gives), each apart from the others: nothing, or why not
+[[nodiscard]] std::expected<void, std::string> CheckRuns(std::span<const Run> runs, const Run& owner)
+{
+    const std::int64_t from = owner.start;
+    const std::int64_t to = owner.end;
+    const std::string_view where = owner.what;
+    for (std::size_t i = 0; i < runs.size(); i++) {
+        const Run& a = runs[i];
+        if (a.start == a.end) {
+            continue;
+        }
+        if (a.start < from || a.end > to) {
+            return Refused("{}'s {} lie from byte {} to {}, out of {} to {}", where, a.what, a.start, a.end, from, to);
+        }
+        for (std::size_t j = 0; j < i; j++) {
+            const Run& b = runs[j];
+            if (b.start != b.end && a.start < b.end && b.start < a.end) {
+                return Refused("{}'s {} and its {} overlap (bytes {} to {} and {} to {})", where, b.what, a.what, b.start, b.end, a.start, a.end);
+            }
+        }
+    }
+    return {};
+}
+
+// records each starting with a name of MD3_NAME_BYTES, one after the other
+struct NamedRecords {
+    std::int64_t at = 0;
+    std::int64_t count = 0;
+    std::int64_t recordBytes = 0;
+    std::string_view what; // the records' name in a refusal
+};
+
+// each record's name ends within its bytes: nothing, or the first that does not
+[[nodiscard]] std::expected<void, std::string> CheckNames(std::span<const std::byte> file, const NamedRecords& records)
+{
+    for (std::int64_t i = 0; i < records.count; i++) {
+        const std::span<const std::byte> name = file.subspan(static_cast<std::size_t>(records.at + (i * records.recordBytes)), MD3_NAME_BYTES);
+        if (std::ranges::find(name, std::byte{0}) == name.end()) {
+            return Refused("{} {}'s name has no end within its {} bytes", records.what, i, MD3_NAME_BYTES);
+        }
+    }
+    return {};
+}
+
+// an MD3's surface at a byte of the surfaces, which end at end
+struct Md3SurfacePlace {
+    std::int64_t at = 0;
+    std::int64_t index = 0;
+    std::int64_t numFrames = 0; // the file's
+    std::int64_t end = 0;
+};
+
+// an MD3's surface at a byte, numbered index: where it ends, or why it is refused
+[[nodiscard]] std::expected<std::int64_t, std::string> CheckMd3Surface(std::span<const std::byte> file, const Md3SurfacePlace& p)
+{
+    const std::int64_t at = p.at;
+    const std::int64_t index = p.index;
+    const std::int64_t numFrames = p.numFrames;
+    const std::int64_t end = p.end;
+    constexpr auto headerBytes = static_cast<std::int64_t>(sizeof(Md3Surface));
+    if (at + headerBytes > end) {
+        return Refused("surface {} ends at byte {}, past the surfaces' end {}", index, at + headerBytes, end);
+    }
+    const auto surface = Read<Md3Surface>(file, at);
+    if (!Terminated(surface.name)) {
+        return Refused("surface {}'s name has no end within its {} bytes", index, MD3_NAME_BYTES);
+    }
+    if (surface.numFrames != numFrames) {
+        return Refused("surface {} has {} frames, not the file's {}", index, surface.numFrames, numFrames);
+    }
+    if (surface.numShaders < 0) {
+        return Refused("surface {} has {} shaders", index, surface.numShaders);
+    }
+    if (surface.numVerts < 0 || surface.numVerts >= SHADER_MAX_VERTEXES) {
+        return Refused("surface {} has {} vertices, out of 0 to {}", index, surface.numVerts, SHADER_MAX_VERTEXES - 1);
+    }
+    if (surface.numTriangles < 0 || surface.numTriangles >= SHADER_MAX_INDEXES / CORNERS) {
+        return Refused("surface {} has {} triangles, out of 0 to {}", index, surface.numTriangles, (SHADER_MAX_INDEXES / CORNERS) - 1);
+    }
+    if (surface.ofsEnd < headerBytes || at + surface.ofsEnd > end) {
+        return Refused("surface {} ends at its byte {}, out of {} to the surfaces' end {}", index, surface.ofsEnd, headerBytes, end - at);
+    }
+    const std::int64_t triangles = at + surface.ofsTriangles;
+    const std::int64_t shaders = at + surface.ofsShaders;
+    const std::array<Run, 4> runs{{
+        {.start = shaders, .end = shaders + (surface.numShaders * MD3_SHADER_BYTES), .what = "shaders"},
+        {.start = triangles, .end = triangles + (surface.numTriangles * MD3_TRIANGLE_BYTES), .what = "triangles"},
+        {.start = at + surface.ofsSt, .end = at + surface.ofsSt + (surface.numVerts * MD3_TEXTURE_BYTES), .what = "texture coordinates"},
+        {.start = at + surface.ofsXyzNormals,
+         .end = at + surface.ofsXyzNormals + (std::int64_t{surface.numVerts} * numFrames * MD3_VERTEX_BYTES),
+         .what = "vertices"},
+    }};
+    if (const std::expected<void, std::string> apart =
+            CheckRuns(runs, {.start = at + headerBytes, .end = at + surface.ofsEnd, .what = fmt::format("surface {}", index)});
+        !apart) {
+        return std::unexpected(apart.error());
+    }
+    if (const std::expected<void, std::string> named =
+            CheckNames(file, {.at = shaders, .count = surface.numShaders, .recordBytes = MD3_SHADER_BYTES, .what = fmt::format("surface {} shader", index)});
+        !named) {
+        return std::unexpected(named.error());
+    }
+    for (std::int64_t corner = 0; corner < std::int64_t{surface.numTriangles} * CORNERS; corner++) {
+        const std::int64_t vertex = Int(file, triangles + (corner * INT_BYTES));
+        if (vertex < 0 || vertex >= surface.numVerts) {
+            return Refused("surface {} triangle {} names vertex {}, out of its {}", index, corner / CORNERS, vertex, surface.numVerts);
+        }
+    }
+    return at + surface.ofsEnd;
+}
+
 } // namespace
 
 std::expected<void, std::string> CheckAnimationFile(std::span<const std::byte> file)
@@ -486,6 +646,72 @@ std::expected<void, std::string> CheckMeshFile(std::span<const std::byte> file)
         return std::unexpected(surfaces.error());
     }
     return CheckLevelsOfDetail(file, header, surfaces->end);
+}
+
+std::expected<void, std::string> CheckMd3File(std::span<const std::byte> file)
+{
+    const auto size = static_cast<std::int64_t>(file.size());
+    constexpr auto headerBytes = static_cast<std::int64_t>(sizeof(Md3Header));
+    if (size < headerBytes) {
+        return Refused("its {} bytes are fewer than its header's {}", size, headerBytes);
+    }
+    const auto header = Read<Md3Header>(file, 0);
+    if (header.ident != MD3_IDENT) {
+        return Refused("its identifier {:#x} is not an MD3's", header.ident);
+    }
+    if (header.version != MD3_VERSION) {
+        return Refused("its version {} is not {}", header.version, MD3_VERSION);
+    }
+    if (!Terminated(header.name)) {
+        return Refused("its name has no end within its {} bytes", MD3_NAME_BYTES);
+    }
+    if (header.ofsEnd != size) {
+        return Refused("it ends at byte {} by its header, not at its size {}", header.ofsEnd, size);
+    }
+    if (header.numFrames < 1) {
+        return Refused("its {} frames are fewer than 1", header.numFrames);
+    }
+    if (header.numTags < 0) {
+        return Refused("it has {} tags", header.numTags);
+    }
+    // the frames, and the tags of a frame, held within the file's bytes: their tables' sizes then counted without overflow
+    if (header.numFrames > size / MD3_FRAME_BYTES) {
+        return Refused("its {} frames hold more than its {} bytes", header.numFrames, size);
+    }
+    if (header.numTags > size / MD3_TAG_BYTES) {
+        return Refused("its {} tags hold more than its {} bytes", header.numTags, size);
+    }
+    if (header.numSurfaces < 0) {
+        return Refused("it has {} surfaces", header.numSurfaces);
+    }
+    const std::int64_t numFrames = header.numFrames;
+    const std::int64_t tags = std::int64_t{header.numTags} * numFrames;
+    const std::array<Run, 2> tables{{
+        {.start = header.ofsFrames, .end = header.ofsFrames + (numFrames * MD3_FRAME_BYTES), .what = "frames"},
+        {.start = header.ofsTags, .end = header.ofsTags + (tags * MD3_TAG_BYTES), .what = "tags"},
+    }};
+    if (const std::expected<void, std::string> apart = CheckRuns(tables, {.start = headerBytes, .end = size, .what = "the file"}); !apart) {
+        return std::unexpected(apart.error());
+    }
+    // the tags' names, which the tags are looked up by (the frames' are read by nothing)
+    if (const std::expected<void, std::string> named = CheckNames(file, {.at = header.ofsTags, .count = tags, .recordBytes = MD3_TAG_BYTES, .what = "tag"});
+        !named) {
+        return std::unexpected(named.error());
+    }
+    // the surfaces one after the other from the first, apart from the frames and the tags
+    if (header.ofsSurfaces < headerBytes || header.ofsSurfaces > size) {
+        return Refused("its surfaces start at byte {}, out of {} to {}", header.ofsSurfaces, headerBytes, size);
+    }
+    std::int64_t at = header.ofsSurfaces;
+    for (std::int64_t s = 0; s < header.numSurfaces; s++) {
+        const std::expected<std::int64_t, std::string> surfaceEnd = CheckMd3Surface(file, {.at = at, .index = s, .numFrames = numFrames, .end = size});
+        if (!surfaceEnd) {
+            return std::unexpected(surfaceEnd.error());
+        }
+        at = *surfaceEnd;
+    }
+    const std::array<Run, 3> parts{{tables[0], tables[1], {.start = header.ofsSurfaces, .end = at, .what = "surfaces"}}};
+    return CheckRuns(parts, {.start = headerBytes, .end = size, .what = "the file"});
 }
 
 } // namespace ghoul2

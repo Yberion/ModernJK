@@ -51,6 +51,7 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_surfaces.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_load.cpp
 		PROPERTIES SKIP_LINTING ON)
 	add_executable(ghoul2_fuzz_calls
 		ghoul2/fuzz/fuzz_calls.cpp
@@ -64,6 +65,8 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_load.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_model.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 		qcommon/q_shared.cpp
 		rd-dedicated/tr_backend.cpp
@@ -197,6 +200,8 @@ if(modernjk_BUILD_MP_SERVER)
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_load.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_model.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 		null/null_client.cpp
 		null/null_renderer.cpp

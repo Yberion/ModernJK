@@ -62,7 +62,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 45. **Ghoul2's surfaces, bolts and gore written once**: a limb cut off a body keeps hidden the parts its skin hides (a customisable character's other hands and heads were drawn again on its cut-off limb), in the three games one code for the surfaces, the bolts, the traces' walk and the gore marks, Jedi Outcast's skins applied as Jedi Academy's, about 4,900 lines fewer (section [77](#77-ghoul2s-surfaces-bolts-and-gore-written-once-a-cut-limb-keeping-its-hidden-parts-hidden)).
 46. **Ghoul2's bones, ragdoll and inverse kinematics written once**: in Jedi Academy a body falling into the ragdoll makes a fall sound when its joints snap, as in the multiplayer; in the three games one code for the bones' animations and angles, the ragdoll and the inverse kinematics, about 8,900 lines fewer (section [78](#78-ghoul2s-bones-ragdoll-and-inverse-kinematics-written-once-a-body-heard-falling-in-jedi-academy)).
 47. **Ghoul2's calls written once**: in the multiplayer a model drawn just after a listen server's map loads is posed at its frame's time (it was posed 365 ms in the past, the server's clock), a missing bolt no longer ends the game; in the three games one code for the calls the engines make, each naming its model by the instance and its index and giving its time, about 4,600 lines fewer (section [79](#79-ghoul2s-calls-written-once-each-call-giving-its-model-and-its-time)).
-48. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+48. **Ghoul2's and models' code written once**: in the multiplayer a mod's two models naming the same missing animation no longer crash the game, a client on a server no longer keeps every map's images (197 MB of textures after six maps, now those of the map); in the single player a saber's or a weapon's point is taken where the body is, not where it was last drawn; the MD3 files checked before they are read; about 4,200 lines fewer (section [80](#80-ghoul2s-and-models-code-written-once-a-bolt-at-the-pose-asked)).
+49. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -210,6 +211,7 @@ Each line links to its section.
 | [77. Ghoul2's surfaces, bolts and gore written once](#77-ghoul2s-surfaces-bolts-and-gore-written-once-a-cut-limb-keeping-its-hidden-parts-hidden) | a copy of the surfaces, bolts, traces' walk and gore in each game; a limb cut off in the multiplayer lost the overrides that hid its skin's other parts; the single player's limbs kept the whole body's; Jedi Outcast applied no skin's hidden surfaces | one code; a limb keeps its own parts' overrides, hidden ones included, and drops the rest of the body's in the three games; Jedi Outcast's skins applied |
 | [78. Ghoul2's bones, ragdoll and inverse kinematics written once](#78-ghoul2s-bones-ragdoll-and-inverse-kinematics-written-once-a-body-heard-falling-in-jedi-academy) | a copy of the bones, the ragdoll and the inverse kinematics in each game; Jedi Academy's ragdoll silent at a joint's snap; the multiplayer's bones' list grown by a read, its frames bounded at 100,000, its blends cut by a set without one | one code; the fall sound in Jedi Academy; the list trimmed, the frames bounded by the animation's file, the blend kept; about 8,900 lines fewer |
 | [79. Ghoul2's calls written once](#79-ghoul2s-calls-written-once-each-call-giving-its-model-and-its-time) | a copy of the Ghoul2 calls in each game, the single player's naming a model by its address, unchecked; the multiplayer's renderer posing on two clocks of its own, a model drawn after a listen server's map loads 365 ms in the past; a missing bolt ending the multiplayer's game; the bolts' axes on a global flag a failed call left set | one code; each call names its model by the instance and its index, checked, and gives its time; a missing bolt refused; each call asks its bolts' axes |
+| [80. Ghoul2's and models' code written once](#80-ghoul2s-and-models-code-written-once-a-bolt-at-the-pose-asked) | a copy of the models' code in each game, the multiplayer's server's own registration; a model that did not load given again as a bad model (a crash); a client on a remote server never counting a level, keeping every map's images and models; the single player's bolts at the bones last drawn smoothed; the MD3 files read unchecked | one code and one registration; a model that did not load refused again; each level counted, the images and models of the levels before freed; the bolts at the pose asked; the MD3 files checked |
 
 **The sound**
 
@@ -3261,5 +3263,41 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 7, de
 | the checks | | the single player's five sessions and a saved game of part 0 the same as part 4's code; the scenarios (the golden SAME), the demo and the calls' fuzzers the same as part 4's code patched with the part's changes of a result |
 
 The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 8, decisions 2, 3, 5, 7, 11, 30 and 44 to 51.
+
+</details>
+
+### 80. Ghoul2's and models' code written once, a bolt at the pose asked
+
+**Before.** Each game had its own copy of the models' code (`tr_model.cpp`: the registration, the files' cache, the MD3 meshes) and of the skeleton's construction and the Ghoul2 files' loaders (`tr_ghoul2.cpp` but the drawing); the multiplayer had a third copy of the registration for its server's game, which named a mesh's surfaces as the file wrote them where the client lowercased them and removed their `_off`. A model that did not load was given again as a bad model when asked again: two of a mod's models naming the same missing animation crashed the multiplayer's game at the second. A client on a remote server never counted a level, so that it kept the images and models of every map it played. The single player constructed the skeleton for a bolt with the drawing's smoothing: a saber's or a weapon's point was taken where the body was last drawn, smoothed, out of date for a body out of view. The MD3 files were read unchecked, their levels of detail and their surfaces' sizes ending the game (`ERR_DROP`).
+
+**Now.** One code for the three games: the models in `src/shared/rd-common/tr_model.cpp`, the skeleton in `src/shared/ghoul2/engine/G2_skeleton.cpp`, the loaders in `G2_load.cpp`; one registration for the client and the server's game, the server's naming the surfaces as the client's. A model that did not load gives 0 again. A client counts each level it loads, freeing at its end the images and models' files of the levels before. Every bolt read outside the drawing is at the pose of the time asked, in the three games; the drawing's smoothing unchanged. The MD3 files are checked where they are read (`ghoul2::CheckMd3File`), a malformed one refused with why, the game going on.
+
+**Why.** Plan step 34 writes the three games' Ghoul2 and models' code once; of two behaviours, the most correct is kept (plan step 34, part 6).
+
+**Gain.** No crash on a mod's model whose animation is missing; a client's textures the map's own (47.7 to 75.4 MB where they grew to 197.1 MB over six maps); a single player's bolt at the pose asked (on `t2_rancor`, 1,566 of 19,000 bolts read 10 units or more from it, up to 34); the MD3 files of any pk3 checked; about 4,200 lines fewer. **Cost**: a map played again loads its images again, 0.26 to 0.31 s where a client kept them (0.05 s); the multiplayer's server's results and the single player's sessions changed only by the decisions above (the scenarios' statistics the same); the server's tick the same within the measure's noise (Windows, clang, 16 bots, the least of three runs, against part 5's code patched with the part's first changes: `mp/ffa3` 117.4 to 117.7 µs, `mp/ctf5` 125.1 to 124.8, `mp/ffa2` 112.5 to 112.9).
+
+| fix | before | now |
+|---|---|---|
+| two of a mod's player models naming the same missing animation (the multiplayer) | the second crashed the game (a null animation read) | both refused with their warning, the game going on, as in the single player |
+| a client on a remote server changing its map (the multiplayer; 6 maps with bots) | every map's images kept, 70.6 MB of textures growing to 197.1 MB | the map's own, 47.7 to 75.4 MB; a map played again loads its images again |
+| a saber's or a weapon's point read by the single player's game (Jedi Academy) | at the bones last drawn, smoothed: 1.7 units off on average on `t2_rancor`, 34 at most for a body out of view | at the pose of the time asked, as in the multiplayer |
+| an NPC's stump's cap after a limb is cut (the multiplayer's server) | its surface not found by its name (`torso_cap_head_off` in the file): the cap off on the server, the client drawing it | turned on, the server's traces hitting it as drawn |
+| a mesh registered first by a listen server's game | its surfaces' names, as the file wrote them, given to the client through the shared cache (read) | the same names for both |
+| a damaged single player's saved game naming more than 8 models in an instance | the models listed past the skeleton's list of 32 on the stack | refused as damaged |
+| an MD3 file malformed, missing a level of detail or holding a surface of 1,000 vertices or 2,000 triangles | read past its end, or the game ended (`ERR_DROP`), or a null drawn (a crash) | refused with why; none of the games' 871 files |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the code | `tr_model.cpp` and `tr_ghoul2.cpp` in each renderer (the multiplayer's client, its dedicated server, the single player), 8,890 lines | `src/shared/rd-common/tr_model.cpp` and `tr_model.h`, `src/shared/ghoul2/engine/G2_load.cpp`, the skeleton in `G2_skeleton.cpp`; each tree's own part in its `tr_model.cpp` (a level's start and end, the pure servers' check, the memory) and its `tr_ghoul2.cpp` (the drawing, Jedi Academy's levels' own humanoid animation) |
+| the registration | the client's (`RE_RegisterModel`) and the server's copy (`RE_RegisterServerModel`, `ServerLoadMDXA`, `ServerLoadMDXM`) | one (`modelRegistration_t`): the client's looks the shaders up and loads every type, the server's Ghoul2's files only; `refexport_t::RegisterServerModel` removed (`REF_API_VERSION` 22) |
+| the smoothing (`r_Ghoul2AnimSmooth`) | the single player's at every skeleton constructed for a bolt | the drawing's only, in the three games |
+| a level | counted by the server's load (`SV_SpawnServer`) | also by the multiplayer's client before its renderer, UI and cgame register (`CL_DownloadsComplete`); the lightmaps deleted at every level in the single player too |
+| the MD3 files | `R_LoadMD3`'s limits (`>=` in the multiplayer's client, `>` elsewhere), `ERR_DROP` | `ghoul2::CheckMd3File` (`src/shared/ghoul2/file.h`) from the files' check, its fuzzer (`ghoul2_fuzz_load`) and test |
+| the checks | | the scenarios (the golden SAME), the single player's sessions, the demo and the calls' fuzzers the same as part 5's code patched with the part's changes of a result, a saved game of part 0 the same |
+
+The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 9, decisions 5, 12, 13, 17 and 52 to 59.
 
 </details>

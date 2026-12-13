@@ -100,12 +100,15 @@ void Inverse_Matrix(mdxaBone_t* src, mdxaBone_t* dest);
 void G2_GenerateWorldMatrix(const vec3_t angles, const vec3_t origin);
 void* G2_FindSurface(const model_s* mod, int index, int lod);
 
-// the world matrix of the last test and its inverse; a bolt's matrix in the model's space; a model's skeleton freed
-// (tr_ghoul2.cpp)
+// the world matrix of the last test and its inverse; a bolt's matrix in the model's space; a model's skeleton freed; an
+// instance's models in the order their bolts need them (at most G2_MAX_INSTANCE_MODELS, their count returned) and the
+// root matrix a model's new origin gives, which the drawing reads too (G2_skeleton.cpp)
 extern mdxaBone_t worldMatrix;
 extern mdxaBone_t worldMatrixInv;
 void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, mdxaBone_t& retMatrix);
 void RemoveBoneCache(CBoneCache* boneCache);
+int G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* const modelCount);
+void RootMatrix(CGhoul2Info_v& ghoul2, int time, const vec3_t scale, mdxaBone_t& retMatrix);
 
 // each tree's (its tr_ghoul2.cpp): whether a gore mark is made on every model of an instance (cg_g2MarksAllModels) or
 // the first only; the ragdoll's traces, the single player's server's, the multiplayer client's cgame's, the dedicated

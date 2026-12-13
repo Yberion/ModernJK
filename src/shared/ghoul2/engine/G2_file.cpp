@@ -18,9 +18,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-// The models' files the renderers read from the disk, a Ghoul2 mesh or animation checked whole before its numbers are
-// followed (ghoul2::CheckMeshFile, ghoul2::CheckAnimationFile), so that a malformed one never reaches the models'
-// cache; a mesh's bones against its animation's. The three games' renderers compile it.
+// The models' files the renderers read from the disk, a Ghoul2 mesh or animation or an MD3 mesh checked whole before
+// its numbers are followed (ghoul2::CheckMeshFile, ghoul2::CheckAnimationFile, ghoul2::CheckMd3File), so that a
+// malformed one never reaches the models' cache; a mesh's bones against its animation's. The three games' renderers
+// compile it.
 
 #include "G2_file.h"
 
@@ -58,6 +59,9 @@ bool G2_CheckFile(const char* name, const void* buffer, long length)
     }
     else if (ident == MDXM_IDENT) {
         checked = ghoul2::CheckMeshFile(file);
+    }
+    else if (ident == ghoul2::MD3_IDENT) {
+        checked = ghoul2::CheckMd3File(file);
     }
     if (!checked) {
         Q_Println(S_COLOR_YELLOW "RE_RegisterModel: {}: {}", name, checked.error());

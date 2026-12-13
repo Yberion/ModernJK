@@ -766,12 +766,9 @@ typedef struct model_s {
     bool bspInstance; // model is a bsp instance
 } model_t;
 
-void R_ModelInit(void);
-model_t* R_GetModelByHandle(qhandle_t hModel);
-void R_LerpTag(orientation_t* tag, qhandle_t handle, int startFrame, int endFrame, float frac, const char* tagName);
-void R_ModelBounds(qhandle_t handle, vec3_t mins, vec3_t maxs);
-
-void R_Modellist_f(void);
+// the models: their registration, their files' cache, the MD3 meshes, the Ghoul2 files' loaders (tr_model.cpp,
+// G2_load.cpp)
+#include <shared/rd-common/tr_model.h>
 
 //====================================================
 inline constexpr int MAX_SKINS = 512; // 1024
@@ -1173,22 +1170,14 @@ void RE_TempRawImage_CleanUp();
 void RE_BeginRegistration(glconfig_t* glconfig);
 void RE_LoadWorldMap(const char* mapname);
 void RE_SetWorldVisData(const byte* vis);
-qhandle_t RE_RegisterModel(const char* name);
 qhandle_t RE_RegisterSkin(const char* name);
 int RE_GetAnimationCFG(const char* psCFGFilename, char* psDest, int iDestSize);
 void RE_Shutdown(bool destroyWindow);
 
 void RE_RegisterMedia_LevelLoadBegin(const char* psMapName, ForceReload_e eForceReload, bool bAllowScreenDissolve);
 void RE_RegisterMedia_LevelLoadEnd(void);
-int RE_RegisterMedia_GetLevel(void);
-bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel = false);
-void* RE_RegisterModels_Malloc(int iSize, void* pvDiskBufferIfJustLoaded, const char* psModelFileName, bool* pqbAlreadyFound, memtag_t eTag);
-void RE_RegisterModels_StoreShaderRequest(const char* psModelFileName, const char* psShaderName, const int* piShaderIndexPoke);
-void RE_RegisterModels_Info_f(void);
 bool RE_RegisterImages_LevelLoadEnd(void);
 void RE_RegisterImages_Info_f(void);
-
-model_t* R_AllocModel(void);
 
 void R_Init(void);
 image_t* R_FindImageFile(const char* name, bool mipmap, bool allowPicmip, bool allowTC, int glWrapClampMode);
@@ -1654,7 +1643,6 @@ bool RE_InitDissolve(bool bForceCircularExtroWipe);
 
 long generateHashValue(const char* fname);
 void R_LoadImage(const char* name, byte** pic, int* width, int* height);
-void RE_InsertModelIntoHash(const char* name, model_t* mod);
 bool R_FogParmsMatch(int fog1, int fog2);
 
 /*
@@ -1664,8 +1652,6 @@ Ghoul2 Insert Start
 // tr_ghoul2.cpp
 void Create_Matrix(const float* angle, mdxaBone_t* matrix);
 void Multiply_3x4Matrix(mdxaBone_t* out, const mdxaBone_t* in2, const mdxaBone_t* in);
-extern bool R_LoadMDXM(model_t* mod, void* buffer, const char* name, bool& bAlreadyCached);
-extern bool R_LoadMDXA(model_t* mod, void* buffer, const char* name, bool& bAlreadyCached);
 /*
 Ghoul2 Insert End
 */

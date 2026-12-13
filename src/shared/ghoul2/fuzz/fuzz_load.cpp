@@ -19,15 +19,16 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 // fuzz_load.cpp -- libFuzzer target on the check of Ghoul2's files (file.h), whose files come from any pk3: each input
-// checked as an animation and as a mesh (CheckAnimationFile, CheckMeshFile), and a file accepted read as the engines
-// read it, through the records the format lays out (the renderers' casts of the file's bytes): an animation's bones up
-// their parents and down their children, each frame's bone decompressed (AnimationBone, from the spans the renderers
-// give it); a mesh's surfaces' hierarchy down from its roots, each level of detail found through the chain of their
-// ends and each surface through its level's table (G2_FindSurface) and one after the other (the loaders), its tree
-// built on its rest pose and refitted to it once skinned (G2_BuildTriangleTrees, the traces), each bone reference within
-// the file's bones. The casts of the bytes and the pointers' arithmetic are the renderers' own reads, on purpose (the
-// exceptions to Type.1 and Bounds.1 of the C++ Core Guidelines this target makes). A starting corpus: the game's .glm
-// and .gla files under 100 KB. A wrong walk stops the fuzzer and names it. Example:
+// checked as an animation, as a mesh and as an MD3 (CheckAnimationFile, CheckMeshFile, CheckMd3File), and a file
+// accepted read as the engines read it, through the records the format lays out (the renderers' casts of the file's
+// bytes): an animation's bones up their parents and down their children, each frame's bone decompressed (AnimationBone,
+// from the spans the renderers give it); a mesh's surfaces' hierarchy down from its roots, each level of detail found
+// through the chain of their ends and each surface through its level's table (G2_FindSurface) and one after the other
+// (the loaders), its tree built on its rest pose and refitted to it once skinned (G2_BuildTriangleTrees, the traces),
+// each bone reference within the file's bones; an MD3's frames, tags and surfaces as its loader and the drawing read
+// them. The casts of the bytes and the pointers' arithmetic are the renderers' own reads, on purpose (the exceptions to
+// Type.1 and Bounds.1 of the C++ Core Guidelines this target makes). A starting corpus: the game's .glm, .md3 and .gla
+// files under 100 KB. A wrong walk stops the fuzzer and names it. Example:
 //   ghoul2_fuzz_load -max_len=102400 <work folder> <files' folder>
 
 #include "reader.h"
@@ -181,7 +182,8 @@ void ReadMesh(const std::uint8_t* file)
         Fail("the surfaces' children from the roots are not every surface once");
     }
 
-    // the levels of detail through the chain of their ends; each surface through its level's table and one after the other
+    // the levels of detail through the chain of their ends; each surface through its level's table and one after the
+    // other
     std::int64_t lod = header->ofsLODs;
     for (int l = 0; l < header->numLODs; l++) {
         const auto* indexes = At<mdxmLODSurfOffset_t>(file, lod + static_cast<std::int64_t>(sizeof(mdxmLOD_t)));
@@ -208,6 +210,78 @@ void ReadMesh(const std::uint8_t* file)
     }
 }
 
+// an MD3's records as the renderers read them (Quake III's md3Header_t, md3Surface_t, md3Tag_t)
+struct Md3Header {
+    std::int32_t ident;
+    std::int32_t version;
+    std::array<char, 64> name;
+    std::int32_t flags;
+    std::int32_t numFrames;
+    std::int32_t numTags;
+    std::int32_t numSurfaces;
+    std::int32_t numSkins;
+    std::int32_t ofsFrames;
+    std::int32_t ofsTags;
+    std::int32_t ofsSurfaces;
+    std::int32_t ofsEnd;
+};
+struct Md3Surface {
+    std::int32_t ident;
+    std::array<char, 64> name;
+    std::int32_t flags;
+    std::int32_t numFrames;
+    std::int32_t numShaders;
+    std::int32_t numVerts;
+    std::int32_t numTriangles;
+    std::int32_t ofsTriangles;
+    std::int32_t ofsShaders;
+    std::int32_t ofsSt;
+    std::int32_t ofsXyzNormals;
+    std::int32_t ofsEnd;
+};
+constexpr std::int64_t MD3_FRAME_BYTES = 56;
+constexpr std::int64_t MD3_TAG_BYTES = 112;
+constexpr std::int64_t MD3_SHADER_BYTES = 68;
+
+// an MD3 read as the renderers read it: each frame's bounds (R_ModelBounds), each tag's name looked up (R_GetTag), the
+// surfaces one after the other (R_LoadMD3), each surface's name and shaders' names, its triangles' corners within its
+// vertices, each frame's vertices and the texture coordinates (RB_SurfaceMesh)
+void ReadMd3(const std::uint8_t* file)
+{
+    const auto* header = At<Md3Header>(file, 0);
+    float sum = 0.0f;
+    for (int frame = 0; frame < header->numFrames; frame++) {
+        sum += *At<float>(file, header->ofsFrames + (frame * MD3_FRAME_BYTES));
+    }
+    std::size_t names = 0;
+    for (std::int64_t tag = 0; tag < std::int64_t{header->numFrames} * header->numTags; tag++) {
+        names += std::strlen(At<char>(file, header->ofsTags + (tag * MD3_TAG_BYTES)));
+    }
+    std::int64_t at = header->ofsSurfaces;
+    for (int s = 0; s < header->numSurfaces; s++) {
+        const auto* surface = At<Md3Surface>(file, at);
+        names += std::strlen(surface->name.data());
+        for (int shader = 0; shader < surface->numShaders; shader++) {
+            names += std::strlen(At<char>(file, at + surface->ofsShaders + (shader * MD3_SHADER_BYTES)));
+        }
+        for (int corner = 0; corner < surface->numTriangles * 3; corner++) {
+            const std::int32_t vertex = *At<std::int32_t>(file, at + surface->ofsTriangles + (std::int64_t{corner} * 4));
+            if (vertex < 0 || vertex >= surface->numVerts) {
+                Fail("an MD3's triangle names a vertex out of its surface's");
+            }
+        }
+        for (int v = 0; v < surface->numVerts; v++) {
+            sum += *At<float>(file, at + surface->ofsSt + (std::int64_t{v} * 8));
+            for (int frame = 0; frame < header->numFrames; frame++) {
+                sum += static_cast<float>(*At<std::int16_t>(file, at + surface->ofsXyzNormals + (((std::int64_t{frame} * surface->numVerts) + v) * 8)));
+            }
+        }
+        at += surface->ofsEnd;
+    }
+    static_cast<void>(sum);
+    static_cast<void>(names);
+}
+
 } // namespace
 
 // one input: a model's file, copied into memory of its size aligned as the engines' file buffers (operator new's
@@ -222,6 +296,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
     if (ghoul2::CheckMeshFile(bytes)) {
         ReadMesh(file);
+    }
+    if (ghoul2::CheckMd3File(bytes)) {
+        ReadMd3(file);
     }
     return 0;
 }

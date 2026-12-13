@@ -1931,7 +1931,10 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
     REX(TempRawImage_CleanUp);
 
     re.MarkFragments = R_MarkFragments;
-    re.LerpTag = R_LerpTag;
+    // the games' calls do not read whether the tags were found
+    re.LerpTag = [](orientation_t* tag, qhandle_t model, int startFrame, int endFrame, float frac, const char* tagName) {
+        R_LerpTag(tag, model, startFrame, endFrame, frac, tagName);
+    };
     re.ModelBounds = R_ModelBounds;
     REX(GetLightStyle);
     REX(SetLightStyle);

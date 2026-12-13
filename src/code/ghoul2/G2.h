@@ -49,6 +49,14 @@ inline constexpr int G2_RAG_SOLID_PASSES = 16;
 inline constexpr bool G2_RAG_FALL_DOUBLES_ITERATIONS = false;
 inline constexpr bool G2_RAG_PUSHED_OFF_WALLS = true;
 
+// the humanoid skeleton of the game's animations, Jedi Academy's 53 bones or Jedi Outcast's 72: a mesh of the other
+// game's has its bones renamed into it when it loads (G2_load.cpp)
+#ifdef JK2_MODE
+inline constexpr int G2_GAME_HUMANOID_BONES = 72;
+#else
+inline constexpr int G2_GAME_HUMANOID_BONES = 53;
+#endif
+
 // the saved games' models (G2_save.cpp), the game's calls
 void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2);
 void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer);
@@ -56,7 +64,7 @@ void G2API_SaveGhoul2Models(CGhoul2Info_v& ghoul2);
 void G2API_LoadGhoul2Models(CGhoul2Info_v& ghoul2, char* buffer);
 void G2API_LoadSaveCodeDestructGhoul2Info(CGhoul2Info_v& ghoul2);
 
-// From tr_ghoul2.cpp
+// From G2_skeleton.cpp
 void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool checkForNewOrigin, const vec3_t scale);
 void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, mdxaBone_t& retMatrix);
 bool G2_TimingModel(boneInfo_t& bone, int time, int numFramesInFile, int& currentFrame, int& newFrame, float& lerp);
