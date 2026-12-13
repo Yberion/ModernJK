@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_sound.h>
 
-inline constexpr int GAME_API_VERSION = 15;
+inline constexpr int GAME_API_VERSION = 16;
 
 // entity->svFlags
 // the server does not know how to interpret most of the values
@@ -308,7 +308,6 @@ typedef struct game_import_s {
     bool (*G2API_AttachG2Model)(CGhoul2Info* ghlInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int toModel);
     bool (*G2API_DetachG2Model)(CGhoul2Info* ghlInfo);
     bool (*G2API_AttachEnt)(int* boltInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int entNum, int toModelNum);
-    void (*G2API_DetachEnt)(int* boltInfo);
 
     bool (*G2API_GetBoltMatrix)(CGhoul2Info_v& ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
                                 const vec3_t position, const int frameNum, qhandle_t* modelList, const vec3_t scale);

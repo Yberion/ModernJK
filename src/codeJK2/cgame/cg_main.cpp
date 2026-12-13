@@ -47,19 +47,6 @@ int CG_GetCameraPos(vec3_t camerapos);
 void UseItem(inventory_t itemNum);
 const char* CG_DisplayBoxedText(int iBoxX, int iBoxY, int iBoxWidth, int iBoxHeight, const char* psText, int iFontHandle, float fScale, const vec4_t v4Color);
 
-/*
-Ghoul2 Insert Start
-*/
-
-void CG_ResizeG2Bolt(boltInfo_v* bolt, int newCount);
-void CG_ResizeG2Surface(surfaceInfo_v* surface, int newCount);
-void CG_ResizeG2Bone(boneInfo_v* bone, int newCount);
-void CG_ResizeG2(CGhoul2Info_v* ghoul2, int newCount);
-void CG_ResizeG2TempBone(mdxaBone_v* tempBone, int newCount);
-/*
-Ghoul2 Insert End
-*/
-
 void CG_LoadHudMenu(void);
 EnumArray<int, inventory_t, inventory_t::INV_MAX> inv_icons;
 EnumArray<const char*, inventory_t, 16> inv_names = {
@@ -109,28 +96,6 @@ extern "C" Q_EXPORT intptr_t vmMain(int command, intptr_t arg0, intptr_t arg1, i
         return CG_CrosshairPlayer();
     case cgameExport_t::CG_CAMERA_POS:
         return CG_GetCameraPos((float*)arg0);
-        /*
-        Ghoul2 Insert Start
-        */
-    case cgameExport_t::CG_RESIZE_G2:
-        CG_ResizeG2((CGhoul2Info_v*)arg0, arg1);
-        return 0;
-    case cgameExport_t::CG_RESIZE_G2_BOLT:
-        CG_ResizeG2Bolt((boltInfo_v*)arg0, arg1);
-        return 0;
-    case cgameExport_t::CG_RESIZE_G2_BONE:
-        CG_ResizeG2Bone((boneInfo_v*)arg0, arg1);
-        return 0;
-    case cgameExport_t::CG_RESIZE_G2_SURFACE:
-        CG_ResizeG2Surface((surfaceInfo_v*)arg0, arg1);
-        return 0;
-    case cgameExport_t::CG_RESIZE_G2_TEMPBONE:
-        CG_ResizeG2TempBone((mdxaBone_v*)arg0, arg1);
-        return 0;
-
-        /*
-        Ghoul2 Insert End
-        */
     case cgameExport_t::CG_DRAW_DATAPAD_HUD:
         if (cg.snap) {
             cent = &cg_entities[cg.snap->ps.clientNum];
@@ -168,38 +133,6 @@ extern "C" Q_EXPORT intptr_t vmMain(int command, intptr_t arg0, intptr_t arg1, i
     }
     return -1;
 }
-
-/*
-Ghoul2 Insert Start
-*/
-
-void CG_ResizeG2Bolt(boltInfo_v* bolt, int newCount)
-{
-    bolt->resize(newCount);
-}
-
-void CG_ResizeG2Surface(surfaceInfo_v* surface, int newCount)
-{
-    surface->resize(newCount);
-}
-
-void CG_ResizeG2Bone(boneInfo_v* bone, int newCount)
-{
-    bone->resize(newCount);
-}
-
-void CG_ResizeG2(CGhoul2Info_v* ghoul2, int newCount)
-{
-    ghoul2->resize(newCount);
-}
-
-void CG_ResizeG2TempBone(mdxaBone_v* tempBone, int newCount)
-{
-    tempBone->resize(newCount);
-}
-/*
-Ghoul2 Insert End
-*/
 
 cg_t cg;
 cgs_t cgs;

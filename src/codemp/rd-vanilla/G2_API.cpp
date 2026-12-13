@@ -32,108 +32,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <set>
 #include <list>
 
-#ifdef _FULL_G2_LEAK_CHECKING
-int g_Ghoul2Allocations = 0;
-int g_G2ServerAlloc = 0;
-int g_G2ClientAlloc = 0;
-int g_G2AllocServer = 0;
-
-// stupid debug crap to track leaks in case they happen.
-// we used to shove everything into a map and delete it all and not care about
-// leaks, but that was not the Right Thing. -rww
-constexpr int MAX_TRACKED_ALLOC = 4096;
-static bool g_G2AllocTrackInit = false; // want to keep this thing contained
-static CGhoul2Info_v* g_G2AllocTrack[MAX_TRACKED_ALLOC];
-
-void G2_DEBUG_InitPtrTracker(void)
-{
-    memset(g_G2AllocTrack, 0, sizeof(g_G2AllocTrack));
-    g_G2AllocTrackInit = true;
-}
-
-void G2_DEBUG_ReportLeaks(void)
-{
-    int i = 0;
-
-    if (!g_G2AllocTrackInit) {
-        Q_Println("g2 leak tracker was never initialized!");
-        return;
-    }
-
-    while (i < MAX_TRACKED_ALLOC) {
-        if (g_G2AllocTrack[i]) {
-            Q_Print("Bad guy found in slot {}, attempting to access...", i);
-            CGhoul2Info_v& g2v = *g_G2AllocTrack[i];
-            CGhoul2Info& g2 = g2v[0];
-
-            if (g2v.IsValid() && g2.mFileName && g2.mFileName[0]) {
-                Q_Println("Bad guy's filename is {}", g2.mFileName);
-            }
-            else {
-                Q_Println("He's not valid! BURN HIM!");
-            }
-        }
-        i++;
-    }
-}
-
-void G2_DEBUG_ShovePtrInTracker(CGhoul2Info_v* g2)
-{
-    int i = 0;
-
-    if (!g_G2AllocTrackInit) {
-        G2_DEBUG_InitPtrTracker();
-    }
-
-    if (!g_G2AllocTrackInit) {
-        G2_DEBUG_InitPtrTracker();
-    }
-
-    while (i < MAX_TRACKED_ALLOC) {
-        if (!g_G2AllocTrack[i]) {
-            g_G2AllocTrack[i] = g2;
-            return;
-        }
-        i++;
-    }
-
-    CGhoul2Info_v& g2v = *g2;
-
-    if (g2v[0].currentModel && g2v[0].currentModel->name && g2v[0].currentModel->name[0]) {
-        Q_Println("{} could not be fit into g2 debug instance tracker.", g2v[0].currentModel->name);
-    }
-    else {
-        Q_Println("Crap g2 instance passed to instance tracker (in).");
-    }
-}
-
-void G2_DEBUG_RemovePtrFromTracker(CGhoul2Info_v* g2)
-{
-    int i = 0;
-
-    if (!g_G2AllocTrackInit) {
-        G2_DEBUG_InitPtrTracker();
-    }
-
-    while (i < MAX_TRACKED_ALLOC) {
-        if (g_G2AllocTrack[i] == g2) {
-            g_G2AllocTrack[i] = nullptr;
-            return;
-        }
-        i++;
-    }
-
-    CGhoul2Info_v& g2v = *g2;
-
-    if (g2v[0].currentModel && g2v[0].currentModel->name && g2v[0].currentModel->name[0]) {
-        Q_Println("{} not in g2 debug instance tracker.", g2v[0].currentModel->name);
-    }
-    else {
-        Q_Println("Crap g2 instance passed to instance tracker (out).");
-    }
-}
-#endif
-
 // The cvar "dedicated", found once rather than by its name at every call of G2_SetupModelPointers, which every
 // ghoul2 call goes through.
 static int G2_Dedicated(void)
@@ -179,12 +77,6 @@ int G2API_GetTime(int argTime) // this may or may not return arg depending on gh
     return ret;
 }
 // rww - RAGDOLL_END
-
-// must be a power of two
-constexpr int MAX_G2_MODELS = 1024;
-constexpr int G2_MODEL_BITS = 10;
-
-constexpr int G2_INDEX_MASK = MAX_G2_MODELS - 1;
 
 static size_t GetSizeOfGhoul2Info(const CGhoul2Info& g2Info)
 {
@@ -550,75 +442,14 @@ void SaveGhoul2InfoArray()
     }
 }
 
-void Ghoul2InfoArray_Free(void)
-{
-    if (singleton) {
-        delete singleton;
-        singleton = nullptr;
-    }
-}
-
 // this is the ONLY function to read entity states directly
 void G2API_CleanGhoul2Models(CGhoul2Info_v** ghoul2Ptr)
 {
     if (*ghoul2Ptr) {
         CGhoul2Info_v& ghoul2 = *(*ghoul2Ptr);
 
-#if 0 // rwwFIXMEFIXME: Disable this before release!!!!!! I am just trying to find a crash bug.
-		extern int R_GetRNumEntities(void);
-		extern void R_SetRNumEntities(int num);
-		//check if this instance is actually on a refentity
-		int i = 0;
-		int r = R_GetRNumEntities();
-
-		while (i < r)
-		{
-			if ((CGhoul2Info_v *)backEndData->entities[i].e.ghoul2 == *ghoul2Ptr)
-			{
-				char fName[MAX_QPATH];
-				char mName[MAX_QPATH];
-
-				if (ghoul2[0].currentModel)
-				{
-					strcpy(mName, ghoul2[0].currentModel->name);
-				}
-				else
-				{
-					strcpy(mName, "NULL!");
-				}
-
-				if (ghoul2[0].mFileName && ghoul2[0].mFileName[0])
-				{
-					strcpy(fName, ghoul2[0].mFileName);
-				}
-				else
-				{
-					strcpy(fName, "None?!");
-				}
-
-				Q_Println("ERROR, GHOUL2 INSTANCE BEING REMOVED BELONGS TO A REFENTITY!\nThis is in caps because it's important. Tell Rich and save the following text.\n");
-				Q_Println("Ref num: {}\nModel: {}\nFilename: {}", i, mName, fName);
-
-				R_SetRNumEntities(0); //avoid recursive error
-				Q_Error(errorParm_t::ERR_DROP, "Write down or save this error message, show it to Rich\nRef num: {}\nModel: {}\nFilename: {}", i, mName, fName);
-			}
-			i++;
-		}
-#endif
-
 #ifdef _G2_GORE
         G2API_ClearSkinGore(ghoul2);
-#endif
-
-#ifdef _FULL_G2_LEAK_CHECKING
-        if (g_G2AllocServer) {
-            g_G2ServerAlloc -= sizeof(*ghoul2Ptr);
-        }
-        else {
-            g_G2ClientAlloc -= sizeof(*ghoul2Ptr);
-        }
-        g_Ghoul2Allocations -= sizeof(*ghoul2Ptr);
-        G2_DEBUG_RemovePtrFromTracker(*ghoul2Ptr);
 #endif
 
         delete *ghoul2Ptr;
@@ -667,16 +498,6 @@ int G2API_InitGhoul2Model(CGhoul2Info_v** ghoul2Ptr, const char* fileName, int m
 
     if (!(*ghoul2Ptr)) {
         *ghoul2Ptr = new CGhoul2Info_v;
-#ifdef _FULL_G2_LEAK_CHECKING
-        if (g_G2AllocServer) {
-            g_G2ServerAlloc += sizeof(CGhoul2Info_v);
-        }
-        else {
-            g_G2ClientAlloc += sizeof(CGhoul2Info_v);
-        }
-        g_Ghoul2Allocations += sizeof(CGhoul2Info_v);
-        G2_DEBUG_ShovePtrInTracker(*ghoul2Ptr);
-#endif
     }
 
     CGhoul2Info_v& ghoul2 = *(*ghoul2Ptr);
@@ -768,14 +589,6 @@ bool G2API_SetSurfaceOnOff(CGhoul2Info_v& ghoul2, const char* surfaceName, const
         return G2_SetSurfaceOnOff(ghlInfo, ghlInfo->mSlist, surfaceName, flags);
     }
     return false;
-}
-
-std::optional<g2SurfaceFlags_t> G2API_GetSurfaceOnOff(CGhoul2Info* ghlInfo, const char* surfaceName)
-{
-    if (G2_SetupModelPointers(ghlInfo)) {
-        return G2_IsSurfaceOff(ghlInfo, ghlInfo->mSlist, surfaceName);
-    }
-    return std::nullopt;
 }
 
 bool G2API_SetRootSurface(CGhoul2Info_v& ghoul2, const int modelIndex, const char* surfaceName)
@@ -893,15 +706,6 @@ bool G2API_RemoveGhoul2Model(CGhoul2Info_v** ghlRemove, const int modelIndex)
 
         // if we are not using any space, just delete the ghoul2 vector entirely
         if (!ghlInfo.size()) {
-#ifdef _FULL_G2_LEAK_CHECKING
-            if (g_G2AllocServer) {
-                g_G2ServerAlloc -= sizeof(*ghlRemove);
-            }
-            else {
-                g_G2ClientAlloc -= sizeof(*ghlRemove);
-            }
-            g_Ghoul2Allocations -= sizeof(*ghlRemove);
-#endif
             delete *ghlRemove;
             *ghlRemove = nullptr;
         }
@@ -969,49 +773,10 @@ bool G2API_RemoveGhoul2Models(CGhoul2Info_v** ghlRemove)
 
     // if we are not using any space, just delete the ghoul2 vector entirely
     if (!ghlInfo.size()) {
-#ifdef _FULL_G2_LEAK_CHECKING
-        if (g_G2AllocServer) {
-            g_G2ServerAlloc -= sizeof(*ghlRemove);
-        }
-        else {
-            g_G2ClientAlloc -= sizeof(*ghlRemove);
-        }
-        g_Ghoul2Allocations -= sizeof(*ghlRemove);
-#endif
         delete *ghlRemove;
         *ghlRemove = nullptr;
     }
     return true;
-}
-
-// check if a bone exists on skeleton without actually adding to the bone list -rww
-bool G2API_DoesBoneExist(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneName)
-{
-    if (!ghoul2.InRange(modelIndex)) {
-        return false;
-    }
-    CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
-
-    if (G2_SetupModelPointers(ghlInfo)) { // model is valid
-        mdxaHeader_t* mdxa = ghlInfo->currentModel->mdxa;
-        if (mdxa) { // get the skeleton data and iterate through the bones
-            int i;
-            mdxaSkel_t* skel;
-            mdxaSkelOffsets_t* offsets;
-
-            offsets = (mdxaSkelOffsets_t*)((byte*)mdxa + sizeof(mdxaHeader_t));
-
-            for (i = 0; i < mdxa->numBones; i++) {
-                skel = (mdxaSkel_t*)((byte*)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[i]);
-                if (!Q_stricmp(skel->name, boneName)) { // got it
-                    return true;
-                }
-            }
-        }
-    }
-
-    // guess it doesn't exist
-    return false;
 }
 
 bool G2API_SetBoneAnimIndex(CGhoul2Info* ghlInfo, const int index, const int AstartFrame, const int AendFrame, const boneFlags_t flags, const float animSpeed,
@@ -1657,57 +1422,6 @@ bool G2API_AttachEnt(int* boltInfo, CGhoul2Info_v& ghoul2, int modelIndex, int t
 bool gG2_GBMNoReconstruct;
 bool gG2_GBMUseSPMethod;
 
-bool G2API_GetBoltMatrix_SPMethod(CGhoul2Info_v& ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
-                                  const vec3_t position, const int frameNum, qhandle_t* modelList, const vec3_t scale)
-{
-    assert(ghoul2.InRange(modelIndex));
-
-    if ((ghoul2.InRange(modelIndex))) {
-        CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
-
-        // assert(boltIndex < ghlInfo->mBltlist.size());
-
-        if (ghlInfo && (boltIndex < (int)ghlInfo->mBltlist.size()) && boltIndex >= 0) {
-            // make sure we have transformed the skeleton
-            if (!gG2_GBMNoReconstruct) {
-                G2_ConstructGhoulSkeleton(ghoul2, frameNum, true, scale);
-            }
-
-            gG2_GBMNoReconstruct = false;
-
-            mdxaBone_t scaled;
-            mdxaBone_t* use;
-            use = &ghlInfo->mBltlist[boltIndex].position;
-
-            if (scale[0] || scale[1] || scale[2]) {
-                scaled = *use;
-                use = &scaled;
-
-                // scale the bolt position by the scale factor for this model since at this point its still in model space
-                if (scale[0]) {
-                    scaled.matrix[0][3] *= scale[0];
-                }
-                if (scale[1]) {
-                    scaled.matrix[1][3] *= scale[1];
-                }
-                if (scale[2]) {
-                    scaled.matrix[2][3] *= scale[2];
-                }
-            }
-            // pre generate the world matrix
-            G2_GenerateWorldMatrix(angles, position);
-
-            VectorNormalize((float*)use->matrix[0]);
-            VectorNormalize((float*)use->matrix[1]);
-            VectorNormalize((float*)use->matrix[2]);
-
-            Multiply_3x4Matrix(matrix, &worldMatrix, use);
-            return true;
-        }
-    }
-    return false;
-}
-
 #define G2ERROR(exp, m) ((void)0) // rwwFIXMEFIXME: This is because I'm lazy.
 #define G2WARNING(exp, m) ((void)0)
 #define G2NOTE(exp, m) ((void)0)
@@ -1735,23 +1449,9 @@ bool G2API_GetBoltMatrix(CGhoul2Info_v& ghoul2, const int modelIndex, const int 
             if (boltIndex >= 0 && ghlInfo && (boltIndex < (int)ghlInfo->mBltlist.size())) {
                 mdxaBone_t bolt;
 
-#if 0 // yeah, screw it
-				if (!gG2_GBMNoReconstruct)
-				{ //This should only be used when you know what you're doing.
-					if (G2_NeedsRecalc(ghlInfo,tframeNum))
-					{
-						G2_ConstructGhoulSkeleton(ghoul2,tframeNum,true,scale);
-					}
-				}
-				else
-				{
-					gG2_GBMNoReconstruct = false;
-				}
-#else
                 if (G2_NeedsRecalcBolted(ghoul2, modelIndex, tframeNum, G2_NeedsRecalc)) {
                     G2_ConstructGhoulSkeleton(ghoul2, tframeNum, true, scale);
                 }
-#endif
 
                 G2_GetBoltMatrixLow(*ghlInfo, boltIndex, scale, bolt);
                 // scale the bolt position by the scale factor for this model since at this point its still in model space
@@ -1846,25 +1546,6 @@ int G2API_InstanceHandle(CGhoul2Info_v& ghoul2)
 void G2API_SetGhoul2ModelIndexes(CGhoul2Info_v& ghoul2, qhandle_t* modelList, qhandle_t* skinList)
 {
     return;
-#if 0
-	int i;
-	if (&ghoul2)
-	{
-		for (i=0; i<ghoul2.size(); i++)
-		{
-			if (ghoul2[i].mModelindex != -1)
-			{
-				// broken into 3 lines for debugging, STL is a pain to view...
-				//
-				int iModelIndex  = ghoul2[i].mModelindex;
-				qhandle_t mModel = modelList[iModelIndex];
-				ghoul2[i].mModel = mModel;
-
-				ghoul2[i].mSkin = skinList[ghoul2[i].mCustomSkin];
-			}
-		}
-	}
-#endif
 }
 
 char* G2API_GetAnimFileNameIndex(qhandle_t modelIndex)
@@ -2044,11 +1725,8 @@ int G2API_CopyGhoul2Instance(CGhoul2Info_v& g2From, CGhoul2Info_v& g2To, int mod
 
 void G2API_CopySpecificG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2Info_v& ghoul2To, int modelTo)
 {
-#if 0
-	bool forceReconstruct = true;
-#endif // model1 was not getting reconstructed like it should for thrown sabers?
-       // might have been a bug in the reconstruct checking which has since been
-       // mangled and probably fixed. -rww
+    // might have been a bug in the reconstruct checking which has since been
+    // mangled and probably fixed. -rww
 
     // assume we actually have a model to copy from, onto one of the models an instance may hold
     if (ghoul2From.InRange(modelFrom) && modelTo >= 0 && modelTo < G2_MAX_INSTANCE_MODELS) {
@@ -2056,9 +1734,6 @@ void G2API_CopySpecificG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2
         if (ghoul2To.size() <= modelTo) {
             assert(modelTo < 5);
             ghoul2To.resize(modelTo + 1);
-#if 0
-			forceReconstruct = true;
-#endif
         }
         // do the copy
 
@@ -2079,15 +1754,6 @@ void G2API_CopySpecificG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2
         if (CGoreSet* gore = ghoul2To[modelTo].mGoreSetTag ? FindGoreSet(ghoul2To[modelTo].mGoreSetTag) : nullptr) {
             gore->mRefCount++;
         }
-#endif
-
-#if 0
-		if (forceReconstruct)
-		{ //rww - we should really do this shouldn't we? If we don't mark a reconstruct after this,
-			//and we do a GetBoltMatrix in the same frame, it doesn't reconstruct the skeleton and returns
-			//a completely invalid matrix
-			ghoul2To[0].mSkelFrameNum = 0;
-		}
 #endif
     }
 }
@@ -2116,16 +1782,6 @@ void G2API_DuplicateGhoul2Instance(CGhoul2Info_v& g2From, CGhoul2Info_v** g2To)
     }
 
     *g2To = new CGhoul2Info_v;
-#ifdef _FULL_G2_LEAK_CHECKING
-    if (g_G2AllocServer) {
-        g_G2ServerAlloc += sizeof(CGhoul2Info_v);
-    }
-    else {
-        g_G2ClientAlloc += sizeof(CGhoul2Info_v);
-    }
-    g_Ghoul2Allocations += sizeof(CGhoul2Info_v);
-    G2_DEBUG_ShovePtrInTracker(*g2To);
-#endif
     CGhoul2Info_v& ghoul2 = *(*g2To);
 
     /*ignore = */ G2API_CopyGhoul2Instance(g2From, ghoul2, -1);
@@ -2235,32 +1891,6 @@ int G2API_GetBoneIndex(CGhoul2Info* ghlInfo, const char* boneName)
     return -1;
 }
 
-bool G2API_SaveGhoul2Models(CGhoul2Info_v& ghoul2, char** buffer, int* size)
-{
-    return G2_SaveGhoul2Models(ghoul2, buffer, size);
-}
-
-void G2API_LoadGhoul2Models(CGhoul2Info_v& ghoul2, char* buffer)
-{
-    G2_LoadGhoul2Model(ghoul2, buffer);
-}
-
-void G2API_FreeSaveBuffer(char* buffer)
-{
-    Z_Free(buffer);
-}
-
-// this is kinda sad, but I need to call the destructor in this module (exe), not the game.dll...
-//
-void G2API_LoadSaveCodeDestructGhoul2Info(CGhoul2Info_v& ghoul2)
-{
-
-#ifdef _G2_GORE
-    G2API_ClearSkinGore(ghoul2);
-#endif
-    ghoul2.~CGhoul2Info_v(); // so I can load junk over it then memset to 0 without orphaning
-}
-
 // see if surfs have any shader info...
 bool G2API_SkinlessModel(CGhoul2Info_v& ghoul2, int modelIndex)
 {
@@ -2298,7 +1928,6 @@ int G2API_Ghoul2Size(CGhoul2Info_v& ghoul2)
     return ghoul2.size();
 }
 
-// #ifdef _SOF2
 #ifdef _G2_GORE
 void ResetGoreTag(); // put here to reduce coupling
 
@@ -2420,23 +2049,14 @@ bool G2_TestModelPointers(CGhoul2Info* ghlInfo) // returns true if the model is 
     return ghlInfo->mValid;
 }
 
-#ifdef G2_PERFORMANCE_ANALYSIS
-#include <qcommon/timing.h>
-extern timing_c G2PerformanceTimer_G2_SetupModelPointers;
-extern int G2Time_G2_SetupModelPointers;
-#endif
-
 bool G2_SetupModelPointers(CGhoul2Info* ghlInfo) // returns true if the model is properly set up
 {
-#ifdef G2_PERFORMANCE_ANALYSIS
-    G2PerformanceTimer_G2_SetupModelPointers.Start();
-#endif
     G2ERROR(ghlInfo, "NULL ghlInfo");
     if (!ghlInfo) {
         return false;
     }
     // set up since the models' cache last changed: the same pointers (each set up looks the model up by its name)
-    if (ghlInfo->mValid && ghlInfo->mModelGeneration == R_ModelGeneration() && ghlInfo->mModelindex != -1) {
+    if (ghlInfo->mValid && ghlInfo->mSetupGeneration == R_ModelGeneration() && ghlInfo->mModelindex != -1) {
         return true;
     }
 
@@ -2444,9 +2064,6 @@ bool G2_SetupModelPointers(CGhoul2Info* ghlInfo) // returns true if the model is
     if (0) { // rww - Why are we bothering with all this? We can't change models like this anyway.
              // This function goes over 200k on the precision timer (in debug, but still), so I'm
              // cutting it off here because it gets called constantly.
-#ifdef G2_PERFORMANCE_ANALYSIS
-        G2Time_G2_SetupModelPointers += G2PerformanceTimer_G2_SetupModelPointers.End();
-#endif
         return true;
     }
 
@@ -2506,11 +2123,8 @@ bool G2_SetupModelPointers(CGhoul2Info* ghlInfo) // returns true if the model is
         ghlInfo->currentAnimModelSize = 0;
         ghlInfo->aHeader = nullptr;
     }
-    ghlInfo->mModelGeneration = ghlInfo->mValid ? R_ModelGeneration() : 0;
+    ghlInfo->mSetupGeneration = ghlInfo->mValid ? R_ModelGeneration() : 0;
 
-#ifdef G2_PERFORMANCE_ANALYSIS
-    G2Time_G2_SetupModelPointers += G2PerformanceTimer_G2_SetupModelPointers.End();
-#endif
     return ghlInfo->mValid;
 }
 

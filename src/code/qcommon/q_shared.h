@@ -71,12 +71,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define STRING(a) #a
 #define XSTRING(a) STRING(a)
 
-#ifndef FINAL_BUILD
-#ifdef _WIN32
-#define G2_PERFORMANCE_ANALYSIS
-#endif
-#endif
-
 #include <assert.h>
 #include <math.h>
 #include <float.h>

@@ -623,7 +623,7 @@ void Session::Call(Reader& in)
         }
         break;
     }
-    case 10: { // SV_G2API_AttachEnt, SV_G2API_DetachEnt
+    case 10: { // SV_G2API_AttachEnt, and the game's entity forgotten
         CGhoul2Info* to = Model(in, Instance(in));
         const int toBolt = (in.Byte() & 3U) != 0 ? bolts[in.Byte() % bolts.size()] : ListIndex(in);
         const int entNum = in.IntWithin(0, 1023, (in.Byte() & 7U) == 0);
@@ -632,7 +632,7 @@ void Session::Call(Reader& in)
             G2Digest_Call<G2API_AttachEnt>(&boltInfo, to, toBolt, entNum, toModel);
         }
         if ((in.Byte() & 7U) == 0) {
-            G2Digest_Call<G2API_DetachEnt>(&boltInfo);
+            boltInfo = 0;
         }
         break;
     }

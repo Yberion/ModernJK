@@ -41,132 +41,6 @@ class CRagDollUpdateParams;
 
 class IHeapAllocator;
 
-class IGhoul2InfoArray {
-public:
-    virtual ~IGhoul2InfoArray() {}
-
-    virtual int New() = 0;
-    virtual void Delete(int handle) = 0;
-    virtual bool IsValid(int handle) const = 0;
-    virtual std::vector<CGhoul2Info>& Get(int handle) = 0;
-    virtual const std::vector<CGhoul2Info>& Get(int handle) const = 0;
-};
-
-IGhoul2InfoArray& TheGhoul2InfoArray();
-class CGhoul2Info_v {
-    IGhoul2InfoArray& InfoArray() const { return TheGhoul2InfoArray(); }
-
-    void Alloc()
-    {
-        assert(!mItem); // already alloced
-        mItem = InfoArray().New();
-        assert(!Array().size());
-    }
-    void Free()
-    {
-        if (mItem) {
-            assert(InfoArray().IsValid(mItem));
-            InfoArray().Delete(mItem);
-            mItem = 0;
-        }
-    }
-    std::vector<CGhoul2Info>& Array()
-    {
-        assert(InfoArray().IsValid(mItem));
-        return InfoArray().Get(mItem);
-    }
-    const std::vector<CGhoul2Info>& Array() const
-    {
-        assert(InfoArray().IsValid(mItem));
-        return InfoArray().Get(mItem);
-    }
-
-public:
-    int mItem; // dont' be bad and muck with this
-    // the handle of the models' list, 0 for none
-    [[nodiscard]] int Handle() const { return mItem; }
-    CGhoul2Info_v() { mItem = 0; }
-    CGhoul2Info_v(const int item)
-    { // be VERY carefull with what you pass in here
-        mItem = item;
-    }
-    ~CGhoul2Info_v()
-    {
-        Free(); // this had better be taken care of via the clean ghoul2 models call
-    }
-    void operator=(const CGhoul2Info_v& other) { mItem = other.mItem; }
-    void operator=(const int otherItem) // assigning one from the VM side item number
-    {
-        mItem = otherItem;
-    }
-    void DeepCopy(const CGhoul2Info_v& other)
-    {
-        Free();
-        if (other.mItem) {
-            Alloc();
-            Array() = other.Array();
-            int i;
-            for (i = 0; i < size(); i++) {
-                Array()[i].mBoneCache = nullptr;
-                Array()[i].mTransformedVertsArray = nullptr;
-                Array()[i].mSkelFrameNum = 0;
-                Array()[i].mMeshFrameNum = 0;
-            }
-        }
-    }
-    // whether idx names one of the instance's models: a game's call may give any int
-    [[nodiscard]] bool InRange(int idx) const { return idx >= 0 && idx < size(); }
-    CGhoul2Info& operator[](int idx)
-    {
-        assert(mItem);
-        assert(idx >= 0 && idx < size());
-
-        return Array()[idx];
-    }
-    const CGhoul2Info& operator[](int idx) const
-    {
-        assert(mItem);
-        assert(idx >= 0 && idx < size());
-
-        return Array()[idx];
-    }
-    void resize(int num)
-    {
-        assert(num >= 0);
-        if (num) {
-            if (!mItem) {
-                Alloc();
-            }
-        }
-        if (mItem || num) {
-            Array().resize(num);
-        }
-    }
-    void clear() { Free(); }
-    void push_back(const CGhoul2Info& model)
-    {
-        if (!mItem) {
-            Alloc();
-        }
-        Array().push_back(model);
-    }
-    int size() const
-    {
-        if (!IsValid()) {
-            return 0;
-        }
-        return Array().size();
-    }
-    bool IsValid() const { return InfoArray().IsValid(mItem); }
-    void kill()
-    {
-        // this scary method zeros the infovector handle without actually freeing it
-        // it is used for some places where a copy is made, but we don't want to go through the trouble
-        // of making a deep copy
-        mItem = 0;
-    }
-};
-
 void Create_Matrix(const float* angle, mdxaBone_t* matrix);
 
 extern mdxaBone_t worldMatrix;
@@ -174,7 +48,6 @@ extern mdxaBone_t worldMatrixInv;
 
 // internal surface calls  G2_surfaces.cpp
 bool G2_SetSurfaceOnOff(CGhoul2Info* ghlInfo, surfaceInfo_v& slist, const char* surfaceName, const g2SurfaceFlags_t offFlags);
-g2SurfaceFlags_t G2_IsSurfaceOff(CGhoul2Info* ghlInfo, surfaceInfo_v& slist, const char* surfaceName);
 bool G2_SetRootSurface(CGhoul2Info_v& ghoul2, const int modelIndex, const char* surfaceName);
 int G2_AddSurface(CGhoul2Info* ghoul2, int surfaceNumber, int polyNumber, float BarycentricI, float BarycentricJ, int lod);
 bool G2_RemoveSurface(surfaceInfo_v& slist, const int index);
@@ -241,19 +114,14 @@ void TransformPoint(const vec3_t in, vec3_t out, mdxaBone_t* mat);
 void Inverse_Matrix(mdxaBone_t* src, mdxaBone_t* dest);
 void* G2_FindSurface(void* mod, int index, int lod);
 int G2_DecideTraceLod(CGhoul2Info& ghoul2, int useLod);
-// the models an instance holds at most, its first and those copied onto it (G2API_CopySpecificG2Model)
-inline constexpr int G2_MAX_INSTANCE_MODELS = 5;
-bool G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2, char** buffer, int* size);
-void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer);
 
 // internal bolt calls. G2_bolts.cpp
 int G2_Add_Bolt(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist, const char* boneName);
 bool G2_Remove_Bolt(boltInfo_v& bltlist, int index);
 void G2_Init_Bolt_List(boltInfo_v& bltlist);
-int G2_Find_Bolt_Bone_Num(boltInfo_v& bltlist, const int boneNum);
 int G2_Find_Bolt_Surface_Num(boltInfo_v& bltlist, const int surfaceNum, const g2SurfaceFlags_t flags);
 int G2_Add_Bolt_Surf_Num(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist, const int surfNum);
-void G2_RemoveRedundantBolts(boltInfo_v& bltlist, surfaceInfo_v& slist, int* activeSurfaces, int* activeBones);
+void G2_RemoveRedundantBolts(boltInfo_v& bltlist, int* activeSurfaces, int* activeBones);
 
 // API calls - G2_API.cpp
 void RestoreGhoul2InfoArray();
@@ -277,7 +145,6 @@ bool G2API_HasGhoul2ModelOnIndex(CGhoul2Info_v** ghlRemove, const int modelIndex
 bool G2API_RemoveGhoul2Model(CGhoul2Info_v** ghlRemove, const int modelIndex);
 bool G2API_RemoveGhoul2Models(CGhoul2Info_v** ghlRemove);
 bool G2API_SetSurfaceOnOff(CGhoul2Info_v& ghoul2, const char* surfaceName, const g2SurfaceFlags_t flags);
-std::optional<g2SurfaceFlags_t> G2API_GetSurfaceOnOff(CGhoul2Info* ghlInfo, const char* surfaceName);
 bool G2API_SetRootSurface(CGhoul2Info_v& ghoul2, const int modelIndex, const char* surfaceName);
 bool G2API_RemoveSurface(CGhoul2Info* ghlInfo, const int index);
 int G2API_AddSurface(CGhoul2Info* ghlInfo, int surfaceNumber, int polyNumber, float BarycentricI, float BarycentricJ, int lod);
@@ -304,7 +171,6 @@ void G2API_SetBoltInfo(CGhoul2Info_v& ghoul2, int modelIndex, int boltInfo);
 bool G2API_AttachG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2Info_v& ghoul2To, int toBoltIndex, int toModel);
 bool G2API_DetachG2Model(CGhoul2Info* ghlInfo);
 bool G2API_AttachEnt(int* boltInfo, CGhoul2Info_v& ghoul2, int modelIndex, int toBoltIndex, int entNum, int toModelNum);
-void G2API_DetachEnt(int* boltInfo);
 
 bool G2API_GetBoltMatrix(CGhoul2Info_v& ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
                          const int frameNum, qhandle_t* modelList, vec3_t scale);
@@ -338,13 +204,8 @@ bool G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_
                               const orientations_t pitch, const orientations_t roll, qhandle_t* modelList, int blendTime, int currentTime);
 bool G2API_SetBoneAnglesMatrixIndex(CGhoul2Info* ghlInfo, const int index, const mdxaBone_t& matrix, const boneFlags_t flags, qhandle_t* modelList,
                                     int blendTime, int currentTime);
-bool G2API_DoesBoneExist(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneName);
 bool G2API_SetBoneAnimIndex(CGhoul2Info* ghlInfo, const int index, const int startFrame, const int endFrame, const boneFlags_t flags, const float animSpeed,
                             const int currentTime, const float setFrame, const int blendTime);
-bool G2API_SaveGhoul2Models(CGhoul2Info_v& ghoul2, char** buffer, int* size);
-void G2API_LoadGhoul2Models(CGhoul2Info_v& ghoul2, char* buffer);
-void G2API_LoadSaveCodeDestructGhoul2Info(CGhoul2Info_v& ghoul2);
-void G2API_FreeSaveBuffer(char* buffer);
 char* G2API_GetAnimFileNameIndex(qhandle_t modelIndex);
 std::optional<g2SurfaceFlags_t> G2API_GetSurfaceRenderStatus(CGhoul2Info_v& ghoul2, int modelIndex, const char* surfaceName);
 void G2API_CopySpecificG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2Info_v& ghoul2To, int modelTo);
@@ -382,7 +243,7 @@ bool G2API_SkinlessModel(CGhoul2Info_v& ghoul2, int modelIndex);
 int G2API_GetNumGoreMarks(CGhoul2Info_v& ghoul2, int modelIndex);
 void G2API_AddSkinGore(CGhoul2Info_v& ghoul2, SSkinGoreData& gore);
 void G2API_ClearSkinGore(CGhoul2Info_v& ghoul2);
-#endif // _SOF2
+#endif // _G2_GORE
 
 int G2API_Ghoul2Size(CGhoul2Info_v& ghoul2);
 void RemoveBoneCache(CBoneCache* boneCache);

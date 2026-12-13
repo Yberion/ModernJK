@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <ghoul2/G2.h>
 
-inline constexpr int CGAME_API_VERSION = 16;
+inline constexpr int CGAME_API_VERSION = 17;
 
 enum class uiMenuCommand_t; // ui_public.h
 enum class fakeAscii_t;     // shared/qcommon/q_keycodes.h
@@ -400,7 +400,6 @@ typedef struct cgameImport_s {
     bool (*G2API_SetRootSurface)(void* ghoul2, const int modelIndex, const char* surfaceName);
     bool (*G2API_SetSurfaceOnOff)(void* ghoul2, const char* surfaceName, const g2SurfaceFlags_t flags);
     bool (*G2API_SetNewOrigin)(void* ghoul2, const int boltIndex);
-    bool (*G2API_DoesBoneExist)(void* ghoul2, int modelIndex, const char* boneName);
     std::optional<g2SurfaceFlags_t> (*G2API_GetSurfaceRenderStatus)(void* ghoul2, const int modelIndex, const char* surfaceName);
     int (*G2API_GetTime)(void);
     void (*G2API_SetTime)(int time, int clock);

@@ -44,18 +44,6 @@ enum class cgameExport_t {
     CG_CROSSHAIR_PLAYER,
     CG_CAMERA_POS,
     CG_CAMERA_ANG,
-    /*
-    Ghoul2 Insert Start
-    */
-
-    CG_RESIZE_G2_BOLT,
-    CG_RESIZE_G2,
-    CG_RESIZE_G2_BONE,
-    CG_RESIZE_G2_SURFACE,
-    CG_RESIZE_G2_TEMPBONE,
-    /*
-    Ghoul2 Insert End
-    */
     CG_DRAW_DATAPAD_HUD,
     CG_DRAW_DATAPAD_OBJECTIVES,
     CG_DRAW_DATAPAD_WEAPONS,

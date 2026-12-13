@@ -1853,10 +1853,6 @@ extern bool G2API_RagEffectorGoal(CGhoul2Info_v& ghoul2, const char* boneName, v
 extern bool G2API_RagPCJGradientSpeed(CGhoul2Info_v& ghoul2, const char* boneName, const float speed);
 extern bool G2API_RagPCJConstraint(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t min, vec3_t max);
 extern void G2API_SetRagDoll(CGhoul2Info_v& ghoul2, CRagDollParams* parms, int currentTime);
-#ifdef G2_PERFORMANCE_ANALYSIS
-extern void G2Time_ResetTimers(void);
-extern void G2Time_ReportTimers(void);
-#endif
 extern IGhoul2InfoArray& TheGhoul2InfoArray();
 
 #ifdef JK2_MODE
@@ -1994,7 +1990,6 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
     G2EX(CollisionDetect);
     G2EX(CleanGhoul2Models);
     G2EX(CopyGhoul2Instance);
-    G2EX(DetachEnt);
     G2EX(DetachG2Model);
     G2EX(GetAnimFileName);
     G2EX(GetAnimFileNameIndex);
@@ -2059,11 +2054,6 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
 #ifdef _G2_GORE
     G2EX(AddSkinGore);
     G2EX(ClearSkinGore);
-#endif
-
-#ifdef G2_PERFORMANCE_ANALYSIS
-    re.G2Time_ReportTimers = G2Time_ReportTimers;
-    re.G2Time_ResetTimers = G2Time_ResetTimers;
 #endif
 
     // Swap_Init();

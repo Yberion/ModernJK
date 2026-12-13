@@ -630,10 +630,6 @@ extern cvar_t* com_homepath;
 extern cvar_t* com_ansiColor;
 #endif
 
-#ifdef G2_PERFORMANCE_ANALYSIS
-extern cvar_t* com_G2Report;
-#endif
-
 extern cvar_t* com_affinity;
 
 // both client and server must agree to pause

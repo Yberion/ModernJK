@@ -38,7 +38,6 @@ int R_ModelGeneration(void)
 }
 
 #define LL(x) x = LittleLong(x)
-#define LS(x) x = LittleShort(x)
 #define LF(x) x = LittleFloat(x)
 
 static bool R_LoadMD3(model_t* mod, int lod, void* buffer, const char* name, bool& bAlreadyCached);
@@ -646,17 +645,6 @@ bool ServerLoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlr
     int version;
     int size;
 
-#ifdef Q3_BIG_ENDIAN
-    int j, k, i;
-    mdxaSkel_t* boneInfo;
-    mdxaSkelOffsets_t* offsets;
-    int maxBoneIndex = 0;
-    mdxaCompQuatBone_t* pCompBonePool;
-    unsigned short* pwIn;
-    mdxaIndex_t* pIndex;
-    int tmp;
-#endif
-
     pinmodel = (mdxaHeader_t*)buffer;
     //
     // read some fields from the binary, but only LittleLong() them when we know this wasn't an already-cached model...
@@ -712,53 +700,6 @@ bool ServerLoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlr
         return true; // All done, stop here, do not LittleLong() etc. Do not pass go...
     }
 
-#ifdef Q3_BIG_ENDIAN
-    // swap the bone info
-    offsets = (mdxaSkelOffsets_t*)((byte*)mdxa + sizeof(mdxaHeader_t));
-    for (i = 0; i < mdxa->numBones; i++) {
-        LL(offsets->offsets[i]);
-        boneInfo = (mdxaSkel_t*)((byte*)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[i]);
-        LL(boneInfo->flags);
-        LL(boneInfo->parent);
-        for (j = 0; j < 3; j++) {
-            for (k = 0; k < 4; k++) {
-                LF(boneInfo->BasePoseMat.matrix[j][k]);
-                LF(boneInfo->BasePoseMatInv.matrix[j][k]);
-            }
-        }
-        LL(boneInfo->numChildren);
-
-        for (k = 0; k < boneInfo->numChildren; k++) {
-            LL(boneInfo->children[k]);
-        }
-    }
-
-    // Determine the amount of compressed bones.
-
-    // Find the largest index by iterating through all frames.
-    // It is not guaranteed that the compressed bone pool resides
-    // at the end of the file.
-    for (i = 0; i < mdxa->numFrames; i++) {
-        for (j = 0; j < mdxa->numBones; j++) {
-            k = (i * mdxa->numBones * 3) + (j * 3); // iOffsetToIndex
-            pIndex = (mdxaIndex_t*)((byte*)mdxa + mdxa->ofsFrames + k);
-            tmp = (pIndex->iIndex[2] << 16) + (pIndex->iIndex[1] << 8) + (pIndex->iIndex[0]);
-
-            if (maxBoneIndex < tmp) {
-                maxBoneIndex = tmp;
-            }
-        }
-    }
-
-    // Swap the compressed bones.
-    pCompBonePool = (mdxaCompQuatBone_t*)((byte*)mdxa + mdxa->ofsCompBonePool);
-    for (i = 0; i <= maxBoneIndex; i++) {
-        pwIn = (unsigned short*)pCompBonePool[i].Comp;
-
-        for (k = 0; k < 7; k++)
-            LS(pwIn[k]);
-    }
-#endif
     return true;
 }
 
@@ -777,16 +718,6 @@ bool ServerLoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlr
     int size;
     // shader_t			*sh;
     mdxmSurfHierarchy_t* surfInfo;
-
-#ifdef Q3_BIG_ENDIAN
-    int k;
-    mdxmTriangle_t* tri;
-    mdxmVertex_t* v;
-    int* boneRef;
-    mdxmLODSurfOffset_t* indexes;
-    mdxmVertexTexCoord_t* pTexCoords;
-    mdxmHierarchyOffsets_t* surfIndexes;
-#endif
 
     pinmodel = (mdxmHeader_t*)buffer;
     //
@@ -855,9 +786,6 @@ bool ServerLoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlr
     }
 
     surfInfo = (mdxmSurfHierarchy_t*)((byte*)mdxm + mdxm->ofsSurfHierarchy);
-#ifdef Q3_BIG_ENDIAN
-    surfIndexes = (mdxmHierarchyOffsets_t*)((byte*)mdxm + sizeof(mdxmHeader_t));
-#endif
     for (i = 0; i < mdxm->numSurfaces; i++) {
         LL(surfInfo->numChildren);
         LL(surfInfo->parentIndex);
@@ -874,12 +802,6 @@ bool ServerLoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlr
         surfInfo->shaderIndex = 0;
 
         RE_RegisterModels_StoreShaderRequest(mod_name, &surfInfo->shader[0], &surfInfo->shaderIndex);
-
-#ifdef Q3_BIG_ENDIAN
-        // swap the surface offset
-        LL(surfIndexes->offsets[i]);
-        assert(surfInfo == (mdxmSurfHierarchy_t*)((byte*)surfIndexes + surfIndexes->offsets[i]));
-#endif
 
         // find the next surface
         surfInfo = (mdxmSurfHierarchy_t*)((byte*)surfInfo + G2_SurfaceInfoBytes(surfInfo));
@@ -906,46 +828,6 @@ bool ServerLoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlr
             surf->ident = std::to_underlying(surfaceType_t::SF_MDX);
 
             // register the shaders
-#ifdef Q3_BIG_ENDIAN
-            // swap the LOD offset
-            indexes = (mdxmLODSurfOffset_t*)((byte*)lod + sizeof(mdxmLOD_t));
-            LL(indexes->offsets[surf->thisSurfaceIndex]);
-
-            // do all the bone reference data
-            boneRef = (int*)((byte*)surf + surf->ofsBoneReferences);
-            for (j = 0; j < surf->numBoneReferences; j++) {
-                LL(boneRef[j]);
-            }
-
-            // swap all the triangles
-            tri = (mdxmTriangle_t*)((byte*)surf + surf->ofsTriangles);
-            for (j = 0; j < surf->numTriangles; j++, tri++) {
-                LL(tri->indexes[0]);
-                LL(tri->indexes[1]);
-                LL(tri->indexes[2]);
-            }
-
-            // swap all the vertexes
-            v = (mdxmVertex_t*)((byte*)surf + surf->ofsVerts);
-            pTexCoords = (mdxmVertexTexCoord_t*)&v[surf->numVerts];
-
-            for (j = 0; j < surf->numVerts; j++) {
-                LF(v->normal[0]);
-                LF(v->normal[1]);
-                LF(v->normal[2]);
-
-                LF(v->vertCoords[0]);
-                LF(v->vertCoords[1]);
-                LF(v->vertCoords[2]);
-
-                LF(pTexCoords[j].texCoords[0]);
-                LF(pTexCoords[j].texCoords[1]);
-
-                LL(v->uiNmWeightsAndBoneIndexes);
-
-                v++;
-            }
-#endif
             if (isAnOldModelFile) {
                 int* boneRef = (int*)((byte*)surf + surf->ofsBoneReferences);
                 for (j = 0; j < surf->numBoneReferences; j++) {
@@ -1394,14 +1276,6 @@ static bool R_LoadMD3(model_t* mod, int lod, void* buffer, const char* mod_name,
     int version;
     int size;
 
-#ifdef Q3_BIG_ENDIAN
-    md3Frame_t* frame;
-    md3Triangle_t* tri;
-    md3St_t* st;
-    md3XyzNormal_t* xyz;
-    md3Tag_t* tag;
-#endif
-
     pinmodel = (md3Header_t*)buffer;
     //
     // read some fields from the binary, but only LittleLong() them when we know this wasn't an already-cached model...
@@ -1459,30 +1333,6 @@ static bool R_LoadMD3(model_t* mod, int lod, void* buffer, const char* mod_name,
         return true; // All done. Stop, go no further, do not pass Go...
     }
 
-#ifdef Q3_BIG_ENDIAN
-    // swap all the frames
-    frame = (md3Frame_t*)((byte*)mod->md3[lod] + mod->md3[lod]->ofsFrames);
-    for (i = 0; i < mod->md3[lod]->numFrames; i++, frame++) {
-        LF(frame->radius);
-        for (j = 0; j < 3; j++) {
-            LF(frame->bounds[0][j]);
-            LF(frame->bounds[1][j]);
-            LF(frame->localOrigin[j]);
-        }
-    }
-
-    // swap all the tags
-    tag = (md3Tag_t*)((byte*)mod->md3[lod] + mod->md3[lod]->ofsTags);
-    for (i = 0; i < mod->md3[lod]->numTags * mod->md3[lod]->numFrames; i++, tag++) {
-        for (j = 0; j < 3; j++) {
-            LF(tag->origin[j]);
-            LF(tag->axis[0][j]);
-            LF(tag->axis[1][j]);
-            LF(tag->axis[2][j]);
-        }
-    }
-#endif
-
     // swap all the surfaces
     surf = (md3Surface_t*)((byte*)mod->md3[lod] + mod->md3[lod]->ofsSurfaces);
     for (i = 0; i < mod->md3[lod]->numSurfaces; i++) {
@@ -1533,33 +1383,6 @@ static bool R_LoadMD3(model_t* mod, int lod, void* buffer, const char* mod_name,
             }
             RE_RegisterModels_StoreShaderRequest(mod_name, &shader->name[0], &shader->shaderIndex);
         }
-
-#ifdef Q3_BIG_ENDIAN
-        // swap all the triangles
-        tri = (md3Triangle_t*)((byte*)surf + surf->ofsTriangles);
-        for (j = 0; j < surf->numTriangles; j++, tri++) {
-            LL(tri->indexes[0]);
-            LL(tri->indexes[1]);
-            LL(tri->indexes[2]);
-        }
-
-        // swap all the ST
-        st = (md3St_t*)((byte*)surf + surf->ofsSt);
-        for (j = 0; j < surf->numVerts; j++, st++) {
-            LF(st->st[0]);
-            LF(st->st[1]);
-        }
-
-        // swap all the XyzNormals
-        xyz = (md3XyzNormal_t*)((byte*)surf + surf->ofsXyzNormals);
-        for (j = 0; j < surf->numVerts * surf->numFrames; j++, xyz++) {
-            LS(xyz->xyz[0]);
-            LS(xyz->xyz[1]);
-            LS(xyz->xyz[2]);
-
-            LS(xyz->normal);
-        }
-#endif
 
         // find the next surface
         surf = (md3Surface_t*)((byte*)surf + surf->ofsEnd);
@@ -1636,16 +1459,6 @@ void RE_HunkClearCrap(void)
     tr.numSkins = 0;
 }
 
-void R_ModelFree(void)
-{
-    modelGeneration++; // the Ghoul2 instances' model pointers set up again (G2_SetupModelPointers)
-    if (CachedModels) {
-        RE_RegisterModels_DeleteAll();
-        delete CachedModels;
-        CachedModels = nullptr;
-    }
-}
-
 /*
 ================
 R_Modellist_f
@@ -1671,12 +1484,6 @@ void R_Modellist_f(void)
         total += mod->dataSize;
     }
     Q_Println("{:8} : Total models", total);
-
-#if 0 // not working right with new hunk
-	if ( tr.world ) {
-		Q_Println("\n{:8} : {}", tr.world->dataSize, tr.world->name);
-	}
-#endif
 }
 
 //=============================================================================

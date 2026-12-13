@@ -132,7 +132,6 @@ public:
                     if (loop && freeze) {
                         Error("Unusual animation flags, loop and freeze", 1, 0, line);
                     }
-                    bool no_lerp = Any(ghlInfo->mBlist[i].flags & boneFlags_t::BONE_ANIM_NO_LERP);
                     bool blend = Any(ghlInfo->mBlist[i].flags & boneFlags_t::BONE_ANIM_BLEND);
 
                     // comments according to jake
@@ -178,7 +177,7 @@ public:
                         Error("endFrame > numFramesInFile", 1, 0, line);
                     }
                     // mikeg call out here for further checks.
-                    ret = (int)startTime + (int)pauseTime + (int)no_lerp; // quiet VC.
+                    ret = (int)startTime + (int)pauseTime; // quiet VC.
                 }
             }
         }
@@ -266,11 +265,6 @@ void G2_Bolt_Not_Found(const char* boneName, const char* modName)
     }
 }
 #endif
-
-// must be a power of two
-constexpr int MAX_G2_MODELS = 512;
-constexpr int G2_MODEL_BITS = 9;
-constexpr int G2_INDEX_MASK = MAX_G2_MODELS - 1;
 
 void RemoveBoneCache(CBoneCache* boneCache);
 
@@ -1532,14 +1526,6 @@ bool G2API_AttachEnt(int* boltInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int
     }
     G2WARNING(ret, "G2API_AttachEnt Failed");
     return ret;
-}
-
-void G2API_DetachEnt(int* boltInfo)
-{
-    G2ERROR(boltInfo, "NULL boltInfo");
-    if (boltInfo) {
-        *boltInfo = 0;
-    }
 }
 
 bool G2_NeedsRecalc(CGhoul2Info* ghlInfo, int frameNum);

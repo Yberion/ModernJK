@@ -33,7 +33,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2.h>
 #include <ghoul2/ghoul2_gore.h>
 
-inline constexpr int REF_API_VERSION = 22;
+inline constexpr int REF_API_VERSION = 23;
 
 typedef struct {
     // the renderer's messages and errors, formatted by the engine (q_fmt.h)
@@ -281,7 +281,6 @@ typedef struct {
                                   int entNum, vec3_t rayStart, vec3_t rayEnd, vec3_t scale, CMiniHeap*, EG2_Collision eG2TraceType, float fRadius);
     void (*G2API_CleanGhoul2Models)(CGhoul2Info_v& ghoul2);
     void (*G2API_CopyGhoul2Instance)(CGhoul2Info_v& ghoul2From, CGhoul2Info_v& ghoul2To, int modelIndex);
-    void (*G2API_DetachEnt)(int* boltInfo);
     bool (*G2API_DetachG2Model)(CGhoul2Info* ghlInfo);
     bool (*G2API_GetAnimFileName)(CGhoul2Info* ghlInfo, char** filename);
     const char* (*G2API_GetAnimFileNameIndex)(qhandle_t modelIndex);
@@ -358,10 +357,6 @@ typedef struct {
     void (*G2API_AddSkinGore)(CGhoul2Info_v& ghoul2, SSkinGoreData& gore);
     void (*G2API_ClearSkinGore)(CGhoul2Info_v& ghoul2);
 #endif
-
-    // Performance analysis (perform anal)
-    void (*G2Time_ResetTimers)(void);
-    void (*G2Time_ReportTimers)(void);
 } refexport_t;
 
 // this is the only function actually exported at the linker level

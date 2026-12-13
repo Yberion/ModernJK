@@ -20,8 +20,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // G2_calls.h -- the values a game's Ghoul2 call gives, defined where they are first followed, the same in the three
 // games' renderers: a model's bolt link decoded, an override's frames bounded, a double converted to an int only within
-// an int's range. The models an instance holds at most, a game's own limit, is given by each tree's headers
-// (G2_MAX_INSTANCE_MODELS)
+// an int's range. The models an instance holds at most: G2_types.h's G2_MAX_INSTANCE_MODELS
 #pragma once
 
 #include <shared/qcommon/q_ghoul2flags.h>

@@ -46,29 +46,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #endif
 
 #define LL(x) x = LittleLong(x)
-#define LS(x) x = LittleShort(x)
 #define LF(x) x = LittleFloat(x)
-
-#ifdef G2_PERFORMANCE_ANALYSIS
-#include <qcommon/timing.h>
-timing_c G2PerformanceTimer_RB_SurfaceGhoul;
-
-int G2PerformanceCounter_G2_TransformGhoulBones = 0;
-
-int G2Time_RB_SurfaceGhoul = 0;
-
-void G2Time_ResetTimers(void)
-{
-    G2Time_RB_SurfaceGhoul = 0;
-    G2PerformanceCounter_G2_TransformGhoulBones = 0;
-}
-
-void G2Time_ReportTimers(void)
-{
-    Q_Println("\n---------------------------------\nRB_SurfaceGhoul: {}\nTransformGhoulBones calls: {}\n---------------------------------\n",
-              G2Time_RB_SurfaceGhoul, G2PerformanceCounter_G2_TransformGhoulBones);
-}
-#endif
 
 // rww - RAGDOLL_BEGIN
 #include <float.h>
@@ -534,9 +512,6 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
     int parent;
     int bListIndex;
     int parentBlistIndex;
-#ifdef _RAG_PRINT_TEST
-    bool actuallySet = false;
-#endif
 
     assert(ghoul2.mBoneCache);
     assert(ghoul2.animModel);
@@ -551,9 +526,6 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
     else {
         bListIndex = G2_Find_Bone(&ghoul2, ghoul2.mBlist, skel->name);
         if (bListIndex == -1) {
-#ifdef _RAG_PRINT_TEST
-            Q_Println("Attempting to add {}", skel->name);
-#endif
             bListIndex = G2_Add_Bone(ghoul2.animModel, ghoul2.mBlist, skel->name);
         }
     }
@@ -596,26 +568,9 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
         assert(pbone.hasAnimFrameMatrix == frame); // this should have been calc'd in the recursive call
 
         Multiply_3x4Matrix(&bone.animFrameMatrix, &pbone.animFrameMatrix, &animMatrix);
-
-#ifdef _RAG_PRINT_TEST
-        if (parentBlistIndex != -1 && bListIndex != -1) {
-            actuallySet = true;
-        }
-        else {
-            Q_Println("BAD LIST INDEX: {}, {} [{}]", skel->name, pskel->name, parent);
-        }
-#endif
     }
     else { // root
         Multiply_3x4Matrix(&bone.animFrameMatrix, &ghoul2.mBoneCache->rootMatrix, &animMatrix);
-#ifdef _RAG_PRINT_TEST
-        if (bListIndex != -1) {
-            actuallySet = true;
-        }
-        else {
-            Q_Println("BAD LIST INDEX: {}", skel->name);
-        }
-#endif
         // bone.animFrameMatrix = ghoul2.mBoneCache->mFinalBones[boneNum].boneMatrix;
         // Maybe use this for the root, so that the orientation is in sync with the current
         // root matrix? However this would require constant recalculation of this base
@@ -624,12 +579,6 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
 
     // never need to figure it out again
     bone.hasAnimFrameMatrix = frame;
-
-#ifdef _RAG_PRINT_TEST
-    if (!actuallySet) {
-        Q_Println("SET FAILURE");
-    }
-#endif
 
     matrix = bone.animFrameMatrix;
 }
@@ -1435,9 +1384,6 @@ RB_SurfaceGhoul
 */
 void RB_SurfaceGhoul(CRenderableSurface* surf)
 {
-#ifdef G2_PERFORMANCE_ANALYSIS
-    G2PerformanceTimer_RB_SurfaceGhoul.Start();
-#endif
 
     int j, k;
     int baseIndex, baseVertex;
@@ -1568,13 +1514,6 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
     baseVertex = tess.numVertexes;
     triangles = (int*)((byte*)surface + surface->ofsTriangles);
     baseIndex = tess.numIndexes;
-#if 0
-	indexes = surface->numTriangles * 3;
-	for (j = 0 ; j < indexes ; j++) {
-		tess.indexes[baseIndex + j] = baseVertex + triangles[j];
-	}
-	tess.numIndexes += indexes;
-#else
     indexes = surface->numTriangles; //*3;	//unrolled 3 times, don't multiply
     tessIndexes = &tess.indexes[baseIndex];
     for (j = 0; j < indexes; j++) {
@@ -1583,7 +1522,6 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
         *tessIndexes++ = baseVertex + *triangles++;
     }
     tess.numIndexes += indexes * 3;
-#endif
 
     numVerts = surface->numVerts;
 
@@ -1592,52 +1530,7 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
     v = (mdxmVertex_t*)((byte*)surface + surface->ofsVerts);
     pTexCoords = (mdxmVertexTexCoord_t*)&v[numVerts];
 
-//	if (r_ghoul2fastnormals&&r_ghoul2fastnormals->integer==0)
-#if 0
-	if (0)
-	{
-		for ( j = 0; j < numVerts; j++, baseVertex++,v++ )
-		{
-			const int iNumWeights = G2_GetVertWeights( v );
-
-			float fTotalWeight = 0.0f;
-
-			k=0;
-			int		iBoneIndex = G2_GetVertBoneIndex( v, k );
-			float	fBoneWeight = G2_GetVertBoneWeight( v, k, fTotalWeight, iNumWeights );
-			const mdxaBone_t *bone = &bones->EvalRender(piBoneReferences[iBoneIndex]);
-
-			tess.xyz[baseVertex][0] = fBoneWeight * ( DotProduct( bone->matrix[0], v->vertCoords ) + bone->matrix[0][3] );
-			tess.xyz[baseVertex][1] = fBoneWeight * ( DotProduct( bone->matrix[1], v->vertCoords ) + bone->matrix[1][3] );
-			tess.xyz[baseVertex][2] = fBoneWeight * ( DotProduct( bone->matrix[2], v->vertCoords ) + bone->matrix[2][3] );
-
-			tess.normal[baseVertex][0] = fBoneWeight * DotProduct( bone->matrix[0], v->normal );
-			tess.normal[baseVertex][1] = fBoneWeight * DotProduct( bone->matrix[1], v->normal );
-			tess.normal[baseVertex][2] = fBoneWeight * DotProduct( bone->matrix[2], v->normal );
-
-			for ( k++ ; k < iNumWeights ; k++)
-			{
-				iBoneIndex	= G2_GetVertBoneIndex( v, k );
-				fBoneWeight	= G2_GetVertBoneWeight( v, k, fTotalWeight, iNumWeights );
-
-				bone = &bones->EvalRender(piBoneReferences[iBoneIndex]);
-
-				tess.xyz[baseVertex][0] += fBoneWeight * ( DotProduct( bone->matrix[0], v->vertCoords ) + bone->matrix[0][3] );
-				tess.xyz[baseVertex][1] += fBoneWeight * ( DotProduct( bone->matrix[1], v->vertCoords ) + bone->matrix[1][3] );
-				tess.xyz[baseVertex][2] += fBoneWeight * ( DotProduct( bone->matrix[2], v->vertCoords ) + bone->matrix[2][3] );
-
-				tess.normal[baseVertex][0] += fBoneWeight * DotProduct( bone->matrix[0], v->normal );
-				tess.normal[baseVertex][1] += fBoneWeight * DotProduct( bone->matrix[1], v->normal );
-				tess.normal[baseVertex][2] += fBoneWeight * DotProduct( bone->matrix[2], v->normal );
-			}
-
-			tess.texCoords[baseVertex][0][0] = pTexCoords[j].texCoords[0];
-			tess.texCoords[baseVertex][0][1] = pTexCoords[j].texCoords[1];
-		}
-	}
-	else
-	{
-#endif
+    //	if (r_ghoul2fastnormals&&r_ghoul2fastnormals->integer==0)
     float fTotalWeight;
     float fBoneWeight;
     float t1;
@@ -1724,9 +1617,6 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
         tess.texCoords[baseVertex][0][0] = pTexCoords[j].texCoords[0];
         tess.texCoords[baseVertex][0][1] = pTexCoords[j].texCoords[1];
     }
-#if 0
-	}
-#endif
 
 #ifdef _G2_GORE
     while (surf->goreChain) {
@@ -1772,10 +1662,6 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
 #endif
     G2Digest_Vertices(&tess.xyz[tess.numVertexes], surface->numVerts);
     tess.numVertexes += surface->numVerts;
-
-#ifdef G2_PERFORMANCE_ANALYSIS
-    G2Time_RB_SurfaceGhoul += G2PerformanceTimer_RB_SurfaceGhoul.End();
-#endif
 }
 
 /*
@@ -1794,16 +1680,6 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
     int size;
     shader_t* sh;
     mdxmSurfHierarchy_t* surfInfo;
-
-#ifdef Q3_BIG_ENDIAN
-    int k;
-    mdxmTriangle_t* tri;
-    mdxmVertex_t* v;
-    int* boneRef;
-    mdxmLODSurfOffset_t* indexes;
-    mdxmVertexTexCoord_t* pTexCoords;
-    mdxmHierarchyOffsets_t* surfIndexes;
-#endif
 
     pinmodel = (mdxmHeader_t*)buffer;
     //
@@ -1921,9 +1797,6 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
     }
 
     surfInfo = (mdxmSurfHierarchy_t*)((byte*)mdxm + mdxm->ofsSurfHierarchy);
-#ifdef Q3_BIG_ENDIAN
-    surfIndexes = (mdxmHierarchyOffsets_t*)((byte*)mdxm + sizeof(mdxmHeader_t));
-#endif
     for (i = 0; i < mdxm->numSurfaces; i++) {
         LL(surfInfo->flags);
         LL(surfInfo->numChildren);
@@ -1969,12 +1842,6 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
             RE_RegisterModels_StoreShaderRequest(mod_name, &surfInfo->shader[0], &surfInfo->shaderIndex);
         }
 
-#ifdef Q3_BIG_ENDIAN
-        // swap the surface offset
-        LL(surfIndexes->offsets[i]);
-        assert(surfInfo == (mdxmSurfHierarchy_t*)((byte*)surfIndexes + surfIndexes->offsets[i]));
-#endif
-
         // find the next surface
         surfInfo = (mdxmSurfHierarchy_t*)((byte*)surfInfo + G2_SurfaceInfoBytes(surfInfo));
     }
@@ -2000,46 +1867,6 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
             surf->ident = std::to_underlying(surfaceType_t::SF_MDX);
 
             // register the shaders
-#ifdef Q3_BIG_ENDIAN
-            // swap the LOD offset
-            indexes = (mdxmLODSurfOffset_t*)((byte*)lod + sizeof(mdxmLOD_t));
-            LL(indexes->offsets[surf->thisSurfaceIndex]);
-
-            // do all the bone reference data
-            boneRef = (int*)((byte*)surf + surf->ofsBoneReferences);
-            for (j = 0; j < surf->numBoneReferences; j++) {
-                LL(boneRef[j]);
-            }
-
-            // swap all the triangles
-            tri = (mdxmTriangle_t*)((byte*)surf + surf->ofsTriangles);
-            for (j = 0; j < surf->numTriangles; j++, tri++) {
-                LL(tri->indexes[0]);
-                LL(tri->indexes[1]);
-                LL(tri->indexes[2]);
-            }
-
-            // swap all the vertexes
-            v = (mdxmVertex_t*)((byte*)surf + surf->ofsVerts);
-            pTexCoords = (mdxmVertexTexCoord_t*)&v[surf->numVerts];
-
-            for (j = 0; j < surf->numVerts; j++) {
-                LF(v->normal[0]);
-                LF(v->normal[1]);
-                LF(v->normal[2]);
-
-                LF(v->vertCoords[0]);
-                LF(v->vertCoords[1]);
-                LF(v->vertCoords[2]);
-
-                LF(pTexCoords[j].texCoords[0]);
-                LF(pTexCoords[j].texCoords[1]);
-
-                LL(v->uiNmWeightsAndBoneIndexes);
-
-                v++;
-            }
-#endif
 
 #ifndef JK2_MODE
             if (isAnOldModelFile) {
@@ -2091,17 +1918,6 @@ bool R_LoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
     mdxaHeader_t *pinmodel, *mdxa;
     int version;
     int size;
-
-#ifdef Q3_BIG_ENDIAN
-    int j, k, i;
-    mdxaSkel_t* boneInfo;
-    mdxaSkelOffsets_t* offsets;
-    int maxBoneIndex = 0;
-    mdxaCompQuatBone_t* pCompBonePool;
-    unsigned short* pwIn;
-    mdxaIndex_t* pIndex;
-    int tmp;
-#endif
 
     pinmodel = (mdxaHeader_t*)buffer;
     //
@@ -2160,52 +1976,5 @@ bool R_LoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
         return true; // All done, stop here, do not LittleLong() etc. Do not pass go...
     }
 
-#ifdef Q3_BIG_ENDIAN
-    // swap the bone info
-    offsets = (mdxaSkelOffsets_t*)((byte*)mdxa + sizeof(mdxaHeader_t));
-    for (i = 0; i < mdxa->numBones; i++) {
-        LL(offsets->offsets[i]);
-        boneInfo = (mdxaSkel_t*)((byte*)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[i]);
-        LL(boneInfo->flags);
-        LL(boneInfo->parent);
-        for (j = 0; j < 3; j++) {
-            for (k = 0; k < 4; k++) {
-                LF(boneInfo->BasePoseMat.matrix[j][k]);
-                LF(boneInfo->BasePoseMatInv.matrix[j][k]);
-            }
-        }
-        LL(boneInfo->numChildren);
-
-        for (k = 0; k < boneInfo->numChildren; k++) {
-            LL(boneInfo->children[k]);
-        }
-    }
-
-    // Determine the amount of compressed bones.
-
-    // Find the largest index by iterating through all frames.
-    // It is not guaranteed that the compressed bone pool resides
-    // at the end of the file.
-    for (i = 0; i < mdxa->numFrames; i++) {
-        for (j = 0; j < mdxa->numBones; j++) {
-            k = (i * mdxa->numBones * 3) + (j * 3); // iOffsetToIndex
-            pIndex = (mdxaIndex_t*)((byte*)mdxa + mdxa->ofsFrames + k);
-            tmp = (pIndex->iIndex[2] << 16) + (pIndex->iIndex[1] << 8) + (pIndex->iIndex[0]);
-
-            if (maxBoneIndex < tmp) {
-                maxBoneIndex = tmp;
-            }
-        }
-    }
-
-    // Swap the compressed bones.
-    pCompBonePool = (mdxaCompQuatBone_t*)((byte*)mdxa + mdxa->ofsCompBonePool);
-    for (i = 0; i <= maxBoneIndex; i++) {
-        pwIn = (unsigned short*)pCompBonePool[i].Comp;
-
-        for (k = 0; k < 7; k++)
-            LS(pwIn[k]);
-    }
-#endif
     return true;
 }

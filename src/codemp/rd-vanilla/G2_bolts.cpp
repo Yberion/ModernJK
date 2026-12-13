@@ -28,25 +28,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //=====================================================================================================================
 // Bolt List handling routines - so entities can attach themselves to any part of the model in question
 
-// Given a bone number, see if that bone is already in our bone list
-int G2_Find_Bolt_Bone_Num(boltInfo_v& bltlist, const int boneNum)
-{
-    // look through entire list
-    for (size_t i = 0; i < bltlist.size(); i++) {
-        // if this bone entry has no info in it, bounce over it
-        if (bltlist[i].boneNumber == -1) {
-            continue;
-        }
-
-        if (bltlist[i].boneNumber == boneNum) {
-            return i;
-        }
-    }
-
-    // didn't find it
-    return -1;
-}
-
 // Given a bone number, see if that surface is already in our surfacelist list
 int G2_Find_Bolt_Surface_Num(boltInfo_v& bltlist, const int surfaceNum, const g2SurfaceFlags_t flags)
 {
@@ -255,30 +236,19 @@ void G2_Init_Bolt_List(boltInfo_v& bltlist)
 }
 
 // remove any bolts that reference original surfaces, generated surfaces, or bones that aren't active anymore
-void G2_RemoveRedundantBolts(boltInfo_v& bltlist, surfaceInfo_v& slist, int* activeSurfaces, int* activeBones)
+void G2_RemoveRedundantBolts(boltInfo_v& bltlist, int* activeSurfaces, int* activeBones)
 {
     // walk the bolt list
     for (size_t i = 0; i < bltlist.size(); i++) {
         // are we using this bolt?
         if ((bltlist[i].surfaceNumber != -1) || (bltlist[i].boneNumber != -1)) {
-            // is this referenceing a surface?
+            // is this referenceing a surface? (an original one: no game's call makes a bolt on a generated surface)
             if (bltlist[i].surfaceNumber != -1) {
-                // is this bolt looking at a generated surface?
-                if (Any(bltlist[i].surfaceType)) {
-                    // yes, so look for it in the surface list
-                    if (!G2_FindOverrideSurface(bltlist[i].surfaceNumber, slist)) {
-                        // no - we want to remove this bolt, regardless of how many people are using it
-                        bltlist[i].boltUsed = 1;
-                        G2_Remove_Bolt(bltlist, i);
-                    }
-                }
-                // no, it's an original, so look for it in the active surfaces list
-                {
-                    if (!activeSurfaces[bltlist[i].surfaceNumber]) {
-                        // no - we want to remove this bolt, regardless of how many people are using it
-                        bltlist[i].boltUsed = 1;
-                        G2_Remove_Bolt(bltlist, i);
-                    }
+                // look for it in the active surfaces list
+                if (!activeSurfaces[bltlist[i].surfaceNumber]) {
+                    // no - we want to remove this bolt, regardless of how many people are using it
+                    bltlist[i].boltUsed = 1;
+                    G2_Remove_Bolt(bltlist, i);
                 }
             }
             // no, must be looking at a bone then

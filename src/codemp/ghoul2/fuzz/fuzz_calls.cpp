@@ -584,13 +584,12 @@ void Session::Call(Reader& in)
         }
         break;
     }
-    case 19: { // SV_G2API_SetBoltInfo, SV_G2API_DoesBoneExist, SV_G2API_GetGLAName, SV_G2API_GetSurfaceRenderStatus
+    case 19: { // SV_G2API_SetBoltInfo, SV_G2API_GetGLAName, SV_G2API_GetSurfaceRenderStatus
         CGhoul2Info_v* g2 = Instance(in);
         const int modelIndex = ModelIndex(in);
         const int info = in.IntWithin(0, 0, true);
         if (g2 != nullptr) {
             G2Digest_Call<G2API_SetBoltInfo>(*g2, modelIndex, info);
-            static_cast<void>(G2Digest_Call<G2API_DoesBoneExist>(*g2, modelIndex, bone));
             static_cast<void>(G2Digest_Call<G2API_GetGLAName>(*g2, modelIndex));
             static_cast<void>(G2Digest_Call<G2API_GetSurfaceRenderStatus>(*g2, modelIndex, SURFACES[in.Byte() % SURFACES.size()]));
         }

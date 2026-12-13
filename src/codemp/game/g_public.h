@@ -32,7 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2.h>
 #include <shared/rd-common/mdx_format.h>
 
-inline constexpr int GAME_API_VERSION = 10;
+inline constexpr int GAME_API_VERSION = 11;
 
 enum class itemType_t;                     // bg_public.h
 enum class variableType_t;                 // icarus/Q3_Registers.h
@@ -727,7 +727,6 @@ typedef struct gameImport_s {
     bool (*G2API_SetRootSurface)(void* ghoul2, const int modelIndex, const char* surfaceName);
     bool (*G2API_SetSurfaceOnOff)(void* ghoul2, const char* surfaceName, const g2SurfaceFlags_t flags);
     bool (*G2API_SetNewOrigin)(void* ghoul2, const int boltIndex);
-    bool (*G2API_DoesBoneExist)(void* ghoul2, int modelIndex, const char* boneName);
     std::optional<g2SurfaceFlags_t> (*G2API_GetSurfaceRenderStatus)(void* ghoul2, const int modelIndex, const char* surfaceName);
     void (*G2API_AbsurdSmoothing)(void* ghoul2, bool status);
     void (*G2API_SetRagDoll)(void* ghoul2, sharedRagDollParams_t* params);

@@ -449,11 +449,6 @@ static void SV_G2API_CopyGhoul2Instance(CGhoul2Info_v& ghoul2From, CGhoul2Info_v
     re.G2API_CopyGhoul2Instance(ghoul2From, ghoul2To, modelIndex);
 }
 
-static void SV_G2API_DetachEnt(int* boltInfo)
-{
-    re.G2API_DetachEnt(boltInfo);
-}
-
 static bool SV_G2API_DetachG2Model(CGhoul2Info* ghlInfo)
 {
     return re.G2API_DetachG2Model(ghlInfo);
@@ -921,7 +916,6 @@ void SV_InitGameProgs(void)
     import.G2API_AddBolt = SV_G2API_AddBolt;
     import.G2API_AttachEnt = SV_G2API_AttachEnt;
     import.G2API_AttachG2Model = SV_G2API_AttachG2Model;
-    import.G2API_DetachEnt = SV_G2API_DetachEnt;
     import.G2API_DetachG2Model = SV_G2API_DetachG2Model;
     import.G2API_GetAnimFileName = SV_G2API_GetAnimFileName;
     import.G2API_GetBoltMatrix = SV_G2API_GetBoltMatrix;

@@ -645,9 +645,6 @@ The server calls this before shutting down or loading a new map
 =================
 */
 void R_HunkClearCrap(void);
-#ifdef _FULL_G2_LEAK_CHECKING
-void G2_DEBUG_ReportLeaks(void);
-#endif
 
 void Hunk_Clear(void)
 {
@@ -673,14 +670,7 @@ void Hunk_Clear(void)
     //	Q_Println("Hunk_Clear: reset the hunk ok");
     VM_Clear();
 
-// See if any ghoul2 stuff was leaked, at this point it should be all cleaned up.
-#ifdef _FULL_G2_LEAK_CHECKING
-    assert(g_Ghoul2Allocations == 0 && g_G2ClientAlloc == 0 && g_G2ServerAlloc == 0);
-    if (g_Ghoul2Allocations) {
-        Q_Println("{} bytes leaked by ghoul2 routines ({} client, {} server)", g_Ghoul2Allocations, g_G2ClientAlloc, g_G2ServerAlloc);
-        G2_DEBUG_ReportLeaks();
-    }
-#endif
+    // See if any ghoul2 stuff was leaked, at this point it should be all cleaned up.
 }
 
 /*

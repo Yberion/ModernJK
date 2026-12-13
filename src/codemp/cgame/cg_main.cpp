@@ -321,38 +321,6 @@ void CG_MiscEnt(void)
     }
 }
 
-/*
-Ghoul2 Insert Start
-*/
-/*
-void CG_ResizeG2Bolt(boltInfo_v *bolt, int newCount)
-{
-    bolt->resize(newCount);
-}
-
-void CG_ResizeG2Surface(surfaceInfo_v *surface, int newCount)
-{
-    surface->resize(newCount);
-}
-
-void CG_ResizeG2Bone(boneInfo_v *bone, int newCount)
-{
-    bone->resize(newCount);
-}
-
-void CG_ResizeG2(CGhoul2Info_v *ghoul2, int newCount)
-{
-    ghoul2->resize(newCount);
-}
-
-void CG_ResizeG2TempBone(mdxaBone_v *tempBone, int newCount)
-{
-    tempBone->resize(newCount);
-}
-*/
-/*
-Ghoul2 Insert End
-*/
 cg_t cg;
 cgs_t cgs;
 centity_t cg_entities[MAX_GENTITIES];

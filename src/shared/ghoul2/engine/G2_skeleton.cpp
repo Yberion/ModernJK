@@ -251,10 +251,6 @@ void G2_CopyPose(CGhoul2Info& to, const CGhoul2Info& from)
 // start the recursive hirearchial bone transform and lerp process for this model
 void G2_TransformGhoulBones(boneInfo_v& rootBoneList, mdxaBone_t& rootMatrix, CGhoul2Info& ghoul2, int time, bool smooth)
 {
-#ifdef G2_PERFORMANCE_ANALYSIS
-    extern int G2PerformanceCounter_G2_TransformGhoulBones;
-    G2PerformanceCounter_G2_TransformGhoulBones++;
-#endif
 
     /*
     model_t			*currentModel;
@@ -282,10 +278,6 @@ void G2_TransformGhoulBones(boneInfo_v& rootBoneList, mdxaBone_t& rootMatrix, CG
     }
     if (!ghoul2.mBoneCache) {
         ghoul2.mBoneCache = new CBoneCache(currentModel, aHeader);
-
-#ifdef _FULL_G2_LEAK_CHECKING
-        g_Ghoul2Allocations += sizeof(*ghoul2.mBoneCache);
-#endif
     }
     ghoul2.mBoneCache->mod = currentModel;
     ghoul2.mBoneCache->header = aHeader;

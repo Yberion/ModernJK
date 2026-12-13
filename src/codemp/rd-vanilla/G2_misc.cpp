@@ -165,7 +165,7 @@ CGoreSet::~CGoreSet()
         DeleteGoreRecord((*i).second.mGoreTag);
     }
 };
-#endif // _SOF2
+#endif // _G2_GORE
 
 const mdxaBone_t& EvalBoneCache(int index, CBoneCache* boneCache);
 
@@ -182,7 +182,7 @@ public:
     int modelIndex;
     skin_t* skin;
     shader_t* cust_shader;
-    size_t* TransformedVertsArray;
+    intptr_t* TransformedVertsArray;
     EG2_Collision traceFlags;
     float m_fRadius;
     G2TraceContacts* contacts = nullptr;                      // kept across the entity's models
@@ -203,7 +203,7 @@ public:
 
     CTraceSurface(int initsurfaceNum, surfaceInfo_v& initrootSList, model_t* initcurrentModel, int initlod, vec3_t initrayStart, vec3_t initrayEnd,
                   CollisionRecord_t* initcollRecMap, int initentNum, int initmodelIndex, skin_t* initskin, shader_t* initcust_shader,
-                  size_t* initTransformedVertsArray, EG2_Collision inittraceFlags,
+                  intptr_t* initTransformedVertsArray, EG2_Collision inittraceFlags,
 #ifdef _G2_GORE
                   float fRadius, float initssize, float inittsize, float inittheta, int initgoreShader, CGhoul2Info* initghoul2info, SSkinGoreData* initgore)
         :
@@ -337,7 +337,7 @@ int G2_DecideTraceLod(CGhoul2Info& ghoul2, int useLod)
     return returnLod;
 }
 
-void R_TransformEachSurface(const mdxmSurface_t* surface, vec3_t scale, IHeapAllocator* G2VertSpace, size_t* TransformedVertsArray, CBoneCache* boneCache,
+void R_TransformEachSurface(const mdxmSurface_t* surface, vec3_t scale, IHeapAllocator* G2VertSpace, intptr_t* TransformedVertsArray, CBoneCache* boneCache,
                             const ghoul2::TriangleTree* tree, bool lazy)
 {
     // alloc some space for the transformed verts to get put in, and the triangles' tree's boxes after them
@@ -345,7 +345,7 @@ void R_TransformEachSurface(const mdxmSurface_t* surface, vec3_t scale, IHeapAll
     const std::size_t boxesBytes = tree ? G2_SURFACE_BOUNDS_BYTES + (tree->Nodes().size() * sizeof(ghoul2::TreeBoxes)) : 0;
     char* space = G2VertSpace->MiniHeapAlloc(static_cast<int>(vertsBytes + boxesBytes));
     auto* TransformedVerts = (float*)space;
-    TransformedVertsArray[surface->thisSurfaceIndex] = (size_t)TransformedVerts;
+    TransformedVertsArray[surface->thisSurfaceIndex] = (intptr_t)TransformedVerts;
     if (!TransformedVerts) {
         Q_Error(errorParm_t::ERR_DROP, "Ran out of transform space for Ghoul2 Models. Adjust MiniHeapSize in SV_SpawnServer.");
     }
@@ -355,7 +355,7 @@ void R_TransformEachSurface(const mdxmSurface_t* surface, vec3_t scale, IHeapAll
 }
 
 void G2_TransformSurfaces(int surfaceNum, surfaceInfo_v& rootSList, CBoneCache* boneCache, const model_t* currentModel, int lod, vec3_t scale,
-                          IHeapAllocator* G2VertSpace, size_t* TransformedVertArray, bool secondTimeAround, const std::vector<ghoul2::TriangleTree>* trees,
+                          IHeapAllocator* G2VertSpace, intptr_t* TransformedVertArray, bool secondTimeAround, const std::vector<ghoul2::TriangleTree>* trees,
                           bool lazy)
 {
     int i;
@@ -468,12 +468,12 @@ void G2_TransformModel(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, 
 #endif
 
         // give us space for the transformed vertex array to be put in
-        g.mTransformedVertsArray = (size_t*)G2VertSpace->MiniHeapAlloc(g.currentModel->mdxm->numSurfaces * sizeof(size_t));
+        g.mTransformedVertsArray = (intptr_t*)G2VertSpace->MiniHeapAlloc(g.currentModel->mdxm->numSurfaces * sizeof(intptr_t));
         if (!g.mTransformedVertsArray) {
             Q_Error(errorParm_t::ERR_DROP, "Ran out of transform space for Ghoul2 Models. Adjust MiniHeapSize in SV_SpawnServer.");
         }
 
-        memset(g.mTransformedVertsArray, 0, g.currentModel->mdxm->numSurfaces * sizeof(size_t));
+        memset(g.mTransformedVertsArray, 0, g.currentModel->mdxm->numSurfaces * sizeof(intptr_t));
 
         G2_FindOverrideSurface(-1, g.mSlist); // reset the quick surface override lookup;
         // recursively call the model surface transform
@@ -1010,193 +1010,5 @@ void* G2_FindSurface(void* mod_t, int index, int lod)
 #define BOLT_SAVE_BLOCK_SIZE (sizeof(boltInfo_t) - sizeof(mdxaBone_t))
 #define BONE_SAVE_BLOCK_SIZE sizeof(boneInfo_t)
 
-bool G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2, char** buffer, int* size)
-{
-
-    // is there anything to save?
-    if (!ghoul2.size()) {
-        *buffer = (char*)Z_Malloc(4, memtag::TAG_GHOUL2, true);
-        int* tempBuffer = (int*)*buffer;
-        *tempBuffer = 0;
-        *size = 4;
-        return true;
-    }
-
-    // yeah, lets get busy
-    *size = 0;
-
-    // this one isn't a define since I couldn't work out how to figure it out at compile time
-    int ghoul2BlockSize = (size_t)&ghoul2[0].mTransformedVertsArray - (size_t)&ghoul2[0].mModelindex;
-
-    // add in count for number of ghoul2 models
-    *size += 4;
-    // start out working out the total size of the buffer we need to allocate
-    int i; // Linux GCC is forcing new scoping rules
-    for (i = 0; i < ghoul2.size(); i++) {
-        *size += ghoul2BlockSize;
-        // add in count for number of surfaces
-        *size += 4;
-        *size += (ghoul2[i].mSlist.size() * SURFACE_SAVE_BLOCK_SIZE);
-        // add in count for number of bones
-        *size += 4;
-        *size += (ghoul2[i].mBlist.size() * BONE_SAVE_BLOCK_SIZE);
-        // add in count for number of bolts
-        *size += 4;
-        *size += (ghoul2[i].mBltlist.size() * BOLT_SAVE_BLOCK_SIZE);
-    }
-
-    // ok, we should know how much space we need now
-    *buffer = (char*)Z_Malloc(*size, memtag::TAG_GHOUL2, true);
-
-    // now lets start putting the data we care about into the buffer
-    char* tempBuffer = *buffer;
-
-    // save out how many ghoul2 models we have
-    *(int*)tempBuffer = ghoul2.size();
-    tempBuffer += 4;
-
-    for (i = 0; i < ghoul2.size(); i++) {
-        // first save out the ghoul2 details themselves
-        //		OutputDebugString(Q_Format("G2_SaveGhoul2Models(): ghoul2[{}].mModelindex = {}\n", i, ghoul2[i].mModelindex).c_str());
-        memcpy(tempBuffer, &ghoul2[i].mModelindex, ghoul2BlockSize);
-        tempBuffer += ghoul2BlockSize;
-
-        // save out how many surfaces we have
-        *(int*)tempBuffer = ghoul2[i].mSlist.size();
-        tempBuffer += 4;
-
-        // now save the all the surface list info
-        for (size_t x = 0; x < ghoul2[i].mSlist.size(); x++) {
-            memcpy(tempBuffer, &ghoul2[i].mSlist[x], SURFACE_SAVE_BLOCK_SIZE);
-            tempBuffer += SURFACE_SAVE_BLOCK_SIZE;
-        }
-
-        // save out how many bones we have
-        *(int*)tempBuffer = ghoul2[i].mBlist.size();
-        tempBuffer += 4;
-
-        // now save the all the bone list info
-        for (size_t x = 0; x < ghoul2[i].mBlist.size(); x++) {
-            memcpy(tempBuffer, &ghoul2[i].mBlist[x], BONE_SAVE_BLOCK_SIZE);
-            tempBuffer += BONE_SAVE_BLOCK_SIZE;
-        }
-
-        // save out how many bolts we have
-        *(int*)tempBuffer = ghoul2[i].mBltlist.size();
-        tempBuffer += 4;
-
-        // lastly save the all the bolt list info
-        for (size_t x = 0; x < ghoul2[i].mBltlist.size(); x++) {
-            memcpy(tempBuffer, &ghoul2[i].mBltlist[x], BOLT_SAVE_BLOCK_SIZE);
-            tempBuffer += BOLT_SAVE_BLOCK_SIZE;
-        }
-    }
-
-    return true;
-}
-
-// have to free space malloced in the save system here because the game DLL can't.
-void G2_FreeSaveBuffer(char* buffer)
-{
-    Z_Free(buffer);
-}
-
 bool G2_SetupModelPointers(CGhoul2Info* ghlInfo);
 bool G2_SetupModelPointers(CGhoul2Info_v& ghoul2);
-
-void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
-{
-    // first thing, lets see how many ghoul2 models we have, and resize our buffers accordingly
-    int newSize = *(int*)buffer;
-    ghoul2.resize(newSize);
-    buffer += 4;
-
-    // did we actually resize to a value?
-    if (!newSize) {
-        // no, ok, well, done then.
-        return;
-    }
-
-    // this one isn't a define since I couldn't work out how to figure it out at compile time
-    int ghoul2BlockSize = (size_t)&ghoul2[0].mTransformedVertsArray - (size_t)&ghoul2[0].mModelindex;
-
-    // now we have enough instances, lets go through each one and load up the relevant details
-    for (int i = 0; i < ghoul2.size(); i++) {
-        ghoul2[i].mSkelFrameNum = 0;
-        ghoul2[i].mModelindex = -1;
-        ghoul2[i].mFileName[0] = 0;
-        ghoul2[i].mValid = false;
-        // load the ghoul2 info from the buffer
-        memcpy(&ghoul2[i].mModelindex, buffer, ghoul2BlockSize);
-        //		OutputDebugString(Q_Format("G2_LoadGhoul2Model(): ghoul2[{}].mModelindex = {}\n", i, ghoul2[i].mModelindex).c_str());
-        buffer += ghoul2BlockSize;
-
-        if (ghoul2[i].mModelindex != -1 && ghoul2[i].mFileName[0]) {
-            ghoul2[i].mModelindex = i;
-            G2_SetupModelPointers(&ghoul2[i]);
-        }
-
-        // give us enough surfaces to load up the data
-        ghoul2[i].mSlist.resize(*(int*)buffer);
-        buffer += 4;
-
-        // now load all the surfaces
-        for (size_t x = 0; x < ghoul2[i].mSlist.size(); x++) {
-            memcpy(&ghoul2[i].mSlist[x], buffer, SURFACE_SAVE_BLOCK_SIZE);
-            buffer += SURFACE_SAVE_BLOCK_SIZE;
-        }
-
-        // give us enough bones to load up the data
-        ghoul2[i].mBlist.resize(*(int*)buffer);
-        buffer += 4;
-
-        // now load all the bones
-        for (size_t x = 0; x < ghoul2[i].mBlist.size(); x++) {
-            memcpy(&ghoul2[i].mBlist[x], buffer, BONE_SAVE_BLOCK_SIZE);
-            buffer += BONE_SAVE_BLOCK_SIZE;
-        }
-        ghoul2[i].mBlist.Changed();
-
-        // give us enough bolts to load up the data
-        ghoul2[i].mBltlist.resize(*(int*)buffer);
-        buffer += 4;
-
-        // now load all the bolts
-        for (size_t x = 0; x < ghoul2[i].mBltlist.size(); x++) {
-            // every member but position, the last, which is not saved (rebuilt every frame)
-            memcpy((void*)&ghoul2[i].mBltlist[x], buffer, BOLT_SAVE_BLOCK_SIZE);
-            buffer += BOLT_SAVE_BLOCK_SIZE;
-        }
-    }
-}
-
-void G2_LerpAngles(CGhoul2Info_v& ghoul2, CGhoul2Info_v& nextGhoul2, float interpolation)
-{
-    // loop each model
-    for (int i = 0; i < ghoul2.size(); i++) {
-        if (ghoul2[i].mModelindex != -1) {
-            // now walk the bone list
-            for (size_t x = 0; x < ghoul2[i].mBlist.size(); x++) {
-                boneInfo_t& bone = ghoul2[i].mBlist[x];
-                // sure we have one to lerp to?
-                if ((nextGhoul2.size() > i) && (nextGhoul2[i].mModelindex != -1) && (nextGhoul2[i].mBlist.size() > x) &&
-                    (nextGhoul2[i].mBlist[x].boneNumber != -1)) {
-                    boneInfo_t& nextBone = nextGhoul2[i].mBlist[x];
-                    // does this bone override actually have anything in it, and if it does, is it a bone angles override?
-                    if ((bone.boneNumber != -1) && Any((bone.flags) & (boneFlags_t::BONE_ANGLES_TOTAL))) {
-                        float* nowMatrix = (float*)&bone.matrix;
-                        float* nextMatrix = (float*)&nextBone.matrix;
-                        float* newMatrix = (float*)&bone.newMatrix;
-                        // now interpolate the matrix
-                        for (int z = 0; z < 12; z++) {
-                            newMatrix[z] = nowMatrix[z] + interpolation * (nextMatrix[z] - nowMatrix[z]);
-                        }
-                    }
-                }
-                else {
-                    memcpy(&ghoul2[i].mBlist[x].newMatrix, &ghoul2[i].mBlist[x].matrix, sizeof(mdxaBone_t));
-                }
-            }
-        }
-    }
-}

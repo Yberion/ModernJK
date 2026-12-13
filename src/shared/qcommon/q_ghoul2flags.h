@@ -24,8 +24,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #pragma once
 
-// q_ghoul2flags.h -- the flags of ghoul2's surfaces and of the ragdoll's bones and effectors, and the axes of a bone's
-// matrix: one definition for the trees that share them (multiplayer, and Jedi Academy's and Jedi Outcast's single player).
+// q_ghoul2flags.h -- the flags of ghoul2's surfaces, of a bone's override, of an instance's model and of the ragdoll's
+// bones and effectors, and the axes of a bone's matrix: one definition for the trees that share them (multiplayer, and
+// Jedi Academy's and Jedi Outcast's single player).
 
 #include "q_enum.h"
 
@@ -50,6 +51,48 @@ enum class g2SurfaceFlags_t {
     G2SURFACEFLAG_GENERATED = 0x00000200      //
 };
 template <> inline constexpr bool enableEnumFlags<g2SurfaceFlags_t> = true;
+
+// the flags of a bone's override (boneInfo_t::flags): an angles call sets BONE_ANGLES_TOTAL's, an animation call
+// BONE_ANIM_TOTAL's
+enum class boneFlags_t {
+    BONE_NONE = 0,
+    BONE_ANGLES_PREMULT = 0x0001,
+    BONE_ANGLES_POSTMULT = 0x0002,
+    BONE_ANGLES_REPLACE = 0x0004,
+    // rww - RAGDOLL_BEGIN
+    BONE_ANGLES_RAGDOLL = 0x2000, // the rag flags give more details
+    BONE_ANGLES_IK = 0x4000,      // the rag flags give more details
+                                  // rww - RAGDOLL_END
+    BONE_ANGLES_TOTAL = (BONE_ANGLES_PREMULT | BONE_ANGLES_POSTMULT | BONE_ANGLES_REPLACE),
+
+    BONE_ANIM_OVERRIDE = 0x0008,
+    BONE_ANIM_OVERRIDE_LOOP = 0x0010,                          // Causes Last Frame To Lerp to First Frame And Start Over
+    BONE_ANIM_OVERRIDE_FREEZE = (0x0040 + BONE_ANIM_OVERRIDE), // Causes Last Frame To Freeze And Not Loop To Beginning
+    BONE_ANIM_BLEND = 0x0080,                                  // Blends to and from previously played frame on same bone for given time
+    BONE_ANIM_TOTAL = (BONE_ANIM_OVERRIDE | BONE_ANIM_OVERRIDE_LOOP | BONE_ANIM_OVERRIDE_FREEZE | BONE_ANIM_BLEND)
+};
+template <> inline constexpr bool enableEnumFlags<boneFlags_t> = true;
+
+// the flags of a model of an instance (CGhoul2Info::mFlags)
+enum class ghoul2Flags_t {
+    GHOUL2_NONE = 0,
+    GHOUL2_NOCOLLIDE = 0x001,
+    GHOUL2_NORENDER = 0x002,
+    GHOUL2_NOMODEL = 0x004,
+    GHOUL2_NEWORIGIN = 0x008,
+
+    // thiese flags are on the model and correspond to...
+    // GHOUL2_RESERVED_FOR_RAGDOLL = 0x0ff0,  // these are not defined here for dependecies sake
+    GHOUL2_RAG_STARTED = 0x0010,                // we are actually a ragdoll
+    GHOUL2_RAG_PENDING = 0x0100,                // got start death anim but not end death anim
+    GHOUL2_RAG_DONE = 0x0200,                   // got end death anim
+    GHOUL2_RAG_COLLISION_DURING_DEATH = 0x0400, // ever have gotten a collision (da) event
+    GHOUL2_RAG_COLLISION_SLIDE = 0x0800,        // ever have gotten a collision (slide) event
+    GHOUL2_RAG_FORCESOLVE = 0x1000,             // api-override, determine if ragdoll should be forced to continue solving even if it thinks it is settled
+
+    GHOUL2_CRAZY_SMOOTH = 0x4000 // hack for smoothing during ugly situations. forgive me.
+};
+template <> inline constexpr bool enableEnumFlags<ghoul2Flags_t> = true;
 
 // the flags of a ragdoll's bone (boneInfo_t::RagFlags, and the IK's overrides)
 enum class ragBoneFlags_t {

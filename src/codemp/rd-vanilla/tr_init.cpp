@@ -1884,10 +1884,8 @@ Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* rimp)
     re.G2API_CopyGhoul2Instance = G2Digested<decltype(re.G2API_CopyGhoul2Instance)>::Entry<G2API_CopyGhoul2Instance>();
     re.G2API_CopySpecificG2Model = G2Digested<decltype(re.G2API_CopySpecificG2Model)>::Entry<G2API_CopySpecificG2Model>();
     re.G2API_DetachG2Model = G2Digested<decltype(re.G2API_DetachG2Model)>::Entry<G2API_DetachG2Model>();
-    re.G2API_DoesBoneExist = G2Digested<decltype(re.G2API_DoesBoneExist)>::Entry<G2API_DoesBoneExist>();
     re.G2API_DuplicateGhoul2Instance = G2Digested<decltype(re.G2API_DuplicateGhoul2Instance)>::Entry<G2API_DuplicateGhoul2Instance>();
     re.G2API_CopyGhoul2Pose = G2Digested<decltype(re.G2API_CopyGhoul2Pose)>::Entry<G2API_CopyGhoul2Pose>();
-    re.G2API_FreeSaveBuffer = G2Digested<decltype(re.G2API_FreeSaveBuffer)>::Entry<G2API_FreeSaveBuffer>();
     re.G2API_GetAnimFileName = G2Digested<decltype(re.G2API_GetAnimFileName)>::Entry<G2API_GetAnimFileName>();
     re.G2API_GetAnimFileNameIndex = G2Digested<decltype(re.G2API_GetAnimFileNameIndex)>::Entry<G2API_GetAnimFileNameIndex>();
     re.G2API_GetAnimRange = G2Digested<decltype(re.G2API_GetAnimRange)>::Entry<G2API_GetAnimRange>();
@@ -1901,7 +1899,6 @@ Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* rimp)
     re.G2API_GetRagBonePos = G2Digested<decltype(re.G2API_GetRagBonePos)>::Entry<G2API_GetRagBonePos>();
     re.G2API_GetSurfaceIndex = G2Digested<decltype(re.G2API_GetSurfaceIndex)>::Entry<G2API_GetSurfaceIndex>();
     re.G2API_GetSurfaceName = G2Digested<decltype(re.G2API_GetSurfaceName)>::Entry<G2API_GetSurfaceName>();
-    re.G2API_GetSurfaceOnOff = G2Digested<decltype(re.G2API_GetSurfaceOnOff)>::Entry<G2API_GetSurfaceOnOff>();
     re.G2API_GetSurfaceRenderStatus = G2Digested<decltype(re.G2API_GetSurfaceRenderStatus)>::Entry<G2API_GetSurfaceRenderStatus>();
     re.G2API_GetTime = G2Digested<decltype(re.G2API_GetTime)>::Entry<G2API_GetTime>();
     re.G2API_Ghoul2Size = G2Digested<decltype(re.G2API_Ghoul2Size)>::Entry<G2API_Ghoul2Size>();
@@ -1915,8 +1912,6 @@ Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* rimp)
     re.G2API_IsPaused = G2Digested<decltype(re.G2API_IsPaused)>::Entry<G2API_IsPaused>();
     re.G2API_ListBones = G2Digested<decltype(re.G2API_ListBones)>::Entry<G2API_ListBones>();
     re.G2API_ListSurfaces = G2Digested<decltype(re.G2API_ListSurfaces)>::Entry<G2API_ListSurfaces>();
-    re.G2API_LoadGhoul2Models = G2Digested<decltype(re.G2API_LoadGhoul2Models)>::Entry<G2API_LoadGhoul2Models>();
-    re.G2API_LoadSaveCodeDestructGhoul2Info = G2Digested<decltype(re.G2API_LoadSaveCodeDestructGhoul2Info)>::Entry<G2API_LoadSaveCodeDestructGhoul2Info>();
     re.G2API_PauseBoneAnim = G2Digested<decltype(re.G2API_PauseBoneAnim)>::Entry<G2API_PauseBoneAnim>();
     re.G2API_PrecacheGhoul2Model = G2Digested<decltype(re.G2API_PrecacheGhoul2Model)>::Entry<G2API_PrecacheGhoul2Model>();
     re.G2API_RagEffectorGoal = G2Digested<decltype(re.G2API_RagEffectorGoal)>::Entry<G2API_RagEffectorGoal>();
@@ -1930,7 +1925,6 @@ Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* rimp)
     re.G2API_RemoveGhoul2Models = G2Digested<decltype(re.G2API_RemoveGhoul2Models)>::Entry<G2API_RemoveGhoul2Models>();
     re.G2API_RemoveSurface = G2Digested<decltype(re.G2API_RemoveSurface)>::Entry<G2API_RemoveSurface>();
     re.G2API_ResetRagDoll = G2Digested<decltype(re.G2API_ResetRagDoll)>::Entry<G2API_ResetRagDoll>();
-    re.G2API_SaveGhoul2Models = G2Digested<decltype(re.G2API_SaveGhoul2Models)>::Entry<G2API_SaveGhoul2Models>();
     re.G2API_SetBoltInfo = G2Digested<decltype(re.G2API_SetBoltInfo)>::Entry<G2API_SetBoltInfo>();
     re.G2API_SetBoneAngles = G2Digested<decltype(re.G2API_SetBoneAngles)>::Entry<G2API_SetBoneAngles>();
     re.G2API_SetBoneAnglesIndex = G2Digested<decltype(re.G2API_SetBoneAnglesIndex)>::Entry<G2API_SetBoneAnglesIndex>();
@@ -1959,7 +1953,7 @@ Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* rimp)
     re.G2API_GetNumGoreMarks = G2Digested<decltype(re.G2API_GetNumGoreMarks)>::Entry<G2API_GetNumGoreMarks>();
     re.G2API_AddSkinGore = G2Digested<decltype(re.G2API_AddSkinGore)>::Entry<G2API_AddSkinGore>();
     re.G2API_ClearSkinGore = G2Digested<decltype(re.G2API_ClearSkinGore)>::Entry<G2API_ClearSkinGore>();
-#endif // _SOF2
+#endif // _G2_GORE
 
     // this is set in R_Init
     // re.G2VertSpaceServer	= G2VertSpaceServer;

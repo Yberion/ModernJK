@@ -206,40 +206,6 @@ void G2_SetSurfaceOnOffFromSkin(CGhoul2Info* ghlInfo, qhandle_t renderSkin)
     }
 }
 
-// return a named surfaces off flags - should tell you if this surface is on or off.
-g2SurfaceFlags_t G2_IsSurfaceOff(CGhoul2Info* ghlInfo, surfaceInfo_v& slist, const char* surfaceName)
-{
-    model_t* mod = (model_t*)ghlInfo->currentModel;
-    int surfIndex = -1;
-    mdxmSurface_t* surf = nullptr;
-
-    // did we find a ghoul 2 model or not?
-    if (!mod->mdxm) {
-        return g2SurfaceFlags_t::G2SURFACEFLAG_NONE;
-    }
-
-    // first find if we already have this surface in the list
-    surf = G2_FindSurface(ghlInfo, slist, surfaceName, &surfIndex);
-    if (surf) {
-        // set descendants value
-        return slist[surfIndex].offFlags;
-    }
-    // ok, we didn't find it in the surface list. Lets look at the original surface then.
-
-    mdxmSurfHierarchy_t* surface = (mdxmSurfHierarchy_t*)((byte*)mod->mdxm + mod->mdxm->ofsSurfHierarchy);
-
-    for (int i = 0; i < mod->mdxm->numSurfaces; i++) {
-        if (!Q_stricmp(surfaceName, surface->name)) {
-            return G2_SurfaceFlags(surface);
-        }
-        // find the next surface
-        surface = (mdxmSurfHierarchy_t*)((byte*)surface + G2_SurfaceInfoBytes(surface));
-    }
-
-    assert(0);
-    return g2SurfaceFlags_t::G2SURFACEFLAG_NONE;
-}
-
 void G2_FindRecursiveSurface(model_t* currentModel, int surfaceNum, surfaceInfo_v& rootList, int* activeSurfaces)
 {
     int i;
@@ -348,7 +314,7 @@ bool G2_SetRootSurface(CGhoul2Info_v& ghoul2, const int modelIndex, const char* 
         G2_RemoveRedundantBoneOverrides(ghoul2[modelIndex].mBlist, activeBones);
 
         // then remove all bolts that point at surfaces or bones that *arent* active.
-        G2_RemoveRedundantBolts(ghoul2[modelIndex].mBltlist, ghoul2[modelIndex].mSlist, activeSurfaces, activeBones);
+        G2_RemoveRedundantBolts(ghoul2[modelIndex].mBltlist, activeSurfaces, activeBones);
 
         // then remove all models on this ghoul2 instance that use those bolts that are being removed.
         for (int i = 0; i < ghoul2.size(); i++) {
@@ -428,7 +394,7 @@ bool G2_SetRootSurface(CGhoul2Info_v& ghoul2, const int modelIndex, const char* 
                 G2_RemoveRedundantBoneOverrides(ghoul2[modelIndex].mBlist, activeBones);
 
                 // then remove all bolts that point at surfaces or bones that *arent* active.
-                G2_RemoveRedundantBolts(ghoul2[modelIndex].mBltlist, ghoul2[modelIndex].mSlist, activeSurfaces, activeBones);
+                G2_RemoveRedundantBolts(ghoul2[modelIndex].mBltlist, activeSurfaces, activeBones);
 
                 // then remove all models on this ghoul2 instance that use those bolts that are being removed.
                 for (int i=0; i<ghoul2.size(); i++)

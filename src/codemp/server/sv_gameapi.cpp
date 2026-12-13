@@ -1643,9 +1643,6 @@ static bool SV_G2API_GetBoltMatrix_NoRecNoRot(void* ghoul2, const int modelIndex
 static int SV_G2API_InitGhoul2Model(void** ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
                                     int lodBias)
 {
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 1;
-#endif
     return re->G2API_InitGhoul2Model((CGhoul2Info_v**)ghoul2Ptr, fileName, modelIndex, customSkin, customShader, modelFlags, lodBias);
 }
 
@@ -1668,9 +1665,6 @@ static void SV_G2API_CollisionDetect(CollisionRecord_t* collRecMap, void* ghoul2
 
 static void SV_G2API_CleanGhoul2Models(void** ghoul2Ptr)
 {
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 1;
-#endif
     re->G2API_CleanGhoul2Models((CGhoul2Info_v**)ghoul2Ptr);
 }
 
@@ -1730,9 +1724,6 @@ static void SV_G2API_CopySpecificGhoul2Model(void* g2From, int modelFrom, void* 
 
 static void SV_G2API_DuplicateGhoul2Instance(void* g2From, void** g2To)
 {
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 1;
-#endif
     if (!g2From || !g2To)
         return;
     re->G2API_DuplicateGhoul2Instance(*((CGhoul2Info_v*)g2From), (CGhoul2Info_v**)g2To);
@@ -1752,17 +1743,11 @@ static bool SV_G2API_HasGhoul2ModelOnIndex(void* ghlInfo, int modelIndex)
 
 static bool SV_G2API_RemoveGhoul2Model(void* ghlInfo, int modelIndex)
 {
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 1;
-#endif
     return re->G2API_RemoveGhoul2Model((CGhoul2Info_v**)ghlInfo, modelIndex);
 }
 
 static bool SV_G2API_RemoveGhoul2Models(void* ghlInfo)
 {
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 1;
-#endif
     return re->G2API_RemoveGhoul2Models((CGhoul2Info_v**)ghlInfo);
 }
 
@@ -1806,14 +1791,6 @@ static bool SV_G2API_SetNewOrigin(void* ghoul2, const int boltIndex)
     if (!ghoul2)
         return false;
     return re->G2API_SetNewOrigin(*((CGhoul2Info_v*)ghoul2), boltIndex);
-}
-
-static bool SV_G2API_DoesBoneExist(void* ghoul2, int modelIndex, const char* boneName)
-{
-    if (!ghoul2)
-        return false;
-    CGhoul2Info_v& g2 = *((CGhoul2Info_v*)ghoul2);
-    return re->G2API_DoesBoneExist(g2, modelIndex, boneName);
 }
 
 static std::optional<g2SurfaceFlags_t> SV_G2API_GetSurfaceRenderStatus(void* ghoul2, const int modelIndex, const char* surfaceName)
@@ -2281,7 +2258,6 @@ void SV_BindGame(void)
         gi.G2API_SetRootSurface = SV_G2API_SetRootSurface;
         gi.G2API_SetSurfaceOnOff = SV_G2API_SetSurfaceOnOff;
         gi.G2API_SetNewOrigin = SV_G2API_SetNewOrigin;
-        gi.G2API_DoesBoneExist = SV_G2API_DoesBoneExist;
         gi.G2API_GetSurfaceRenderStatus = SV_G2API_GetSurfaceRenderStatus;
         gi.G2API_AbsurdSmoothing = SV_G2API_AbsurdSmoothing;
         gi.G2API_SetRagDoll = SV_G2API_SetRagDoll;

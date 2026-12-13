@@ -1375,16 +1375,6 @@ void RE_HunkClearCrap(void)
     tr.numSkins = 0;
 }
 
-void R_ModelFree(void)
-{
-    modelGeneration++; // the Ghoul2 instances' model pointers set up again (G2_SetupModelPointers)
-    if (CachedModels) {
-        RE_RegisterModels_DeleteAll();
-        delete CachedModels;
-        CachedModels = nullptr;
-    }
-}
-
 /*
 ================
 R_Modellist_f
@@ -1410,12 +1400,6 @@ void R_Modellist_f(void)
         total += mod->dataSize;
     }
     Q_Println("{:8} : Total models", total);
-
-#if 0 // not working right with new hunk
-	if ( tr.world ) {
-		Q_Println("\n{:8} : {}", tr.world->dataSize, tr.world->name);
-	}
-#endif
 }
 
 //=============================================================================

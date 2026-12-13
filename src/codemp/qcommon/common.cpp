@@ -54,10 +54,6 @@ cvar_t* com_sv_running;
 cvar_t* com_cl_running;
 cvar_t* com_logfile; // 1 = buffer log, 2 = flush after each print
 
-#ifdef G2_PERFORMANCE_ANALYSIS
-cvar_t* com_G2Report;
-#endif
-
 cvar_t* com_version;
 cvar_t* com_buildScript; // for automated data building scripts
 cvar_t* com_bootlogo;
@@ -1165,10 +1161,6 @@ void Com_Init(char* commandLine)
         com_ansiColor = Cvar_Get("com_ansiColor", "0", cvarFlags_t::CVAR_ARCHIVE_ND);
 #endif
 
-#ifdef G2_PERFORMANCE_ANALYSIS
-        com_G2Report = Cvar_Get("com_G2Report", "0", cvarFlags_t::CVAR_NONE);
-#endif
-
         com_affinity = Cvar_Get("com_affinity", "0", cvarFlags_t::CVAR_ARCHIVE_ND);
 
         com_bootlogo = Cvar_Get("com_bootlogo", "1", cvarFlags_t::CVAR_ARCHIVE_ND, "Show intro movies");
@@ -1356,14 +1348,6 @@ int Com_ModifyMsec(int msec)
     return msec;
 }
 
-#ifdef G2_PERFORMANCE_ANALYSIS
-#include "timing.h"
-void G2Time_ResetTimers(void);
-void G2Time_ReportTimers(void);
-extern timing_c G2PerformanceTimer_PreciseFrame;
-extern int G2Time_PreciseFrame;
-#endif
-
 /*
 =================
 Com_Frame
@@ -1373,9 +1357,6 @@ void Com_Frame(void)
 {
 
     try {
-#ifdef G2_PERFORMANCE_ANALYSIS
-        G2PerformanceTimer_PreciseFrame.Start();
-#endif
         int msec;
         static int lastTime = 0;
         static int64_t deadline = 0, started = 0; // the last frame's deadline and start, in ns
@@ -1561,16 +1542,6 @@ void Com_Frame(void)
         Q_Println("{}", Com_ErrorString(code));
         return;
     }
-
-#ifdef G2_PERFORMANCE_ANALYSIS
-    G2Time_PreciseFrame += G2PerformanceTimer_PreciseFrame.End();
-
-    if (com_G2Report && com_G2Report->integer) {
-        G2Time_ReportTimers();
-    }
-
-    G2Time_ResetTimers();
-#endif
 }
 
 /*

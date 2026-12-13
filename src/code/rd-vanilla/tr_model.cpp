@@ -35,8 +35,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/ghoul2/engine/G2_trace.h>
 
 #define LL(x) x = LittleLong(x)
-#define LS(x) x = LittleShort(x)
-#define LF(x) x = LittleFloat(x)
 
 void RE_LoadWorldMap_Actual(const char* name, world_t& worldData, int index); // should only be called for sub-bsp instances
 
@@ -754,14 +752,6 @@ static bool R_LoadMD3(model_t* mod, int lod, void* buffer, const char* mod_name,
     int version;
     int size;
 
-#ifdef Q3_BIG_ENDIAN
-    md3Frame_t* frame;
-    md3Triangle_t* tri;
-    md3St_t* st;
-    md3XyzNormal_t* xyz;
-    md3Tag_t* tag;
-#endif
-
     pinmodel = (md3Header_t*)buffer;
     //
     // read some fields from the binary, but only LittleLong() them when we know this wasn't an already-cached model...
@@ -818,30 +808,6 @@ static bool R_LoadMD3(model_t* mod, int lod, void* buffer, const char* mod_name,
         return true; // All done. Stop, go no further, do not pass Go...
     }
 
-#ifdef Q3_BIG_ENDIAN
-    // swap all the frames
-    frame = (md3Frame_t*)((byte*)mod->md3[lod] + mod->md3[lod]->ofsFrames);
-    for (i = 0; i < mod->md3[lod]->numFrames; i++, frame++) {
-        LF(frame->radius);
-        for (j = 0; j < 3; j++) {
-            LF(frame->bounds[0][j]);
-            LF(frame->bounds[1][j]);
-            LF(frame->localOrigin[j]);
-        }
-    }
-
-    // swap all the tags
-    tag = (md3Tag_t*)((byte*)mod->md3[lod] + mod->md3[lod]->ofsTags);
-    for (i = 0; i < mod->md3[lod]->numTags * mod->md3[lod]->numFrames; i++, tag++) {
-        for (j = 0; j < 3; j++) {
-            LF(tag->origin[j]);
-            LF(tag->axis[0][j]);
-            LF(tag->axis[1][j]);
-            LF(tag->axis[2][j]);
-        }
-    }
-#endif
-
     // swap all the surfaces
     surf = (md3Surface_t*)((byte*)mod->md3[lod] + mod->md3[lod]->ofsSurfaces);
     for (i = 0; i < mod->md3[lod]->numSurfaces; i++) {
@@ -890,33 +856,6 @@ static bool R_LoadMD3(model_t* mod, int lod, void* buffer, const char* mod_name,
             }
             RE_RegisterModels_StoreShaderRequest(mod_name, &shader->name[0], &shader->shaderIndex);
         }
-
-#ifdef Q3_BIG_ENDIAN
-        // swap all the triangles
-        tri = (md3Triangle_t*)((byte*)surf + surf->ofsTriangles);
-        for (j = 0; j < surf->numTriangles; j++, tri++) {
-            LL(tri->indexes[0]);
-            LL(tri->indexes[1]);
-            LL(tri->indexes[2]);
-        }
-
-        // swap all the ST
-        st = (md3St_t*)((byte*)surf + surf->ofsSt);
-        for (j = 0; j < surf->numVerts; j++, st++) {
-            LF(st->st[0]);
-            LF(st->st[1]);
-        }
-
-        // swap all the XyzNormals
-        xyz = (md3XyzNormal_t*)((byte*)surf + surf->ofsXyzNormals);
-        for (j = 0; j < surf->numVerts * surf->numFrames; j++, xyz++) {
-            LS(xyz->xyz[0]);
-            LS(xyz->xyz[1]);
-            LS(xyz->xyz[2]);
-
-            LS(xyz->normal);
-        }
-#endif
 
         // find the next surface
         surf = (md3Surface_t*)((byte*)surf + surf->ofsEnd);

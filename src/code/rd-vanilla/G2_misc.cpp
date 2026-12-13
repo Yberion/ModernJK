@@ -1107,7 +1107,7 @@ void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2)
 
     for (int i = 0; i < model_count; ++i) {
         // first save out the ghoul2 details themselves
-        ghoul2[i].sg_export(saved_game);
+        saved_game.write<>(ghoul2[i]);
 
         // save out how many surfaces we have
         const int surface_count = static_cast<int>(ghoul2[i].mSlist.size());
@@ -1116,7 +1116,7 @@ void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2)
 
         // now save the all the surface list info
         for (int x = 0; x < surface_count; ++x) {
-            ghoul2[i].mSlist[x].sg_export(saved_game);
+            saved_game.write<>(ghoul2[i].mSlist[x]);
         }
 
         // save out how many bones we have
@@ -1126,7 +1126,7 @@ void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2)
 
         // now save the all the bone list info
         for (int x = 0; x < bone_count; ++x) {
-            ghoul2[i].mBlist[x].sg_export(saved_game);
+            saved_game.write<>(ghoul2[i].mBlist[x]);
         }
 
         // save out how many bolts we have
@@ -1136,7 +1136,7 @@ void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2)
 
         // lastly save the all the bolt list info
         for (int x = 0; x < bolt_count; ++x) {
-            ghoul2[i].mBltlist[x].sg_export(saved_game);
+            saved_game.write<>(ghoul2[i].mBltlist[x]);
         }
     }
 
@@ -1183,7 +1183,7 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
         ghoul2[i].mValid = false;
 
         // load the ghoul2 info from the buffer
-        ghoul2[i].sg_import(saved_game);
+        saved_game.read<>(ghoul2[i]);
 
         if (ghoul2[i].mModelindex != -1 && ghoul2[i].mFileName[0]) {
             ghoul2[i].mModelindex = i;
@@ -1200,7 +1200,7 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
 
         // now load all the surfaces
         for (decltype(surface_count) x = 0; x < surface_count; ++x) {
-            ghoul2[i].mSlist[x].sg_import(saved_game);
+            saved_game.read<>(ghoul2[i].mSlist[x]);
         }
 
         // give us enough bones to load up the data
@@ -1212,7 +1212,7 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
 
         // now load all the bones
         for (decltype(bone_count) x = 0; x < bone_count; ++x) {
-            ghoul2[i].mBlist[x].sg_import(saved_game);
+            saved_game.read<>(ghoul2[i].mBlist[x]);
             ghoul2[i].mBlist[x].anglesInputs.valid = false;
         }
         ghoul2[i].mBlist.Changed();
@@ -1226,7 +1226,7 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
 
         // now load all the bolts
         for (decltype(bolt_count) x = 0; x < bolt_count; ++x) {
-            ghoul2[i].mBltlist[x].sg_import(saved_game);
+            saved_game.read<>(ghoul2[i].mBltlist[x]);
         }
     }
 

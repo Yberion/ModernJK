@@ -485,9 +485,6 @@ static bool CL_G2API_GetBoltMatrix_NoRecNoRot(void* ghoul2, const int modelIndex
 static int CL_G2API_InitGhoul2Model(void** ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
                                     int lodBias)
 {
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 0;
-#endif
     return re->G2API_InitGhoul2Model((CGhoul2Info_v**)ghoul2Ptr, fileName, modelIndex, customSkin, customShader, modelFlags, lodBias);
 }
 
@@ -510,9 +507,6 @@ static void CL_G2API_CollisionDetect(CollisionRecord_t* collRecMap, void* ghoul2
 
 static void CL_G2API_CleanGhoul2Models(void** ghoul2Ptr)
 {
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 0;
-#endif
     re->G2API_CleanGhoul2Models((CGhoul2Info_v**)ghoul2Ptr);
 }
 
@@ -587,9 +581,6 @@ static void CL_G2API_CopySpecificGhoul2Model(void* g2From, int modelFrom, void* 
 
 static void CL_G2API_DuplicateGhoul2Instance(void* g2From, void** g2To)
 {
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 0;
-#endif
     if (!g2From || !g2To)
         return;
     re->G2API_DuplicateGhoul2Instance(*((CGhoul2Info_v*)g2From), (CGhoul2Info_v**)g2To);
@@ -602,9 +593,6 @@ static bool CL_G2API_HasGhoul2ModelOnIndex(void* ghlInfo, int modelIndex)
 
 static bool CL_G2API_RemoveGhoul2Model(void* ghlInfo, int modelIndex)
 {
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 0;
-#endif
     return re->G2API_RemoveGhoul2Model((CGhoul2Info_v**)ghlInfo, modelIndex);
 }
 
@@ -695,14 +683,6 @@ static bool CL_G2API_SetNewOrigin(void* ghoul2, const int boltIndex)
     if (!ghoul2)
         return false;
     return re->G2API_SetNewOrigin(*((CGhoul2Info_v*)ghoul2), boltIndex);
-}
-
-static bool CL_G2API_DoesBoneExist(void* ghoul2, int modelIndex, const char* boneName)
-{
-    if (!ghoul2)
-        return false;
-    CGhoul2Info_v& g2 = *((CGhoul2Info_v*)ghoul2);
-    return re->G2API_DoesBoneExist(g2, modelIndex, boneName);
 }
 
 static std::optional<g2SurfaceFlags_t> CL_G2API_GetSurfaceRenderStatus(void* ghoul2, const int modelIndex, const char* surfaceName)
@@ -1070,7 +1050,6 @@ void CL_BindCGame(void)
         cgi.G2API_SetRootSurface = CL_G2API_SetRootSurface;
         cgi.G2API_SetSurfaceOnOff = CL_G2API_SetSurfaceOnOff;
         cgi.G2API_SetNewOrigin = CL_G2API_SetNewOrigin;
-        cgi.G2API_DoesBoneExist = CL_G2API_DoesBoneExist;
         cgi.G2API_GetSurfaceRenderStatus = CL_G2API_GetSurfaceRenderStatus;
         cgi.G2API_GetTime = CL_G2API_GetTime;
         cgi.G2API_SetTime = CL_G2API_SetTime;

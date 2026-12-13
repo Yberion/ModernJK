@@ -58,7 +58,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 41. **Your player in the single player drawn when its command runs**: in Jedi Academy's and Jedi Outcast's single player your player moves on the screen 0 ms after your key, where it took 59 to 66 ms, your events played once each and in the force speed; on a plat, a ridden vehicle or in a monster's grip your view stays on the drawn carrier (a ridden swoop 15.6 units off on average before); your shot's projectile leaves the muzzle in the frame of its sound (62 to 100 ms later before, up to 400 under the force speed), launched at your command, and reaches a wall when the drawn world does, without a jump (section [73](#73-your-player-in-the-single-player-drawn-when-its-command-runs)).
 42. **The single player's bodies posed by the server**: the single player's server poses every body at its tick, your player at each command, and judges the blows and the shots on those poses, no longer on what the last frame drew (blades 56 ms old, an NPC hit 36.5 units off its place); the bodies' turns the same at every frame rate and in real time under the force speed; the riders and the held bodies placed by the server (section [74](#74-the-single-players-bodies-posed-by-the-server)).
 43. **Ghoul2's results the same at every run**: the animated models' calls give the same results to the bit at every run, with any build: a saber blow is no longer tested on a body's previous model, a model bolted to another (a saber in a hand) follows its parent's change at once, and memory nothing wrote is no longer read (section [75](#75-ghoul2s-results-the-same-at-every-run)).
-44. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+44. **Ghoul2's records written once, its limits the same**: the three games share one definition of the animated models' records, with 1,024 instances and 8 models an instance in each: the single player no longer stops at its 513th instance ("Out of ghoul2 info slots"), the multiplayer no longer refuses an instance's sixth model; about 6,300 lines no game reached removed (section [76](#76-ghoul2s-records-written-once-its-limits-the-same-in-the-three-games)).
+45. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -202,6 +203,7 @@ Each line links to its section.
 | [25. Client](#25-client-fixes-outside-the-netcode) | shots louder at a high frame rate, menu cursor too fast, keypad binds, servers hidden from the browser; images decoded by another library on Windows and on Linux; the pk3 archives read through libraries of 2010 and 2013, the system's on Linux; every texture compressed by the graphics driver as it loads | fixed; one image decoder everywhere, more than twice as fast; one reader of the archives everywhere, 1.8 times as fast; a player's model loaded in 20 ms instead of 71 |
 | [26. Shots](#26-the-shots-towards-the-point-aimed-at) | from a fixed point beside the eyes, parallel to the view; the NPCs and the bots fire beside what they aim at, the emplaced gun beside its crosshair | from the same point towards the point the eyes aim at, for every shooter; the crosshair where the shot lands |
 | [75. Ghoul2's results the same at every run](#75-ghoul2s-results-the-same-at-every-run) | a saber blow could be tested on a body's previous model; a saber bolted to a hand could follow the hand of before; memory nothing wrote read by the bones, the ragdoll and the single player's traces | the same results to the bit at every run, checked by a digest of every call |
+| [76. Ghoul2's records written once](#76-ghoul2s-records-written-once-its-limits-the-same-in-the-three-games) | a definition of the records in each game; the single player stopped at its 513th instance, the multiplayer refused an instance's sixth model; about 6,300 lines no game reached | one definition, 1,024 instances and 8 models an instance in the three games; the code no game reaches removed |
 
 **The sound**
 
@@ -3114,3 +3116,36 @@ The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) secti
 | a bone's angles turned about an orientation that is not an axis | the matrix's angles what the memory held | the call refused |
 | a bone override added (the ragdoll's and the inverse kinematics' fields) | about 60 fields what the memory held | zero |
 | the ragdoll's parameters of a held body (the single player) | the settle frame and the ground what the memory held | known values: frame 0, no ground |
+
+### 76. Ghoul2's records written once, its limits the same in the three games
+
+**Before.** Each game defined the animated models' records (Ghoul2's instances, their models, bones, bolts and surfaces) itself, with its own limits: the single player stopped with "Out of ghoul2 info slots" at its 513th instance, the multiplayer refused an instance's sixth model. About 6,300 lines of the three copies were reached by no game: the multiplayer's saved instances, the cgames' resize exports, the timers and the leak tracker, the big-endian and `#if 0` blocks. In the multiplayer, a bone whose animation had ended kept its entry in the overrides' list with a flag no call needs.
+
+**Now.** One definition for the three games (`src/shared/ghoul2/engine/G2_types.h`), with 1,024 instances and 8 models an instance in each. The code no game reaches is removed with its interfaces' entries. A bone's entry is freed when its animation ends, as in the single player. The single player's saved games of before load.
+
+**Why.** Plan step 34 writes the three games' Ghoul2 code once: the types first, so that the code written once later works on the same records (plan step 34, part 2).
+
+**Gain.** The limits of the table below; a saved game of the code before loaded with the same entities and the same Ghoul2 calls after it. **Cost**: the single player's instances' array 14 KB more; the server's tick the same within the measure's noise (Windows, clang, 16 bots, the same games played: `mp/ffa3` 117.9 to 117.7 µs, `mp/ctf5` 125.0 to 124.9, `mp/ffa2` 112.4 to 113.3).
+
+| fix | before | now |
+|---|---|---|
+| the single player's instances (a level with many animated models) | the game stopped at the 513th ("Out of ghoul2 info slots") | 1,024, as in the multiplayer |
+| an instance's models in the multiplayer | a sixth refused | 8, as in the single player |
+| a bone whose animation ended (the multiplayer) | its entry kept, `G2API_GetBoneAnim` giving back a flag no call sets | freed, as in the single player |
+| the single player's Ghoul2 timers (Windows builds) | a timer around each Ghoul2 surface drawn, read by `com_G2Report`, whose default printed nothing | removed with the setting |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the records and the instance | `ghoul2_shared.h` in each tree, `CGhoul2Info_v` and `IGhoul2InfoArray` in the multiplayer's `g2_local.h` | `G2_types.h`, included by each tree's `ghoul2_shared.h`; the flags `boneFlags_t` and `ghoul2Flags_t` in `src/shared/qcommon/q_ghoul2flags.h` |
+| the instances' array's name | the multiplayer's `TheGhoul2InfoArray` declared for every module (`g2_local.h`), the single player's one name a module | one name a module, as in the single player: `TheGhoul2InfoArray` where `RENDERER` is defined (now in the multiplayer's renderer, dedicated server and calls' fuzzer too), `_TheGhoul2InfoArray` in the single player's engine, `TheGameGhoul2InfoArray` in its game; one name in every module would let a Linux engine's definition take the renderer's place |
+| the single player's saved records | `sg_export` and `sg_import` members | `ojk::SavedGameClassArchiver` specializations (`ojk_saved_game_class_archivers.h`), the same bytes; an entity's instance handle read and dropped, the instance made again by `G2API_LoadGhoul2Models` |
+| the members | `lastTime` (4 bytes a bone override), `position` (48 bytes a bolt), `BONE_NEED_TRANSFORM`, `BONE_ANIM_NO_LERP`, `mdxaBone_v` | removed |
+| the interfaces | | the multiplayer's renderer `REF_API_VERSION` 18, game `GAME_API_VERSION` 11, cgame `CGAME_API_VERSION` 17; the single player's renderer `REF_API_VERSION` 23, games `GAME_API_VERSION` 16 |
+| the checks | | the scenarios, the single player's sessions, the demo and the fuzzers the same as part 1's code patched with the part's changes of a result; `sp_save_load.sh` ([tools/ghoul2](tools/ghoul2/)) |
+
+The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 5, decisions 4, 16 and 28 to 30.
+
+</details>

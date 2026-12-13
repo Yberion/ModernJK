@@ -36,7 +36,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 enum class ragCallbackType_t; // cgame/cg_public.h
 
-inline constexpr int REF_API_VERSION = 17;
+inline constexpr int REF_API_VERSION = 18;
 
 //
 // these are the functions exported by the refresh module
@@ -169,10 +169,8 @@ typedef struct refexport_s {
     int (*G2API_CopyGhoul2Instance)(CGhoul2Info_v& g2From, CGhoul2Info_v& g2To, int modelIndex);
     void (*G2API_CopySpecificG2Model)(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2Info_v& ghoul2To, int modelTo);
     bool (*G2API_DetachG2Model)(CGhoul2Info* ghlInfo);
-    bool (*G2API_DoesBoneExist)(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneName);
     void (*G2API_DuplicateGhoul2Instance)(CGhoul2Info_v& g2From, CGhoul2Info_v** g2To);
     bool (*G2API_CopyGhoul2Pose)(CGhoul2Info_v& g2From, CGhoul2Info_v& g2To);
-    void (*G2API_FreeSaveBuffer)(char* buffer);
     bool (*G2API_GetAnimFileName)(CGhoul2Info* ghlInfo, char** filename);
     char* (*G2API_GetAnimFileNameIndex)(qhandle_t modelIndex);
     bool (*G2API_GetAnimRange)(CGhoul2Info* ghlInfo, const char* boneName, int* startFrame, int* endFrame);
@@ -188,7 +186,6 @@ typedef struct refexport_s {
     bool (*G2API_GetRagBonePos)(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t pos, vec3_t entAngles, vec3_t entPos, vec3_t entScale);
     int (*G2API_GetSurfaceIndex)(CGhoul2Info* ghlInfo, const char* surfaceName);
     char* (*G2API_GetSurfaceName)(CGhoul2Info_v& ghlInfo, int modelIndex, int surfNumber);
-    std::optional<g2SurfaceFlags_t> (*G2API_GetSurfaceOnOff)(CGhoul2Info* ghlInfo, const char* surfaceName);
     std::optional<g2SurfaceFlags_t> (*G2API_GetSurfaceRenderStatus)(CGhoul2Info_v& ghoul2, int modelIndex, const char* surfaceName);
     int (*G2API_GetTime)(int argTime);
     int (*G2API_Ghoul2Size)(CGhoul2Info_v& ghoul2);
@@ -203,8 +200,6 @@ typedef struct refexport_s {
     bool (*G2API_IsPaused)(CGhoul2Info* ghlInfo, const char* boneName);
     void (*G2API_ListBones)(CGhoul2Info* ghlInfo, int frame);
     void (*G2API_ListSurfaces)(CGhoul2Info* ghlInfo);
-    void (*G2API_LoadGhoul2Models)(CGhoul2Info_v& ghoul2, char* buffer);
-    void (*G2API_LoadSaveCodeDestructGhoul2Info)(CGhoul2Info_v& ghoul2);
     bool (*G2API_PauseBoneAnim)(CGhoul2Info* ghlInfo, const char* boneName, const int currentTime);
     qhandle_t (*G2API_PrecacheGhoul2Model)(const char* fileName);
     bool (*G2API_RagEffectorGoal)(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t pos);
@@ -218,7 +213,6 @@ typedef struct refexport_s {
     bool (*G2API_RemoveGhoul2Models)(CGhoul2Info_v** ghlRemove);
     bool (*G2API_RemoveSurface)(CGhoul2Info* ghlInfo, const int index);
     void (*G2API_ResetRagDoll)(CGhoul2Info_v& ghoul2);
-    bool (*G2API_SaveGhoul2Models)(CGhoul2Info_v& ghoul2, char** buffer, int* size);
     void (*G2API_SetBoltInfo)(CGhoul2Info_v& ghoul2, int modelIndex, int boltInfo);
     bool (*G2API_SetBoneAngles)(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName, const vec3_t angles, const boneFlags_t flags,
                                 const orientations_t up, const orientations_t left, const orientations_t forward, qhandle_t* modelList, int blendTime,

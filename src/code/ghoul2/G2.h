@@ -36,10 +36,6 @@ class CMiniHeap;
 #include <shared/ghoul2/engine/G2_file.h>
 #include <shared/ghoul2/engine/G2_trace.h>
 
-// the models an instance holds at most, its first and those the game adds to it (G2API_InitGhoul2Model): the
-// skeletons' construction lists them in 32 entries on the stack (G2_Sort_Models)
-inline constexpr int G2_MAX_INSTANCE_MODELS = 8;
-
 // rww - RAGDOLL_BEGIN
 class CRagDollUpdateParams;
 // rww - RAGDOLL_END
@@ -122,7 +118,6 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer);
 int G2_Add_Bolt(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist, const char* boneName);
 bool G2_Remove_Bolt(boltInfo_v& bltlist, int index);
 void G2_Init_Bolt_List(boltInfo_v& bltlist);
-int G2_Find_Bolt_Bone_Num(boltInfo_v& bltlist, const int boneNum);
 int G2_Find_Bolt_Surface_Num(boltInfo_v& bltlist, const int surfaceNum, const g2SurfaceFlags_t flags);
 int G2_Add_Bolt_Surf_Num(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist, const int surfNum);
 
@@ -164,7 +159,6 @@ int G2API_AddBoltSurfNum(CGhoul2Info* ghlInfo, const int surfIndex);
 bool G2API_AttachG2Model(CGhoul2Info* ghlInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int toModel);
 bool G2API_DetachG2Model(CGhoul2Info* ghlInfo);
 bool G2API_AttachEnt(int* boltInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int entNum, int toModelNum);
-void G2API_DetachEnt(int* boltInfo);
 
 bool G2API_GetBoltMatrix(CGhoul2Info_v& ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
                          const int frameNum, qhandle_t* modelList, const vec3_t scale);

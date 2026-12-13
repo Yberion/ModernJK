@@ -63,6 +63,8 @@ add_library(rd-vanilla MODULE
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_patch_stitch.cpp)
 set_target_properties(rd-vanilla PROPERTIES OUTPUT_NAME "rd-vanilla_${modernjk_ARCH}" PREFIX "")
 target_include_directories(rd-vanilla PRIVATE "${PROJECT_SOURCE_DIR}/src/codemp" "${PROJECT_SOURCE_DIR}/src")
+# RENDERER: the instances reached as the renderer's own (G2_types.h)
+target_compile_definitions(rd-vanilla PRIVATE RENDERER)
 target_link_libraries(rd-vanilla PRIVATE modernjk_shared_common modernjk_rd_common modernjk_render_output_engine modernjk_ghoul2 OpenGL::GL modernjk_options
 	modernjk_warnings modernjk_defines)
 install(TARGETS rd-vanilla LIBRARY DESTINATION "${modernjk_INSTALL_JKA}")

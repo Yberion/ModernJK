@@ -1170,11 +1170,6 @@ static int G2_Set_Bone_Angles_Rag(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a
 
             G2_Generate_MatrixRag(blist, index); // set everything to th id
 
-#if 0
-			VectorClear(bone.currentAngles);
-//			VectorAdd(bone.minAngles,bone.maxAngles,bone.currentAngles);
-//			VectorScale(bone.currentAngles,0.5f,bone.currentAngles);
-#else
             {
                 if (Any(flags & ragBoneFlags_t::RAG_PCJ_MODEL_ROOT) || Any(flags & ragBoneFlags_t::RAG_PCJ_PELVIS) || !Any(flags & ragBoneFlags_t::RAG_PCJ)) {
                     VectorClear(bone.currentAngles);
@@ -1193,8 +1188,7 @@ static int G2_Set_Bone_Angles_Rag(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a
                     }
                 }
             }
-//			VectorClear(bone.currentAngles);
-#endif
+            //			VectorClear(bone.currentAngles);
             VectorCopy(bone.currentAngles, bone.lastAngles);
         }
     }
@@ -1466,12 +1460,6 @@ void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms, int currentTim
         // only going to begin ragdoll once, everything else depends on what happens to the origin
         return;
     }
-#if 0
-if (index>=0)
-{
-	OutputDebugString(Q_Format("death {} {}\n", blist[index].startFrame, blist[index].endFrame).c_str());
-}
-#endif
 
     ghoul2.mFlags |= ghoul2Flags_t::GHOUL2_RAG_PENDING | ghoul2Flags_t::GHOUL2_RAG_DONE | ghoul2Flags_t::GHOUL2_RAG_STARTED; // well anyway we are going live
     parms->CallRagDollBegin = true;
@@ -1985,38 +1973,6 @@ static bool G2_RagDollSetup(CGhoul2Info& ghoul2, int frameNum, bool resetOrigin,
             }
         }
     }
-#if 0
-	if (numRendered<5)  // I think this is a limb
-	{
-//OutputDebugString(Q_Format("limb {:3}/{:3}  (r,N).\n", numRendered, numNotRendered).c_str());
-		if (minSurvivingBoneAt<0)
-		{
-			// pelvis is gone, but we have no remaining pcj's
-			// just find any remain rag effector
-			minSurvivingBoneAt=minSurvivingBoneAtAlt;
-		}
-		if (
-			minSurvivingBoneAt>=0 &&
-			pelvisAt>=0)
-		{
-			{
-				 // remove the pelvis as a rag
-				boneInfo_t &bone=blist[minSurvivingBoneAt];
-				bone.flags&=~boneFlags_t::BONE_ANGLES_RAGDOLL;
-				bone.RagFlags=0;
-			}
-			{
-				// the root-est bone is now our "pelvis
-				boneInfo_t &bone=blist[minSurvivingBoneAt];
-				VectorSet(bone.minAngles,-14500.0f,-14500.0f,-14500.0f);
-				VectorSet(bone.maxAngles,14500.0f,14500.0f,14500.0f);
-				bone.RagFlags|=ragBoneFlags_t::RAG_PCJ_PELVIS|ragBoneFlags_t::RAG_PCJ; // this guy is our new "pelvis"
-				bone.flags |= boneFlags_t::BONE_ANGLES_POSTMULT;
-				bone.ragStartTime=frameNum;
-			}
-		}
-	}
-#endif
     numRags = 0;
     // int ragStartTime=0;
     for (size_t i = 0; i < rag->size(); i++) {
@@ -2065,37 +2021,6 @@ static void G2_RagDoll(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams
     boneInfo_v& blist = ghoul2.mBlist;
 
     // hack for freezing ragdoll (no idea if it works)
-#if 0
-	if (0)
-	{
-		// we gotta hack this to basically freeze the timers
-		for(i=0; i<blist.size(); i++)
-		{
-			boneInfo_t &bone=blist[i];
-			if (bone.boneNumber>=0)
-			{
-				assert(bone.boneNumber<MAX_BONES_RAG);
-				if (bone.flags & boneFlags_t::BONE_ANGLES_RAGDOLL)
-				{
-					bone.ragStartTime+=50;
-					if (bone.firstTime)
-					{
-						bone.firstTime+=50;
-					}
-					if (bone.firstCollisionTime)
-					{
-						bone.firstCollisionTime+=50;
-					}
-					if (bone.restTime)
-					{
-						bone.restTime+=50;
-					}
-				}
-			}
-		}
-		return;
-	}
-#endif
 
     float decay = 1.0f;
     bool resetOrigin = false;
@@ -2110,34 +2035,8 @@ static void G2_RagDoll(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams
                 // check for state transitions
                 decay = G2_RagSetState(ghoul2, bone, frameNum, dPos, resetOrigin); // set the current state
                 if (ragState == ERagState::ERS_SETTLED) {
-#if 0
-					bool noneInSolid = true;
-
-					//first iterate through and make sure no bones are still in solid a lot
-					for(int j = 0; j < blist.size(); j++)
-					{
-						boneInfo_t &bone2 = blist[j];
-
-						if (bone2.boneNumber >= 0 && bone2.solidCount > 8)
-						{
-							noneInSolid = false;
-							break;
-						}
-					}
-
-					if (noneInSolid)
-					{ //we're settled then
-						params->RagDollSettled();
-						return;
-					}
-					else
-					{
-						continue;
-					}
-#else
                     params->RagDollSettled();
                     return;
-#endif
                 }
                 if (G2_WasBoneRendered(ghoul2, bone.boneNumber)) {
                     anyRendered = true;
@@ -2167,15 +2066,6 @@ static void G2_RagDoll(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams
             G2_RagDollCurrentPosition(ghoul2V, g2Index, frameNum, params->angles, dPos, params->scale);
 
             if (G2_RagDollSettlePositionNumeroTrois(ghoul2V, dPos, params, curTime)) {
-#if 0
-				//effectors are start solid alot, so this was pretty extreme
-				if (!kicked&&iters<4)
-				{
-					kicked=true;
-					//iters*=4;
-					iters*=2;
-				}
-#endif
             }
             // params->position[2] += 16;
             G2_RagDollSolve(ghoul2V, g2Index, decay * 2.0f, frameNum, dPos, true, params);
@@ -2183,17 +2073,6 @@ static void G2_RagDoll(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams
     }
 
     if (params->me != ENTITYNUM_NONE) {
-#if 0
-		vec3_t worldMins,worldMaxs;
-		worldMins[0]=params->position[0]-17;
-		worldMins[1]=params->position[1]-17;
-		worldMins[2]=params->position[2];
-		worldMaxs[0]=params->position[0]+17;
-		worldMaxs[1]=params->position[1]+17;
-		worldMaxs[2]=params->position[2];
-//OutputDebugString(Q_Format("{:f} \n", worldMins[2]).c_str());
-//		params->DebugLine(worldMins,worldMaxs,true);
-#endif
         G2_RagDollCurrentPosition(ghoul2V, g2Index, frameNum, params->angles, params->position, params->scale);
         //		SV_UnlinkEntity(params->me);
         //		params->me->SetMins(BB_SHOOTING_SIZE,ragBoneMins);
@@ -2729,57 +2608,6 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         // geeze I would like some reasonable trace fractions
         assert(horzontalTraceFraction >= 0.0f && horzontalTraceFraction <= 1.0f);
         VectorAdvance(HorizontalHitSpot, horzontalTraceFraction * horzontalTraceFraction, goalSpot, goalSpot); //  VA(a,t,b,c)-> c := (1-t)a+tb
-#if 0
-		if ((bone.RagFlags & ragBoneFlags_t::RAG_EFFECTOR) && (bone.RagFlags & ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT))
-		{ //new rule - don't even bother unless it's a lightweight effector
-			//rww - Factor object velocity into the final desired spot..
-			//We want the limbs with a "light" weight to drag behind the general mass.
-			//If we got here, we shouldn't be the pelvis or the root, so we should be
-			//fine to treat as lightweight. However, we can flag bones as being particularly
-			//light. They're given less downscale for the reduction factor.
-			vec3_t givenVelocity;
-			vec3_t vSpot;
-			trace_t vtr;
-			float vSpeed = 0;
-			float verticalSpeed = 0;
-			float vReductionFactor = 0.03f;
-			float verticalSpeedReductionFactor = 0.06f; //want this to be more obvious
-			float lwVReductionFactor = 0.1f;
-			float lwVerticalSpeedReductionFactor = 0.3f; //want this to be more obvious
-
-
-			VectorCopy(params->velocity, givenVelocity);
-			vSpeed = VectorNormalize(givenVelocity);
-			vSpeed = -vSpeed; //go in the opposite direction of velocity
-
-			verticalSpeed = vSpeed;
-
-			if (bone.RagFlags & ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT)
-			{
-				vSpeed *= lwVReductionFactor;
-				verticalSpeed *= lwVerticalSpeedReductionFactor;
-			}
-			else
-			{
-				vSpeed *= vReductionFactor;
-				verticalSpeed *= verticalSpeedReductionFactor;
-			}
-
-			vSpot[0] = givenVelocity[0]*vSpeed;
-			vSpot[1] = givenVelocity[1]*vSpeed;
-			vSpot[2] = givenVelocity[2]*verticalSpeed;
-			VectorAdd(goalSpot, vSpot, vSpot);
-
-			if (vSpot[0] || vSpot[1] || vSpot[2])
-			{
-				Rag_Trace(&vtr, goalSpot, testMins, testMaxs, vSpot, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
-				if (vtr.fraction == 1)
-				{
-					VectorCopy(vSpot, goalSpot);
-				}
-			}
-		}
-#endif
 
         int k;
         int magicFactor12 = 0.8f;  // dampening of velocity applied
@@ -2800,21 +2628,6 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
     return anyStartSolid;
 }
 #else
-#if 0
-static inline int G2_RagIndexForBoneNum(int boneNum)
-{
-	for (int i = 0; i < numRags; i++)
-	{
-		// these are used for affecting the end result
-		if (ragBoneData[i].boneNum == boneNum)
-		{
-			return i;
-		}
-	}
-
-	return -1;
-}
-#endif
 
 extern mdxaBone_t worldMatrix;
 void G2_RagGetBoneBasePoseMatrixLow(CGhoul2Info& ghoul2, int boneNum, mdxaBone_t& boneMatrix, mdxaBone_t& retMatrix, vec3_t scale);
@@ -3076,37 +2889,6 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
                 // v[1] *= 1.5f;
                 VectorAdd(pelvisPos, v, basePos);
             }
-#if 0 // for debugging frame skeleton
-			mdxaSkel_t			*skel;
-			mdxaSkelOffsets_t	*offsets;
-
-			offsets = (mdxaSkelOffsets_t *)((byte *)ghoul2V[0].aHeader + sizeof(mdxaHeader_t));
-			skel = (mdxaSkel_t *)((byte *)ghoul2V[0].aHeader + sizeof(mdxaHeader_t) + offsets->offsets[bone.boneNumber]);
-
-			vec3_t pu;
-			VectorCopy(basePos, pu);
-			pu[2] += 32;
-			if (bone.boneNumber < 11)
-			{
-				params->DebugLine(basePos, pu, 0xff00ff, false);
-				//G2_RagDebugLine(basePos, pu, 50, 0xff00ff, 1);
-			}
-			else if (skel->name[0] == 'l')
-			{
-				params->DebugLine(basePos, pu, 0xffff00, false);
-				//G2_RagDebugLine(basePos, pu, 50, 0xffff00, 1);
-			}
-			else if (skel->name[0] == 'r')
-			{
-				params->DebugLine(basePos, pu, 0xffffff, false);
-				//G2_RagDebugLine(basePos, pu, 50, 0xffffff, 1);
-			}
-			else
-			{
-				params->DebugLine(basePos, pu, 0x00ffff, false);
-				//G2_RagDebugLine(basePos, pu, 50, 0x00ffff, 1);
-			}
-#endif
             hasBasePos = true;
         }
 
@@ -3127,24 +2909,8 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
 
             if (hasBasePos) // && bone.solidCount < 32)
             {               // only go to the base pos for slightly in solid bones
-#if 0 // over-compensation
-				float fl;
-				float floorBase;
-
-				VectorSubtract(basePos, e.currentOrigin, vSub);
-				fl = VectorNormalize(vSub);
-				VectorMA(e.currentOrigin, /*fl*8.0f*/64.0f, vSub, goalSpot);
-
-				floorBase = ((params->position[2]-23)-testMins[2])+8;
-
-				if (goalSpot[2] > floorBase)
-				{
-					goalSpot[2] = floorBase;
-				}
-#else
                 VectorCopy(basePos, goalSpot);
                 goalSpot[2] = (params->position[2] - 23) - testMins[2];
-#endif
                 // Q_Println("{}: {:f} {:f} {:f}", bone.boneNumber, basePos[0], basePos[1], basePos[2]);
             }
             else { // if deep in solid want to try to rise up out of solid before hinting back to base
@@ -3270,26 +3036,6 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         else {
             bone.solidCount = 0;
         }
-
-#if 0 // standard goalSpot capping?
-      // unless we are really in solid, we should keep adjustments minimal
-        if (/*bone.epGravFactor < 64 &&*/ bone.solidCount < 2 &&
-			!inAir)
-		{
-			vec3_t moveDist;
-			const float extent = 32.0f;
-			float len;
-
-			VectorSubtract(goalSpot, e.currentOrigin, moveDist);
-			len = VectorLength(moveDist);
-
-			if (len > extent)
-			{ //if greater than the extent then scale the vector down to the extent and factor it back into the goalspot
-                VectorScale(moveDist, extent/len, moveDist);
-				VectorAdd(e.currentOrigin, moveDist, goalSpot);
-			}
-		}
-#endif
 
         // params->DebugLine(e.currentOrigin, goalSpot, 0xff0000, false);
 
@@ -3562,12 +3308,6 @@ static void G2_RagDollSolve(CGhoul2Info_v& ghoul2V, int g2Index, float decay, in
 
             float fac = decay * recip * magicFactor1;
             assert(fac >= 0.0f);
-#if 0
-			if (bone.RagFlags & ragBoneFlags_t::RAG_PCJ_PELVIS)
-			{
-				magicFactor9=.85f; // we don't want this swinging radically, make the whole thing kindof unstable
-			}
-#endif
             if (ragState == ERagState::ERS_DYNAMIC) {
                 magicFactor9 = .85f; // we don't want this swinging radically, make the whole thing kindof unstable
             }
@@ -3938,31 +3678,6 @@ void G2_InitIK(CGhoul2Info_v& ghoul2V, sharedRagDollUpdateParams_t* parms, int t
 
     // new base anim, unconscious flop
     ragBoneFlags_t pcjFlags;
-#if 0
-	vec3_t pcjMin, pcjMax;
-	VectorClear(pcjMin);
-	VectorClear(pcjMax);
-
-	pcjFlags=ragBoneFlags_t::RAG_PCJ|ragBoneFlags_t::RAG_PCJ_POST_MULT;//|ragBoneFlags_t::RAG_EFFECTOR;
-
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"model_root",time,ragBoneFlags_t::RAG_PCJ_MODEL_ROOT|ragBoneFlags_t::RAG_PCJ,10.0f,pcjMin,pcjMax,100);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"pelvis",time,ragBoneFlags_t::RAG_PCJ_PELVIS|ragBoneFlags_t::RAG_PCJ|ragBoneFlags_t::RAG_PCJ_POST_MULT,10.0f,pcjMin,pcjMax,100);
-
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"lower_lumbar",time,pcjFlags,10.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"upper_lumbar",time,pcjFlags,10.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"thoracic",time,pcjFlags|ragBoneFlags_t::RAG_EFFECTOR,12.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"cranium",time,pcjFlags,6.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rhumerus",time,pcjFlags,4.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"lhumerus",time,pcjFlags,4.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rradius",time,pcjFlags,3.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"lradius",time,pcjFlags,3.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rfemurYZ",time,pcjFlags,6.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"lfemurYZ",time,pcjFlags,6.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rtibia",time,pcjFlags,4.0f,pcjMin,pcjMax,500);
-	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"ltibia",time,pcjFlags,4.0f,pcjMin,pcjMax,500);
-
-	G2_ConstructGhoulSkeleton(ghoul2V, curTime, false, parms->scale);
-#endif
     // Only need the standard effectors for this.
     pcjFlags = ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_PCJ_POST_MULT | ragBoneFlags_t::RAG_EFFECTOR;
 
@@ -4073,28 +3788,8 @@ bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sh
         return false;
     }
     */
-#if 0 // this is wrong now.. we're only initing effectors with initik now.. which SHOULDN'T be used as pcj's
-	if (!(bone.flags & boneFlags_t::BONE_ANGLES_IK) && !(bone.flags & boneFlags_t::BONE_ANGLES_RAGDOLL))
-	{ //IK system has not been inited yet, because any bone that can be IK should be in the ragdoll list, not flagged as BONE_ANGLES_RAGDOLL but as BONE_ANGLES_IK
-		sharedRagDollUpdateParams_t sRDUP;
-		sRDUP.me = 0;
-		VectorCopy(params->angles, sRDUP.angles);
-		VectorCopy(params->origin, sRDUP.position);
-		VectorCopy(params->scale, sRDUP.scale);
-		VectorClear(sRDUP.velocity);
-		G2_InitIK(ghoul2, &sRDUP, curTime, rmod_a, g2index);
-
-		G2_ConstructGhoulSkeleton(ghoul2, curTime, false, params->scale);
-	}
-	else
-	{
-		G2_GenerateWorldMatrix(params->angles, params->origin);
-		G2_ConstructGhoulSkeleton(ghoul2, curTime, false, params->scale);
-	}
-#else
     G2_GenerateWorldMatrix(params->angles, params->origin);
     G2_ConstructGhoulSkeleton(ghoul2, curTime, false, params->scale);
-#endif
 
     ragBoneFlags_t pcjFlags =
         ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_PCJ_IK_CONTROLLED | ragBoneFlags_t::RAG_PCJ_POST_MULT | ragBoneFlags_t::RAG_EFFECTOR;
@@ -4130,42 +3825,6 @@ bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sh
 
 bool G2_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params)
 {
-#if 0
-	model_t		*mod_a;
-	int g2index = 0;
-	int curTime = time;
-	CGhoul2Info &g2 = ghoul2[g2index];
-
-	boneInfo_v &blist = g2.mBlist;
-	mod_a = (model_t *)g2.animModel;
-
-	if (!mod_a)
-	{
-		return false;
-	}
-
-	int index = G2_Find_Bone(mod_a, blist, params->boneName);
-
-	//don't add here if you can't find it.. ik bones should already be there, because they need to have special stuff done to them anyway.
-	if (index == -1)
-	{ //couldn't find the bone..
-		return false;
-	}
-
-	if (!params)
-	{
-		assert(0);
-		return false;
-	}
-
-	if (!(blist[index].flags & boneFlags_t::BONE_ANGLES_RAGDOLL) && !(blist[index].flags & boneFlags_t::BONE_ANGLES_IK))
-	{ //no-can-do, buddy
-		return false;
-	}
-
-	VectorCopy(params->desiredOrigin, blist[index].ikPosition);
-	blist[index].ikSpeed = params->movementSpeed;
-#else
     int g2index = 0;
     int curTime = time;
     CGhoul2Info& g2 = ghoul2[g2index];
@@ -4184,7 +3843,6 @@ bool G2_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params)
             bone.ikSpeed = params->movementSpeed;
         }
     }
-#endif
     return true;
 }
 
@@ -4206,13 +3864,5 @@ int G2_Get_Bone_Index(CGhoul2Info* ghoul2, const char* boneName, bool bAddIfNotF
     }
     else {
         return G2_Find_Bone(ghoul2, ghoul2->mBlist, boneName);
-    }
-}
-
-void G2_FreeRag(void)
-{
-    if (rag) {
-        delete rag;
-        rag = nullptr;
     }
 }

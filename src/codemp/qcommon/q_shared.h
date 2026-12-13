@@ -95,16 +95,6 @@ inline constexpr int WORLD_SIZE = MAX_WORLD_COORD - MIN_WORLD_COORD;
 #endif
 */
 
-#ifndef FINAL_BUILD
-// may want to enable timing and leak checking again. requires G2API changes.
-//	#define G2_PERFORMANCE_ANALYSIS
-//	#define _FULL_G2_LEAK_CHECKING
-//	extern int g_Ghoul2Allocations;
-//	extern int g_G2ServerAlloc;
-//	extern int g_G2ClientAlloc;
-//	extern int g_G2AllocServer;
-#endif
-
 #include <assert.h>
 #include <math.h>
 #include <float.h>

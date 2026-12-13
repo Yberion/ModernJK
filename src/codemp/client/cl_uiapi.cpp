@@ -314,9 +314,6 @@ static int CL_G2API_InitGhoul2Model(void** ghoul2Ptr, const char* fileName, int 
         return 0;
     }
 
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 0;
-#endif
     return re->G2API_InitGhoul2Model((CGhoul2Info_v**)ghoul2Ptr, fileName, modelIndex, customSkin, customShader, modelFlags, lodBias);
 }
 
@@ -347,9 +344,6 @@ static void CL_G2API_CleanGhoul2Models(void** ghoul2Ptr)
         return;
     }
 
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 0;
-#endif
     re->G2API_CleanGhoul2Models((CGhoul2Info_v**)ghoul2Ptr);
 }
 
@@ -438,9 +432,6 @@ static void CL_G2API_DuplicateGhoul2Instance(void* g2From, void** g2To)
         return;
     }
 
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 0;
-#endif
     re->G2API_DuplicateGhoul2Instance(*((CGhoul2Info_v*)g2From), (CGhoul2Info_v**)g2To);
 }
 
@@ -459,9 +450,6 @@ static bool CL_G2API_RemoveGhoul2Model(void* ghlInfo, int modelIndex)
         return false;
     }
 
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_G2AllocServer = 0;
-#endif
     return re->G2API_RemoveGhoul2Model((CGhoul2Info_v**)ghlInfo, modelIndex);
 }
 

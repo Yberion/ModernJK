@@ -40,49 +40,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #define LL(x) x = LittleLong(x)
 
-#ifdef G2_PERFORMANCE_ANALYSIS
-#include <qcommon/timing.h>
-
-timing_c G2PerformanceTimer_RenderSurfaces;
-timing_c G2PerformanceTimer_R_AddGHOULSurfaces;
-timing_c G2PerformanceTimer_G2_ProcessGeneratedSurfaceBolts;
-timing_c G2PerformanceTimer_ProcessModelBoltSurfaces;
-timing_c G2PerformanceTimer_G2_ConstructGhoulSkeleton;
-timing_c G2PerformanceTimer_RB_SurfaceGhoul;
-timing_c G2PerformanceTimer_G2_SetupModelPointers;
-timing_c G2PerformanceTimer_PreciseFrame;
-
-int G2Time_RenderSurfaces = 0;
-int G2Time_R_AddGHOULSurfaces = 0;
-int G2Time_G2_ProcessGeneratedSurfaceBolts = 0;
-int G2Time_ProcessModelBoltSurfaces = 0;
-int G2Time_G2_ConstructGhoulSkeleton = 0;
-int G2Time_RB_SurfaceGhoul = 0;
-int G2Time_G2_SetupModelPointers = 0;
-int G2Time_PreciseFrame = 0;
-
-void G2Time_ResetTimers(void)
-{
-    G2Time_RenderSurfaces = 0;
-    G2Time_R_AddGHOULSurfaces = 0;
-    G2Time_G2_ProcessGeneratedSurfaceBolts = 0;
-    G2Time_ProcessModelBoltSurfaces = 0;
-    G2Time_G2_ConstructGhoulSkeleton = 0;
-    G2Time_RB_SurfaceGhoul = 0;
-    G2Time_G2_SetupModelPointers = 0;
-    G2Time_PreciseFrame = 0;
-}
-
-void G2Time_ReportTimers(void)
-{
-    Q_Println("\n---------------------------------\nRenderSurfaces: {}\nR_AddGhoulSurfaces: {}\nG2_ProcessGeneratedSurfaceBolts: "
-              "{}\nProcessModelBoltSurfaces: {}\nG2_ConstructGhoulSkeleton: {}\nRB_SurfaceGhoul: {}\nG2_SetupModelPointers: {}\n\nPrecise frame time: "
-              "{}\n---------------------------------\n",
-              G2Time_RenderSurfaces, G2Time_R_AddGHOULSurfaces, G2Time_G2_ProcessGeneratedSurfaceBolts, G2Time_ProcessModelBoltSurfaces,
-              G2Time_G2_ConstructGhoulSkeleton, G2Time_RB_SurfaceGhoul, G2Time_G2_SetupModelPointers, G2Time_PreciseFrame);
-}
-#endif
-
 // rww - RAGDOLL_BEGIN
 #ifdef __linux__
 #include <math.h>
@@ -98,24 +55,6 @@ bool G2_SetupModelPointers(CGhoul2Info* ghlInfo);
 bool G2_SetupModelPointers(CGhoul2Info_v& ghoul2);
 
 extern cvar_t* r_Ghoul2AnimSmooth;
-
-#if 0
-static inline int G2_Find_Bone_ByNum(const model_t *mod, boneInfo_v &blist, const int boneNum)
-{
-	size_t i = 0;
-
-	while (i < blist.size())
-	{
-		if (blist[i].boneNumber == boneNum)
-		{
-			return i;
-		}
-		i++;
-	}
-
-	return -1;
-}
-#endif
 
 const static mdxaBone_t identityMatrix = {{{0.0f, -1.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}}};
 
@@ -144,9 +83,6 @@ public:
 
 void RemoveBoneCache(CBoneCache* boneCache)
 {
-#ifdef _FULL_G2_LEAK_CHECKING
-    g_Ghoul2Allocations -= sizeof(*boneCache);
-#endif
 
     delete boneCache;
 }
@@ -421,86 +357,6 @@ frame.
 //
 // Bone Manipulation code
 
-void G2_CreateQuaterion(mdxaBone_t* mat, vec4_t quat)
-{
-    // this is revised for the 3x4 matrix we use in G2.
-    float t = 1 + mat->matrix[0][0] + mat->matrix[1][1] + mat->matrix[2][2];
-    float s;
-
-    // If the trace of the matrix is greater than zero, then
-    // perform an "instant" calculation.
-    // Important note wrt. rouning errors:
-    // Test if ( T > 0.00000001 ) to avoid large distortions!
-    if (t > 0.00000001) {
-        s = Q_sqrt(t) * 2;
-        quat[0] = (mat->matrix[1][2] - mat->matrix[2][1]) / s;
-        quat[1] = (mat->matrix[2][0] - mat->matrix[0][2]) / s;
-        quat[2] = (mat->matrix[0][1] - mat->matrix[1][0]) / s;
-        quat[3] = 0.25 * s;
-    }
-    else {
-        // If the trace of the matrix is equal to zero then identify
-        // which major diagonal element has the greatest value.
-
-        // Depending on this, calculate the following:
-
-        if (mat->matrix[0][0] > mat->matrix[1][1] && mat->matrix[0][0] > mat->matrix[2][2]) { // Column 0:
-            s = Q_sqrt(1.0 + mat->matrix[0][0] - mat->matrix[1][1] - mat->matrix[2][2]) * 2;
-            quat[0] = 0.25 * s;
-            quat[1] = (mat->matrix[0][1] + mat->matrix[1][0]) / s;
-            quat[2] = (mat->matrix[2][0] + mat->matrix[0][2]) / s;
-            quat[3] = (mat->matrix[1][2] - mat->matrix[2][1]) / s;
-        }
-        else if (mat->matrix[1][1] > mat->matrix[2][2]) { // Column 1:
-            s = Q_sqrt(1.0 + mat->matrix[1][1] - mat->matrix[0][0] - mat->matrix[2][2]) * 2;
-            quat[0] = (mat->matrix[0][1] + mat->matrix[1][0]) / s;
-            quat[1] = 0.25 * s;
-            quat[2] = (mat->matrix[1][2] + mat->matrix[2][1]) / s;
-            quat[3] = (mat->matrix[2][0] - mat->matrix[0][2]) / s;
-        }
-        else { // Column 2:
-            s = Q_sqrt(1.0 + mat->matrix[2][2] - mat->matrix[0][0] - mat->matrix[1][1]) * 2;
-            quat[0] = (mat->matrix[2][0] + mat->matrix[0][2]) / s;
-            quat[1] = (mat->matrix[1][2] + mat->matrix[2][1]) / s;
-            quat[2] = 0.25 * s;
-            quat[3] = (mat->matrix[0][1] - mat->matrix[1][0]) / s;
-        }
-    }
-}
-
-void G2_CreateMatrixFromQuaterion(mdxaBone_t* mat, vec4_t quat)
-{
-
-    float xx = quat[0] * quat[0];
-    float xy = quat[0] * quat[1];
-    float xz = quat[0] * quat[2];
-    float xw = quat[0] * quat[3];
-
-    float yy = quat[1] * quat[1];
-    float yz = quat[1] * quat[2];
-    float yw = quat[1] * quat[3];
-
-    float zz = quat[2] * quat[2];
-    float zw = quat[2] * quat[3];
-
-    mat->matrix[0][0] = 1 - 2 * (yy + zz);
-    mat->matrix[1][0] = 2 * (xy - zw);
-    mat->matrix[2][0] = 2 * (xz + yw);
-
-    mat->matrix[0][1] = 2 * (xy + zw);
-    mat->matrix[1][1] = 1 - 2 * (xx + zz);
-    mat->matrix[2][1] = 2 * (yz - xw);
-
-    mat->matrix[0][2] = 2 * (xz - yw);
-    mat->matrix[1][2] = 2 * (yz + xw);
-    mat->matrix[2][2] = 1 - 2 * (xx + yy);
-
-    mat->matrix[0][3] = mat->matrix[1][3] = mat->matrix[2][3] = 0;
-}
-
-#ifdef _RAG_PRINT_TEST
-void G2_RagPrintMatrix(mdxaBone_t* mat);
-#endif
 // basically construct a seperate skeleton with full hierarchy to store a matrix
 // off which will give us the desired settling position given the frame in the skeleton
 // that should be used -rww
@@ -515,9 +371,6 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
     int parent;
     int bListIndex;
     int parentBlistIndex;
-#ifdef _RAG_PRINT_TEST
-    bool actuallySet = false;
-#endif
 
     assert(ghoul2.mBoneCache);
     assert(ghoul2.animModel);
@@ -532,9 +385,6 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
     else {
         bListIndex = G2_Find_Bone(ghoul2.animModel, ghoul2.mBlist, skel->name);
         if (bListIndex == -1) {
-#ifdef _RAG_PRINT_TEST
-            Q_Println("Attempting to add {}", skel->name);
-#endif
             bListIndex = G2_Add_Bone(ghoul2.animModel, ghoul2.mBlist, skel->name);
         }
     }
@@ -577,26 +427,9 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
         assert(pbone.hasAnimFrameMatrix == frame); // this should have been calc'd in the recursive call
 
         Multiply_3x4Matrix(&bone.animFrameMatrix, &pbone.animFrameMatrix, &animMatrix);
-
-#ifdef _RAG_PRINT_TEST
-        if (parentBlistIndex != -1 && bListIndex != -1) {
-            actuallySet = true;
-        }
-        else {
-            Q_Println("BAD LIST INDEX: {}, {} [{}]", skel->name, pskel->name, parent);
-        }
-#endif
     }
     else { // root
         Multiply_3x4Matrix(&bone.animFrameMatrix, &ghoul2.mBoneCache->rootMatrix, &animMatrix);
-#ifdef _RAG_PRINT_TEST
-        if (bListIndex != -1) {
-            actuallySet = true;
-        }
-        else {
-            Q_Println("BAD LIST INDEX: {}", skel->name);
-        }
-#endif
         // bone.animFrameMatrix = ghoul2.mBoneCache->mFinalBones[boneNum].boneMatrix;
         // Maybe use this for the root, so that the orientation is in sync with the current
         // root matrix? However this would require constant recalculation of this base
@@ -606,29 +439,7 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
     // never need to figure it out again
     bone.hasAnimFrameMatrix = frame;
 
-#ifdef _RAG_PRINT_TEST
-    if (!actuallySet) {
-        Q_Println("SET FAILURE");
-        G2_RagPrintMatrix(&bone.animFrameMatrix);
-    }
-#endif
-
     matrix = bone.animFrameMatrix;
-}
-
-void G2_SetUpBolts(mdxaHeader_t* header, CGhoul2Info& ghoul2, mdxaBone_v& bonePtr, boltInfo_v& boltList)
-{
-    mdxaSkel_t* skel;
-    mdxaSkelOffsets_t* offsets;
-    offsets = (mdxaSkelOffsets_t*)((byte*)header + sizeof(mdxaHeader_t));
-
-    for (size_t i = 0; i < boltList.size(); i++) {
-        if (boltList[i].boneNumber != -1) {
-            // figure out where the bone hirearchy info is
-            skel = (mdxaSkel_t*)((byte*)header + sizeof(mdxaHeader_t) + offsets->offsets[boltList[i].boneNumber]);
-            Multiply_3x4Matrix(&boltList[i].position, &bonePtr[boltList[i].boneNumber].second, &skel->BasePoseMat);
-        }
-    }
 }
 
 // the client's smoothing of a skeleton it draws (r_Ghoul2AnimSmooth), set at the skeleton's construction
@@ -697,287 +508,6 @@ constexpr int MDX_TAG_ORIGIN = 2;
 //======================================================================
 //
 // Surface Manipulation code
-
-// We've come across a surface that's designated as a bolt surface, process it and put it in the appropriate bolt place
-void G2_ProcessSurfaceBolt(mdxaBone_v& bonePtr, mdxmSurface_t* surface, int boltNum, boltInfo_v& boltList, surfaceInfo_t* surfInfo, model_t* mod)
-{
-    mdxmVertex_t *v, *vert0, *vert1, *vert2;
-    matrix3_t axes, sides;
-    float pTri[3][3], d;
-    int j, k;
-
-    // now there are two types of tag surface - model ones and procedural generated types - lets decide which one we have here.
-    if (surfInfo && surfInfo->offFlags == g2SurfaceFlags_t::G2SURFACEFLAG_GENERATED) {
-        int surfNumber = surfInfo->genPolySurfaceIndex & 0x0ffff;
-        int polyNumber = (surfInfo->genPolySurfaceIndex >> 16) & 0x0ffff;
-
-        // find original surface our original poly was in.
-        mdxmSurface_t* originalSurf = (mdxmSurface_t*)G2_FindSurface((void*)mod, surfNumber, surfInfo->genLod);
-        mdxmTriangle_t* originalTriangleIndexes = (mdxmTriangle_t*)((byte*)originalSurf + originalSurf->ofsTriangles);
-
-        // get the original polys indexes
-        int index0 = originalTriangleIndexes[polyNumber].indexes[0];
-        int index1 = originalTriangleIndexes[polyNumber].indexes[1];
-        int index2 = originalTriangleIndexes[polyNumber].indexes[2];
-
-        // decide where the original verts are
-
-        vert0 = (mdxmVertex_t*)((byte*)originalSurf + originalSurf->ofsVerts);
-        vert0 += index0;
-
-        vert1 = (mdxmVertex_t*)((byte*)originalSurf + originalSurf->ofsVerts);
-        vert1 += index1;
-
-        vert2 = (mdxmVertex_t*)((byte*)originalSurf + originalSurf->ofsVerts);
-        vert2 += index2;
-
-        // clear out the triangle verts to be
-        VectorClear(pTri[0]);
-        VectorClear(pTri[1]);
-        VectorClear(pTri[2]);
-
-        //		mdxmWeight_t	*w;
-
-        int* piBoneRefs = (int*)((byte*)originalSurf + originalSurf->ofsBoneReferences);
-
-        // now go and transform just the points we need from the surface that was hit originally
-        //		w = vert0->weights;
-        float fTotalWeight = 0.0f;
-        int iNumWeights = G2_GetVertWeights(vert0);
-        for (k = 0; k < iNumWeights; k++) {
-            int iBoneIndex = G2_GetVertBoneIndex(vert0, k);
-            float fBoneWeight = G2_GetVertBoneWeight(vert0, k, fTotalWeight, iNumWeights);
-
-            pTri[0][0] += fBoneWeight * (DotProduct(bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0], vert0->vertCoords) +
-                                         bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0][3]);
-            pTri[0][1] += fBoneWeight * (DotProduct(bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1], vert0->vertCoords) +
-                                         bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1][3]);
-            pTri[0][2] += fBoneWeight * (DotProduct(bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2], vert0->vertCoords) +
-                                         bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2][3]);
-        }
-        //		w = vert1->weights;
-        fTotalWeight = 0.0f;
-        iNumWeights = G2_GetVertWeights(vert1);
-        for (k = 0; k < iNumWeights; k++) {
-            int iBoneIndex = G2_GetVertBoneIndex(vert1, k);
-            float fBoneWeight = G2_GetVertBoneWeight(vert1, k, fTotalWeight, iNumWeights);
-
-            pTri[1][0] += fBoneWeight * (DotProduct(bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0], vert1->vertCoords) +
-                                         bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0][3]);
-            pTri[1][1] += fBoneWeight * (DotProduct(bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1], vert1->vertCoords) +
-                                         bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1][3]);
-            pTri[1][2] += fBoneWeight * (DotProduct(bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2], vert1->vertCoords) +
-                                         bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2][3]);
-        }
-        //		w = vert2->weights;
-        fTotalWeight = 0.0f;
-        iNumWeights = G2_GetVertWeights(vert2);
-        for (k = 0; k < iNumWeights; k++) {
-            int iBoneIndex = G2_GetVertBoneIndex(vert2, k);
-            float fBoneWeight = G2_GetVertBoneWeight(vert2, k, fTotalWeight, iNumWeights);
-
-            pTri[2][0] += fBoneWeight * (DotProduct(bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0], vert2->vertCoords) +
-                                         bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0][3]);
-            pTri[2][1] += fBoneWeight * (DotProduct(bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1], vert2->vertCoords) +
-                                         bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1][3]);
-            pTri[2][2] += fBoneWeight * (DotProduct(bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2], vert2->vertCoords) +
-                                         bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2][3]);
-        }
-
-        vec3_t normal;
-        vec3_t up;
-        vec3_t right;
-        vec3_t vec0, vec1;
-        // work out baryCentricK
-        float baryCentricK = 1.0 - (surfInfo->genBarycentricI + surfInfo->genBarycentricJ);
-
-        // now we have the model transformed into model space, now generate an origin.
-        boltList[boltNum].position.matrix[0][3] =
-            (pTri[0][0] * surfInfo->genBarycentricI) + (pTri[1][0] * surfInfo->genBarycentricJ) + (pTri[2][0] * baryCentricK);
-        boltList[boltNum].position.matrix[1][3] =
-            (pTri[0][1] * surfInfo->genBarycentricI) + (pTri[1][1] * surfInfo->genBarycentricJ) + (pTri[2][1] * baryCentricK);
-        boltList[boltNum].position.matrix[2][3] =
-            (pTri[0][2] * surfInfo->genBarycentricI) + (pTri[1][2] * surfInfo->genBarycentricJ) + (pTri[2][2] * baryCentricK);
-
-        // generate a normal to this new triangle
-        VectorSubtract(pTri[0], pTri[1], vec0);
-        VectorSubtract(pTri[2], pTri[1], vec1);
-
-        CrossProduct(vec0, vec1, normal);
-        VectorNormalize(normal);
-
-        // forward vector
-        boltList[boltNum].position.matrix[0][0] = normal[0];
-        boltList[boltNum].position.matrix[1][0] = normal[1];
-        boltList[boltNum].position.matrix[2][0] = normal[2];
-
-        // up will be towards point 0 of the original triangle.
-        // so lets work it out. Vector is hit point - point 0
-        up[0] = boltList[boltNum].position.matrix[0][3] - pTri[0][0];
-        up[1] = boltList[boltNum].position.matrix[1][3] - pTri[0][1];
-        up[2] = boltList[boltNum].position.matrix[2][3] - pTri[0][2];
-
-        // normalise it
-        VectorNormalize(up);
-
-        // that's the up vector
-        boltList[boltNum].position.matrix[0][1] = up[0];
-        boltList[boltNum].position.matrix[1][1] = up[1];
-        boltList[boltNum].position.matrix[2][1] = up[2];
-
-        // right is always straight
-
-        CrossProduct(normal, up, right);
-        // that's the up vector
-        boltList[boltNum].position.matrix[0][2] = right[0];
-        boltList[boltNum].position.matrix[1][2] = right[1];
-        boltList[boltNum].position.matrix[2][2] = right[2];
-    }
-    // no, we are looking at a normal model tag
-    else {
-        int* piBoneRefs = (int*)((byte*)surface + surface->ofsBoneReferences);
-
-        // whip through and actually transform each vertex
-        v = (mdxmVertex_t*)((byte*)surface + surface->ofsVerts);
-        for (j = 0; j < 3; j++) {
-            // 			mdxmWeight_t	*w;
-
-            VectorClear(pTri[j]);
-            //			w = v->weights;
-
-            const int iNumWeights = G2_GetVertWeights(v);
-            float fTotalWeight = 0.0f;
-            for (k = 0; k < iNumWeights; k++) {
-                int iBoneIndex = G2_GetVertBoneIndex(v, k);
-                float fBoneWeight = G2_GetVertBoneWeight(v, k, fTotalWeight, iNumWeights);
-
-                // bone = bonePtr + piBoneRefs[w->boneIndex];
-                pTri[j][0] += fBoneWeight * (DotProduct(bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0], v->vertCoords) +
-                                             bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0][3]);
-                pTri[j][1] += fBoneWeight * (DotProduct(bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1], v->vertCoords) +
-                                             bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1][3]);
-                pTri[j][2] += fBoneWeight * (DotProduct(bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2], v->vertCoords) +
-                                             bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2][3]);
-            }
-
-            v++; // = (mdxmVertex_t *)&v->weights[/*v->numWeights*/surface->maxVertBoneWeights];
-        }
-
-        // clear out used arrays
-        memset(axes, 0, sizeof(axes));
-        memset(sides, 0, sizeof(sides));
-
-        // work out actual sides of the tag triangle
-        for (j = 0; j < 3; j++) {
-            sides[j][0] = pTri[(j + 1) % 3][0] - pTri[j][0];
-            sides[j][1] = pTri[(j + 1) % 3][1] - pTri[j][1];
-            sides[j][2] = pTri[(j + 1) % 3][2] - pTri[j][2];
-        }
-
-        // do math trig to work out what the matrix will be from this triangle's translated position
-        VectorNormalize2(sides[iG2_TRISIDE_LONGEST], axes[0]);
-        VectorNormalize2(sides[iG2_TRISIDE_SHORTEST], axes[1]);
-
-        // project shortest side so that it is exactly 90 degrees to the longer side
-        d = DotProduct(axes[0], axes[1]);
-        VectorMA(axes[0], -d, axes[1], axes[0]);
-        VectorNormalize2(axes[0], axes[0]);
-
-        CrossProduct(sides[iG2_TRISIDE_LONGEST], sides[iG2_TRISIDE_SHORTEST], axes[2]);
-        VectorNormalize2(axes[2], axes[2]);
-
-        // set up location in world space of the origin point in out going matrix
-        boltList[boltNum].position.matrix[0][3] = pTri[MDX_TAG_ORIGIN][0];
-        boltList[boltNum].position.matrix[1][3] = pTri[MDX_TAG_ORIGIN][1];
-        boltList[boltNum].position.matrix[2][3] = pTri[MDX_TAG_ORIGIN][2];
-
-        // copy axis to matrix - do some magic to orient minus Y to positive X and so on so bolt on stuff is oriented correctly
-        boltList[boltNum].position.matrix[0][0] = axes[1][0];
-        boltList[boltNum].position.matrix[0][1] = axes[0][0];
-        boltList[boltNum].position.matrix[0][2] = -axes[2][0];
-
-        boltList[boltNum].position.matrix[1][0] = axes[1][1];
-        boltList[boltNum].position.matrix[1][1] = axes[0][1];
-        boltList[boltNum].position.matrix[1][2] = -axes[2][1];
-
-        boltList[boltNum].position.matrix[2][0] = axes[1][2];
-        boltList[boltNum].position.matrix[2][1] = axes[0][2];
-        boltList[boltNum].position.matrix[2][2] = -axes[2][2];
-    }
-}
-
-// now go through all the generated surfaces that aren't included in the model surface hierarchy and create the correct bolt info for them
-void G2_ProcessGeneratedSurfaceBolts(CGhoul2Info& ghoul2, mdxaBone_v& bonePtr, model_t* mod_t)
-{
-#ifdef G2_PERFORMANCE_ANALYSIS
-    G2PerformanceTimer_G2_ProcessGeneratedSurfaceBolts.Start();
-#endif
-    // look through the surfaces off the end of the pre-defined model surfaces
-    for (size_t i = 0; i < ghoul2.mSlist.size(); i++) {
-        // only look for bolts if we are actually a generated surface, and not just an overriden one
-        if (Any(ghoul2.mSlist[i].offFlags & g2SurfaceFlags_t::G2SURFACEFLAG_GENERATED)) {
-            // well alrighty then. Lets see if there is a bolt that is attempting to use it
-            int boltNum = G2_Find_Bolt_Surface_Num(ghoul2.mBltlist, i, g2SurfaceFlags_t::G2SURFACEFLAG_GENERATED);
-            // yes - ok, processing time.
-            if (boltNum != -1) {
-                G2_ProcessSurfaceBolt(bonePtr, nullptr, boltNum, ghoul2.mBltlist, &ghoul2.mSlist[i], mod_t);
-            }
-        }
-    }
-#ifdef G2_PERFORMANCE_ANALYSIS
-    G2Time_G2_ProcessGeneratedSurfaceBolts += G2PerformanceTimer_G2_ProcessGeneratedSurfaceBolts.End();
-#endif
-}
-
-// Go through the model and deal with just the surfaces that are tagged as bolt on points - this is for the server side skeleton construction
-void ProcessModelBoltSurfaces(int surfaceNum, surfaceInfo_v& rootSList, mdxaBone_v& bonePtr, model_t* currentModel, int lod, boltInfo_v& boltList)
-{
-#ifdef G2_PERFORMANCE_ANALYSIS
-    G2PerformanceTimer_ProcessModelBoltSurfaces.Start();
-#endif
-    int i;
-    g2SurfaceFlags_t offFlags = g2SurfaceFlags_t::G2SURFACEFLAG_NONE;
-
-    // back track and get the surfinfo struct for this surface
-    mdxmSurface_t* surface = (mdxmSurface_t*)G2_FindSurface((void*)currentModel, surfaceNum, 0);
-    mdxmHierarchyOffsets_t* surfIndexes = (mdxmHierarchyOffsets_t*)((byte*)currentModel->mdxm + sizeof(mdxmHeader_t));
-    mdxmSurfHierarchy_t* surfInfo = (mdxmSurfHierarchy_t*)((byte*)surfIndexes + surfIndexes->offsets[surface->thisSurfaceIndex]);
-
-    // see if we have an override surface in the surface list
-    surfaceInfo_t* surfOverride = G2_FindOverrideSurface(surfaceNum, rootSList);
-
-    // really, we should use the default flags for this surface unless it's been overriden
-    offFlags = G2_SurfaceFlags(surfInfo);
-
-    // set the off flags if we have some
-    if (surfOverride) {
-        offFlags = surfOverride->offFlags;
-    }
-
-    // is this surface considered a bolt surface?
-    if (Any(G2_SurfaceFlags(surfInfo) & g2SurfaceFlags_t::G2SURFACEFLAG_ISBOLT)) {
-        // well alrighty then. Lets see if there is a bolt that is attempting to use it
-        int boltNum = G2_Find_Bolt_Surface_Num(boltList, surfaceNum, g2SurfaceFlags_t::G2SURFACEFLAG_NONE);
-        // yes - ok, processing time.
-        if (boltNum != -1) {
-            G2_ProcessSurfaceBolt(bonePtr, surface, boltNum, boltList, surfOverride, currentModel);
-        }
-    }
-
-    // if we are turning off all descendants, then stop this recursion now
-    if (Any(offFlags & g2SurfaceFlags_t::G2SURFACEFLAG_NODESCENDANTS)) {
-        return;
-    }
-
-    // now recursively call for the children
-    for (i = 0; i < surfInfo->numChildren; i++) {
-        ProcessModelBoltSurfaces(surfInfo->childIndexes[i], rootSList, bonePtr, currentModel, lod, boltList);
-    }
-
-#ifdef G2_PERFORMANCE_ANALYSIS
-    G2Time_ProcessModelBoltSurfaces += G2PerformanceTimer_ProcessModelBoltSurfaces.End();
-#endif
-}
 
 // build the used bone list so when doing bone transforms we can determine if we need to do it or not
 void G2_ConstructUsedBoneList(CConstructBoneList& CBL)
@@ -1395,34 +925,6 @@ void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, m
     }
 
     assert(boltNum >= 0 && boltNum < (int)boltList.size());
-#if 0 // rwwFIXMEFIXME: Disable this before release!!!!!! I am just trying to find a crash bug.
-	if (boltNum < 0 || boltNum >= boltList.size())
-	{
-		char fName[MAX_QPATH];
-		char mName[MAX_QPATH];
-		int bLink = ghoul2.mModelBoltLink;
-
-		if (ghoul2.currentModel)
-		{
-			strcpy(mName, ghoul2.currentModel->name);
-		}
-		else
-		{
-			strcpy(mName, "NULL!");
-		}
-
-		if (ghoul2.mFileName && ghoul2.mFileName[0])
-		{
-			strcpy(fName, ghoul2.mFileName);
-		}
-		else
-		{
-			strcpy(fName, "None?!");
-		}
-
-		Q_Error(errorParm_t::ERR_DROP, "Write down or save this error message, show it to Rich\nBad bolt index on model {} (filename {}), index {} boltlink {}", mName, fName, boltNum, bLink);
-	}
-#endif
     if (boltList[boltNum].boneNumber >= 0) {
         mdxaSkel_t* skel;
         mdxaSkelOffsets_t* offsets;
@@ -1487,18 +989,6 @@ static void RootMatrix(CGhoul2Info_v& ghoul2, int time, const vec3_t scale, mdxa
     retMatrix = identityMatrix;
 }
 
-#if 0
-extern cvar_t	*r_shadowRange;
-static inline bool bInShadowRange(vec3_t location)
-{
-	const float c = DotProduct( tr.viewParms.ori.axis[0], tr.viewParms.ori.origin );
-	const float dist = DotProduct( tr.viewParms.ori.axis[0], location ) - c;
-
-//	return (dist < tr.distanceCull/1.5f);
-	return (dist < r_shadowRange->value);
-}
-#endif
-
 /*
 ==============
 R_AddGHOULSurfaces
@@ -1524,9 +1014,6 @@ G2_ConstructGhoulSkeleton - builds a complete skeleton for all ghoul models in a
 */
 void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool checkForNewOrigin, const vec3_t scale)
 {
-#ifdef G2_PERFORMANCE_ANALYSIS
-    G2PerformanceTimer_G2_ConstructGhoulSkeleton.Start();
-#endif
     int i, j;
     int modelCount;
     mdxaBone_t rootMatrix;
@@ -1561,9 +1048,6 @@ void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool c
             }
         }
     }
-#ifdef G2_PERFORMANCE_ANALYSIS
-    G2Time_G2_ConstructGhoulSkeleton += G2PerformanceTimer_G2_ConstructGhoulSkeleton.End();
-#endif
 }
 
 /*
@@ -1715,148 +1199,6 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
     return true;
 }
 
-// #define CREATE_LIMB_HIERARCHY
-
-#ifdef CREATE_LIMB_HIERARCHY
-
-constexpr int NUM_ROOTPARENTS = 4;
-constexpr int NUM_OTHERPARENTS = 12;
-constexpr int NUM_BOTTOMBONES = 4;
-
-constexpr int CHILD_PADDING = 4; // I don't know, I guess this can be changed.
-
-static const char* rootParents[NUM_ROOTPARENTS] = {"rfemurYZ", "rhumerus", "lfemurYZ", "lhumerus"};
-
-static const char* otherParents[NUM_OTHERPARENTS] = {"rhumerusX", "rradius", "rradiusX", "lhumerusX", "lradius", "lradiusX",
-                                                     "rfemurX",   "rtibia",  "rtalus",   "lfemurX",   "ltibia",  "ltalus"};
-
-static const char* bottomBones[NUM_BOTTOMBONES] = {"rtarsal", "rhand", "ltarsal", "lhand"};
-
-bool BoneIsRootParent(char* name)
-{
-    int i = 0;
-
-    while (i < NUM_ROOTPARENTS) {
-        if (!Q_stricmp(name, rootParents[i])) {
-            return true;
-        }
-
-        i++;
-    }
-
-    return false;
-}
-
-bool BoneIsOtherParent(char* name)
-{
-    int i = 0;
-
-    while (i < NUM_OTHERPARENTS) {
-        if (!Q_stricmp(name, otherParents[i])) {
-            return true;
-        }
-
-        i++;
-    }
-
-    return false;
-}
-
-bool BoneIsBottom(char* name)
-{
-    int i = 0;
-
-    while (i < NUM_BOTTOMBONES) {
-        if (!Q_stricmp(name, bottomBones[i])) {
-            return true;
-        }
-
-        i++;
-    }
-
-    return false;
-}
-
-void ShiftMemoryDown(mdxaSkelOffsets_t* offsets, mdxaHeader_t* mdxa, int boneIndex, byte** endMarker)
-{
-    int i = 0;
-
-    // where the next bone starts
-    byte* nextBone = ((byte*)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[boneIndex + 1]);
-    int size = (*endMarker - nextBone);
-
-    memmove((nextBone + CHILD_PADDING), nextBone, size);
-    memset(nextBone, 0, CHILD_PADDING);
-    *endMarker += CHILD_PADDING;
-    // Move the whole thing down CHILD_PADDING amount in memory, clear the new preceding space, and increment the end pointer.
-
-    i = boneIndex + 1;
-
-    // Now add CHILD_PADDING amount to every offset beginning at the offset of the bone that was moved.
-    while (i < mdxa->numBones) {
-        offsets->offsets[i] += CHILD_PADDING;
-        i++;
-    }
-
-    mdxa->ofsFrames += CHILD_PADDING;
-    mdxa->ofsCompBonePool += CHILD_PADDING;
-    mdxa->ofsEnd += CHILD_PADDING;
-    // ofsSkel does not need to be updated because we are only moving memory after that point.
-}
-
-// Proper/desired hierarchy list
-static const char* BoneHierarchyList[] = {"lfemurYZ", "lfemurX",   "ltibia",  "ltalus",   "ltarsal",
-
-                                          "rfemurYZ", "rfemurX",   "rtibia",  "rtalus",   "rtarsal",
-
-                                          "lhumerus", "lhumerusX", "lradius", "lradiusX", "lhand",
-
-                                          "rhumerus", "rhumerusX", "rradius", "rradiusX", "rhand",
-
-                                          0};
-
-// Gets the index of a child or parent. If child is passed as false then parent is assumed.
-int BoneParentChildIndex(mdxaHeader_t* mdxa, mdxaSkelOffsets_t* offsets, mdxaSkel_t* boneInfo, bool child)
-{
-    int i = 0;
-    int matchindex = -1;
-    mdxaSkel_t* bone;
-    const char* match = nullptr;
-
-    while (BoneHierarchyList[i]) {
-        if (!Q_stricmp(boneInfo->name, BoneHierarchyList[i])) { // we have a match, the slot above this will be our desired parent. (or below for child)
-            if (child) {
-                match = BoneHierarchyList[i + 1];
-            }
-            else {
-                match = BoneHierarchyList[i - 1];
-            }
-            break;
-        }
-        i++;
-    }
-
-    if (!match) { // no good
-        return -1;
-    }
-
-    i = 0;
-
-    while (i < mdxa->numBones) {
-        bone = (mdxaSkel_t*)((byte*)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[i]);
-
-        if (bone && !Q_stricmp(bone->name, match)) { // this is the one
-            matchindex = i;
-            break;
-        }
-
-        i++;
-    }
-
-    return matchindex;
-}
-#endif // CREATE_LIMB_HIERARCHY
-
 /*
 =================
 R_LoadMDXA - load a Ghoul 2 animation file
@@ -1868,10 +1210,6 @@ bool R_LoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
     mdxaHeader_t *pinmodel, *mdxa;
     int version;
     int size;
-#ifdef CREATE_LIMB_HIERARCHY
-    int oSize = 0;
-    byte* sizeMarker;
-#endif
 
     pinmodel = (mdxaHeader_t*)buffer;
     //
@@ -1895,28 +1233,12 @@ bool R_LoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
 
     bool bAlreadyFound = false;
 
-#ifdef CREATE_LIMB_HIERARCHY
-    oSize = size;
-
-    int childNumber = (NUM_ROOTPARENTS + NUM_OTHERPARENTS);
-    size += (childNumber * (CHILD_PADDING * 8)); // Allocate us some extra space so we can shift memory down.
-#endif                                           // CREATE_LIMB_HIERARCHY
-
     mdxa = mod->mdxa = (mdxaHeader_t*) // Hunk_Alloc( size );
-        RE_RegisterModels_Malloc(size,
-#ifdef CREATE_LIMB_HIERARCHY
-                                 nullptr, // I think this'll work, can't really test on PC
-#else
-                                 buffer,
-#endif
-                                 mod_name, &bAlreadyFound, memtag::TAG_MODEL_GLA);
+        RE_RegisterModels_Malloc(size, buffer, mod_name, &bAlreadyFound, memtag::TAG_MODEL_GLA);
 
     assert(bAlreadyCached == bAlreadyFound); // I should probably eliminate 'bAlreadyFound', but wtf?
 
     if (!bAlreadyFound) {
-#ifdef CREATE_LIMB_HIERARCHY
-        memcpy(mdxa, buffer, oSize);
-#else
         // horrible new hackery, if !bAlreadyFound then we've just done a tag-morph, so we need to set the
         //	bool reference passed into this function to true, to tell the caller NOT to do an ri.FS_Freefile since
         //	we've hijacked that memory block...
@@ -1925,8 +1247,7 @@ bool R_LoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
         //
         bAlreadyCached = true;
         assert(mdxa == buffer);
-//		memcpy( mdxa, buffer, size );	// and don't do this now, since it's the same thing
-#endif
+        //		memcpy( mdxa, buffer, size );	// and don't do this now, since it's the same thing
         LL(mdxa->ident);
         LL(mdxa->version);
         LL(mdxa->numFrames);
@@ -1934,97 +1255,6 @@ bool R_LoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
         LL(mdxa->ofsFrames);
         LL(mdxa->ofsEnd);
     }
-
-#ifdef CREATE_LIMB_HIERARCHY
-    if (!bAlreadyFound) {
-        mdxaSkel_t* boneParent;
-
-        sizeMarker = (byte*)mdxa + mdxa->ofsEnd;
-
-        // rww - This is probably temporary until we put actual hierarchy in for the models.
-        // It is necessary for the correct operation of ragdoll.
-        mdxaSkelOffsets_t* offsets = (mdxaSkelOffsets_t*)((byte*)mdxa + sizeof(mdxaHeader_t));
-
-        for (i = 0; i < mdxa->numBones; i++) {
-            boneInfo = (mdxaSkel_t*)((byte*)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[i]);
-
-            if (boneInfo) {
-                char* bname = boneInfo->name;
-
-                if (BoneIsRootParent(bname)) { // These are the main parent bones. We don't want to change their parents, but we want to give them children.
-                    ShiftMemoryDown(offsets, mdxa, i, &sizeMarker);
-
-                    boneInfo = (mdxaSkel_t*)((byte*)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[i]);
-
-                    int newChild = BoneParentChildIndex(mdxa, offsets, boneInfo, true);
-
-                    if (newChild != -1) {
-                        boneInfo->numChildren++;
-                        boneInfo->children[boneInfo->numChildren - 1] = newChild;
-                    }
-                    else {
-                        assert(!"Failed to find matching child for bone in hierarchy creation");
-                    }
-                }
-                else if (BoneIsOtherParent(bname) || BoneIsBottom(bname)) {
-                    if (!BoneIsBottom(bname)) { // unless it's last in the chain it has the next bone as a child.
-                        ShiftMemoryDown(offsets, mdxa, i, &sizeMarker);
-
-                        boneInfo = (mdxaSkel_t*)((byte*)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[i]);
-
-                        int newChild = BoneParentChildIndex(mdxa, offsets, boneInfo, true);
-
-                        if (newChild != -1) {
-                            boneInfo->numChildren++;
-                            boneInfo->children[boneInfo->numChildren - 1] = newChild;
-                        }
-                        else {
-                            assert(!"Failed to find matching child for bone in hierarchy creation");
-                        }
-                    }
-
-                    // Before we set the parent we want to remove this as a child for whoever was parenting it.
-                    int oldParent = boneInfo->parent;
-
-                    if (oldParent > -1) {
-                        boneParent = (mdxaSkel_t*)((byte*)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[oldParent]);
-                    }
-                    else {
-                        boneParent = nullptr;
-                    }
-
-                    if (boneParent) {
-                        k = 0;
-
-                        while (k < boneParent->numChildren) {
-                            if (boneParent->children[k] == i) { // this bone is the child
-                                k++;
-                                while (k < boneParent->numChildren) {
-                                    boneParent->children[k - 1] = boneParent->children[k];
-                                    k++;
-                                }
-                                boneParent->children[k - 1] = 0;
-                                boneParent->numChildren--;
-                                break;
-                            }
-                            k++;
-                        }
-                    }
-
-                    // Now that we have cleared the original parent of ownership, mark the bone's new parent.
-                    int newParent = BoneParentChildIndex(mdxa, offsets, boneInfo, false);
-
-                    if (newParent != -1) {
-                        boneInfo->parent = newParent;
-                    }
-                    else {
-                        assert(!"Failed to find matching parent for bone in hierarchy creation");
-                    }
-                }
-            }
-        }
-    }
-#endif // CREATE_LIMB_HIERARCHY
 
     if (mdxa->numFrames < 1) {
         Q_Println(S_COLOR_YELLOW "R_LoadMDXA: {} has no frames", mod_name);

@@ -12,6 +12,8 @@ A=$1
 B=$2
 OUT=${3:-${TMP:-/tmp}/ghoul2_digest_fuzz}
 ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
+# the models both builds read: this tree's, a build of a worktree finding none in its own (GHOUL2_FUZZ_MODELS)
+export GHOUL2_FUZZ_MODELS="${GHOUL2_FUZZ_MODELS:-$ROOT/build/ghoul2/models}"
 mkdir -p "$OUT"
 for game in mp sp jo; do
 	exe=ghoul2_fuzz_calls
