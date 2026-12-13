@@ -33,7 +33,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2.h>
 #include <ghoul2/ghoul2_gore.h>
 
-inline constexpr int REF_API_VERSION = 24;
+inline constexpr int REF_API_VERSION = 25;
 
 typedef struct {
     // the renderer's messages and errors, formatted by the engine (q_fmt.h)
@@ -301,7 +301,6 @@ typedef struct {
     std::optional<g2SurfaceFlags_t> (*G2API_GetSurfaceRenderStatus)(CGhoul2Info* ghlInfo, const char* surfaceName);
     void (*G2API_GiveMeVectorFromMatrix)(mdxaBone_t& boltMatrix, orientations_t flags, vec3_t& vec);
     bool (*G2API_HaveWeGhoul2Models)(CGhoul2Info_v& ghoul2);
-    bool (*G2API_IKMove)(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params);
     int (*G2API_InitGhoul2Model)(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
                                  int lodBias);
     bool (*G2API_IsPaused)(CGhoul2Info* ghlInfo, const char* boneName);
@@ -333,7 +332,6 @@ typedef struct {
                                       int blendTime, int currentTime);
     bool (*G2API_SetBoneAnglesMatrixIndex)(CGhoul2Info* ghlInfo, const int index, const mdxaBone_t& matrix, const boneFlags_t flags, qhandle_t* modelList,
                                            int blendTime, int currentTime);
-    bool (*G2API_SetBoneIKState)(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params);
     bool (*G2API_SetGhoul2ModelFlags)(CGhoul2Info* ghlInfo, const ghoul2Flags_t flags);
     void (*G2API_SetGhoul2ModelIndexes)(CGhoul2Info_v& ghoul2, qhandle_t* modelList, qhandle_t* skinList);
     bool (*G2API_SetLodBias)(CGhoul2Info* ghlInfo, int lodBias);

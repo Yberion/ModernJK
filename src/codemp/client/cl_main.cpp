@@ -2285,10 +2285,6 @@ bool Com_TheHunkMarkHasBeenMade(void);
 extern void* gpvCachedMapDiskImage;
 extern bool gbUsingCachedMapDataRightNow;
 
-static char* GetSharedMemory(void)
-{
-    return cl.mSharedMemory;
-}
 static vm_t* GetCurrentVM(void)
 {
     return currentVM;
@@ -2409,13 +2405,10 @@ void CL_InitRef(void)
     ri.CIN_PlayCinematic = CIN_PlayCinematic;
     ri.CIN_UploadCinematic = CIN_UploadCinematic;
 
-    // g2 data access
-    ri.GetSharedMemory = GetSharedMemory;
-
     // (c)g vm callbacks
     ri.GetCurrentVM = GetCurrentVM;
     ri.CGVMLoaded = CGVMLoaded;
-    ri.CGVM_RagCallback = CGVM_RagCallback;
+    ri.CGVM_RagTrace = CGVM_RagTrace;
 
     ri.Platform_Display = Platform_Display;
     ri.Platform_Present = Platform_Present;

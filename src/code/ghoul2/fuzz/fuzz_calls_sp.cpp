@@ -63,8 +63,6 @@ bool G2API_RagEffectorGoal(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t p
 bool G2API_GetRagBonePos(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t pos, vec3_t entAngles, vec3_t entPos, vec3_t entScale);
 bool G2API_RagEffectorKick(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t velocity);
 bool G2API_RagForceSolve(CGhoul2Info_v& ghoul2, bool force);
-bool G2API_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params);
-bool G2API_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params);
 void R_AddGhoulSurfaces(trRefEntity_t* ent);
 void RB_SurfaceGhoul(CRenderableSurface* surf);
 
@@ -314,7 +312,6 @@ cvar_t* sv_mapname = CvarGet("mapname", "nomap", cvarFlags_t::CVAR_NONE);
 cvar_t* r_modelpoolmegs = CvarGet("r_modelpoolmegs", "20", cvarFlags_t::CVAR_NONE);
 cvar_t* r_verbose = CvarGet("r_verbose", "0", cvarFlags_t::CVAR_NONE);
 cvar_t* r_lodbias = CvarGet("r_lodbias", "0", cvarFlags_t::CVAR_NONE);
-cvar_t* r_Ghoul2BlendMultiplier = CvarGet("r_Ghoul2BlendMultiplier", "1", cvarFlags_t::CVAR_NONE);
 cvar_t* broadsword = CvarGet("broadsword", "1", cvarFlags_t::CVAR_NONE);
 cvar_t* broadsword_kickbones = CvarGet("broadsword_kickbones", "1", cvarFlags_t::CVAR_NONE);
 cvar_t* broadsword_kickorigin = CvarGet("broadsword_kickorigin", "1", cvarFlags_t::CVAR_NONE);
@@ -355,12 +352,7 @@ void InitRenderer()
 class RagDollUpdate : public CRagDollUpdateParams {
 public:
     void EffectorCollision(const SRagDollEffectorCollision& /*data*/) override {}
-    void RagDollBegin() override {}
-    void RagDollSettled() override {}
-    void Collision() override {}
-#ifdef _DEBUG
-    void DebugLine(vec3_t /*p1*/, vec3_t /*p2*/, int /*color*/, bool /*bbox*/) override {}
-#endif
+    void BoneSnap() override {}
 };
 
 // the game's models the instances are made of: a humanoid twice, a vehicle and a droid with their own skeletons, a
@@ -694,7 +686,7 @@ void Session::Call(Reader& in)
         params.fImpactStrength = Value(in, 100.0f);
         params.fShotStrength = Value(in, 100.0f);
         params.me = in.IntWithin(0, 1023, false);
-        params.groundEnt = in.IntWithin(-1, 1023, false);
+        static_cast<void>(in.IntWithin(-1, 1023, false)); // the ground's entity, which nothing reads
         params.startFrame = Frame(in);
         params.endFrame = Frame(in);
         params.collisionType = in.IntWithin(0, 1, false);
@@ -712,7 +704,7 @@ void Session::Call(Reader& in)
         Vector(in, 1000.0f, params.velocity);
         params.me = in.IntWithin(0, 1023, false);
         params.settleFrame = Frame(in);
-        params.groundEnt = in.IntWithin(-1, 1023, false);
+        static_cast<void>(in.IntWithin(-1, 1023, false)); // the ground's entity, which nothing reads
         G2Digest_Call<G2API_AnimateG2Models>(g2, time, &params);
         break;
     }
@@ -833,31 +825,27 @@ void Session::Call(Reader& in)
             time = 1000;
         }
         break;
-    case 23: { // SV_G2API_SetBoneIKState
-        CGhoul2Info_v& g2 = Instance(in);
-        sharedSetBoneIKStateParams_t params{};
-        Vector(in, 90.0f, params.pcjMins);
-        Vector(in, 90.0f, params.pcjMaxs);
-        Vector(in, 8192.0f, params.origin);
-        Vector(in, 360.0f, params.angles);
-        Vector(in, 2.0f, params.scale);
-        params.radius = Value(in, 16.0f);
-        params.blendTime = in.IntWithin(-100, 1000, (in.Byte() & 7U) == 0);
-        params.pcjOverrides = static_cast<ragBoneFlags_t>(in.Word());
-        params.startFrame = Frame(in);
-        params.endFrame = Frame(in);
-        const auto state = static_cast<sharedEIKMoveState>(in.IntWithin(0, 1, false));
-        G2Digest_Call<G2API_SetBoneIKState>(g2, time, (in.Byte() & 7U) == 0 ? nullptr : bone, state, &params);
+    case 23: { // the inverse kinematics' state, which no single player's game calls: its input read as before
+        static_cast<void>(Instance(in));
+        vec3_t v;
+        for (int i = 0; i < 5; i++) {
+            Vector(in, 1.0f, v);
+        }
+        static_cast<void>(Value(in, 16.0f));
+        static_cast<void>(in.IntWithin(-100, 1000, (in.Byte() & 7U) == 0));
+        static_cast<void>(in.Word());
+        static_cast<void>(Frame(in));
+        static_cast<void>(Frame(in));
+        static_cast<void>(in.IntWithin(0, 1, false));
+        static_cast<void>(in.Byte());
         break;
     }
-    case 24: { // SV_G2API_IKMove
-        CGhoul2Info_v& g2 = Instance(in);
-        sharedIKMoveParams_t params{};
-        std::strncpy(params.boneName, bone, sizeof(params.boneName) - 1);
-        Vector(in, 8192.0f, params.desiredOrigin);
-        Vector(in, 8192.0f, params.origin);
-        params.movementSpeed = Value(in, 10.0f);
-        G2Digest_Call<G2API_IKMove>(g2, time, &params);
+    case 24: { // the inverse kinematics' move, which no single player's game calls: its input read as before
+        static_cast<void>(Instance(in));
+        vec3_t v;
+        Vector(in, 1.0f, v);
+        Vector(in, 1.0f, v);
+        static_cast<void>(Value(in, 10.0f));
         break;
     }
     case 25: { // SV_G2API_AddSkinGore, SV_G2API_ClearSkinGore

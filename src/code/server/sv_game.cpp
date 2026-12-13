@@ -414,10 +414,12 @@ static int SV_G2API_AddBolt(CGhoul2Info* ghlInfo, const char* boneName)
     return re.G2API_AddBolt(ghlInfo, boneName);
 }
 
+#ifndef JK2_MODE
 static void SV_G2API_AnimateG2Models(CGhoul2Info_v& ghoul2, int currentTime, CRagDollUpdateParams* params)
 {
     re.G2API_AnimateG2Models(ghoul2, currentTime, params);
 }
+#endif
 
 static bool SV_G2API_AttachEnt(int* boltInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int entNum, int toModelNum)
 {
@@ -534,11 +536,6 @@ static void SV_G2API_GiveMeVectorFromMatrix(mdxaBone_t& boltMatrix, orientations
 static bool SV_G2API_HaveWeGhoul2Models(CGhoul2Info_v& ghoul2)
 {
     return re.G2API_HaveWeGhoul2Models(ghoul2);
-}
-
-static bool SV_G2API_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params)
-{
-    return re.G2API_IKMove(ghoul2, time, params);
 }
 
 static int SV_G2API_InitGhoul2Model(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
@@ -668,11 +665,6 @@ static bool SV_G2API_SetBoneAnglesMatrixIndex(CGhoul2Info* ghlInfo, const int in
     return re.G2API_SetBoneAnglesMatrixIndex(ghlInfo, index, matrix, flags, modelList, blendTime, currentTime);
 }
 
-static bool SV_G2API_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params)
-{
-    return re.G2API_SetBoneIKState(ghoul2, time, boneName, ikState, params);
-}
-
 static bool SV_G2API_SetGhoul2ModelFlags(CGhoul2Info* ghlInfo, const ghoul2Flags_t flags)
 {
     return re.G2API_SetGhoul2ModelFlags(ghlInfo, flags);
@@ -688,10 +680,12 @@ static bool SV_G2API_SetNewOrigin(CGhoul2Info* ghlInfo, const int boltIndex)
     return re.G2API_SetNewOrigin(ghlInfo, boltIndex);
 }
 
+#ifndef JK2_MODE
 static void SV_G2API_SetRagDoll(CGhoul2Info_v& ghoul2, CRagDollParams* parms, int currentTime)
 {
     return re.G2API_SetRagDoll(ghoul2, parms, currentTime);
 }
+#endif
 
 static bool SV_G2API_SetRootSurface(CGhoul2Info_v& ghlInfo, const int modelIndex, const char* surfaceName)
 {
@@ -931,8 +925,10 @@ void SV_InitGameProgs(void)
     import.G2API_GetAnimFileInternalNameIndex = SV_G2API_GetAnimFileInternalNameIndex;
     import.G2API_GetSurfaceRenderStatus = SV_G2API_GetSurfaceRenderStatus;
 
+#ifndef JK2_MODE
     import.G2API_SetRagDoll = SV_G2API_SetRagDoll;
     import.G2API_AnimateG2Models = SV_G2API_AnimateG2Models;
+#endif
 
     import.G2API_RagPCJConstraint = SV_G2API_RagPCJConstraint;
     import.G2API_RagPCJGradientSpeed = SV_G2API_RagPCJGradientSpeed;
@@ -940,9 +936,6 @@ void SV_InitGameProgs(void)
     import.G2API_GetRagBonePos = SV_G2API_GetRagBonePos;
     import.G2API_RagEffectorKick = SV_G2API_RagEffectorKick;
     import.G2API_RagForceSolve = SV_G2API_RagForceSolve;
-
-    import.G2API_SetBoneIKState = SV_G2API_SetBoneIKState;
-    import.G2API_IKMove = SV_G2API_IKMove;
 
     import.G2API_AddSkinGore = SV_G2API_AddSkinGore;
     import.G2API_ClearSkinGore = SV_G2API_ClearSkinGore;

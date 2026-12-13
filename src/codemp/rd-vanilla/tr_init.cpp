@@ -189,7 +189,6 @@ cvar_t* r_Ghoul2AnimSmooth = nullptr;
 // cvar_t	*r_Ghoul2TimeBase=0; from single player
 // cvar_t	*r_Ghoul2NoLerp;
 // cvar_t	*r_Ghoul2NoBlend;
-// cvar_t	*r_Ghoul2BlendMultiplier=0;
 
 cvar_t* broadsword = nullptr;
 cvar_t* broadsword_kickbones = nullptr;

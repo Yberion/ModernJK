@@ -763,22 +763,6 @@ bool G2API_SetBoneAnimIndex(CGhoul2Info* ghlInfo, const int index, const int Ast
     }
     // rww - RAGDOLL_END
 
-    int endFrame = AendFrame;
-    int startFrame = AstartFrame;
-    float setFrame = AsetFrame;
-    assert(endFrame >= ghoul2::LowestEndFrame(startFrame, endFrame));
-    assert(startFrame >= 0);
-    assert(endFrame < 100000);
-    assert(startFrame < 100000);
-    assert(setFrame >= 0.0f || setFrame == -1.0f);
-    assert(setFrame <= 100000.0f);
-    ghoul2::BoundFrames(startFrame, endFrame);
-    if (setFrame < 0.0f && setFrame != -1.0f) {
-        setFrame = 0.0f;
-    }
-    if (setFrame > 100000.0f) {
-        setFrame = 0.0f;
-    }
     if (!setPtrs) {
         res = G2_SetupModelPointers(ghlInfo);
     }
@@ -786,35 +770,16 @@ bool G2API_SetBoneAnimIndex(CGhoul2Info* ghlInfo, const int index, const int Ast
     if (res) {
         // ensure we flush the cache
         ghlInfo->mSkelFrameNum = 0;
-        return G2_Set_Bone_Anim_Index(ghlInfo->mBlist, index, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime,
+        // the frames bounded by the animation's file there
+        return G2_Set_Bone_Anim_Index(ghlInfo->mBlist, index, AstartFrame, AendFrame, flags, animSpeed, currentTime, AsetFrame, blendTime,
                                       ghlInfo->aHeader->numFrames);
     }
     return false;
 }
 
-#define _PLEASE_SHUT_THE_HELL_UP
-
-bool G2API_SetBoneAnim(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName, const int AstartFrame, const int AendFrame, const boneFlags_t flags,
-                       const float animSpeed, const int currentTime, const float AsetFrame, const int blendTime)
+bool G2API_SetBoneAnim(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName, const int startFrame, const int endFrame, const boneFlags_t flags,
+                       const float animSpeed, const int currentTime, const float setFrame, const int blendTime)
 {
-    int endFrame = AendFrame;
-    int startFrame = AstartFrame;
-    float setFrame = AsetFrame;
-#ifndef _PLEASE_SHUT_THE_HELL_UP
-    assert(endFrame >= ghoul2::LowestEndFrame(startFrame, endFrame));
-    assert(startFrame >= 0);
-    assert(endFrame < 100000);
-    assert(startFrame < 100000);
-    assert(setFrame >= 0.0f || setFrame == -1.0f);
-    assert(setFrame <= 100000.0f);
-#endif
-    ghoul2::BoundFrames(startFrame, endFrame);
-    if (setFrame < 0.0f && setFrame != -1.0f) {
-        setFrame = 0.0f;
-    }
-    if (setFrame > 100000.0f) {
-        setFrame = 0.0f;
-    }
     if (ghoul2.InRange(modelIndex)) {
         CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
         bool setPtrs = false;
@@ -840,6 +805,7 @@ bool G2API_SetBoneAnim(CGhoul2Info_v& ghoul2, const int modelIndex, const char* 
         if (res) {
             // ensure we flush the cache
             ghlInfo->mSkelFrameNum = 0;
+            // the frames bounded by the animation's file there
             return G2_Set_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime);
         }
     }
@@ -860,8 +826,7 @@ bool G2API_GetBoneAnim(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneNa
     CGhoul2Info* ghlInfo = &ghoul2[modelIndex];
 
     if (G2_SetupModelPointers(ghlInfo)) {
-        bool ret = G2_Get_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName, currentTime, currentFrame, startFrame, endFrame, flags, animSpeed, modelList,
-                                    ghlInfo->mModelindex);
+        bool ret = G2_Get_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName, currentTime, currentFrame, startFrame, endFrame, flags, animSpeed);
 #ifdef _DEBUG
         /*
         assert(*endFrame>0);
@@ -934,7 +899,7 @@ bool G2API_PauseBoneAnim(CGhoul2Info* ghlInfo, const char* boneName, const int c
 bool G2API_IsPaused(CGhoul2Info* ghlInfo, const char* boneName)
 {
     if (G2_SetupModelPointers(ghlInfo)) {
-        return G2_IsPaused(ghlInfo->mFileName, ghlInfo->mBlist, boneName);
+        return G2_IsPaused(ghlInfo, ghlInfo->mBlist, boneName);
     }
     return false;
 }
@@ -950,7 +915,7 @@ bool G2API_StopBoneAnimIndex(CGhoul2Info* ghlInfo, const int index)
 bool G2API_StopBoneAnim(CGhoul2Info* ghlInfo, const char* boneName)
 {
     if (G2_SetupModelPointers(ghlInfo)) {
-        return G2_Stop_Bone_Anim(ghlInfo->mFileName, ghlInfo->mBlist, boneName);
+        return G2_Stop_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName);
     }
     return false;
 }
@@ -981,7 +946,7 @@ bool G2API_SetBoneAnglesIndex(CGhoul2Info* ghlInfo, const int index, const vec3_
     if (res) {
         // ensure we flush the cache
         ghlInfo->mSkelFrameNum = 0;
-        return G2_Set_Bone_Angles_Index(ghlInfo->mBlist, index, angles, flags, yaw, pitch, roll, modelList, ghlInfo->mModelindex, blendTime, currentTime);
+        return G2_Set_Bone_Angles_Index(ghlInfo, ghlInfo->mBlist, index, angles, flags, yaw, pitch, roll, blendTime, currentTime);
     }
     return false;
 }
@@ -1014,8 +979,7 @@ bool G2API_SetBoneAngles(CGhoul2Info_v& ghoul2, const int modelIndex, const char
         if (res) {
             // ensure we flush the cache
             ghlInfo->mSkelFrameNum = 0;
-            return G2_Set_Bone_Angles(ghlInfo, ghlInfo->mBlist, boneName, angles, flags, up, left, forward, modelList, ghlInfo->mModelindex, blendTime,
-                                      currentTime);
+            return G2_Set_Bone_Angles(ghlInfo, ghlInfo->mBlist, boneName, angles, flags, up, left, forward, blendTime, currentTime);
         }
     }
     return false;
@@ -1027,7 +991,7 @@ bool G2API_SetBoneAnglesMatrixIndex(CGhoul2Info* ghlInfo, const int index, const
     if (G2_SetupModelPointers(ghlInfo)) {
         // ensure we flush the cache
         ghlInfo->mSkelFrameNum = 0;
-        return G2_Set_Bone_Angles_Matrix_Index(ghlInfo->mBlist, index, matrix, flags, modelList, ghlInfo->mModelindex, blendTime, currentTime);
+        return G2_Set_Bone_Angles_Matrix_Index(ghlInfo->mBlist, index, matrix, flags, blendTime, currentTime);
     }
     return false;
 }
@@ -1038,7 +1002,7 @@ bool G2API_SetBoneAnglesMatrix(CGhoul2Info* ghlInfo, const char* boneName, const
     if (G2_SetupModelPointers(ghlInfo)) {
         // ensure we flush the cache
         ghlInfo->mSkelFrameNum = 0;
-        return G2_Set_Bone_Angles_Matrix(ghlInfo->mFileName, ghlInfo->mBlist, boneName, matrix, flags, modelList, ghlInfo->mModelindex, blendTime, currentTime);
+        return G2_Set_Bone_Angles_Matrix(ghlInfo, ghlInfo->mBlist, boneName, matrix, flags, blendTime, currentTime);
     }
     return false;
 }
@@ -1058,7 +1022,7 @@ bool G2API_StopBoneAngles(CGhoul2Info* ghlInfo, const char* boneName)
     if (G2_SetupModelPointers(ghlInfo)) {
         // ensure we flush the cache
         ghlInfo->mSkelFrameNum = 0;
-        return G2_Stop_Bone_Angles(ghlInfo->mFileName, ghlInfo->mBlist, boneName);
+        return G2_Stop_Bone_Angles(ghlInfo, ghlInfo->mBlist, boneName);
     }
     return false;
 }
@@ -1079,15 +1043,26 @@ void G2API_AbsurdSmoothing(CGhoul2Info_v& ghoul2, bool status)
     }
 }
 
-// rww - RAGDOLL_BEGIN
-class CRagDollParams;
-void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms);
-void G2API_SetRagDoll(CGhoul2Info_v& ghoul2, CRagDollParams* parms)
+// the ragdoll's traces: the cgame's (its entities and the world), the world alone without a cgame (a listen server's game
+// before its client's)
+void Rag_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int passEntityNum,
+               const contentsFlags_t contentmask, const EG2_Collision eG2TraceType)
 {
-    G2_SetRagDoll(ghoul2, parms);
+    if (ri.CGVMLoaded()) {
+        ri.CGVM_RagTrace(results, start, mins, maxs, end, passEntityNum, contentmask);
+        return;
+    }
+    results->entityNum = ENTITYNUM_NONE;
+    ri.CM_BoxTrace(results, start, end, mins, maxs, 0, contentmask);
+    results->entityNum = results->fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
 }
 
-void G2_ResetRagDoll(CGhoul2Info_v& ghoul2V);
+// rww - RAGDOLL_BEGIN
+void G2API_SetRagDoll(CGhoul2Info_v& ghoul2, CRagDollParams* parms)
+{
+    G2_SetRagDoll(ghoul2, parms, G2API_GetTime(0)); // the renderer's clock
+}
+
 void G2API_ResetRagDoll(CGhoul2Info_v& ghoul2)
 {
     G2_ResetRagDoll(ghoul2);
@@ -1110,21 +1085,9 @@ bool G2API_RemoveBone(CGhoul2Info_v& ghoul2, int modelIndex, const char* boneNam
 }
 
 // rww - RAGDOLL_BEGIN
-#ifdef _DEBUG
-extern int ragTraceTime;
-extern int ragSSCount;
-extern int ragTraceCount;
-#endif
-
 void G2API_AnimateG2ModelsRag(CGhoul2Info_v& ghoul2, int currentTime, CRagDollUpdateParams* params)
 {
     int model;
-
-#ifdef _DEBUG
-    ragTraceTime = 0;
-    ragSSCount = 0;
-    ragTraceCount = 0;
-#endif
 
     // Walk the list and find all models that are active
     for (model = 0; model < ghoul2.size(); model++) {
@@ -1132,22 +1095,8 @@ void G2API_AnimateG2ModelsRag(CGhoul2Info_v& ghoul2, int currentTime, CRagDollUp
             G2_Animate_Bone_List(ghoul2, currentTime, model, params);
         }
     }
-#ifdef _DEBUG
-    /*
-    if (ragTraceTime)
-    {
-        Q_Println("Rag trace time: {} ({} STARTSOLID, {} TOTAL)", ragTraceTime, ragSSCount, ragTraceCount);
-    }
-    */
-
-    // keep sane limits here, if it gets too slow an assert is proper.
-//	assert(ragTraceTime < 150);
-//	assert(ragTraceCount < 1500);
-#endif
 }
 // rww - RAGDOLL_END
-
-int G2_Find_Bone_Rag(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName);
 
 static inline boneInfo_t* G2_GetRagBoneConveniently(CGhoul2Info_v& ghoul2, const char* boneName)
 {
@@ -1279,7 +1228,6 @@ bool G2API_RagForceSolve(CGhoul2Info_v& ghoul2, bool force)
     return true;
 }
 
-bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params);
 bool G2API_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params)
 {
     if (!ghoul2.InRange(0)) { // the inverse kinematics of the instance's first model: none
@@ -1288,7 +1236,6 @@ bool G2API_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName,
     return G2_SetBoneIKState(ghoul2, time, boneName, ikState, params);
 }
 
-bool G2_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params);
 bool G2API_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params)
 {
     if (!ghoul2.InRange(0)) { // the inverse kinematics of the instance's first model: none
@@ -1829,7 +1776,7 @@ bool G2API_SetNewOrigin(CGhoul2Info_v& ghoul2, const int boltIndex)
 int G2API_GetBoneIndex(CGhoul2Info* ghlInfo, const char* boneName)
 {
     if (G2_SetupModelPointers(ghlInfo)) {
-        return G2_Get_Bone_Index(ghlInfo, boneName);
+        return G2_Get_Bone_Index(ghlInfo, boneName, false);
     }
     return -1;
 }

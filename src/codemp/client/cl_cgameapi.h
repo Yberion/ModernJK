@@ -41,7 +41,9 @@ void CGVM_GetLerpData(void);
 void CGVM_Trace(void);
 void CGVM_G2Trace(void);
 void CGVM_G2Mark(void);
-int CGVM_RagCallback(ragCallbackType_t callType);
+void CGVM_RagTrace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum,
+                   contentsFlags_t contentmask);
+void CGVM_RagBoneSnap(int entNum);
 bool CGVM_NoUseableForce(void);
 void CGVM_GetOrigin(int entID, vec3_t out);
 void CGVM_GetAngles(int entID, vec3_t out);

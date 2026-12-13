@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_sound.h>
 
-inline constexpr int GAME_API_VERSION = 17;
+inline constexpr int GAME_API_VERSION = 18;
 
 // entity->svFlags
 // the server does not know how to interpret most of the values
@@ -330,8 +330,6 @@ typedef struct game_import_s {
     std::optional<g2SurfaceFlags_t> (*G2API_GetSurfaceRenderStatus)(CGhoul2Info* ghlInfo, const char* surfaceName);
 
     // rww - RAGDOLL_BEGIN
-    void (*G2API_SetRagDoll)(CGhoul2Info_v& ghoul2, void* parms, int currentTime);
-    void (*G2API_AnimateG2Models)(CGhoul2Info_v& ghoul2, int currentTime, void* params);
 
     bool (*G2API_RagPCJConstraint)(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t min, vec3_t max);
     bool (*G2API_RagPCJGradientSpeed)(CGhoul2Info_v& ghoul2, const char* boneName, const float speed);
@@ -340,8 +338,6 @@ typedef struct game_import_s {
     bool (*G2API_RagEffectorKick)(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t velocity);
     bool (*G2API_RagForceSolve)(CGhoul2Info_v& ghoul2, bool force);
 
-    bool (*G2API_SetBoneIKState)(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, void* params);
-    bool (*G2API_IKMove)(CGhoul2Info_v& ghoul2, int time, void* params);
     // rww - RAGDOLL_END
 
     void (*G2API_AddSkinGore)(CGhoul2Info_v& ghoul2, void* gore);

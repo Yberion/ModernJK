@@ -12,7 +12,7 @@ What step 24 already wrote once for the three renderers, not redone here (`src/s
 | 1 | the checks first (decision 1): the Ghoul2 digest in the three copies as they are, the references recorded on the code before the step | ✅ done (12 December 2026): the digest and its references (section 4), the defects its checks found fixed first (decisions 22 to 27) |
 | 2 | one set of types for the three games, the limits (decision 4), the code no game reaches left out (decision 16) | ✅ done (13 December 2026): the records and the instance written once (`src/shared/ghoul2/engine/G2_types.h`), 1,024 instances and 8 models an instance in the three games, the code no game reaches removed (section 5), decisions 28 to 30 |
 | 3 | `G2_bolts.cpp`, `G2_surfaces.cpp`, `G2_misc.cpp` and the gore (decisions 5, 6, 7, 14, 15) | ✅ done (13 December 2026): the surfaces, the bolts, the traces' walk and the gore written once (`src/shared/ghoul2/engine`), the root surface's lost override fixed, the generated surfaces removed (section 6), decisions 31 to 38 |
-| 4 | `G2_bones.cpp`: the animations, the ragdoll, the inverse kinematics (decisions 8, 9, 10, 21) | ⏳ |
+| 4 | `G2_bones.cpp`: the animations, the ragdoll, the inverse kinematics (decisions 8, 9, 10, 21) | ✅ done (13 December 2026): the bones' overrides, the ragdoll and the inverse kinematics written once (`src/shared/ghoul2/engine/G2_bones.cpp`), the ragdoll's calls to the game one way, a body's fall sound at a joint's snap in Jedi Academy, the bones' list trimmed, the frames bounded by the animation's file (section 7), decisions 39 to 43 |
 | 5 | `G2_API.cpp`: the interface's form, the time, the single players' game calls, the bolts (decisions 2, 3, 11) | ⏳ |
 | 6 | `tr_model.cpp` and `tr_ghoul2.cpp` but the drawing, the MD3 files' check (decisions 12, 13, 17) | ⏳ |
 | 7 | the multiplayer client's calls' fuzzer (decision 18) | ⏳ |
@@ -76,6 +76,14 @@ Decided at part 3 (13 December 2026):
 36. **`G2API_RemoveBolt` and `G2API_GetParentSurface` removed** from the renderers' interfaces and the single players' games' imports: no game calls them (`G2API_RemoveBolt`'s one caller was `removeBoltSurface`, decision 31's); `G2_Remove_Bolt` stays, the root surface's pruning's.
 37. **The multiplayer's gore mark on a scaled body made at its scale**, reproduced first: `CG_AddGhoul2Mark` (`cg_players.cpp`) copied the scale the wrong way (`VectorCopy(goreSkin.scale, scale)`), so that the renderer made the mark on the body at scale 1 and the entity's scale was zeroed until its next drawing.
 38. **The multiplayer's muzzle effects the single player has, an idea for later** ([../PLAN.md](../PLAN.md) step 37, outside this step): the rocket launcher's flames and steam thrown backwards (`rocket/muzzle_flash2`, which Raven took out of the multiplayer because an effect bolted to the weapon was drawn wrong there: fixed then if it still is), the bowcaster's alternate shot's sound, the thrown and placed weapons' gamepad rumble.
+
+Decided at part 4 (13 December 2026):
+
+39. **The ragdoll's traces each renderer's own** (decision 21 for its other calls): the single player's the server's trace, as before; the multiplayer client's the cgame's, called through the renderer's import `CGVM_RagTrace` with its arguments (`ri.CGVM_RagCallback` and its shared memory removed); the dedicated server's the world alone. The first settling runs inside `G2API_SetRagDoll`, before any update parameters of the game's; a bone snapping and a bone in a wall go through the update parameters' virtual functions (`BoneSnap`, `EffectorCollision`).
+40. **The ragdoll's debug drawings and the virtual functions with no effect removed**: the multiplayer's box and line on a bone stuck more than 64 passes, sent to the cgame in its debug builds (the single player's in comments), with the cgame's `CG_DebugBoxLines`; `RagDollBegin` and `Collision` (never called), `RagDollSettled` (called, every override empty), `DebugLine` (called only in comments); the parameters' `groundEnt` (read only in a comment); `RAG_CALLBACK_BONEIMPACT` (never sent), with the callbacks' types and their shared buffer.
+41. **The single players' inverse kinematics no game reaches removed**: Jedi Academy's game's `PM_IKUpdate` and `BG_IK_MoveLimb`, whose only call Raven put under `#if 0` ("rww 12/23/02 - I'm disabling this for now"); the games' imports no game calls, `G2API_SetBoneIKState` and `G2API_IKMove` (Jedi Academy, Jedi Outcast), `G2API_SetRagDoll` and `G2API_AnimateG2Models` (Jedi Outcast, which has no ragdoll), with the single player's renderer's two entries. The renderer's inverse kinematics stays: the multiplayer's throw uses it.
+42. **An ended animation unpaused, the single player's rule in the three games**: the unpause fails (false), the bone left paused as it is. Its only caller is the single player's emplaced gun, which pauses `model_root` and unpauses it at each frame it does not fire (`cg_ents.cpp:433`); the multiplayer stopped the animation and cleared the pause.
+43. **The stops and the removal say whether they did what they ask**: a stop true once its flags are cleared, the override freed or kept for its other flags (the multiplayer's false when kept); `G2API_RemoveBone` true only when the override is freed (the single player's true whenever found). No game reads them.
 
 ## 3. Part 0: the inventory (12 December 2026)
 
@@ -404,8 +412,69 @@ A surface's override found by a search (decision 32), the single player's drawin
 
 The tools: `digest_fuzz.sh` tells a run that stopped before its corpus' end (a crash, a sanitizer's report) in place of comparing the inputs before it, which it took for the same; a reference of Jedi Outcast's gore half patched (its `#ifndef JK2_MODE` blocks left) stopped there, the step's code not. libFuzzer runs some inputs a second time according to the coverage it finds, which a change of the code changes: a later input's results then differ, its state left by another sequence of inputs (each input alone the same in both builds).
 
-## 7. How to resume
+## 7. Part 4: the bones, the ragdoll and the inverse kinematics written once (13 December 2026)
+
+### 7.1 What changed
+
+- **Written once** (`src/shared/ghoul2/engine/G2_bones.cpp`, declared by `G2_model.h`): a model's bone overrides (their animations, their angles, their pauses), the ragdoll and the inverse kinematics; the ragdoll's parameters one definition (`G2_ragdoll.h`), the inverse kinematics' too (`src/shared/qcommon/q_ghoul2ik.h`, with the multiplayer's `forceAnimOnBone`). Each game's tuning of the ragdoll in its tree's Ghoul2 header (decision 10): the passes a body spends in a wall before its joints move freely (`G2_RAG_SOLID_PASSES`, 32 or 16), its iterations doubled when it falls more than 100 units in the multiplayer (`G2_RAG_FALL_DOUBLES_ITERATIONS`), a bone in a near vertical wall pushing the body off it in the single player (`G2_RAG_PUSHED_OFF_WALLS`, its trace made only there). Each tree's own part: the ragdoll's traces (`Rag_Trace`, decision 39). The three copies (11,288 lines) removed: about 8,900 lines fewer in all.
+- **A bone found by the instance's skeleton**: the multiplayer registered the model by its file name at each call to find its animation (`G2_IsPaused`, the stops, `G2_Set_Bone_Angles_Matrix`, `G2_Get_Bone_Index`), the instance's animation (`aHeader`) now in the three games, the same file.
+- **The lists** (decision 35): a bone override freed, the free entries at the list's end removed, in the three games; a read of a bone's animation adds no entry (the multiplayer's `G2_Get_Bone_Anim` added one). The single player's game keeps bones' indexes (`hipsBone`, `craniumBone`): a freed entry, kept or trimmed, refuses every call by its index, and a bone added takes the same index either way.
+- **The checks** (decision 5): an index below 0 refused by the four multiplayer functions of section 3.6 and by `G2_Stop_Bone_Angles_Index`, which neither copy checked; the outputs a caller leaves null (the single player's); a blend from an animation ended at or below frame 0 never from frame -1 (the multiplayer's).
+- **The blends** (decision 9): `keepsBlend` in the three games; `r_ghoul2blendmultiplier` removed, its default kept (no scale).
+- **The frames** (decision 8): counted first (section 7.2), no call of a game out of its animation's file; then bounded by the file for every caller, in `G2_Set_Bone_Anim_Index` and the ragdoll's and the inverse kinematics' sets: a start out of it 0, an end past it the file's end (its last frame then the last shown), an end below the lowest 1, a frame to start at out of it 0 (`ghoul2::BoundFramesToFile`, `src/shared/ghoul2/skeleton.h`, a test in `test/ghoul2`); the APIs' bounds removed, with the single player's writes into its `const` parameters. A bone's animation set by its name goes through the index's set in the three games (the single player's had a copy of it for a bone added).
+- **The guards** (decision 10): a call setting the animation or the angles of a bone the ragdoll or the inverse kinematics own refused (true returned) in the three games, the multiplayer's; the inverse kinematics on a bone already in the ragdoll refused, and the bone's animation left when its frames are the same (a smooth start into the inverse kinematics), the multiplayer's. The single player's angles by an index with the model's matrices (`BONE_ANGLES_PREMULT`, `BONE_ANGLES_POSTMULT`) in the three games, which the multiplayer refused for want of the model.
+- **A pause and the returns** (decisions 42, 43).
+- **The ragdoll's calls to the game** (decisions 21, 39, 40): a bone snapping past its limit, or back within it, tells the game through the update parameters (`CRagDollUpdateParams::BoneSnap`): Jedi Academy's game plays a body's fall sound (`bodyfall_human`, in its sounds' class for a body), the multiplayer's engine tells its cgame (`RagBoneSnap`), which plays it as before; the multiplayer's traces through the cgame by `CGVM_RagTrace`, `ri.CGVM_RagCallback`, `ri.GetSharedMemory`, the callbacks' types and their shared buffer removed (`REF_API_VERSION` 20, `CGAME_API_VERSION` 19); the first settling's parameters the base class, whose functions do nothing (the single player's shell removed). Jedi Outcast has no ragdoll.
+- **The code no game reaches** (decisions 40, 41, 16): the debug drawings and the functions of decision 40; the ragdoll's `_OLD_STYLE_SETTLE` versions, the dead `#if 1` / `#else` variants, the debug blocks (`DEBUG_G2_TIMING`, `DEBUG_G2_BONES`, `DEBUG_PCJ`, `_DEBUG_BONE_NAMES`), the traces' debug counters, the unused `G2_Stop_Bone_Index`; Jedi Academy's game's inverse kinematics and the games' imports of decision 41 (`REF_API_VERSION` 25 in the single player, `GAME_API_VERSION` 18 in Jedi Academy and Jedi Outcast; Jedi Outcast's engine, built from the same sources with `JK2_MODE`, fills its imports without the ragdoll's two).
+
+### 7.2 The checks
+
+**The calls counted first**, on part 3's code (a print at each call of a game giving frames out of its file: the APIs' sets by a name and by an index, the ragdoll's, the inverse kinematics'; and at each ragdoll's start, inverse kinematics' call and bone's snap):
+
+| run | frames out of the file | ragdolls started | bones snapping | inverse kinematics' calls |
+|---|---|---|---|---|
+| the scenarios (424 lines) | 0 | 0 | 0 | 0 (the scenario `weapon_2_debugmelee`'s grabs throw no one) |
+| the single player's four sessions | 0 | 0 (no NPC dies) | 0 | 0 |
+| the multiplayer demo (`broadsword 1`) | 0 | 1 | 0 | 0 |
+| the multiplayer demo with `broadsword 2` (a body in the ragdoll at its death) | 0 | 5 | 23 | 0 |
+| the single player's `ja_ragdoll` (new: `sp_sessions.sh`, the NPCs killed at once with `broadsword 2`, the same digest on two runs) | 0 | 3 | 10 | 0 |
+
+The single player's inverse kinematics can be reached by no session (decision 41); decision 10's guards are checked on the sessions' ragdolls and the fuzzers.
+
+The reference: part 3's commit in a worktree, patched in stages with the part's changes of a result, each stage's effect on the calls' fuzzers against the stage before (the inputs whose digest differs; the corpora of 15,032, 10,330 and 9,450 inputs):
+
+| stage | change | multiplayer | single player | Jedi Outcast |
+|---|---|---|---|---|
+| 1 | the single players' fuzzer without the inverse kinematics' calls (decision 41, their input read as before) | the same | 1,990 inputs | 1,672 |
+| 2 | the lists (decision 35) | 199 | 5 | the same |
+| 3 | the checks (decision 5) | the same | the same | the same |
+| 4 | `keepsBlend` in the multiplayer (decision 9) | the same | the same | the same |
+| 5 | the frames bounded by the file, the single player's set by a name through the index's (decision 8) | 83 | 67 | 1 |
+| 6 | an ended animation unpaused, the stops' and the removal's returns (decisions 42, 43) | 57 | 76 | the same |
+| 7 | the single player's guards, the multiplayer's angles by an index with the model's matrices (decision 10) | the same | the same | 1 |
+| 8 | a bone's snap told to Jedi Academy's game (decision 21) | the same | the same | the same |
+
+| check | result |
+|---|---|
+| the scenarios (424 lines) | the same as part 3's (`scenarios_ghoul2.txt`) and as the patched reference's; the golden SAME |
+| the single player's four sessions | the same as part 3's (section 4.2's digests) |
+| `ja_ragdoll` | 74ec286687fdf1fd (157,494 calls), the patched reference's; part 3's 1821713ff4594736 (157,409 calls) up to stage 7: the fall sound's random draw in the game (decision 21) |
+| the multiplayer demo | e01578f4cbd7ead0 (673,402 calls), part 3's; with `broadsword 2` dd666c7bd2a4511a (723,384 calls), part 3's |
+| the snaps told (a print added for the run) | the multiplayer's cgame 23 (the 23 of part 3's renderer), Jedi Academy's game 10 |
+| the calls' fuzzers against the patched reference | SAME, the three (one input run a second time by libFuzzer in one run only, the single player's and Jedi Outcast's: the same digest) |
+| a single player's saved game of part 0's build loaded by part 4's and by the patched reference | the same entities: Jedi Academy's `t2_rancor` 499, Jedi Outcast's `yavin_swamp` 292; no error (`sp_save_load.sh`) |
+| the calls' fuzzers, 2 minutes each | no error (61,168, 81,804 and 92,821 runs) |
+| the release and debug builds (clang) | 0 warnings |
+| ctest (release) | 23 of 23 passed |
+| clang-tidy, the Ghoul2 and collision libraries | 0 warnings |
+| clang-format | every file changed |
+
+The server's tick against the code before the step (`tick_windows.sh`, 13 December 2026, clang, 16 bots, the same games played, the least of three runs, another program running on the machine): `mp/ffa3` 118.8 to 119.8 µs, `mp/ctf5` 126.4 to 126.6, `mp/ffa2` 112.7 to 113.6, the same within the measure's noise (a run of one build moved by up to 4 % either way).
+
+`keepsBlend` changed nothing the scenarios, the demo and the fuzzers reach in the multiplayer. The tools: `sp_sessions.sh`'s session `ja_ragdoll`, run when named.
+
+## 8. How to resume
 
 1. Read section 2 for the decisions taken and section 1 for the parts' state; the inventory is section 3 (what each part finds out first, section 3.11), its tools [../tools/ghoul2/](../tools/ghoul2/) (`python -I split.py E:/Git/jka/ModernJK <out folder>` gives section 3.2's table again for the files not yet written once; `fdiff.py <out folder> <file> mp sp <function>` one function's difference). The readers' reports are not kept: what they found is section 3, every point a part uses verified there first.
-2. The reference of decision 1: the last part's commit, its digests recorded (section 4.2, part 2's in section 5.2, part 3's in section 6.2); for the fuzzers, built in a worktree (`git worktree add --detach E:/Git/jka/<name> <commit>`, `cmake --preset windows-clang-fuzz`, `ninja ghoul2_fuzz_calls ghoul2_fuzz_calls_sp ghoul2_fuzz_calls_jo`) and replayed with the step's build (`digest_fuzz.sh`, both builds reading this tree's models); a change of a result tied to its decision by the reference patched with it alone (section 5.2). The tick's reference: the code before the step (part 0's commit, the same sources as the step 33's last).
+2. The reference of decision 1: the last part's commit, its digests recorded (section 4.2, part 2's in section 5.2, part 3's in section 6.2, part 4's in section 7.2); for the fuzzers, built in a worktree (`git worktree add --detach E:/Git/jka/<name> <commit>`, `cmake --preset windows-clang-fuzz`, `ninja ghoul2_fuzz_calls ghoul2_fuzz_calls_sp ghoul2_fuzz_calls_jo`) and replayed with the step's build (`digest_fuzz.sh`, both builds reading this tree's models); a change of a result tied to its decision by the reference patched with it alone (section 5.2). The tick's reference: the code before the step (part 0's commit, the same sources as the step 33's last).
 3. Each part ends with its checks (decision 1's, the scenarios golden: SAME or every difference explained, the single player's sessions, the calls' fuzzers two minutes each, the tick when the server's code changes, clang-tidy on the Ghoul2 library, clang-format), then the VM validations.

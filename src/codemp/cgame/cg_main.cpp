@@ -60,7 +60,7 @@ static void C_GetLerpData(void);
 static void C_Trace(void);
 static void C_G2Trace(void);
 static void C_G2Mark(void);
-static int CG_RagCallback(ragCallbackType_t callType);
+static void CG_RagBoneSnap(int entNum);
 
 extern autoMapInput_t cg_autoMapInput; // cg_view.cpp
 extern int cg_autoMapInputTime;
@@ -167,117 +167,13 @@ static void C_G2Mark(void)
     }
 }
 
-static void CG_DebugBoxLines(vec3_t mins, vec3_t maxs, int duration)
+// a ragdoll's bone snapping past its limit, or back within it: a body's fall sound -rww
+static void CG_RagBoneSnap(int entNum)
 {
-    vec3_t start, end, vert;
-    float x = maxs[0] - mins[0];
-    float y = maxs[1] - mins[1];
+    centity_t* cent = &cg_entities[entNum];
+    int snapSound = trap->sound->Register(Q_Format("sound/player/bodyfall_human{}.wav", Q_irand(1, 3)).c_str());
 
-    start[2] = maxs[2];
-    vert[2] = mins[2];
-
-    vert[0] = mins[0];
-    vert[1] = mins[1];
-    start[0] = vert[0];
-    start[1] = vert[1];
-    CG_TestLine(start, vert, duration, 0x00000ff, 1);
-
-    vert[0] = mins[0];
-    vert[1] = maxs[1];
-    start[0] = vert[0];
-    start[1] = vert[1];
-    CG_TestLine(start, vert, duration, 0x00000ff, 1);
-
-    vert[0] = maxs[0];
-    vert[1] = mins[1];
-    start[0] = vert[0];
-    start[1] = vert[1];
-    CG_TestLine(start, vert, duration, 0x00000ff, 1);
-
-    vert[0] = maxs[0];
-    vert[1] = maxs[1];
-    start[0] = vert[0];
-    start[1] = vert[1];
-    CG_TestLine(start, vert, duration, 0x00000ff, 1);
-
-    // top of box
-    VectorCopy(maxs, start);
-    VectorCopy(maxs, end);
-    start[0] -= x;
-    CG_TestLine(start, end, duration, 0x00000ff, 1);
-    end[0] = start[0];
-    end[1] -= y;
-    CG_TestLine(start, end, duration, 0x00000ff, 1);
-    start[1] = end[1];
-    start[0] += x;
-    CG_TestLine(start, end, duration, 0x00000ff, 1);
-    CG_TestLine(start, maxs, duration, 0x00000ff, 1);
-    // bottom of box
-    VectorCopy(mins, start);
-    VectorCopy(mins, end);
-    start[0] += x;
-    CG_TestLine(start, end, duration, 0x00000ff, 1);
-    end[0] = start[0];
-    end[1] += y;
-    CG_TestLine(start, end, duration, 0x00000ff, 1);
-    start[1] = end[1];
-    start[0] -= x;
-    CG_TestLine(start, end, duration, 0x00000ff, 1);
-    CG_TestLine(start, mins, duration, 0x00000ff, 1);
-}
-
-// handle ragdoll callbacks, for events and debugging -rww
-static int CG_RagCallback(ragCallbackType_t callType)
-{
-    switch (callType) {
-    case ragCallbackType_t::RAG_CALLBACK_DEBUGBOX: {
-        ragCallbackDebugBox_t* callData = &cg.sharedBuffer.rcbDebugBox;
-
-        CG_DebugBoxLines(callData->mins, callData->maxs, callData->duration);
-    } break;
-    case ragCallbackType_t::RAG_CALLBACK_DEBUGLINE: {
-        ragCallbackDebugLine_t* callData = &cg.sharedBuffer.rcbDebugLine;
-
-        CG_TestLine(callData->start, callData->end, callData->time, callData->color, callData->radius);
-    } break;
-    case ragCallbackType_t::RAG_CALLBACK_BONESNAP: {
-        ragCallbackBoneSnap_t* callData = &cg.sharedBuffer.rcbBoneSnap;
-        centity_t* cent = &cg_entities[callData->entNum];
-        int snapSound = trap->sound->Register(Q_Format("sound/player/bodyfall_human{}.wav", Q_irand(1, 3)).c_str());
-
-        CG_StartSound(cent->lerpOrigin, callData->entNum, sound::SoundClass::World, sound::Slot::None, snapSound);
-    }
-    case ragCallbackType_t::RAG_CALLBACK_BONEIMPACT:
-        break;
-    case ragCallbackType_t::RAG_CALLBACK_BONEINSOLID:
-#if 0
-		{
-			ragCallbackBoneInSolid_t *callData = &cg.sharedBuffer.rcbBoneInSolid;
-
-			if (callData->solidCount > 16)
-			{ //don't bother if we're just tapping into solidity, we'll probably recover on our own
-				centity_t *cent = &cg_entities[callData->entNum];
-				vec3_t slideDir;
-
-				VectorSubtract(cent->lerpOrigin, callData->bonePos, slideDir);
-				VectorAdd(cent->ragOffsets, slideDir, cent->ragOffsets);
-
-				cent->hasRagOffset = true;
-			}
-		}
-#endif
-        break;
-    case ragCallbackType_t::RAG_CALLBACK_TRACELINE: {
-        ragCallbackTraceLine_t* callData = &cg.sharedBuffer.rcbTraceLine;
-
-        CG_Trace(&callData->tr, callData->start, callData->mins, callData->maxs, callData->end, callData->ignore, callData->mask);
-    } break;
-    default:
-        Q_Error(errorParm_t::ERR_DROP, "Invalid callType in CG_RagCallback");
-        break;
-    }
-
-    return 0;
+    CG_StartSound(cent->lerpOrigin, entNum, sound::SoundClass::World, sound::Slot::None, snapSound);
 }
 
 void CG_MiscEnt(void)
@@ -2755,7 +2651,8 @@ extern "C" Q_EXPORT cgameExport_t* QDECL GetModuleAPI(int apiVersion, cgameImpor
     cge.Trace = C_Trace;
     cge.G2Trace = C_G2Trace;
     cge.G2Mark = C_G2Mark;
-    cge.RagCallback = CG_RagCallback;
+    cge.RagTrace = CG_Trace;
+    cge.RagBoneSnap = CG_RagBoneSnap;
     cge.NoUseableForce = CG_NoUseableForce;
     cge.GetOrigin = CG_GetOrigin;
     cge.GetAngles = CG_GetAngles;

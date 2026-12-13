@@ -34,9 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/qcommon.h>
 #include <ghoul2/ghoul2_shared.h>
 
-enum class ragCallbackType_t; // cgame/cg_public.h
-
-inline constexpr int REF_API_VERSION = 19;
+inline constexpr int REF_API_VERSION = 20;
 
 //
 // these are the functions exported by the refresh module
@@ -319,13 +317,12 @@ typedef struct refimport_s {
     int (*CIN_PlayCinematic)(const char* arg0, int xpos, int ypos, int width, int height, cinematicFlags_t bits);
     void (*CIN_UploadCinematic)(int handle);
 
-    // g2 data access
-    char* (*GetSharedMemory)(void); // cl.mSharedMemory
-
     // (c)g vm callbacks
     vm_t* (*GetCurrentVM)(void);
     bool (*CGVMLoaded)(void);
-    int (*CGVM_RagCallback)(ragCallbackType_t callType);
+    // the ragdoll's traces through the cgame's entities and the world (Rag_Trace)
+    void (*CGVM_RagTrace)(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum,
+                          contentsFlags_t contentmask);
 
     // the client's window, which the renderer draws in and never creates nor destroys: the display as it is (the
     // size in pixels, the bits, whether it fills the screen), and the image shown

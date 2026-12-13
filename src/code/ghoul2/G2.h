@@ -42,43 +42,16 @@ class CRagDollUpdateParams;
 
 struct model_s;
 
-// a model's surfaces, bolts, traces and gore marks, the three games' (G2_surfaces.cpp, G2_bolts.cpp, G2_misc.cpp)
+// a model's surfaces, bolts, bones, traces and gore marks, the ragdoll and the inverse kinematics, the three games'
+// (G2_surfaces.cpp, G2_bolts.cpp, G2_bones.cpp, G2_misc.cpp)
 #include <shared/ghoul2/engine/G2_model.h>
 
-// internal bone calls - G2_Bones.cpp
-bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const float* angles, const boneFlags_t flags, const orientations_t up,
-                        const orientations_t left, const orientations_t forward, const int blendTime, const int currentTime);
-bool G2_Remove_Bone(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName);
-bool G2_Set_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const int startFrame, const int endFrame, const boneFlags_t flags,
-                      const float animSpeed, const int currentTime, const float setFrame, const int blendTime);
-bool G2_Get_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const int currentTime, float* currentFrame, int* startFrame, int* endFrame,
-                      boneFlags_t* flags, float* retAnimSpeed);
-bool G2_Get_Bone_Anim_Range(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, int* startFrame, int* endFrame);
-bool G2_Get_Bone_Anim_Range_Index(boneInfo_v& blist, const int boneIndex, int* startFrame, int* endFrame);
-bool G2_Pause_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const int currentTime);
-bool G2_Pause_Bone_Anim_Index(boneInfo_v& blist, const int boneIndex, const int currentTime, int numFrames);
-bool G2_IsPaused(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName);
-bool G2_Stop_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName);
-bool G2_Stop_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName);
-// rww - RAGDOLL_BEGIN
-void G2_Animate_Bone_List(CGhoul2Info_v& ghoul2, const int currentTime, const int index, CRagDollUpdateParams* params);
-// rww - RAGDOLL_END
-
-void G2_Init_Bone_List(boneInfo_v& blist, int numBones);
-int G2_Find_Bone_In_List(boneInfo_v& blist, const int boneNum);
-bool G2_Set_Bone_Angles_Matrix(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const mdxaBone_t& matrix, const boneFlags_t flags,
-                               const int blendTime, const int currentTime);
-int G2_Get_Bone_Index(CGhoul2Info* ghoul2, const char* boneName, bool bAddIfNotFound);
-bool G2_Set_Bone_Angles_Index(CGhoul2Info* ghlInfo, boneInfo_v& blist, const int index, const float* angles, const boneFlags_t flags, const orientations_t yaw,
-                              const orientations_t pitch, const orientations_t roll, const int blendTime, const int currentTime);
-bool G2_Set_Bone_Angles_Matrix_Index(boneInfo_v& blist, const int index, const mdxaBone_t& matrix, const boneFlags_t flags, const int blendTime,
-                                     const int currentTime);
-bool G2_Stop_Bone_Anim_Index(boneInfo_v& blist, const int index);
-bool G2_Stop_Bone_Angles_Index(boneInfo_v& blist, const int index);
-bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int startFrame, const int endFrame, const boneFlags_t flags, const float animSpeed,
-                            const int currentTime, const float setFrame, const int blendTime, int numFrames);
-bool G2_Get_Bone_Anim_Index(boneInfo_v& blist, const int index, const int currentTime, float* currentFrame, int* startFrame, int* endFrame, boneFlags_t* flags,
-                            float* retAnimSpeed, int numFrames);
+// the ragdoll's tuning, the single player's (G2_bones.cpp): the passes a body spends in a wall before its joints move
+// freely, its iterations the same when it falls fast, a bone in a near vertical wall pushing the body off it (the game's
+// EffectorCollision)
+inline constexpr int G2_RAG_SOLID_PASSES = 16;
+inline constexpr bool G2_RAG_FALL_DOUBLES_ITERATIONS = false;
+inline constexpr bool G2_RAG_PUSHED_OFF_WALLS = true;
 
 // the saved games' models (G2_save.cpp)
 void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2);

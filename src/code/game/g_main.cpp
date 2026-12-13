@@ -1162,22 +1162,12 @@ class CGameRagDollUpdateParams : public CRagDollUpdateParams {
         hasEffectorData = true;
         return;
     }
-    void RagDollBegin() { return; }
-    virtual void RagDollSettled() { return; }
-    void Collision() // we had a collision, please stop animating and (sometime soon) call SetRagDoll RP_DEATH_COLLISION
+    // a bone snapping past its limit, or back within it: a body's fall sound (the multiplayer's cgame's)
+    void BoneSnap()
     {
-        return;
+        G_SoundOnEnt(&g_entities[me], sound::SoundClass::Body, sound::Slot::None, Q_Format("sound/player/bodyfall_human{}.wav", Q_irand(1, 3)).c_str());
     }
 
-#ifdef _DEBUG
-    void DebugLine(vec3_t p1, vec3_t p2, int color, bool bbox)
-    {
-        if (!bbox) {
-            CG_TestLine(p1, p2, 50, color, 1);
-        }
-        return;
-    }
-#endif
 public:
     vec3_t effectorTotal;
     bool hasEffectorData;
@@ -1421,14 +1411,6 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
 
         ragAnim = G_RagAnimForPositioning(ent);
 
-        /*
-        if (ent->ikStatus)
-        { //ik must be reset before ragdoll is started, or you'll get some interesting results.
-            trap_G2API_SetBoneIKState(cent->ghoul2, cg.time, nullptr, sharedEIKMoveState::IKS_NONE, nullptr);
-            cent->ikStatus = false;
-        }
-        */
-
         // these will be used as "base" frames for the ragoll settling.
         tParms.startFrame = level.knownAnimFileSets[ent->client->clientInfo.animFileIndex].animations[ragAnim].firstFrame;
         tParms.endFrame = level.knownAnimFileSets[ent->client->clientInfo.animFileIndex].animations[ragAnim].firstFrame +
@@ -1467,7 +1449,6 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
         VectorCopy(usedOrg, tParms.position);
         VectorCopy(ent->s.modelScale, tParms.scale);
         tParms.me = ent->s.number;
-        tParms.groundEnt = ent->client->ps.groundEntityNum;
 
         tParms.collisionType = 1;
         tParms.RagPhase = CRagDollParams::ERagPhase::RP_DEATH_COLLISION;
@@ -1483,7 +1464,6 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
         VectorCopy(ent->s.modelScale, tuParms.scale);
         tuParms.me = ent->s.number;
         tuParms.settleFrame = tParms.endFrame - 1;
-        tuParms.groundEnt = ent->client->ps.groundEntityNum;
 
         if (ent->client->ps.groundEntityNum != ENTITYNUM_NONE) {
             VectorClear(tuParms.velocity);

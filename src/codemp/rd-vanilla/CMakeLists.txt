@@ -20,7 +20,6 @@
 # The multiplayer client's renderer (OpenGL), which the client loads
 add_library(rd-vanilla MODULE
 	G2_API.cpp
-	G2_bones.cpp
 	tr_WorldEffects.cpp
 	tr_arb.cpp
 	tr_backend.cpp
@@ -48,6 +47,7 @@ add_library(rd-vanilla MODULE
 	tr_surfacesprites.cpp
 	tr_world.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bones.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_gore.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_misc.cpp

@@ -465,8 +465,6 @@ static int G2_ComputeLOD(trRefEntity_t* ent, const model_t* currentModel, int lo
 // basically construct a seperate skeleton with full hierarchy to store a matrix
 // off which will give us the desired settling position given the frame in the skeleton
 // that should be used -rww
-int G2_Add_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName);
-int G2_Find_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName);
 void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& matrix, const int frame)
 {
     mdxaBone_t animMatrix;
@@ -488,7 +486,7 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
         bListIndex = -1;
     }
     else {
-        bListIndex = G2_Find_Bone(ghoul2.animModel, ghoul2.mBlist, skel->name);
+        bListIndex = G2_Find_Bone(&ghoul2, ghoul2.mBlist, skel->name);
         if (bListIndex == -1) {
             bListIndex = G2_Add_Bone(ghoul2.animModel, ghoul2.mBlist, skel->name);
         }
@@ -519,7 +517,7 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
             parentBlistIndex = -1;
         }
         else {
-            parentBlistIndex = G2_Find_Bone(ghoul2.animModel, ghoul2.mBlist, pskel->name);
+            parentBlistIndex = G2_Find_Bone(&ghoul2, ghoul2.mBlist, pskel->name);
             if (parentBlistIndex == -1) {
                 parentBlistIndex = G2_Add_Bone(ghoul2.animModel, ghoul2.mBlist, pskel->name);
             }

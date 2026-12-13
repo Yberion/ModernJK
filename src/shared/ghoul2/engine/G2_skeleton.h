@@ -330,6 +330,6 @@ inline bool G2_BoneCacheSmoothing(const CGhoul2Info& ghoul2)
     return ghoul2.mBoneCache != nullptr && ghoul2.mBoneCache->mSmoothingActive;
 }
 
-// each tree's own (G2_bones.cpp)
+// a bone override's matrix from its angles (G2_bones.cpp)
 void G2_Generate_Matrix(const model_s* mod, boneInfo_v& blist, int index, const float* angles, boneFlags_t flags, const orientations_t up,
                         const orientations_t left, const orientations_t forward);

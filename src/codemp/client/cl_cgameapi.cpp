@@ -160,11 +160,18 @@ void CGVM_G2Mark(void)
     cge->G2Mark();
 }
 
-int CGVM_RagCallback(ragCallbackType_t callType)
+void CGVM_RagTrace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, contentsFlags_t contentmask)
 {
     VMSwap v(cgvm);
 
-    return cge->RagCallback(callType);
+    cge->RagTrace(results, start, mins, maxs, end, passEntityNum, contentmask);
+}
+
+void CGVM_RagBoneSnap(int entNum)
+{
+    VMSwap v(cgvm);
+
+    cge->RagBoneSnap(entNum);
 }
 
 bool CGVM_NoUseableForce(void)
@@ -736,6 +743,12 @@ static void CL_G2API_SetRagDoll(void* ghoul2, sharedRagDollParams_t* params)
     re->G2API_SetRagDoll(*((CGhoul2Info_v*)ghoul2), &rdParams);
 }
 
+// the ragdoll's update parameters of the cgame's calls: a bone snapping told to the cgame (a body's fall sound)
+class CCgameRagDollUpdateParams : public CRagDollUpdateParams {
+public:
+    void BoneSnap() override { CGVM_RagBoneSnap(me); }
+};
+
 static void CL_G2API_AnimateG2Models(void* ghoul2, int time, sharedRagDollUpdateParams_t* params)
 {
     if (!ghoul2)
@@ -743,7 +756,7 @@ static void CL_G2API_AnimateG2Models(void* ghoul2, int time, sharedRagDollUpdate
     if (!params)
         return;
 
-    CRagDollUpdateParams rduParams;
+    CCgameRagDollUpdateParams rduParams;
     VectorCopy(params->angles, rduParams.angles);
     VectorCopy(params->position, rduParams.position);
     VectorCopy(params->scale, rduParams.scale);

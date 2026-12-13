@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <ghoul2/G2.h>
 
-inline constexpr int CGAME_API_VERSION = 18;
+inline constexpr int CGAME_API_VERSION = 19;
 
 enum class uiMenuCommand_t; // ui_public.h
 enum class fakeAscii_t;     // shared/qcommon/q_keycodes.h
@@ -138,57 +138,6 @@ typedef struct TCGPositionOnBolt_s {
     vec3_t angles;     // input
     vec3_t modelScale; // input
 } TCGPositionOnBolt;
-
-// ragdoll callback structs -rww
-//  the type of a ragdoll callback, each with its structure in the shared buffer
-enum class ragCallbackType_t {
-    RAG_CALLBACK_DEBUGBOX = 1, // ragCallbackDebugBox_t
-    RAG_CALLBACK_DEBUGLINE,    // ragCallbackDebugLine_t
-    RAG_CALLBACK_BONESNAP,     // ragCallbackBoneSnap_t
-    RAG_CALLBACK_BONEIMPACT,   // ragCallbackBoneImpact_t
-    RAG_CALLBACK_BONEINSOLID,  // ragCallbackBoneInSolid_t
-    RAG_CALLBACK_TRACELINE     // ragCallbackTraceLine_t
-};
-
-typedef struct ragCallbackDebugBox_s {
-    vec3_t mins;
-    vec3_t maxs;
-    int duration;
-} ragCallbackDebugBox_t;
-
-typedef struct ragCallbackDebugLine_s {
-    vec3_t start;
-    vec3_t end;
-    int time;
-    int color;
-    int radius;
-} ragCallbackDebugLine_t;
-
-typedef struct ragCallbackBoneSnap_s {
-    char boneName[128]; // name of the bone in question
-    int entNum;         // index of entity who owns the bone in question
-} ragCallbackBoneSnap_t;
-
-typedef struct ragCallbackBoneImpact_s {
-    char boneName[128]; // name of the bone in question
-    int entNum;         // index of entity who owns the bone in question
-} ragCallbackBoneImpact_t;
-
-typedef struct ragCallbackBoneInSolid_s {
-    vec3_t bonePos; // world coordinate position of the bone
-    int entNum;     // index of entity who owns the bone in question
-    int solidCount; // higher the count, the longer we've been in solid (the worse off we are)
-} ragCallbackBoneInSolid_t;
-
-typedef struct ragCallbackTraceLine_s {
-    trace_t tr;
-    vec3_t start;
-    vec3_t end;
-    vec3_t mins;
-    vec3_t maxs;
-    int ignore;
-    contentsFlags_t mask;
-} ragCallbackTraceLine_t;
 
 inline constexpr int MAX_CG_SHARED_BUFFER_SIZE = 2048;
 
@@ -447,7 +396,10 @@ typedef struct cgameExport_s {
     void (*Trace)(void);
     void (*G2Trace)(void);
     void (*G2Mark)(void);
-    int (*RagCallback)(ragCallbackType_t callType);
+    // the ragdoll's calls (G2API_AnimateG2Models): its traces, and a bone snapping past its limit or back
+    void (*RagTrace)(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum,
+                     contentsFlags_t contentmask);
+    void (*RagBoneSnap)(int entNum);
     bool (*NoUseableForce)(void);
     void (*GetOrigin)(int entID, vec3_t out);
     void (*GetAngles)(int entID, vec3_t out);

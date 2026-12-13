@@ -1954,6 +1954,22 @@ void TestABackwardAnimationEndsOnItsFirstFrame()
     }
 }
 
+// an animation's frames bounded by its file of 50 frames (G2_Set_Bone_Anim_Index, the ragdoll's and the inverse
+// kinematics' calls): a start out of it 0, an end past it 50, the file's last frame then shown; an end below the lowest 1;
+// the frames within it, and a backward animation's end of -1, kept
+void TestTheFramesAreBoundByTheFile()
+{
+    constexpr int numFrames = 50;
+    std::array<std::array<int, 4>, 8> cases{
+        {{10, 20, 10, 20}, {0, 50, 0, 50}, {10, 51, 10, 50}, {50, 60, 0, 50}, {-3, 5, 0, 5}, {14, -1, 14, -1}, {14, -2, 14, 1}, {0, 0, 0, 1}}};
+    for (const auto& [start, end, boundStart, boundEnd] : cases) {
+        int s = start;
+        int e = end;
+        ghoul2::BoundFramesToFile(s, e, numFrames);
+        CHECK(s == boundStart && e == boundEnd);
+    }
+}
+
 // a bolt's reading constructs the skeleton again when the model asked, or a model it is bolted to, changed since its last
 // construction at that frame (G2_NeedsRecalcBolted): a change of the parent alone reaches its bolted model
 void TestABoltedModelFollowsItsParentsChange()
@@ -2021,6 +2037,7 @@ int main(int argc, char** argv)
     TestTheBlendFollowsTheJoints();
     TestTheFramesMixAsQuaternions();
     TestABackwardAnimationEndsOnItsFirstFrame();
+    TestTheFramesAreBoundByTheFile();
     TestABlendInterruptedStartsFromTheShownPose();
     TestABlendStartsFromThePoseLeft();
     TestTheIndexIsTheSearch();

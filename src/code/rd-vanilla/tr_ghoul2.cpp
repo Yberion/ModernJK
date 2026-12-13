@@ -485,8 +485,6 @@ static int G2_ComputeLOD(trRefEntity_t* ent, const model_t* currentModel, int lo
 // basically construct a seperate skeleton with full hierarchy to store a matrix
 // off which will give us the desired settling position given the frame in the skeleton
 // that should be used -rww
-int G2_Add_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName);
-int G2_Find_Bone(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName);
 void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& matrix, const int frame)
 {
     mdxaBone_t animMatrix;

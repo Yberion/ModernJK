@@ -21,36 +21,30 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-#include <ghoul2/G2.h>
-#include <ghoul2/G2_gore.h>
-#include <ghoul2/g2_local.h>
+// G2_bones.cpp -- a model's bone overrides (the animations, the angles), the ragdoll and the inverse kinematics: the
+// same in the three games' renderers, each compiling it against its own headers (ghoul2/G2_skeleton.h, its renderer's
+// tr_local.h), each game's tuning of the ragdoll from its tree's Ghoul2 header (G2_RAG_*)
 #include <ghoul2/G2_skeleton.h>
 
 #include "tr_local.h"
 
-// rww - RAGDOLL_BEGIN
-#ifndef __linux__
-#include <float.h>
-#else
-#include <math.h>
-#endif
+#include <shared/ghoul2/engine/G2_ragdoll.h>
 
-// #define RAG_TRACE_DEBUG_LINES
-
-#include <client/client.h> //while this is all "shared" code, there are some places where we want to make cgame callbacks (for ragdoll) only if the cgvm exists
-// rww - RAGDOLL_END
+#include <cfloat>
+#include <cstring>
+#include <vector>
 
 //=====================================================================================================================
 // Bone List handling routines - so entities can override bone info on a bone by bone level, and also interrogate this info
 
 // Given a bone name, see if that bone is already in our bone list - note the model_t pointer that gets passed in here MUST point at the
 // gla file, not the glm file type.
-int G2_Find_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName)
+int G2_Find_Bone(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName)
 {
     mdxaSkel_t* skel;
     mdxaSkelOffsets_t* offsets;
-    offsets = (mdxaSkelOffsets_t*)((byte*)mod->mdxa + sizeof(mdxaHeader_t));
-    skel = (mdxaSkel_t*)((byte*)mod->mdxa + sizeof(mdxaHeader_t) + offsets->offsets[0]);
+    offsets = (mdxaSkelOffsets_t*)((byte*)ghlInfo->aHeader + sizeof(mdxaHeader_t));
+    skel = (mdxaSkel_t*)((byte*)ghlInfo->aHeader + sizeof(mdxaHeader_t) + offsets->offsets[0]);
 
     // look through entire list
     for (size_t i = 0; i < blist.size(); i++) {
@@ -60,14 +54,13 @@ int G2_Find_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName)
         }
 
         // figure out what skeletal info structure this bone entry is looking at
-        skel = (mdxaSkel_t*)((byte*)mod->mdxa + sizeof(mdxaHeader_t) + offsets->offsets[blist[i].boneNumber]);
+        skel = (mdxaSkel_t*)((byte*)ghlInfo->aHeader + sizeof(mdxaHeader_t) + offsets->offsets[blist[i].boneNumber]);
 
         // if name is the same, we found it
         if (!Q_stricmp(skel->name, boneName)) {
             return i;
         }
     }
-
     // didn't find it
     return -1;
 }
@@ -75,7 +68,6 @@ int G2_Find_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName)
 // we need to add a bone to the list - find a free one and see if we can find a corresponding bone in the gla file
 int G2_Add_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName)
 {
-    int x;
     mdxaSkel_t* skel;
     mdxaSkelOffsets_t* offsets;
     boneInfo_t tempBone;
@@ -88,6 +80,7 @@ int G2_Add_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName)
     offsets = (mdxaSkelOffsets_t*)((byte*)mod->mdxa + sizeof(mdxaHeader_t));
 
     // walk the entire list of bones in the gla file for this model and see if any match the name of the bone we want to find
+    int x;
     for (x = 0; x < mod->mdxa->numBones; x++) {
         skel = (mdxaSkel_t*)((byte*)mod->mdxa + sizeof(mdxaHeader_t) + offsets->offsets[x]);
         // if name is the same, we found it
@@ -98,12 +91,9 @@ int G2_Add_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName)
 
     // check to see we did actually make a match with a bone in the model
     if (x == mod->mdxa->numBones) {
-        // didn't find it? Error
-        // assert(0);
 #ifdef _DEBUG
         Q_PrintlnWarning("Failed to add bone {}", boneName);
 #endif
-
         return -1;
     }
 
@@ -134,71 +124,29 @@ int G2_Add_Bone(const model_t* mod, boneInfo_v& blist, const char* boneName)
     return blist.size() - 1;
 }
 
-// Given a model handle, and a bone name, we want to remove this bone from the bone override list
+// a bone override freed when it keeps no flag, then the free entries at the list's end removed: whether it was freed
 bool G2_Remove_Bone_Index(boneInfo_v& blist, int index)
 {
-    if (index != -1) {
-        if (Any(blist[index].flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
-            return true; // don't accept any calls on ragdoll bones
-        }
+    if (index < 0 || index >= (int)blist.size() || blist[index].boneNumber == -1 || Any(blist[index].flags)) {
+        return false;
     }
-
-    // did we find it?
-    if (index != -1) {
-        // check the flags first - if it's still being used Do NOT remove it
-        if (!Any(blist[index].flags)) {
-
-            // set this bone to not used
-            blist[index].boneNumber = -1;
-            blist.Changed();
-
-            unsigned int newSize = blist.size();
-            // now look through the list from the back and see if there is a block of -1's we can resize off the end of the list
-            for (int i = blist.size() - 1; i > -1; i--) {
-                if (blist[i].boneNumber == -1) {
-                    newSize = i;
-                }
-                // once we hit one that isn't a -1, we are done.
-                else {
-                    break;
-                }
-            }
-            // do we need to resize?
-            if (newSize != blist.size()) {
-                // yes, so lets do it
-                blist.resize(newSize);
-                blist.Changed();
-            }
-
-            return true;
-        }
+    blist[index].boneNumber = -1;
+    size_t newSize = blist.size();
+    while (newSize > 0 && blist[newSize - 1].boneNumber == -1) {
+        newSize--;
     }
-
-    //	assert(0);
-    // no
-    return false;
+    if (newSize != blist.size()) {
+        blist.resize(newSize);
+    }
+    blist.Changed();
+    return true;
 }
 
-// given a bone number, see if there is an override bone in the bone list
-// the place of the bone's first override, -1 for none
+// given a bone number, see if there is an override bone in the bone list: the place of its first entry, through the
+// list's index of them
 int G2_Find_Bone_In_List(boneInfo_v& blist, const int boneNum)
 {
     return blist.Find(boneNum);
-}
-
-// given a model, bonelist and bonename, lets stop an anim if it's playing.
-bool G2_Stop_Bone_Index(boneInfo_v& blist, int index, boneFlags_t flags)
-{
-    // did we find it?
-    if (index != -1) {
-        blist[index].flags &= ~(flags);
-        // try and remove this bone if we can
-        return G2_Remove_Bone_Index(blist, index);
-    }
-
-    assert(0);
-
-    return false;
 }
 
 // generate a matrix for a given bone given some new angles for it.
@@ -396,36 +344,33 @@ void G2_Generate_Matrix(const model_t* mod, boneInfo_v& blist, int index, const 
 // Given a model handle, and a bone name, we want to remove this bone from the bone override list
 bool G2_Remove_Bone(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName)
 {
-    int index;
-
-    assert(ghlInfo->animModel);
-    index = G2_Find_Bone(ghlInfo->animModel, blist, boneName);
+    int index = G2_Find_Bone(ghlInfo, blist, boneName);
+    if (index == -1) {
+        return false;
+    }
 
     return G2_Remove_Bone_Index(blist, index);
 }
 
-#define DEBUG_PCJ (0)
+// whether the ragdoll or the inverse kinematics own the bone: a call setting its animation or its angles then refused
+// (true returned)
+static bool G2_RagdollOwns(const boneInfo_t& bone)
+{
+    return Any(bone.flags & boneFlags_t::BONE_ANGLES_RAGDOLL);
+}
 
 // Given a model handle, and a bone name, we want to set angles specifically for overriding
-bool G2_Set_Bone_Angles_Index(boneInfo_v& blist, const int index, const float* angles, const boneFlags_t flags, const orientations_t yaw,
-                              const orientations_t pitch, const orientations_t roll, qhandle_t* modelList, const int modelIndex, const int blendTime,
-                              const int currentTime)
+bool G2_Set_Bone_Angles_Index(CGhoul2Info* ghlInfo, boneInfo_v& blist, const int index, const float* angles, const boneFlags_t flags, const orientations_t yaw,
+                              const orientations_t pitch, const orientations_t roll, const int blendTime, const int currentTime)
 {
-    if ((index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
-        // we are attempting to set a bone override that doesn't exist
-        assert(0);
+
+    if (index < 0 || (index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
         return false;
     }
-
-    if (index != -1) {
-        if (Any(blist[index].flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
-            return true; // don't accept any calls on ragdoll bones
-        }
+    if (G2_RagdollOwns(blist[index])) {
+        return true;
     }
-
-    if (Any(flags & (boneFlags_t::BONE_ANGLES_PREMULT | boneFlags_t::BONE_ANGLES_POSTMULT))) {
-        // you CANNOT call this with an index with these kinds of bone overrides - we need the model details for these kinds of bone angle overrides
-        assert(0);
+    if (Any(flags & (boneFlags_t::BONE_ANGLES_PREMULT | boneFlags_t::BONE_ANGLES_POSTMULT)) && !(G2_IsAxis(yaw) && G2_IsAxis(pitch) && G2_IsAxis(roll))) {
         return false;
     }
 
@@ -434,91 +379,47 @@ bool G2_Set_Bone_Angles_Index(boneInfo_v& blist, const int index, const float* a
     blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
     blist[index].boneBlendStart = currentTime;
     blist[index].boneBlendTime = blendTime;
-#if DEBUG_PCJ
-    OutputDebugString(
-        Q_Format("PCJ {:2} {:6}   ({:6.2f},{:6.2f},{:6.2f}) {} {} {} {}\n", index, currentTime, angles[0], angles[1], angles[2], yaw, pitch, roll, flags)
-            .c_str());
-#endif
-
-    G2_Generate_Matrix(nullptr, blist, index, angles, flags, yaw, pitch, roll);
+    G2_Generate_Matrix_If_Changed(ghlInfo->animModel, ghlInfo->animModel->mdxa, blist, index, angles, flags, yaw, pitch, roll);
     return true;
 }
 
 // Given a model handle, and a bone name, we want to set angles specifically for overriding
 bool G2_Set_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const float* angles, const boneFlags_t flags, const orientations_t up,
-                        const orientations_t left, const orientations_t forward, qhandle_t* modelList, const int modelIndex, const int blendTime,
-                        const int currentTime)
+                        const orientations_t left, const orientations_t forward, const int blendTime, const int currentTime)
 {
-    model_t* mod_a;
-
-    mod_a = (model_t*)ghlInfo->animModel;
-
     if (Any(flags & (boneFlags_t::BONE_ANGLES_PREMULT | boneFlags_t::BONE_ANGLES_POSTMULT)) && !(G2_IsAxis(up) && G2_IsAxis(left) && G2_IsAxis(forward))) {
         return false;
     }
-
-    int index = G2_Find_Bone(mod_a, blist, boneName);
-
-    // did we find it?
+    int index = G2_Find_Bone(ghlInfo, blist, boneName);
+    if (index == -1) {
+        index = G2_Add_Bone(ghlInfo->animModel, blist, boneName);
+    }
     if (index != -1) {
-        if (Any(blist[index].flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
-            return true; // don't accept any calls on ragdoll bones
+        if (G2_RagdollOwns(blist[index])) {
+            return true;
         }
-
-        // yes, so set the angles and flags correctly
         blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
         blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
         blist[index].boneBlendStart = currentTime;
         blist[index].boneBlendTime = blendTime;
-#if DEBUG_PCJ
-        OutputDebugString(
-            Q_Format("{:2} {:6}   ({:6.2f},{:6.2f},{:6.2f}) {} {} {} {}\n", index, currentTime, angles[0], angles[1], angles[2], up, left, forward, flags)
-                .c_str());
-#endif
-        G2_Generate_Matrix_If_Changed(mod_a, mod_a->mdxa, blist, index, angles, flags, up, left, forward);
+
+        G2_Generate_Matrix_If_Changed(ghlInfo->animModel, ghlInfo->animModel->mdxa, blist, index, angles, flags, up, left, forward);
         return true;
     }
-
-    // no - lets try and add this bone in
-    index = G2_Add_Bone(mod_a, blist, boneName);
-
-    // did we find a free one?
-    if (index != -1) {
-        // yes, so set the angles and flags correctly
-        blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
-        blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
-        blist[index].boneBlendStart = currentTime;
-        blist[index].boneBlendTime = blendTime;
-#if DEBUG_PCJ
-        OutputDebugString(
-            Q_Format("{:2} {:6}   ({:6.2f},{:6.2f},{:6.2f}) {} {} {} {}\n", index, currentTime, angles[0], angles[1], angles[2], up, left, forward, flags)
-                .c_str());
-#endif
-
-        G2_Generate_Matrix_If_Changed(mod_a, mod_a->mdxa, blist, index, angles, flags, up, left, forward);
-        return true;
-    }
-    //	assert(0);
-    // Jeese, we don't need an assert here too. There's already a warning in G2_Add_Bone if it fails.
-
-    // no
     return false;
 }
 
 // Given a model handle, and a bone name, we want to set angles specifically for overriding - using a matrix directly
-bool G2_Set_Bone_Angles_Matrix_Index(boneInfo_v& blist, const int index, const mdxaBone_t& matrix, const boneFlags_t flags, qhandle_t* modelList,
-                                     const int modelIndex, const int blendTime, const int currentTime)
+bool G2_Set_Bone_Angles_Matrix_Index(boneInfo_v& blist, const int index, const mdxaBone_t& matrix, const boneFlags_t flags, const int blendTime,
+                                     const int currentTime)
 {
 
-    if ((index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
+    if (index < 0 || (index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
         // we are attempting to set a bone override that doesn't exist
-        assert(0);
         return false;
     }
-    if (index != -1) {
-        if (Any(blist[index].flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
-            return true; // don't accept any calls on ragdoll bones
-        }
+    if (G2_RagdollOwns(blist[index])) {
+        return true;
     }
     // yes, so set the angles and flags correctly
     blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
@@ -532,89 +433,67 @@ bool G2_Set_Bone_Angles_Matrix_Index(boneInfo_v& blist, const int index, const m
 }
 
 // Given a model handle, and a bone name, we want to set angles specifically for overriding - using a matrix directly
-bool G2_Set_Bone_Angles_Matrix(const char* fileName, boneInfo_v& blist, const char* boneName, const mdxaBone_t& matrix, const boneFlags_t flags,
-                               qhandle_t* modelList, const int modelIndex, const int blendTime, const int currentTime)
+bool G2_Set_Bone_Angles_Matrix(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const mdxaBone_t& matrix, const boneFlags_t flags,
+                               const int blendTime, const int currentTime)
 {
-    model_t* mod_m;
-    if (!fileName[0]) {
-        mod_m = R_GetModelByHandle(modelList[modelIndex]);
+    int index = G2_Find_Bone(ghlInfo, blist, boneName);
+    if (index == -1) {
+        index = G2_Add_Bone(ghlInfo->animModel, blist, boneName);
     }
-    else {
-        mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
-    }
-    model_t* mod_a = R_GetModelByHandle(mod_m->mdxm->animIndex);
-    int index = G2_Find_Bone(mod_a, blist, boneName);
-
     if (index != -1) {
-        if (Any(blist[index].flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
-            return true; // don't accept any calls on ragdoll bones
+        if (G2_RagdollOwns(blist[index])) {
+            return true;
         }
-    }
-
-    // did we find it?
-    if (index != -1) {
-        // yes, so set the angles and flags correctly
         blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
         blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
-
         memcpy(&blist[index].matrix, &matrix, sizeof(mdxaBone_t));
         memcpy(&blist[index].newMatrix, &matrix, sizeof(mdxaBone_t));
         return true;
     }
-
-    // no - lets try and add this bone in
-    index = G2_Add_Bone(mod_a, blist, boneName);
-
-    // did we find a free one?
-    if (index != -1) {
-        // yes, so set the angles and flags correctly
-        blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
-        blist[index].flags |= flags & boneFlags_t::BONE_ANGLES_TOTAL; // the call's angle flags only
-
-        memcpy(&blist[index].matrix, &matrix, sizeof(mdxaBone_t));
-        memcpy(&blist[index].newMatrix, &matrix, sizeof(mdxaBone_t));
-        return true;
-    }
-    assert(0);
-
-    // no
     return false;
 }
-
-#define DEBUG_G2_TIMING (0)
 
 // given a model, bone name, a bonelist, a start/end frame number, a anim speed and some anim flags, set up or modify an existing bone entry for a new set of
 // anims
 bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int AstartFrame, const int AendFrame, const boneFlags_t flags, const float animSpeed,
-                            const int currentTime, const float setFrame, const int blendTime, const int numFrames)
+                            const int currentTime, const float AsetFrame, const int blendTime, int numFrames)
 {
-    // the frames of every caller (the inverse kinematics' too) bounded as the API bounds them
+    // the frames of every caller (the game's, the inverse kinematics') bounded by the animation's file, the frame to
+    // start at out of it frame 0
     int startFrame = AstartFrame;
     int endFrame = AendFrame;
-    ghoul2::BoundFrames(startFrame, endFrame);
+    float setFrame = AsetFrame;
+    ghoul2::BoundFramesToFile(startFrame, endFrame, numFrames);
+    if (setFrame != -1.0f && (setFrame < 0.0f || setFrame >= (float)numFrames)) {
+        setFrame = 0.0f;
+    }
     boneFlags_t modFlags = flags;
 
-    if ((index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
-        // we are attempting to set a bone override that doesn't exist
-        assert(0);
+    if (index < 0 || index >= (int)blist.size() || blist[index].boneNumber < 0) {
         return false;
     }
-
-    if (index != -1) {
-        if (Any(blist[index].flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
-            return true; // don't accept any calls on ragdoll bones
-        }
+    if (G2_RagdollOwns(blist[index])) {
+        return true;
     }
 
-    if (setFrame != -1) {
-        assert((setFrame >= startFrame) && (setFrame <= endFrame));
+    // the animation the bone plays set again without a blend of its own (the game sets it at every frame its speed changes,
+    // the feet's speed among them): the blend in progress into it kept, which that set cut 10 to 20 ms after it started, the
+    // bones jumping to the animation
+    const boneInfo_t& was = blist[index];
+    const bool keepsBlend = !Any(modFlags & boneFlags_t::BONE_ANIM_BLEND) && Any(was.flags & boneFlags_t::BONE_ANIM_BLEND) &&
+                            Any(was.flags & (boneFlags_t::BONE_ANIM_OVERRIDE_LOOP | boneFlags_t::BONE_ANIM_OVERRIDE)) && was.startFrame == startFrame &&
+                            was.endFrame == endFrame && currentTime >= was.blendStart && currentTime - was.blendStart < was.blendTime;
+
+    // since we already existed, we can check to see if we want to start some blending
+    if (keepsBlend) {
+        modFlags |= boneFlags_t::BONE_ANIM_BLEND; // its frames, time and start as they are
     }
-    if (Any(flags & boneFlags_t::BONE_ANIM_BLEND)) {
+    else if (Any(modFlags & boneFlags_t::BONE_ANIM_BLEND)) {
         float currentFrame, animSpeed;
         int startFrame, endFrame;
         boneFlags_t flags;
         // figure out where we are now
-        if (G2_Get_Bone_Anim_Index(blist, index, currentTime, &currentFrame, &startFrame, &endFrame, &flags, &animSpeed, nullptr, numFrames)) {
+        if (G2_Get_Bone_Anim_Index(blist, index, currentTime, &currentFrame, &startFrame, &endFrame, &flags, &animSpeed, numFrames)) {
             if (blist[index].blendStart == currentTime) // we're replacing a blend in progress which hasn't started
             {
                 // set the amount of time it's going to take to blend this anim with the last frame of the last one
@@ -623,46 +502,41 @@ bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int Astart
             else {
                 // the frame after as an int, the first for one beyond an int or not a number (a speed not a number)
                 if (animSpeed < 0.0f) {
-                    blist[index].blendFrame = Q_floor(currentFrame);
-                    blist[index].blendLerpFrame = G2_IntOr(Q_floor(currentFrame), 0);
+                    blist[index].blendFrame = Q_floorf(currentFrame);
+                    blist[index].blendLerpFrame = G2_IntOr(Q_floorf(currentFrame), 0);
                 }
                 else {
                     blist[index].blendFrame = currentFrame;
                     blist[index].blendLerpFrame = G2_IntOr(currentFrame + 1, 0);
 
                     // cope with if the lerp frame is actually off the end of the anim
-                    if (blist[index].blendFrame >= endFrame) {
+                    if (blist[index].blendFrame >= blist[index].endFrame) {
                         // we only want to lerp with the first frame of the anim if we are looping
                         if (Any(blist[index].flags & boneFlags_t::BONE_ANIM_OVERRIDE_LOOP)) {
-                            blist[index].blendFrame = startFrame;
+                            blist[index].blendFrame = blist[index].startFrame;
                         }
-                        // if we intend to end this anim or freeze after this, then just keep on the last frame
+                        // if we intend to end this anim or freeze after this, then just keep on the last frame; an
+                        // animation ended at or below frame 0 (played backwards at a speed above 0) never gives -1
+                        else if (blist[index].endFrame <= 0) {
+                            blist[index].blendLerpFrame = 0;
+                        }
                         else {
-                            //	assert(endFrame>0);
-                            if (endFrame <= 0) {
-                                blist[index].blendLerpFrame = 0;
-                            }
-                            else {
-                                blist[index].blendFrame = endFrame - 1;
-                            }
+                            blist[index].blendFrame = blist[index].endFrame - 1;
                         }
                     }
 
                     // cope with if the lerp frame is actually off the end of the anim
-                    if (blist[index].blendLerpFrame >= endFrame) {
+                    if (blist[index].blendLerpFrame >= blist[index].endFrame) {
                         // we only want to lerp with the first frame of the anim if we are looping
                         if (Any(blist[index].flags & boneFlags_t::BONE_ANIM_OVERRIDE_LOOP)) {
-                            blist[index].blendLerpFrame = startFrame;
+                            blist[index].blendLerpFrame = blist[index].startFrame;
                         }
                         // if we intend to end this anim or freeze after this, then just keep on the last frame
+                        else if (blist[index].endFrame <= 0) {
+                            blist[index].blendLerpFrame = 0;
+                        }
                         else {
-                            //	assert(endFrame>0);
-                            if (endFrame <= 0) {
-                                blist[index].blendLerpFrame = 0;
-                            }
-                            else {
-                                blist[index].blendLerpFrame = endFrame - 1;
-                            }
+                            blist[index].blendLerpFrame = blist[index].endFrame - 1;
                         }
                     }
                 }
@@ -675,7 +549,9 @@ bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int Astart
         else {
             blist[index].blendFrame = blist[index].blendLerpFrame = 0;
             blist[index].blendTime = 0;
-            modFlags &= ~(boneFlags_t::BONE_ANIM_BLEND);
+            // we aren't blending, so remove the option to do so
+            modFlags &= ~boneFlags_t::BONE_ANIM_BLEND;
+            // return false;
         }
     }
     else {
@@ -684,39 +560,33 @@ bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int Astart
         // we aren't blending, so remove the option to do so
         modFlags &= ~boneFlags_t::BONE_ANIM_BLEND;
     }
+
     // yes, so set the anim data and flags correctly
     blist[index].endFrame = endFrame;
     blist[index].startFrame = startFrame;
     blist[index].animSpeed = animSpeed;
     blist[index].pauseTime = 0;
+    assert(blist[index].blendFrame >= 0 && blist[index].blendFrame < numFrames);
+    assert(blist[index].blendLerpFrame >= 0 && blist[index].blendLerpFrame < numFrames);
     // start up the animation:)
     if (setFrame != -1) {
         // the start that puts the animation at setFrame now, or now for one beyond an int or not a number
         blist[index].startTime = G2_IntOr(currentTime - (((setFrame - (float)startFrame) * 50.0) / animSpeed), currentTime);
+        /*
+                setFrame = bone.startFrame + ((currentTime - bone.startTime) / 50.0f * animSpeed);
+
+                (setFrame - bone.startFrame) = ((currentTime - bone.startTime) / 50.0f * animSpeed);
+
+                (setFrame - bone.startFrame)*50/animSpeed - currentTime = - bone.startTime;
+
+                currentTime - (setFrame - bone.startFrame)*50/animSpeed  =  bone.startTime;
+        */
     }
     else {
         blist[index].startTime = currentTime;
     }
     blist[index].flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
     blist[index].flags |= modFlags & boneFlags_t::BONE_ANIM_TOTAL; // the call's animation flags only
-
-#if DEBUG_G2_TIMING
-    if (index == 2) {
-        const boneInfo_t& bone = blist[index];
-        char mess[1000];
-        if (bone.flags & boneFlags_t::BONE_ANIM_BLEND) {
-            Q_FormatTo(mess, "sab[{:2}] {:5}  {:5}  ({:5}-{:5}) {:4.2f} {:4x}   bt({:5}-{:5}) {:7.2f} {:5}\n", index, currentTime, bone.startTime,
-                       bone.startFrame, bone.endFrame, bone.animSpeed, bone.flags, bone.blendStart, bone.blendStart + bone.blendTime, bone.blendFrame,
-                       bone.blendLerpFrame);
-        }
-        else {
-            Q_FormatTo(mess, "saa[{:2}] {:5}  {:5}  ({:5}-{:5}) {:4.2f} {:4x}\n", index, currentTime, bone.startTime, bone.startFrame, bone.endFrame,
-                       bone.animSpeed, bone.flags);
-        }
-        OutputDebugString(mess);
-    }
-#endif
-
     return true;
 }
 
@@ -725,48 +595,47 @@ bool G2_Set_Bone_Anim_Index(boneInfo_v& blist, const int index, const int Astart
 bool G2_Set_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const int startFrame, const int endFrame, const boneFlags_t flags,
                       const float animSpeed, const int currentTime, const float setFrame, const int blendTime)
 {
-    model_t* mod_a = (model_t*)ghlInfo->animModel;
-
-    int index = G2_Find_Bone(mod_a, blist, boneName);
+    int index = G2_Find_Bone(ghlInfo, blist, boneName);
     if (index == -1) {
-        index = G2_Add_Bone(mod_a, blist, boneName);
+        index = G2_Add_Bone(ghlInfo->animModel, blist, boneName);
     }
+    if (index == -1) {
+        return false;
+    }
+    return G2_Set_Bone_Anim_Index(blist, index, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime, ghlInfo->aHeader->numFrames);
+}
 
-    if (index != -1) {
-        if (Any(blist[index].flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
-            return true; // don't accept any calls on ragdoll bones
+bool G2_Get_Bone_Anim_Range_Index(boneInfo_v& blist, const int boneIndex, int* startFrame, int* endFrame)
+{
+    if (boneIndex != -1) {
+        assert(boneIndex >= 0 && boneIndex < (int)blist.size());
+        // are we an animating bone?
+        if (Any(blist[boneIndex].flags & (boneFlags_t::BONE_ANIM_OVERRIDE_LOOP | boneFlags_t::BONE_ANIM_OVERRIDE))) {
+            *startFrame = blist[boneIndex].startFrame;
+            *endFrame = blist[boneIndex].endFrame;
+            return true;
         }
-    }
-
-    if (index != -1) {
-        return G2_Set_Bone_Anim_Index(blist, index, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime, ghlInfo->aHeader->numFrames);
     }
     return false;
 }
-
 bool G2_Get_Bone_Anim_Range(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, int* startFrame, int* endFrame)
 {
-    model_t* mod_a = (model_t*)ghlInfo->animModel;
-    int index = G2_Find_Bone(mod_a, blist, boneName);
-
-    // did we find it?
-    if (index != -1) {
-        // are we an animating bone?
-        if (Any(blist[index].flags & (boneFlags_t::BONE_ANIM_OVERRIDE_LOOP | boneFlags_t::BONE_ANIM_OVERRIDE))) {
-            *startFrame = blist[index].startFrame;
-            *endFrame = blist[index].endFrame;
-            return true;
-        }
+    int index = G2_Find_Bone(ghlInfo, blist, boneName);
+    if (index == -1) {
+        return false;
+    }
+    if (G2_Get_Bone_Anim_Range_Index(blist, index, startFrame, endFrame)) {
+        assert(*startFrame >= 0 && *startFrame < ghlInfo->aHeader->numFrames);
+        assert(*endFrame >= ghoul2::LowestEndFrame(*startFrame, *endFrame) && *endFrame <= ghlInfo->aHeader->numFrames);
+        return true;
     }
     return false;
 }
 
 // given a model, bonelist and bonename, return the current frame, startframe and endframe of the current animation
 // NOTE if we aren't running an animation, then false is returned
-bool G2_TimingModel(boneInfo_t& bone, int currentTime, int numFramesInFile, int& currentFrame, int& newFrame, float& lerp);
-
-bool G2_Get_Bone_Anim_Index(boneInfo_v& blist, const int index, const int currentTime, float* currentFrame, int* startFrame, int* endFrame, boneFlags_t* flags,
-                            float* retAnimSpeed, qhandle_t* modelList, int numFrames)
+bool G2_Get_Bone_Anim_Index(boneInfo_v& blist, const int index, const int currentTime, float* retcurrentFrame, int* startFrame, int* endFrame,
+                            boneFlags_t* flags, float* retAnimSpeed, int numFrames)
 {
 
     // did we find it?
@@ -774,98 +643,112 @@ bool G2_Get_Bone_Anim_Index(boneInfo_v& blist, const int index, const int curren
 
         // are we an animating bone?
         if (Any(blist[index].flags & (boneFlags_t::BONE_ANIM_OVERRIDE_LOOP | boneFlags_t::BONE_ANIM_OVERRIDE))) {
-            int lcurrentFrame, newFrame;
+            int currentFrame, newFrame;
             float lerp;
             // an animation that has ended without looping or freezing animates the bone no more, as below: its frames
             // were left unset, then read
-            if (G2_TimingModel(blist[index], currentTime, numFrames, lcurrentFrame, newFrame, lerp)) {
-                *currentFrame = float(lcurrentFrame) + lerp;
-                *startFrame = blist[index].startFrame;
-                *endFrame = blist[index].endFrame;
-                *flags = blist[index].flags;
-                *retAnimSpeed = blist[index].animSpeed;
+            if (G2_TimingModel(blist[index], currentTime, numFrames, currentFrame, newFrame, lerp)) {
+                if (retcurrentFrame) {
+                    *retcurrentFrame = float(currentFrame) + lerp;
+                }
+                if (startFrame) {
+                    *startFrame = blist[index].startFrame;
+                }
+                if (endFrame) {
+                    *endFrame = blist[index].endFrame;
+                }
+                if (flags) {
+                    *flags = blist[index].flags;
+                }
+                if (retAnimSpeed) {
+                    *retAnimSpeed = blist[index].animSpeed;
+                }
                 return true;
             }
         }
     }
-    *startFrame = 0;
-    *endFrame = 1;
-    *currentFrame = 0.0f;
-    *flags = boneFlags_t::BONE_NONE;
-    *retAnimSpeed = 0.0f;
+    if (startFrame) {
+        *startFrame = 0;
+    }
+    if (endFrame) {
+        *endFrame = 1;
+    }
+    if (retcurrentFrame) {
+        *retcurrentFrame = 0.0f;
+    }
+    if (flags) {
+        *flags = boneFlags_t::BONE_NONE;
+    }
+    if (retAnimSpeed) {
+        *retAnimSpeed = 0.0f;
+    }
     return false;
 }
 
 // given a model, bonelist and bonename, return the current frame, startframe and endframe of the current animation
 // NOTE if we aren't running an animation, then false is returned
 bool G2_Get_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const int currentTime, float* currentFrame, int* startFrame, int* endFrame,
-                      boneFlags_t* flags, float* retAnimSpeed, qhandle_t* modelList, int modelIndex)
+                      boneFlags_t* flags, float* retAnimSpeed)
 {
-    model_t* mod_a = (model_t*)ghlInfo->animModel;
-
-    int index = G2_Find_Bone(mod_a, blist, boneName);
-
+    int index = G2_Find_Bone(ghlInfo, blist, boneName);
     if (index == -1) {
-        index = G2_Add_Bone(mod_a, blist, boneName);
-
-        if (index == -1) {
-            return false;
-        }
+        return false;
     }
 
     assert(ghlInfo->aHeader);
-
-    if (G2_Get_Bone_Anim_Index(blist, index, currentTime, currentFrame, startFrame, endFrame, flags, retAnimSpeed, modelList, ghlInfo->aHeader->numFrames)) {
+    if (G2_Get_Bone_Anim_Index(blist, index, currentTime, currentFrame, startFrame, endFrame, flags, retAnimSpeed, ghlInfo->aHeader->numFrames)) {
         assert(*startFrame >= 0 && *startFrame < ghlInfo->aHeader->numFrames);
         assert(*endFrame >= ghoul2::LowestEndFrame(*startFrame, *endFrame) && *endFrame <= ghlInfo->aHeader->numFrames);
         assert(*currentFrame >= 0.0f && ((int)(*currentFrame)) < ghlInfo->aHeader->numFrames);
         return true;
     }
-
     return false;
 }
 
 // given a model, bonelist and bonename, lets pause an anim if it's playing.
-bool G2_Pause_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const int currentTime)
+bool G2_Pause_Bone_Anim_Index(boneInfo_v& blist, const int boneIndex, const int currentTime, int numFrames)
 {
-    model_t* mod_a = (model_t*)ghlInfo->animModel;
-
-    int index = G2_Find_Bone(mod_a, blist, boneName);
-
-    // did we find it?
-    if (index != -1) {
+    if (boneIndex >= 0 && boneIndex < (int)blist.size()) {
         // are we pausing or un pausing?
-        if (blist[index].pauseTime) {
-            int startFrame = 0, endFrame = 0;
-            boneFlags_t flags = boneFlags_t::BONE_NONE;
-            float currentFrame = 0.0f, animSpeed = 1.0f;
+        if (blist[boneIndex].pauseTime) {
+            int startFrame, endFrame;
+            boneFlags_t flags;
+            float currentFrame, animSpeed;
 
             // figure out what frame we are on now
-            G2_Get_Bone_Anim(ghlInfo, blist, boneName, blist[index].pauseTime, &currentFrame, &startFrame, &endFrame, &flags, &animSpeed, nullptr, 0);
-            // reset start time so we are actually on this frame right now
-            G2_Set_Bone_Anim(ghlInfo, blist, boneName, startFrame, endFrame, flags, animSpeed, currentTime, currentFrame, 0);
-            // no pausing anymore
-            blist[index].pauseTime = 0;
+            if (G2_Get_Bone_Anim_Index(blist, boneIndex, blist[boneIndex].pauseTime, &currentFrame, &startFrame, &endFrame, &flags, &animSpeed, numFrames)) {
+                // reset start time so we are actually on this frame right now
+                G2_Set_Bone_Anim_Index(blist, boneIndex, startFrame, endFrame, flags, animSpeed, currentTime, currentFrame, 0, numFrames);
+                // no pausing anymore
+                blist[boneIndex].pauseTime = 0;
+            }
+            else {
+                return false;
+            }
         }
         // ahh, just pausing, the easy bit
         else {
-            blist[index].pauseTime = currentTime;
+            blist[boneIndex].pauseTime = currentTime;
         }
 
         return true;
     }
     assert(0);
-
     return false;
 }
-
-bool G2_IsPaused(const char* fileName, boneInfo_v& blist, const char* boneName)
+bool G2_Pause_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName, const int currentTime)
 {
-    model_t* mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
-    model_t* mod_a = R_GetModelByHandle(mod_m->mdxm->animIndex);
-    int index = G2_Find_Bone(mod_a, blist, boneName);
+    int index = G2_Find_Bone(ghlInfo, blist, boneName);
+    if (index == -1) {
+        return false;
+    }
 
-    // did we find it?
+    return (G2_Pause_Bone_Anim_Index(blist, index, currentTime, ghlInfo->aHeader->numFrames));
+}
+
+bool G2_IsPaused(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName)
+{
+    int index = G2_Find_Bone(ghlInfo, blist, boneName);
     if (index != -1) {
         // are we paused?
         if (blist[index].pauseTime) {
@@ -878,70 +761,41 @@ bool G2_IsPaused(const char* fileName, boneInfo_v& blist, const char* boneName)
     return false;
 }
 
-// given a model, bonelist and bonename, lets stop an anim if it's playing.
-bool G2_Stop_Bone_Anim_Index(boneInfo_v& blist, const int index)
+// a bone's flags of a family cleared (its animation's or its angles'), the override freed when it keeps no flag: true
+// once they are cleared, whether the override is freed or kept for its other flags
+static bool G2_Stop_Bone_Index(boneInfo_v& blist, const int index, const boneFlags_t family)
 {
-
-    if ((index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
+    if (index < 0 || (index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
         // we are attempting to set a bone override that doesn't exist
-        assert(0);
         return false;
     }
-
-    blist[index].flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
-    // try and remove this bone if we can
-    return G2_Remove_Bone_Index(blist, index);
+    blist[index].flags &= ~family;
+    G2_Remove_Bone_Index(blist, index);
+    return true;
 }
 
 // given a model, bonelist and bonename, lets stop an anim if it's playing.
-bool G2_Stop_Bone_Anim(const char* fileName, boneInfo_v& blist, const char* boneName)
+bool G2_Stop_Bone_Anim_Index(boneInfo_v& blist, const int index)
 {
-    model_t* mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
-    model_t* mod_a = R_GetModelByHandle(mod_m->mdxm->animIndex);
-    int index = G2_Find_Bone(mod_a, blist, boneName);
+    return G2_Stop_Bone_Index(blist, index, boneFlags_t::BONE_ANIM_TOTAL);
+}
 
-    // did we find it?
-    if (index != -1) {
-        blist[index].flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
-        // try and remove this bone if we can
-        return G2_Remove_Bone_Index(blist, index);
-    }
-    assert(0);
-
-    return false;
+// given a model, bonelist and bonename, lets stop an anim if it's playing.
+bool G2_Stop_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName)
+{
+    return G2_Stop_Bone_Index(blist, G2_Find_Bone(ghlInfo, blist, boneName), boneFlags_t::BONE_ANIM_TOTAL);
 }
 
 // given a model, bonelist and bonename, lets stop an anim if it's playing.
 bool G2_Stop_Bone_Angles_Index(boneInfo_v& blist, const int index)
 {
-
-    if ((index >= (int)blist.size()) || (blist[index].boneNumber == -1)) {
-        // we are attempting to set a bone override that doesn't exist
-        assert(0);
-        return false;
-    }
-
-    blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
-    // try and remove this bone if we can
-    return G2_Remove_Bone_Index(blist, index);
+    return G2_Stop_Bone_Index(blist, index, boneFlags_t::BONE_ANGLES_TOTAL);
 }
 
 // given a model, bonelist and bonename, lets stop an anim if it's playing.
-bool G2_Stop_Bone_Angles(const char* fileName, boneInfo_v& blist, const char* boneName)
+bool G2_Stop_Bone_Angles(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneName)
 {
-    model_t* mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
-    model_t* mod_a = R_GetModelByHandle(mod_m->mdxm->animIndex);
-    int index = G2_Find_Bone(mod_a, blist, boneName);
-
-    // did we find it?
-    if (index != -1) {
-        blist[index].flags &= ~(boneFlags_t::BONE_ANGLES_TOTAL);
-        // try and remove this bone if we can
-        return G2_Remove_Bone_Index(blist, index);
-    }
-    assert(0);
-
-    return false;
+    return G2_Stop_Bone_Index(blist, G2_Find_Bone(ghlInfo, blist, boneName), boneFlags_t::BONE_ANGLES_TOTAL);
 }
 
 // rww - RAGDOLL_BEGIN
@@ -979,6 +833,9 @@ constexpr contentsFlags_t RAG_MASK =
     contentsFlags_t::
         CONTENTS_TERRAIN; //|CONTENTS_SHOTCLIP|CONTENTS_TERRAIN//(/*MASK_SOLID|*/CONTENTS_SOLID|CONTENTS_PLAYERCLIP|CONTENTS_SHOTCLIP|CONTENTS_TERRAIN|CONTENTS_BODY)
 
+// the bottom of a body's box below its origin, the games' DEFAULT_MINS_2 (their bg_public.h, which the renderer leaves out)
+constexpr int RAG_DEFAULT_MINS_2 = -24;
+
 extern cvar_t* broadsword;
 extern cvar_t* broadsword_kickbones;
 extern cvar_t* broadsword_kickorigin;
@@ -995,7 +852,7 @@ extern cvar_t* broadsword_dircap;
 extern cvar_t* broadsword_extra1;
 extern cvar_t* broadsword_extra2;
 
-// #define flrand	Q_flrand
+#define flrand Q_flrand
 
 static mdxaBone_t* ragBasepose[MAX_BONES_RAG];
 static mdxaBone_t* ragBaseposeInv[MAX_BONES_RAG];
@@ -1012,7 +869,6 @@ static bool haveDesiredPelvisOffset = false;
 static vec3_t desiredPelvisOffset; // this is for the root
 static float ragOriginChange = 0.0f;
 static vec3_t ragOriginChangeDir;
-// debug
 
 enum class ERagState { ERS_DYNAMIC, ERS_SETTLING, ERS_SETTLED };
 static ERagState ragState;
@@ -1078,9 +934,6 @@ int G2_Find_Bone_Rag(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneNa
             return i;
         }
     }
-#if _DEBUG
-//	G2_Bone_Not_Found(boneName,ghlInfo->mFileName);
-#endif
     // didn't find it
     return -1;
 }
@@ -1109,8 +962,8 @@ static int G2_Set_Bone_Rag(const mdxaHeader_t* mod_a, boneInfo_v& blist, const c
     return index;
 }
 
-static int G2_Set_Bone_Angles_Rag(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a, boneInfo_v& blist, const char* boneName, const ragBoneFlags_t flags,
-                                  const float radius, const int currentTime, const vec3_t angleMin = nullptr, const vec3_t angleMax = nullptr,
+static int G2_Set_Bone_Angles_Rag(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a, boneInfo_v& blist, const char* boneName, const int currentTime,
+                                  const ragBoneFlags_t flags, const float radius, const vec3_t angleMin = nullptr, const vec3_t angleMax = nullptr,
                                   const int blendTime = 500)
 {
     int index = G2_Find_Bone_Rag(&ghoul2, blist, boneName);
@@ -1196,8 +1049,8 @@ static int G2_Set_Bone_Angles_Rag(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a
                 else {
                     int k;
                     for (k = 0; k < 3; k++) {
-                        float scalar = Q_flrand(-1.0f, 1.0f);
-                        scalar *= Q_flrand(-1.0f, 1.0f) * Q_flrand(-1.0f, 1.0f);
+                        float scalar = flrand(-1.0f, 1.0f);
+                        scalar *= flrand(-1.0f, 1.0f) * flrand(-1.0f, 1.0f);
                         // this is a heavily central distribution
                         // center it on .5 (and make it small)
                         scalar *= 0.5f;
@@ -1254,7 +1107,7 @@ bool G2_Set_Bone_Anim_No_BS(CGhoul2Info& ghoul2, const mdxaHeader_t* mod, boneIn
 
     int startFrame = argStartFrame;
     int endFrame = argEndFrame;
-    ghoul2::BoundFrames(startFrame, endFrame); // the ragdoll's frames, which the game gives, bounded as the API bounds them
+    ghoul2::BoundFramesToFile(startFrame, endFrame, mod->numFrames); // the ragdoll's frames, which the game gives, bounded by the animation's file
 
     if (index != -1) {
         blist[index].blendFrame = blist[index].blendLerpFrame = 0;
@@ -1266,7 +1119,7 @@ bool G2_Set_Bone_Anim_No_BS(CGhoul2Info& ghoul2, const mdxaHeader_t* mod, boneIn
         blist[index].animSpeed = animSpeed;
         blist[index].pauseTime = 0;
         //		blist[index].boneMap = nullptr;
-        //		blist[index].startTime = (currentTime - (((setFrame - (float)startFrame) * 50.0)/ animSpeed));
+        //		blist[index].lastTime = blist[index].startTime = (currentTime - (((setFrame - (float)startFrame) * 50.0)/ animSpeed));
         blist[index].flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
         blist[index].flags |= modFlags & boneFlags_t::BONE_ANIM_TOTAL; // the call's animation flags only
 
@@ -1284,7 +1137,7 @@ bool G2_Set_Bone_Anim_No_BS(CGhoul2Info& ghoul2, const mdxaHeader_t* mod, boneIn
         blist[index].animSpeed = animSpeed;
         blist[index].pauseTime = 0;
         //		blist[index].boneMap = nullptr;
-        //		blist[index].startTime = (currentTime - (((setFrame - (float)startFrame) * 50.0f)/ animSpeed));
+        //		blist[index].lastTime = blist[index].startTime = (currentTime - (((setFrame - (float)startFrame) * 50.0f)/ animSpeed));
         blist[index].flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
         blist[index].flags |= modFlags & boneFlags_t::BONE_ANIM_TOTAL; // the call's animation flags only
 
@@ -1316,29 +1169,12 @@ void G2_ResetRagDoll(CGhoul2Info_v& ghoul2V)
     }
 
     boneInfo_v& blist = ghoul2.mBlist;
-#if 1
     // Eh, screw it. Ragdoll does a lot of terrible things to the bones that probably aren't directly reversible, so just reset it all.
     G2_Init_Bone_List(blist, ghoul2.aHeader->numBones);
-#else // The anims on every bone are messed up too, as are the angles. There's not really any way to get back to a normal state, so just clear the list
-      // and let them re-set their anims/angles gameside.
-    int i = 0;
-    while (i < blist.size()) {
-        boneInfo_t& bone = blist[i];
-        if (bone.boneNumber != -1 && (bone.flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
-            bone.flags &= ~boneFlags_t::BONE_ANGLES_RAGDOLL;
-            bone.flags &= ~boneFlags_t::BONE_ANGLES_IK;
-            bone.RagFlags = 0;
-            bone.lastTimeUpdated = 0;
-            VectorClear(bone.currentAngles);
-            bone.ragStartTime = 0;
-        }
-        i++;
-    }
-#endif
     ghoul2.mFlags &= ~(ghoul2Flags_t::GHOUL2_RAG_PENDING | ghoul2Flags_t::GHOUL2_RAG_DONE | ghoul2Flags_t::GHOUL2_RAG_STARTED);
 }
 
-void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms)
+void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms, int currentTime)
 {
     if (parms) {
         parms->CallRagDollBegin = false;
@@ -1361,8 +1197,105 @@ void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms)
     if (!mod_a) {
         return;
     }
-    int curTime = G2API_GetTime(0);
+    int curTime = currentTime;
     boneInfo_v& blist = ghoul2.mBlist;
+    int index = G2_Find_Bone_Rag(&ghoul2, blist, "model_root");
+    switch (parms->RagPhase) {
+    case CRagDollParams::ERagPhase::RP_START_DEATH_ANIM:
+        ghoul2.mFlags |= ghoul2Flags_t::GHOUL2_RAG_PENDING;
+        return; /// not doing anything with this yet
+        break;
+    case CRagDollParams::ERagPhase::RP_END_DEATH_ANIM:
+        ghoul2.mFlags |= ghoul2Flags_t::GHOUL2_RAG_PENDING | ghoul2Flags_t::GHOUL2_RAG_DONE;
+        if (broadsword_waitforshot && broadsword_waitforshot->integer) {
+            if (broadsword_waitforshot->integer == 2) {
+                if (!Any(ghoul2.mFlags & (ghoul2Flags_t::GHOUL2_RAG_COLLISION_DURING_DEATH | ghoul2Flags_t::GHOUL2_RAG_COLLISION_SLIDE))) {
+                    // nothing was encountered, lets just wait for the first shot
+                    return; // we ain't starting yet
+                }
+            }
+            else {
+                return; // we ain't starting yet
+            }
+        }
+        break;
+    case CRagDollParams::ERagPhase::RP_DEATH_COLLISION:
+        if (parms->collisionType) {
+            ghoul2.mFlags |= ghoul2Flags_t::GHOUL2_RAG_COLLISION_SLIDE;
+        }
+        else {
+            ghoul2.mFlags |= ghoul2Flags_t::GHOUL2_RAG_COLLISION_DURING_DEATH;
+        }
+        if (broadsword_dontstopanim && broadsword_waitforshot && (broadsword_dontstopanim->integer || broadsword_waitforshot->integer)) {
+            if (!Any(ghoul2.mFlags & ghoul2Flags_t::GHOUL2_RAG_DONE)) {
+                return; // we ain't starting yet
+            }
+        }
+        break;
+    case CRagDollParams::ERagPhase::RP_CORPSE_SHOT:
+        if (broadsword_kickorigin && broadsword_kickorigin->integer) {
+            if (index >= 0 && index < (int)blist.size()) {
+                boneInfo_t& bone = blist[index];
+                if (bone.boneNumber >= 0) {
+                    if (Any(bone.flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
+                        // rww - Would need ent pointer here. But.. since this is SW, we aren't even having corpse shooting anyway I'd imagine.
+                        /*
+                        float magicFactor14=8.0f; //64.0f; // kick strength
+
+                        if (parms->fShotStrength)
+                        { //if there is a shot strength, use it instead
+                            magicFactor14 = parms->fShotStrength;
+                        }
+
+                        parms->me->s.pos.trType = trType_t::TR_GRAVITY;
+                        parms->me->s.pos.trDelta[0] += bone.lastShotDir[0]*magicFactor14;
+                        parms->me->s.pos.trDelta[1] += bone.lastShotDir[1]*magicFactor14;
+                        //parms->me->s.pos.trDelta[2] = Q_fabsf(bone.lastShotDir[2])*magicFactor14;
+                        //rww - The vertical portion of this doesn't seem to work very well
+                        //I am just leaving it whatever it is for now, because my velocity scaling
+                        //only works on x and y and the gravity stuff for NPCs is a bit unpleasent
+                        //trying to change/work with
+                        assert( !Q_isnan(bone.lastShotDir[1]));
+                        */
+                    }
+                }
+            }
+        }
+        break;
+    case CRagDollParams::ERagPhase::RP_GET_PELVIS_OFFSET:
+        if (parms->RagPhase == CRagDollParams::ERagPhase::RP_GET_PELVIS_OFFSET) {
+            VectorClear(parms->pelvisAnglesOffset);
+            VectorClear(parms->pelvisPositionOffset);
+        }
+        // intentional lack of a break
+    case CRagDollParams::ERagPhase::RP_SET_PELVIS_OFFSET:
+        if (index >= 0 && index < (int)blist.size()) {
+            boneInfo_t& bone = blist[index];
+            if (bone.boneNumber >= 0) {
+                if (Any(bone.flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
+                    if (parms->RagPhase == CRagDollParams::ERagPhase::RP_GET_PELVIS_OFFSET) {
+                        VectorCopy(bone.anglesOffset, parms->pelvisAnglesOffset);
+                        VectorCopy(bone.positionOffset, parms->pelvisPositionOffset);
+                    }
+                    else {
+                        VectorCopy(parms->pelvisAnglesOffset, bone.anglesOffset);
+                        VectorCopy(parms->pelvisPositionOffset, bone.positionOffset);
+                    }
+                }
+            }
+        }
+        return;
+        break;
+    case CRagDollParams::ERagPhase::RP_DISABLE_EFFECTORS:
+        // not doing anything with this yet
+        return;
+        break;
+    default:
+        assert(0);
+        return;
+        break;
+    }
+
     if (Any(ghoul2.mFlags & ghoul2Flags_t::GHOUL2_RAG_STARTED)) {
         // only going to begin ragdoll once, everything else depends on what happens to the origin
         return;
@@ -1373,7 +1306,6 @@ void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms)
 
     G2_GenerateWorldMatrix(parms->angles, parms->position);
     G2_ConstructGhoulSkeleton(ghoul2V, curTime, false, parms->scale);
-
     G2_Set_Bone_Rag(mod_a, blist, "model_root", ghoul2, parms->scale, parms->position);
     G2_Set_Bone_Rag(mod_a, blist, "pelvis", ghoul2, parms->scale, parms->position);
 
@@ -1400,11 +1332,10 @@ void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms)
     G2_Set_Bone_Rag(mod_a, blist, "rfemurX", ghoul2, parms->scale, parms->position);
     G2_Set_Bone_Rag(mod_a, blist, "lfemurX", ghoul2, parms->scale, parms->position);
     G2_Set_Bone_Rag(mod_a, blist, "ceyebrow", ghoul2, parms->scale, parms->position);
-
     // int startFrame = 3665, endFrame = 3665+1;
     int startFrame = parms->startFrame, endFrame = parms->endFrame;
-    ghoul2::BoundFrames(startFrame,
-                        endFrame); // the frames the game gives, bounded as the API bounds them before endFrame - 1 (an end of INT_MIN would overflow)
+    // the frames the game gives, bounded by the animation's file before endFrame - 1 (an end of INT_MIN would overflow)
+    ghoul2::BoundFramesToFile(startFrame, endFrame, mod_a->numFrames);
 
     G2_Set_Bone_Anim_No_BS(ghoul2, mod_a, blist, "upper_lumbar", startFrame, endFrame - 1,
                            boneFlags_t::BONE_ANIM_OVERRIDE_FREEZE | boneFlags_t::BONE_ANIM_BLEND, 1.0f, curTime, float(startFrame), 150, 0, true);
@@ -1427,37 +1358,36 @@ void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms)
 
     //    should already be set					G2_GenerateWorldMatrix(parms->angles, parms->position);
     G2_ConstructGhoulSkeleton(ghoul2V, curTime, false, parms->scale);
-
     static const float fRadScale = 0.3f; // 0.5f;
 
     vec3_t pcjMin, pcjMax;
     VectorSet(pcjMin, -90.0f, -45.0f, -45.0f);
     VectorSet(pcjMax, 90.0f, 45.0f, 45.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "model_root", ragBoneFlags_t::RAG_PCJ_MODEL_ROOT | ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_UNSNAPPABLE,
-                           10.0f * fRadScale, curTime, pcjMin, pcjMax, 100);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "model_root", curTime,
+                           ragBoneFlags_t::RAG_PCJ_MODEL_ROOT | ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale, pcjMin, pcjMax,
+                           100);
     VectorSet(pcjMin, -45.0f, -45.0f, -45.0f);
     VectorSet(pcjMax, 45.0f, 45.0f, 45.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "pelvis",
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "pelvis", curTime,
                            ragBoneFlags_t::RAG_PCJ_PELVIS | ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_PCJ_POST_MULT | ragBoneFlags_t::RAG_UNSNAPPABLE,
-                           10.0f * fRadScale, curTime, pcjMin, pcjMax, 100);
+                           10.0f * fRadScale, pcjMin, pcjMax, 100);
 
-#if 1
     // new base anim, unconscious flop
     ragBoneFlags_t pcjflags = ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_PCJ_POST_MULT; //|ragBoneFlags_t::RAG_EFFECTOR;
 
     VectorSet(pcjMin, -15.0f, -15.0f, -15.0f);
     VectorSet(pcjMax, 15.0f, 15.0f, 15.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lower_lumbar", pcjflags | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale, curTime, pcjMin, pcjMax, 500);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "upper_lumbar", pcjflags | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale, curTime, pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lower_lumbar", curTime, pcjflags | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale, pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "upper_lumbar", curTime, pcjflags | ragBoneFlags_t::RAG_UNSNAPPABLE, 10.0f * fRadScale, pcjMin, pcjMax, 500);
     VectorSet(pcjMin, -25.0f, -25.0f, -25.0f);
     VectorSet(pcjMax, 25.0f, 25.0f, 25.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "thoracic", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_UNSNAPPABLE, 12.0f * fRadScale,
-                           curTime, pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "thoracic", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_UNSNAPPABLE,
+                           12.0f * fRadScale, pcjMin, pcjMax, 500);
 
     VectorSet(pcjMin, -10.0f, -10.0f, -90.0f);
     VectorSet(pcjMax, 10.0f, 10.0f, 90.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "cranium", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE, 6.0f * fRadScale,
-                           curTime, pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "cranium", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE,
+                           6.0f * fRadScale, pcjMin, pcjMax, 500);
 
     static const float sFactLeg = 1.0f;
     static const float sFactArm = 1.0f;
@@ -1468,142 +1398,87 @@ void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms)
     VectorSet(pcjMax, -15.0f, 80.0f, 15.0f);
     VectorScale(pcjMin, sFactArm, pcjMin);
     VectorScale(pcjMax, sFactArm, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhumerus", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE,
-                           (4.0f * sRadArm) * fRadScale, curTime, pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhumerus", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE,
+                           (4.0f * sRadArm) * fRadScale, pcjMin, pcjMax, 500);
     VectorSet(pcjMin, -50.0f, -80.0f, -15.0f);
     VectorSet(pcjMax, 15.0f, 40.0f, 15.0f);
     VectorScale(pcjMin, sFactArm, pcjMin);
     VectorScale(pcjMax, sFactArm, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhumerus", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE,
-                           (4.0f * sRadArm) * fRadScale, curTime, pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhumerus", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT | ragBoneFlags_t::RAG_UNSNAPPABLE,
+                           (4.0f * sRadArm) * fRadScale, pcjMin, pcjMax, 500);
 
     VectorSet(pcjMin, -25.0f, -20.0f, -20.0f);
     VectorSet(pcjMax, 90.0f, 20.0f, -20.0f);
     VectorScale(pcjMin, sFactArm, pcjMin);
     VectorScale(pcjMax, sFactArm, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rradius", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (3.0f * sRadArm) * fRadScale, curTime, pcjMin,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rradius", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (3.0f * sRadArm) * fRadScale, pcjMin,
                            pcjMax, 500);
     VectorSet(pcjMin, -90.0f, -20.0f, -20.0f);
     VectorSet(pcjMax, 30.0f, 20.0f, -20.0f);
     VectorScale(pcjMin, sFactArm, pcjMin);
     VectorScale(pcjMax, sFactArm, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lradius", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (3.0f * sRadArm) * fRadScale, curTime, pcjMin,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lradius", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (3.0f * sRadArm) * fRadScale, pcjMin,
                            pcjMax, 500);
 
     VectorSet(pcjMin, -80.0f, -50.0f, -20.0f);
     VectorSet(pcjMax, 30.0f, 5.0f, 20.0f);
     VectorScale(pcjMin, sFactLeg, pcjMin);
     VectorScale(pcjMax, sFactLeg, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rfemurYZ", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadLeg) * fRadScale, curTime, pcjMin,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rfemurYZ", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadLeg) * fRadScale, pcjMin,
                            pcjMax, 500);
     VectorSet(pcjMin, -60.0f, -5.0f, -20.0f);
     VectorSet(pcjMax, 50.0f, 50.0f, 20.0f);
     VectorScale(pcjMin, sFactLeg, pcjMin);
     VectorScale(pcjMax, sFactLeg, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lfemurYZ", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadLeg) * fRadScale, curTime, pcjMin,
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lfemurYZ", curTime, pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadLeg) * fRadScale, pcjMin,
                            pcjMax, 500);
 
     VectorSet(pcjMin, -20.0f, -15.0f, -15.0f);
     VectorSet(pcjMax, 100.0f, 15.0f, 15.0f);
     VectorScale(pcjMin, sFactLeg, pcjMin);
     VectorScale(pcjMax, sFactLeg, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtibia", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
-                           (4.0f * sRadLeg) * fRadScale, curTime, pcjMin, pcjMax, 500);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtibia", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (4.0f * sRadLeg) * fRadScale, pcjMin, pcjMax, 500);
     VectorSet(pcjMin, 20.0f, -15.0f, -15.0f);
     VectorSet(pcjMax, 100.0f, 15.0f, 15.0f);
     VectorScale(pcjMin, sFactLeg, pcjMin);
     VectorScale(pcjMax, sFactLeg, pcjMax);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltibia", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
-                           (4.0f * sRadLeg) * fRadScale, curTime, pcjMin, pcjMax, 500);
-#else
-    // old base anim
-    ragBoneFlags_t pcjflags = ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_PCJ_POST_MULT | ragBoneFlags_t::RAG_EFFECTOR;
-
-    VectorSet(pcjMin, -15.0f, -15.0f, -15.0f);
-    VectorSet(pcjMax, 45.0f, 15.0f, 15.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lower_lumbar", pcjflags, 10.0f, curTime, pcjMin, pcjMax, 500);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "upper_lumbar", pcjflags, 10.0f, curTime, pcjMin, pcjMax, 500);
-    VectorSet(pcjMin, -45.0f, -45.0f, -45.0f);
-    VectorSet(pcjMax, 45.0f, 45.0f, 45.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "thoracic", pcjflags, 10.0f, curTime, pcjMin, pcjMax, 500);
-
-    VectorSet(pcjMin, -10.0f, -10.0f, -90.0f);
-    VectorSet(pcjMax, 10.0f, 10.0f, 90.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "cranium", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 6.0f, curTime, pcjMin, pcjMax, 500);
-
-    // VectorSet(pcjMin,-45.0f,-90.0f,-100.0f);
-    VectorSet(pcjMin, -180.0f, -180.0f, -100.0f);
-    // VectorSet(pcjMax,60.0f,60.0f,45.0f);
-    VectorSet(pcjMax, 180.0f, 180.0f, 45.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhumerus", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 4.0f, curTime, pcjMin, pcjMax, 500);
-    // VectorSet(pcjMin,-45.0f,-60.0f,-45.0f);
-    VectorSet(pcjMin, -180.0f, -180.0f, -100.0f);
-    // VectorSet(pcjMax,60.0f,90.0f,100.0f);
-    VectorSet(pcjMax, 180.0f, 180.0f, 100.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhumerus", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 4.0f, curTime, pcjMin, pcjMax, 500);
-
-    //-120/120
-    VectorSet(pcjMin, -120.0f, -20.0f, -20.0f);
-    VectorSet(pcjMax, 50.0f, 20.0f, -20.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rradius", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 3.0f, curTime, pcjMin, pcjMax, 500);
-    VectorSet(pcjMin, -120.0f, -20.0f, -20.0f);
-    VectorSet(pcjMax, 5.0f, 20.0f, -20.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lradius", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 3.0f, curTime, pcjMin, pcjMax, 500);
-
-    VectorSet(pcjMin, -90.0f, -50.0f, -20.0f);
-    VectorSet(pcjMax, 50.0f, 20.0f, 20.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rfemurYZ", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 6.0f, curTime, pcjMin, pcjMax, 500);
-    VectorSet(pcjMin, -90.0f, -20.0f, -20.0f);
-    VectorSet(pcjMax, 50.0f, 50.0f, 20.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lfemurYZ", pcjflags | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 6.0f, curTime, pcjMin, pcjMax, 500);
-
-    // 120
-    VectorSet(pcjMin, -20.0f, -15.0f, -15.0f);
-    VectorSet(pcjMax, 120.0f, 15.0f, 15.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtibia", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 4.0f, curTime,
-                           pcjMin, pcjMax, 500);
-    VectorSet(pcjMin, 20.0f, -15.0f, -15.0f);
-    VectorSet(pcjMax, 120.0f, 15.0f, 15.0f);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltibia", pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 4.0f, curTime,
-                           pcjMin, pcjMax, 500);
-#endif
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltibia", curTime, pcjflags | ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (4.0f * sRadLeg) * fRadScale, pcjMin, pcjMax, 500);
 
     float sRadEArm = 1.2f;
     float sRadELeg = 1.2f;
 
     //	int rhand=
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhand", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadEArm) * fRadScale,
-                           curTime);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhand", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadEArm) * fRadScale,
-                           curTime);
-    // G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"rtarsal",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
-    //                        (4.0f*sRadELeg)*fRadScale,curTime);
-    // G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"ltarsal",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
-    //                        (4.0f*sRadELeg)*fRadScale,curTime);
-    //	G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"rtibia",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
-    //	                       (4.0f*sRadELeg)*fRadScale,curTime);
-    //	G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"ltibia",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
-    //	                       (4.0f*sRadELeg)*fRadScale,curTime);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtalus", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (4.0f * sRadELeg) * fRadScale,
-                           curTime);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltalus", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (4.0f * sRadELeg) * fRadScale,
-                           curTime);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rradiusX", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadEArm) * fRadScale,
-                           curTime);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lradiusX", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (6.0f * sRadEArm) * fRadScale,
-                           curTime);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rfemurX", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (10.0f * sRadELeg) * fRadScale,
-                           curTime);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lfemurX", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, (10.0f * sRadELeg) * fRadScale,
-                           curTime);
-    // G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"ceyebrow",ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,10.0f*fRadScale,curTime);
-    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ceyebrow", ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 5.0f, curTime);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rhand", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (6.0f * sRadEArm) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lhand", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (6.0f * sRadEArm) * fRadScale);
+    // G2_Set_Bone_Angles_Rag(ghoul2,
+    // mod_a,blist,"rtarsal",curTime,ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(4.0f*sRadELeg)*fRadScale);
+    // G2_Set_Bone_Angles_Rag(ghoul2,
+    // mod_a,blist,"ltarsal",curTime,ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,(4.0f*sRadELeg)*fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rtalus", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (4.0f * sRadELeg) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ltalus", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (4.0f * sRadELeg) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rradiusX", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (6.0f * sRadEArm) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lradiusX", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (6.0f * sRadEArm) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "rfemurX", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (10.0f * sRadELeg) * fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "lfemurX", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,
+                           (10.0f * sRadELeg) * fRadScale);
+    // G2_Set_Bone_Angles_Rag(ghoul2, mod_a,blist,"ceyebrow",curTime,ragBoneFlags_t::RAG_EFFECTOR|ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT,10.0f*fRadScale);
+    G2_Set_Bone_Angles_Rag(ghoul2, mod_a, blist, "ceyebrow", curTime, ragBoneFlags_t::RAG_EFFECTOR | ragBoneFlags_t::RAG_BONE_LIGHTWEIGHT, 5.0f);
     // match the currrent animation
     if (!G2_RagDollSetup(ghoul2, curTime, true, parms->position, false)) {
         assert(!"failed to add any rag bones");
         return;
     }
     G2_RagDollCurrentPosition(ghoul2V, model, curTime, parms->angles, parms->position, parms->scale);
+
     int k;
 
     CRagDollUpdateParams fparms;
@@ -1619,9 +1494,6 @@ void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms)
 
     vec3_t dPos;
     VectorCopy(parms->position, dPos);
-#ifdef _OLD_STYLE_SETTLE
-    dPos[2] -= 6;
-#endif
 
     for (k = 0; k < /*10*/ 20; k++) {
         G2_RagDollSettlePositionNumeroTrois(ghoul2V, dPos, &fparms, curTime);
@@ -1661,7 +1533,7 @@ static float G2_RagSetState(CGhoul2Info& ghoul2, boneInfo_t& bone, int frameNum,
         ragState = ERagState::ERS_DYNAMIC;
         if (frameNum > bone.firstCollisionTime + dynamicTime) {
             VectorCopy(origin, bone.extraVec1);
-            if (ragOriginChange > 15.0f) { // if we moved, or if this bone is still in solid
+            if (ragOriginChange > 15.0f) { // if we moved
                 bone.firstCollisionTime = frameNum;
             }
             else {
@@ -1682,7 +1554,7 @@ static float G2_RagSetState(CGhoul2Info& ghoul2, boneInfo_t& bone, int frameNum,
             decay = 1.0f;
         }
         float magicFactor8 = 1.0f; // Power for decay
-        decay = Q_pow(decay, magicFactor8);
+        decay = Q_powf(decay, magicFactor8);
         ragState = ERagState::ERS_SETTLING;
         if (frameNum > bone.restTime + settleTime) {
             VectorCopy(origin, bone.extraVec1);
@@ -1770,7 +1642,7 @@ static bool G2_RagDollSetup(CGhoul2Info& ghoul2, int frameNum, bool resetOrigin,
                     // this thing was rendered in the past, but wasn't now, although other bones were, lets get rid of it
                     //					bone.flags &= ~boneFlags_t::BONE_ANGLES_RAGDOLL;
                     //					bone.RagFlags = ragBoneFlags_t::RAG_NONE;
-                    // OutputDebugString(Q_Format("Deleted Effector {}\n", i).c_str());
+                    // Q_DPrintln("Deleted Effector {}", i);
                     //					continue;
                 }
                 if ((int)rag.size() < bone.boneNumber + 1) {
@@ -1810,7 +1682,7 @@ static bool G2_RagDollSetup(CGhoul2Info& ghoul2, int frameNum, bool resetOrigin,
     return true;
 }
 
-static void G2_RagDoll(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams* params, int frameNum)
+static void G2_RagDoll(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams* params, int curTime)
 {
     if (!broadsword || !broadsword->integer) {
         return;
@@ -1823,11 +1695,8 @@ static void G2_RagDoll(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams
 
     vec3_t dPos;
     VectorCopy(params->position, dPos);
-#ifdef _OLD_STYLE_SETTLE
-    dPos[2] -= 6;
-#endif
 
-    //	params->DebugLine(handPos,handPos2,false);
+    int frameNum = curTime;
     CGhoul2Info& ghoul2 = ghoul2V[g2Index];
     assert(ghoul2.mFileName[0]);
     boneInfo_v& blist = ghoul2.mBlist;
@@ -1846,9 +1715,7 @@ static void G2_RagDoll(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams
             if (Any(bone.flags & boneFlags_t::BONE_ANGLES_RAGDOLL)) {
                 // check for state transitions
                 decay = G2_RagSetState(ghoul2, bone, frameNum, dPos, resetOrigin); // set the current state
-
                 if (ragState == ERagState::ERS_SETTLED) {
-                    params->RagDollSettled();
                     return;
                 }
                 if (G2_WasBoneRendered(ghoul2, bone.boneNumber)) {
@@ -1860,10 +1727,8 @@ static void G2_RagDoll(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams
     }
     // int iters=(ragState==ERagState::ERS_DYNAMIC)?2:1;
     int iters = (ragState == ERagState::ERS_DYNAMIC) ? 4 : 2;
-    // bool kicked=false;
-    if (ragOriginChangeDir[2] < -100.0f) {
-        // kicked=true;
-        // iters*=8;
+    // a body falling more than 100 units: twice the iterations in the games that want it (G2_RAG_FALL_DOUBLES_ITERATIONS)
+    if (G2_RAG_FALL_DOUBLES_ITERATIONS && ragOriginChangeDir[2] < -100.0f) {
         iters *= 2; // rww - changed to this.. it was getting up to around 600 traces at times before (which is insane)
     }
     if (iters) {
@@ -1875,7 +1740,7 @@ static void G2_RagDoll(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams
         for (int i = 0; i < iters; i++) {
             G2_RagDollCurrentPosition(ghoul2V, g2Index, frameNum, params->angles, dPos, params->scale);
 
-            if (G2_RagDollSettlePositionNumeroTrois(ghoul2V, dPos, params, frameNum)) {
+            if (G2_RagDollSettlePositionNumeroTrois(ghoul2V, dPos, params, curTime)) {
             }
             // params->position[2] += 16;
             G2_RagDollSolve(ghoul2V, g2Index, decay * 2.0f, frameNum, dPos, true, params);
@@ -1891,43 +1756,12 @@ static void G2_RagDoll(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams
     }
 }
 
-#ifdef _DEBUG
-#define _DEBUG_BONE_NAMES
-#endif
-
-#ifdef _DEBUG_BONE_NAMES
-static inline const char* G2_Get_Bone_Name(CGhoul2Info* ghlInfo, boneInfo_v& blist, int boneNum)
-{
-    mdxaSkel_t* skel;
-    mdxaSkelOffsets_t* offsets;
-    offsets = (mdxaSkelOffsets_t*)((byte*)ghlInfo->aHeader + sizeof(mdxaHeader_t));
-    skel = (mdxaSkel_t*)((byte*)ghlInfo->aHeader + sizeof(mdxaHeader_t) + offsets->offsets[0]);
-
-    // look through entire list
-    for (size_t i = 0; i < blist.size(); i++) {
-        // if this bone entry has no info in it, bounce over it
-        if (blist[i].boneNumber != boneNum) {
-            continue;
-        }
-
-        // figure out what skeletal info structure this bone entry is looking at
-        skel = (mdxaSkel_t*)((byte*)ghlInfo->aHeader + sizeof(mdxaHeader_t) + offsets->offsets[blist[i].boneNumber]);
-
-        return skel->name;
-    }
-
-    // didn't find it
-    return "BONE_NOT_FOUND";
-}
-#endif
-
 char* G2_GetBoneNameFromSkel(CGhoul2Info& ghoul2, int boneNum);
-
 static void G2_RagDollCurrentPosition(CGhoul2Info_v& ghoul2V, int g2Index, int frameNum, const vec3_t angles, const vec3_t position, const vec3_t scale)
 {
     CGhoul2Info& ghoul2 = ghoul2V[g2Index];
     assert(ghoul2.mFileName[0]);
-    // OutputDebugString(Q_Format("angles {:f} {:f} {:f}\n", angles[0], angles[1], angles[2]).c_str());
+    // Q_DPrintln("angles {:f} {:f} {:f}", angles[0], angles[1], angles[2]);
     G2_GenerateWorldMatrix(angles, position);
     G2_ConstructGhoulSkeleton(ghoul2V, frameNum, false, scale);
 
@@ -1936,11 +1770,6 @@ static void G2_RagDollCurrentPosition(CGhoul2Info_v& ghoul2V, int g2Index, int f
     for (i = 0; i < numRags; i++) {
         boneInfo_t& bone = *ragBoneData[i];
         G2_GetBoneMatrixLow(ghoul2, bone.boneNumber, scale, ragBones[i], ragBasepose[i], ragBaseposeInv[i]);
-
-#ifdef _DEBUG_BONE_NAMES
-        const char* debugBoneName = G2_Get_Bone_Name(&ghoul2, ghoul2.mBlist, bone.boneNumber);
-        assert(debugBoneName);
-#endif
 
         int k;
         // float cmweight=ragEffectors[numRags].weight;
@@ -1982,36 +1811,6 @@ static void G2_RagDollCurrentPosition(CGhoul2Info_v& ghoul2V, int g2Index, int f
             ragBoneCM[k] = ragEffectors[0].currentOrigin[k]; // use the pelvis
         }
     }
-}
-
-#ifdef _DEBUG
-int ragTraceTime = 0;
-int ragSSCount = 0;
-int ragTraceCount = 0;
-#endif
-
-void Rag_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, const int passEntityNum,
-               const contentsFlags_t contentmask, const EG2_Collision eG2TraceType)
-{
-#ifdef _DEBUG
-    int ragPreTrace = ri.Milliseconds();
-#endif
-    {
-        results->entityNum = ENTITYNUM_NONE;
-        // SV_Trace(results, start, mins, maxs, end, passEntityNum, contentmask, eG2TraceType);
-        ri.CM_BoxTrace(results, start, end, mins, maxs, 0, contentmask);
-        results->entityNum = results->fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
-    }
-
-#ifdef _DEBUG
-    int ragPostTrace = ri.Milliseconds();
-
-    ragTraceTime += (ragPostTrace - ragPreTrace);
-    if (results->startsolid) {
-        ragSSCount++;
-    }
-    ragTraceCount++;
-#endif
 }
 
 // run advanced physics on each bone indivudually
@@ -2152,289 +1951,7 @@ static inline bool G2_ApplyRealBonePhysics(boneInfo_t& bone, SRagEffector& e, CR
     return true;
 }
 
-#ifdef _DEBUG_BONE_NAMES
-static inline void G2_RagDebugBox(vec3_t mins, vec3_t maxs, int duration)
-{
-    return;
-}
-
-static inline void G2_RagDebugLine(vec3_t start, vec3_t end, int time, int color, int radius)
-{
-    return;
-}
-#endif
-
-#ifdef _OLD_STYLE_SETTLE
-static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const vec3_t currentOrg, CRagDollUpdateParams* params, int curTime)
-{
-    haveDesiredPelvisOffset = false;
-    vec3_t desiredPos;
-    int i;
-
-    assert(params);
-    // assert(params->me); //no longer valid, because me is an index!
-    int ignoreNum = params->me;
-
-    bool anyStartSolid = false;
-
-    vec3_t groundSpot = {0, 0, 0};
-    // lets find the floor at our quake origin
-    {
-        vec3_t testStart;
-        VectorCopy(currentOrg, testStart); // last arg is dest
-        vec3_t testEnd;
-        VectorCopy(testStart, testEnd); // last arg is dest
-        testEnd[2] -= 200.0f;
-
-        vec3_t testMins;
-        vec3_t testMaxs;
-        VectorSet(testMins, -10, -10, -10);
-        VectorSet(testMaxs, 10, 10, 10);
-
-        {
-            trace_t tr;
-            assert(!Q_isnan(testStart[1]));
-            assert(!Q_isnan(testEnd[1]));
-            assert(!Q_isnan(testMins[1]));
-            assert(!Q_isnan(testMaxs[1]));
-            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
-            if (tr.entityNum == 0) {
-                VectorAdvance(testStart, .5f, testEnd, tr.endpos);
-            }
-            if (tr.startsolid) {
-                // hmmm, punt
-                VectorCopy(currentOrg, groundSpot); // last arg is dest
-                groundSpot[2] -= 30.0f;
-            }
-            else {
-                VectorCopy(tr.endpos, groundSpot); // last arg is dest
-            }
-        }
-    }
-
-    for (i = 0; i < numRags; i++) {
-        boneInfo_t& bone = *ragBoneData[i];
-        SRagEffector& e = ragEffectors[i];
-        if (bone.RagFlags & ragBoneFlags_t::RAG_PCJ_PELVIS) {
-            // just move to quake origin
-            VectorCopy(currentOrg, desiredPos);
-            // desiredPos[2]-=35.0f;
-            desiredPos[2] -= 20.0f;
-            // old deathflop			desiredPos[2]-=40.0f;
-            VectorSubtract(desiredPos, e.currentOrigin, desiredPelvisOffset); // last arg is dest
-            haveDesiredPelvisOffset = true;
-            VectorCopy(e.currentOrigin, bone.lastPosition); // last arg is dest
-            continue;
-        }
-
-        if (!(bone.RagFlags & ragBoneFlags_t::RAG_EFFECTOR)) {
-            continue;
-        }
-        vec3_t testMins;
-        vec3_t testMaxs;
-        VectorSet(testMins, -e.radius, -e.radius, -e.radius);
-        VectorSet(testMaxs, e.radius, e.radius, e.radius);
-
-        // first we will see if we are start solid
-        // if so, we are gonna run some bonus iterations
-        bool iAmStartSolid = false;
-        vec3_t testStart;
-        VectorCopy(e.currentOrigin, testStart); // last arg is dest
-        testStart[2] += 12.0f;                  // we are no so concerned with minor penetration
-
-        vec3_t testEnd;
-        VectorCopy(testStart, testEnd); // last arg is dest
-        testEnd[2] -= 8.0f;
-        assert(!Q_isnan(testStart[1]));
-        assert(!Q_isnan(testEnd[1]));
-        assert(!Q_isnan(testMins[1]));
-        assert(!Q_isnan(testMaxs[1]));
-        float vertEffectorTraceFraction = 0.0f;
-        {
-            trace_t tr;
-            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
-            if (tr.entityNum == 0) {
-                VectorAdvance(testStart, .5f, testEnd, tr.endpos);
-            }
-            if (tr.startsolid) {
-                // above the origin, so lets try lower
-                if (e.currentOrigin[2] > groundSpot[2]) {
-                    testStart[2] = groundSpot[2] + (e.radius - 10.0f);
-                }
-                else {
-                    // lets try higher
-                    testStart[2] = groundSpot[2] + 8.0f;
-                    Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
-                    if (tr.entityNum == 0) {
-                        VectorAdvance(testStart, .5f, testEnd, tr.endpos);
-                    }
-                }
-            }
-            if (tr.startsolid) {
-                iAmStartSolid = true;
-                anyStartSolid = true;
-                // above the origin, so lets slide away
-                if (e.currentOrigin[2] > groundSpot[2]) {
-                    if (params) {
-                        // SRagDollEffectorCollision args(e.currentOrigin,tr);
-                        // params->EffectorCollision(args);
-                    }
-                }
-                else {
-                    // harumph, we are really screwed
-                }
-            }
-            else {
-                vertEffectorTraceFraction = tr.fraction;
-                if (params && vertEffectorTraceFraction < .95f && Q_fabsf(tr.plane.normal[2]) < .707f) {
-                    // SRagDollEffectorCollision args(e.currentOrigin,tr);
-                    // args.useTracePlane=true;
-                    // params->EffectorCollision(args);
-                }
-            }
-        }
-        vec3_t effectorGroundSpot;
-        VectorAdvance(testStart, vertEffectorTraceFraction, testEnd, effectorGroundSpot); //  VA(a,t,b,c)-> c := (1-t)a+tb
-        // trace from the quake origin horzontally to the effector
-        // gonna choose the maximum of the ground spot or the effector location
-        // and clamp it to be roughly in the bbox
-        VectorCopy(groundSpot, testStart); // last arg is dest
-        if (iAmStartSolid) {
-            // we don't have a meaningful ground spot
-            VectorCopy(e.currentOrigin, testEnd); // last arg is dest
-            bone.solidCount++;
-        }
-        else {
-            VectorCopy(effectorGroundSpot, testEnd); // last arg is dest
-            bone.solidCount = 0;
-        }
-        assert(!Q_isnan(testStart[1]));
-        assert(!Q_isnan(testEnd[1]));
-        assert(!Q_isnan(testMins[1]));
-        assert(!Q_isnan(testMaxs[1]));
-
-        float ztest;
-
-        if (testEnd[2] > testStart[2]) {
-            ztest = testEnd[2];
-        }
-        else {
-            ztest = testStart[2];
-        }
-        if (ztest < currentOrg[2] - 30.0f) {
-            ztest = currentOrg[2] - 30.0f;
-        }
-        if (ztest < currentOrg[2] + 10.0f) {
-            ztest = currentOrg[2] + 10.0f;
-        }
-        testStart[2] = ztest;
-        testEnd[2] = ztest;
-
-        float magicFactor44 = 1.0f;                                // going to trace a bit longer, this also serves as an expansion parameter
-        VectorAdvance(testStart, magicFactor44, testEnd, testEnd); //  VA(a,t,b,c)-> c := (1-t)a+tb
-
-        float horzontalTraceFraction = 0.0f;
-        vec3_t HorizontalHitSpot = {0, 0, 0};
-        {
-            trace_t tr;
-            Rag_Trace(&tr, testStart, testMins, testMaxs, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
-            if (tr.entityNum == 0) {
-                VectorAdvance(testStart, .5f, testEnd, tr.endpos);
-            }
-            horzontalTraceFraction = tr.fraction;
-            if (tr.startsolid) {
-                horzontalTraceFraction = 1.0f;
-                // punt
-                VectorCopy(e.currentOrigin, HorizontalHitSpot);
-            }
-            else {
-                VectorCopy(tr.endpos, HorizontalHitSpot);
-                int magicFactor46 = 0.98f; // shorten percetage to make sure we can go down along a wall
-                // float		magicFactor46=0.98f; // shorten percetage to make sure we can go down along a wall
-                // rww - An..int?
-                VectorAdvance(tr.endpos, magicFactor46, testStart, HorizontalHitSpot); //  VA(a,t,b,c)-> c := (1-t)a+tb
-
-                // roughly speaking this is a wall
-                if (horzontalTraceFraction < 0.9f) {
-
-                    // roughly speaking this is a wall
-                    if (Q_fabsf(tr.plane.normal[2]) < 0.7f) {
-                        // SRagDollEffectorCollision args(e.currentOrigin,tr);
-                        // args.useTracePlane=true;
-                        // params->EffectorCollision(args);
-                    }
-                }
-                else if (!iAmStartSolid && effectorGroundSpot[2] < groundSpot[2] - 8.0f) {
-                    // this is a situation where we have something dangling below the pelvis, we want to find the plane going downhill away from the origin
-                    // for various reasons, without this correction the body will actually move away from places it can fall off.
-                    // gotta run the trace backwards to get a plane
-                    {
-                        trace_t tr;
-                        VectorCopy(effectorGroundSpot, testStart);
-                        VectorCopy(groundSpot, testEnd);
-
-                        // this can be a line trace, we just want the plane normal
-                        Rag_Trace(&tr, testEnd, 0, 0, testStart, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
-                        if (tr.entityNum == 0) {
-                            VectorAdvance(testStart, .5f, testEnd, tr.endpos);
-                        }
-                        horzontalTraceFraction = tr.fraction;
-                        if (!tr.startsolid && tr.fraction < 0.7f) {
-                            // SRagDollEffectorCollision args(e.currentOrigin,tr);
-                            // args.useTracePlane=true;
-                            // params->EffectorCollision(args);
-                        }
-                    }
-                }
-            }
-        }
-        vec3_t goalSpot = {0, 0, 0};
-        // now lets trace down
-        VectorCopy(HorizontalHitSpot, testStart);
-        VectorCopy(testStart, testEnd); // last arg is dest
-        testEnd[2] = e.currentOrigin[2] - 30.0f;
-        {
-            trace_t tr;
-            Rag_Trace(&tr, testStart, nullptr, nullptr, testEnd, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
-            if (tr.entityNum == 0) {
-                VectorAdvance(testStart, .5f, testEnd, tr.endpos);
-            }
-            if (tr.startsolid) {
-                // punt, go to the origin I guess
-                VectorCopy(currentOrg, goalSpot);
-            }
-            else {
-                VectorCopy(tr.endpos, goalSpot);
-                int magicFactor47 = 0.5f;                                     // shorten percentage to make sure we can go down along a wall
-                VectorAdvance(tr.endpos, magicFactor47, testStart, goalSpot); //  VA(a,t,b,c)-> c := (1-t)a+tb
-            }
-        }
-
-        // ok now as the horizontal trace fraction approaches zero, we want to head toward the horizontalHitSpot
-        // geeze I would like some reasonable trace fractions
-        assert(horzontalTraceFraction >= 0.0f && horzontalTraceFraction <= 1.0f);
-        VectorAdvance(HorizontalHitSpot, horzontalTraceFraction * horzontalTraceFraction, goalSpot, goalSpot); //  VA(a,t,b,c)-> c := (1-t)a+tb
-
-        int k;
-        int magicFactor12 = 0.8f;  // dampening of velocity applied
-        int magicFactor16 = 10.0f; // effect multiplier of velocity applied
-
-        if (iAmStartSolid) {
-            magicFactor16 = 30.0f;
-        }
-
-        for (k = 0; k < 3; k++) {
-            e.desiredDirection[k] = goalSpot[k] - e.currentOrigin[k];
-            e.desiredDirection[k] += magicFactor16 * bone.velocityEffector[k];
-            e.desiredDirection[k] += Q_flrand(-0.75f, 0.75f) * Q_flrand(-0.75f, 0.75f);
-            bone.velocityEffector[k] *= magicFactor12;
-        }
-        VectorCopy(e.currentOrigin, bone.lastPosition); // last arg is dest
-    }
-    return anyStartSolid;
-}
-#else
-
+extern mdxaBone_t worldMatrix;
 void G2_RagGetBoneBasePoseMatrixLow(CGhoul2Info& ghoul2, int boneNum, mdxaBone_t& boneMatrix, mdxaBone_t& retMatrix, vec3_t scale);
 void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& matrix, const int frame);
 
@@ -2457,17 +1974,23 @@ static inline void G2_RagGetWorldAnimMatrix(CGhoul2Info& ghoul2, boneInfo_t& bon
 
 // get the current pelvis Z direction and the base anim matrix Z direction
 // so they can be compared and used to offset -rww
-void G2_GetRagBoneMatrixLow(CGhoul2Info& ghoul2, int boneNum, mdxaBone_t& retMatrix);
-void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, mdxaBone_t& retMatrix);
-static inline void G2_RagGetPelvisLumbarOffsets(CGhoul2Info& ghoul2, CRagDollUpdateParams* params, vec3_t pos, vec3_t dir, vec3_t animPos, vec3_t animDir)
+// a matrix's column: 3 its origin, 0 its X axis
+static void G2_MatrixColumn(const mdxaBone_t& matrix, int column, vec3_t out)
+{
+    out[0] = matrix.matrix[0][column];
+    out[1] = matrix.matrix[1][column];
+    out[2] = matrix.matrix[2][column];
+}
+
+static inline void G2_RagGetPelvisLumbarOffsets(CGhoul2Info& ghoul2, CRagDollUpdateParams* params, vec3_t& pos, vec3_t& dir, vec3_t& animPos, vec3_t& animDir)
 {
     static mdxaBone_t final;
     static mdxaBone_t x;
-    // static mdxaBone_t *unused1, *unused2;
+    //	static mdxaBone_t *unused1, *unused2;
     // static vec3_t lumbarPos;
 
     assert(ghoul2.animModel);
-    int boneIndex = G2_Find_Bone(ghoul2.animModel, ghoul2.mBlist, "pelvis");
+    int boneIndex = G2_Find_Bone(&ghoul2, ghoul2.mBlist, "pelvis");
     // no pelvis in the model's list (a skeleton without one, or its bone removed): no offset, the same directions
     if (boneIndex == -1) {
         VectorClear(pos);
@@ -2478,31 +2001,30 @@ static inline void G2_RagGetPelvisLumbarOffsets(CGhoul2Info& ghoul2, CRagDollUpd
     }
 
     G2_RagGetWorldAnimMatrix(ghoul2, ghoul2.mBlist[boneIndex], params, final);
-    G2API_GiveMeVectorFromMatrix(&final, orientations_t::ORIGIN, animPos);
-    G2API_GiveMeVectorFromMatrix(&final, orientations_t::POSITIVE_X, animDir);
+    G2_MatrixColumn(final, 3, animPos);
+    G2_MatrixColumn(final, 0, animDir);
 
     // We have the anim matrix pelvis pos now, so get the normal one as well
-    // G2_GetRagBoneMatrixLow(ghoul2, boneIndex, x);
     int bolt = G2_Add_Bolt(&ghoul2, ghoul2.mBltlist, ghoul2.mSlist, "pelvis");
     G2_GetBoltMatrixLow(ghoul2, bolt, params->scale, x);
     Multiply_3x4Matrix(&final, &worldMatrix, &x);
-    G2API_GiveMeVectorFromMatrix(&final, orientations_t::ORIGIN, pos);
-    G2API_GiveMeVectorFromMatrix(&final, orientations_t::POSITIVE_X, dir);
+    G2_MatrixColumn(final, 3, pos);
+    G2_MatrixColumn(final, 0, dir);
 
     /*
     //now get lumbar
-    boneIndex = G2_Find_Bone(ghoul2.animModel, ghoul2.mBlist, "lower_lumbar");
+    boneIndex = G2_Find_Bone(&ghoul2, ghoul2.mBlist, "lower_lumbar");
     assert(boneIndex != -1);
 
     G2_RagGetWorldAnimMatrix(ghoul2, ghoul2.mBlist[boneIndex], params, final);
-    G2API_GiveMeVectorFromMatrix(&final, orientations_t::ORIGIN, lumbarPos);
+    G2_MatrixColumn(final, 3, lumbarPos);
 
     VectorSubtract(animPos, lumbarPos, animDir);
     VectorNormalize(animDir);
 
     //We have the anim matrix lumbar dir now, so get the normal one as well
     G2_GetBoneMatrixLow(ghoul2, boneIndex, params->scale, final, unused1, unused2);
-    G2API_GiveMeVectorFromMatrix(&final, orientations_t::ORIGIN, lumbarPos);
+    G2_MatrixColumn(final, 3, lumbarPos);
 
     VectorSubtract(pos, lumbarPos, dir);
     VectorNormalize(dir);
@@ -2515,6 +2037,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
     static int i;
     static vec3_t goalSpot;
     static trace_t tr;
+    static trace_t solidTr;
     static int k;
     static const float velocityDampening = 1.0f;
     static const float velocityMultiplier = 60.0f;
@@ -2560,20 +2083,6 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         pelvisDir[2] = 0;
         animPelvisDir[2] = 0;
 
-        /*
-        vec3_t upelvisPos, uanimPelvisPos;
-        vec3_t blah;
-        VectorCopy(pelvisPos, upelvisPos);
-        VectorCopy(animPelvisPos, uanimPelvisPos);
-        upelvisPos[2] += 64;
-        uanimPelvisPos[2] += 64;
-
-        VectorMA(upelvisPos, 32.0f, pelvisDir, blah);
-        G2_RagDebugLine(upelvisPos, blah, 50, 0x00ff00, 1);
-        VectorMA(uanimPelvisPos, 32.0f, animPelvisDir, blah);
-        G2_RagDebugLine(uanimPelvisPos, blah, 50, 0xff0000, 1);
-        */
-
         // just convert to angles now, that's all we'll ever use them for
         vectoangles(pelvisDir, pelvisDir);
         vectoangles(animPelvisDir, animPelvisDir);
@@ -2588,7 +2097,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         }
 
         if (Any(bone.RagFlags & ragBoneFlags_t::RAG_PCJ_PELVIS)) {
-            VectorSet(goalSpot, params->position[0], params->position[1], (params->position[2] + DEFAULT_MINS_2) + ((bone.radius * entScale[2]) + 2));
+            VectorSet(goalSpot, params->position[0], params->position[1], (params->position[2] + RAG_DEFAULT_MINS_2) + ((bone.radius * entScale[2]) + 2));
 
             VectorSubtract(goalSpot, e.currentOrigin, desiredPelvisOffset);
             haveDesiredPelvisOffset = true;
@@ -2637,7 +2146,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
                 while (bParentIndex > 0) { // go upward through hierarchy searching for the first parent that is a rag bone
                     skel = (mdxaSkel_t*)((byte*)ghoul2V[0].aHeader + sizeof(mdxaHeader_t) + offsets->offsets[bParentIndex]);
                     bParentIndex = skel->parent;
-                    bParentListIndex = G2_Find_Bone(ghoul2V[0].animModel, ghoul2V[0].mBlist, skel->name);
+                    bParentListIndex = G2_Find_Bone(&ghoul2V[0], ghoul2V[0].mBlist, skel->name);
 
                     if (bParentListIndex != -1) {
                         boneInfo_t& pbone = ghoul2V[0].mBlist[bParentListIndex];
@@ -2670,13 +2179,15 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
             float f;
 
             G2_RagGetWorldAnimMatrix(ghoul2V[0], bone, params, worldBaseMatrix);
-            G2API_GiveMeVectorFromMatrix(&worldBaseMatrix, orientations_t::ORIGIN, basePos);
+            G2_MatrixColumn(worldBaseMatrix, 3, basePos);
 
             if (broadsword_ragtobase->integer > 1) {
                 float fa = AngleNormalize180(animPelvisDir[YAW] - pelvisDir[YAW]);
                 float d = fa - bone.offsetRotation;
+                float tolerance = 16.0f;
 
-                if (d > 16.0f || d < -16.0f) { // don't update unless x degrees away from the ideal to avoid moving goal spots too much if pelvis rotates
+                if (d > tolerance || d < -tolerance) { // don't update unless x degrees away from the ideal to avoid moving goal spots too much if pelvis
+                                                       // rotates
                     bone.offsetRotation = fa;
                 }
                 else {
@@ -2739,8 +2250,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         else {
             startSolid = false;
 
-#if 1 // do hinting?
-      // Hint the bone back to the base origin
+            // Hint the bone back to the base origin
             if (hasDaddy || hasBasePos) {
                 if (hasBasePos) {
                     VectorSubtract(basePos, e.currentOrigin, velDir);
@@ -2759,7 +2269,6 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
                 velDir[2] = 0; // don't want to nudge on Z, the gravity will take care of things.
                 VectorAdd(bone.epVelocity, velDir, bone.epVelocity);
             }
-#endif
 
             // Factor the object's velocity into the bone's velocity, by pushing the bone
             // opposite the velocity to give the apperance the lighter limbs are being "dragged"
@@ -2801,22 +2310,19 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         if (startSolid) {
             bone.solidCount++;
 
-#ifdef _DEBUG_BONE_NAMES
-            if (bone.solidCount > 64) {
-                const char* debugBoneName = G2_Get_Bone_Name(&ghoul2V[0], ghoul2V[0].mBlist, bone.boneNumber);
-                vec3_t absmin, absmax;
+            // the body pushed off a near vertical wall in the games that want it (G2_RAG_PUSHED_OFF_WALLS)
+            if (G2_RAG_PUSHED_OFF_WALLS) {
+                Rag_Trace(&solidTr, params->position, testMins, testMaxs, e.currentOrigin, ignoreNum, RAG_MASK, EG2_Collision::G2_NOCOLLIDE);
 
-                assert(debugBoneName);
-
-                Q_Println("High bone ({}, {}) solid count: {}", debugBoneName, bone.boneNumber, bone.solidCount);
-
-                VectorAdd(e.currentOrigin, testMins, absmin);
-                VectorAdd(e.currentOrigin, testMaxs, absmax);
-                G2_RagDebugBox(absmin, absmax, 50);
-
-                G2_RagDebugLine(e.currentOrigin, goalSpot, 50, 0x00ff00, 1);
+                if (solidTr.fraction != 1.0f && (solidTr.plane.normal[0] || solidTr.plane.normal[1]) &&
+                    (solidTr.plane.normal[2] < 0.1f && solidTr.plane.normal[2] > -0.1f)) // && //don't do anything against flat around
+                //	e.currentOrigin[2] > pelvisPos[2])
+                { // above pelvis, means not "even" with on ground level
+                    SRagDollEffectorCollision args(e.currentOrigin, tr);
+                    args.useTracePlane = false;
+                    params->EffectorCollision(args);
+                }
             }
-#endif
         }
         else {
             bone.solidCount = 0;
@@ -2849,7 +2355,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
             }
 
             e.desiredDirection[k] += (velocityMultiplier * bone.velocityEffector[k]);
-            e.desiredDirection[k] += (Q_flrand(-0.75f, 0.75f) * Q_flrand(-0.75f, 0.75f));
+            e.desiredDirection[k] += (flrand(-0.75f, 0.75f) * flrand(-0.75f, 0.75f));
 
             bone.velocityEffector[k] *= velocityDampening;
         }
@@ -2858,7 +2364,6 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
 
     return anySolid;
 }
-#endif
 
 static float AngleNormZero(float theta)
 {
@@ -2871,11 +2376,6 @@ static float AngleNormZero(float theta)
     }
     assert(ret >= -180.0f && ret <= 180.0f);
     return ret;
-}
-
-static inline void G2_BoneSnap(CGhoul2Info_v& ghoul2V, boneInfo_t& bone, CRagDollUpdateParams* params)
-{
-    return;
 }
 
 static void G2_RagDollSolve(CGhoul2Info_v& ghoul2V, int g2Index, float decay, int frameNum, const vec3_t currentOrg, bool limitAngles,
@@ -2974,6 +2474,7 @@ static void G2_RagDollSolve(CGhoul2Info_v& ghoul2V, int g2Index, float decay, in
             if (haveDesiredPelvisOffset) {
                 float magicFactor12 = 0.25f; // dampfactor for pelvis pos
                 float magicFactor13 = 0.20f; // controls the speed of the gradient descent (pelvis pos)
+
                 assert(!Q_isnan(bone.ragOverrideMatrix.matrix[2][3]));
                 vec3_t deltaInEntitySpace;
                 TransformPoint(desiredPelvisOffset, deltaInEntitySpace, &N); // dest middle arg
@@ -3045,7 +2546,6 @@ static void G2_RagDollSolve(CGhoul2Info_v& ghoul2V, int g2Index, float decay, in
                 }
             }
 
-            // bone.solidCount = allSolidCount;
             allSolidCount += bone.solidCount;
 
             VectorCopy(bone.currentAngles, bone.lastAngles);
@@ -3055,7 +2555,7 @@ static void G2_RagDollSolve(CGhoul2Info_v& ghoul2V, int g2Index, float decay, in
             float magicFactor32 = 1.5f;
             float recip = 0.0f;
             if (numRagDep) {
-                recip = Q_sqrt(4.0f / float(numRagDep));
+                recip = Q_sqrtf(4.0f / float(numRagDep));
             }
 
             if (allSolidCount > 32) {
@@ -3075,25 +2575,18 @@ static void G2_RagDollSolve(CGhoul2Info_v& ghoul2V, int g2Index, float decay, in
                 magicFactor9 = .85f; // we don't want this swinging radically, make the whole thing kindof unstable
             }
 
-#if 1 // constraint breaks?
             if (Any(bone.RagFlags & ragBoneFlags_t::RAG_UNSNAPPABLE)) {
                 magicFactor32 = 1.0f;
             }
-#endif
 
             for (k = 0; k < 3; k++) {
                 bone.currentAngles[k] += delAngles[k] * fac;
 
                 bone.currentAngles[k] = (bone.lastAngles[k] - bone.currentAngles[k]) * magicFactor9 + bone.currentAngles[k];
                 bone.currentAngles[k] = AngleNormZero(bone.currentAngles[k]);
-//	bone.currentAngles[k]=flrand(bone.minAngles[k],bone.maxAngles[k]);
-#if 1 // constraint breaks?
-                if (limitAngles &&
-                    (allSolidCount < 32 || Any(bone.RagFlags & ragBoneFlags_t::RAG_UNSNAPPABLE))) // 32 tries and still in solid? Then we'll let you move freely
-#else
-                if (limitAngles)
-#endif
-                {
+                //	bone.currentAngles[k]=flrand(bone.minAngles[k],bone.maxAngles[k]);
+                // G2_RAG_SOLID_PASSES tries and still in solid? Then we'll let you move freely
+                if (limitAngles && (allSolidCount < G2_RAG_SOLID_PASSES || Any(bone.RagFlags & ragBoneFlags_t::RAG_UNSNAPPABLE))) {
                     if (!bone.snapped || Any(bone.RagFlags & ragBoneFlags_t::RAG_UNSNAPPABLE)) {
                         // magicFactor32 += (allSolidCount/32);
 
@@ -3120,7 +2613,9 @@ static void G2_RagDollSolve(CGhoul2Info_v& ghoul2V, int g2Index, float decay, in
             }
 
             if (isSnapped != bone.snapped) {
-                G2_BoneSnap(ghoul2V, bone, params);
+                if (params) { // the game told of a bone snapping past its limit, or back within it
+                    params->BoneSnap();
+                }
                 bone.snapped = isSnapped;
             }
 
@@ -3163,7 +2658,7 @@ static void G2_IKReposition(const vec3_t currentOrg, CRagDollUpdateParams* param
         for (k = 0; k < 3; k++) {
             e.desiredDirection[k] = bone.ikPosition[k] - e.currentOrigin[k];
             e.desiredDirection[k] += magicFactor16 * bone.velocityEffector[k];
-            e.desiredDirection[k] += Q_flrand(-0.75f, 0.75f) * Q_flrand(-0.75f, 0.75f);
+            e.desiredDirection[k] += flrand(-0.75f, 0.75f) * flrand(-0.75f, 0.75f);
             bone.velocityEffector[k] *= magicFactor12;
         }
         VectorCopy(e.currentOrigin, bone.lastPosition); // last arg is dest
@@ -3269,7 +2764,7 @@ static void G2_IKSolve(CGhoul2Info_v& ghoul2V, int g2Index, float decay, int fra
             magicFactor1 = 0.40f;
         }
 
-        recip = Q_sqrt(4.0f / 1.0f);
+        recip = Q_sqrtf(4.0f / 1.0f);
 
         float fac = (decay * recip * magicFactor1);
         assert(fac >= 0.0f);
@@ -3305,7 +2800,7 @@ static void G2_IKSolve(CGhoul2Info_v& ghoul2V, int g2Index, float decay, int fra
     }
 }
 
-static void G2_DoIK(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams* params, int frameNum)
+static void G2_DoIK(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams* params, int curTime)
 {
     int i;
 
@@ -3314,6 +2809,7 @@ static void G2_DoIK(CGhoul2Info_v& ghoul2V, int g2Index, CRagDollUpdateParams* p
         return;
     }
 
+    int frameNum = curTime;
     CGhoul2Info& ghoul2 = ghoul2V[g2Index];
     assert(ghoul2.mFileName[0]);
 
@@ -3373,8 +2869,8 @@ void G2_Animate_Bone_List(CGhoul2Info_v& ghoul2, const int currentTime, const in
 }
 // rww - RAGDOLL_END
 
-static int G2_Set_Bone_Angles_IK(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a, boneInfo_v& blist, const char* boneName, const ragBoneFlags_t flags,
-                                 const float radius, const int currentTime, const vec3_t angleMin = nullptr, const vec3_t angleMax = nullptr,
+static int G2_Set_Bone_Angles_IK(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a, boneInfo_v& blist, const char* boneName, const int currentTime,
+                                 const ragBoneFlags_t flags, const float radius, const vec3_t angleMin = nullptr, const vec3_t angleMax = nullptr,
                                  const int blendTime = 500)
 {
     int index = G2_Find_Bone_Rag(&ghoul2, blist, boneName);
@@ -3400,7 +2896,7 @@ static int G2_Set_Bone_Angles_IK(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a,
             VectorCopy(bone.currentAngles, bone.maxAngles);
         }
         if (!bone.lastTimeUpdated) {
-            static mdxaBone_t id = {{{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}}};
+            static mdxaBone_t id = {{{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0}}};
             memcpy(&bone.ragOverrideMatrix, &id, sizeof(mdxaBone_t));
             VectorClear(bone.anglesOffset);
             VectorClear(bone.positionOffset);
@@ -3429,33 +2925,34 @@ static int G2_Set_Bone_Angles_IK(CGhoul2Info& ghoul2, const mdxaHeader_t* mod_a,
     return index;
 }
 
-void G2_InitIK(CGhoul2Info_v& ghoul2V, sharedRagDollUpdateParams_t* parms, int time, const mdxaHeader_t* mod_a, int model)
+// the inverse kinematics' bones set up on an instance, at the caller's place
+static void G2_InitIK(CGhoul2Info_v& ghoul2V, const vec3_t angles, const vec3_t position, const vec3_t scale, int time, const mdxaHeader_t* mod_a, int model)
 {
     CGhoul2Info& ghoul2 = ghoul2V[model];
     int curTime = time;
     boneInfo_v& blist = ghoul2.mBlist;
 
-    G2_GenerateWorldMatrix(parms->angles, parms->position);
-    G2_ConstructGhoulSkeleton(ghoul2V, curTime, false, parms->scale);
+    G2_GenerateWorldMatrix(angles, position);
+    G2_ConstructGhoulSkeleton(ghoul2V, curTime, false, scale);
 
     // new base anim, unconscious flop
     ragBoneFlags_t pcjFlags;
     // Only need the standard effectors for this.
     pcjFlags = ragBoneFlags_t::RAG_PCJ | ragBoneFlags_t::RAG_PCJ_POST_MULT | ragBoneFlags_t::RAG_EFFECTOR;
 
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rhand", pcjFlags, 6.0f, curTime);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "lhand", pcjFlags, 6.0f, curTime);
-    //	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rtarsal",pcjFlags,4.0f,curTime);
-    //	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"ltarsal",pcjFlags,4.0f,curTime);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rtibia", pcjFlags, 4.0f, curTime);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "ltibia", pcjFlags, 4.0f, curTime);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rtalus", pcjFlags, 4.0f, curTime);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "ltalus", pcjFlags, 4.0f, curTime);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rradiusX", pcjFlags, 6.0f, curTime);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "lradiusX", pcjFlags, 6.0f, curTime);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rfemurX", pcjFlags, 10.0f, curTime);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "lfemurX", pcjFlags, 10.0f, curTime);
-    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "ceyebrow", pcjFlags, 10.0f, curTime);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rhand", time, pcjFlags, 6.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "lhand", time, pcjFlags, 6.0f);
+    //	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"rtarsal",time,pcjFlags,4.0f);
+    //	G2_Set_Bone_Angles_IK(ghoul2, mod_a,blist,"ltarsal",time,pcjFlags,4.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rtibia", time, pcjFlags, 4.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "ltibia", time, pcjFlags, 4.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rtalus", time, pcjFlags, 4.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "ltalus", time, pcjFlags, 4.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rradiusX", time, pcjFlags, 6.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "lradiusX", time, pcjFlags, 6.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "rfemurX", time, pcjFlags, 10.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "lfemurX", time, pcjFlags, 10.0f);
+    G2_Set_Bone_Angles_IK(ghoul2, mod_a, blist, "ceyebrow", time, pcjFlags, 10.0f);
 }
 
 bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sharedEIKMoveState ikState, sharedSetBoneIKStateParams_t* params)
@@ -3469,9 +2966,7 @@ bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sh
     boneInfo_v& blist = g2.mBlist;
     mod_a = (model_t*)g2.animModel;
 
-    if (!boneName) { // null bonename param means it's time to init the ik stuff on this instance
-        sharedRagDollUpdateParams_t sRDUP;
-
+    if (!boneName) {                                   // null bonename param means it's time to init the ik stuff on this instance
         if (ikState == sharedEIKMoveState::IKS_NONE) { // this means we want to reset the IK state completely.. run through the bone list, and reset all the
                                                        // appropriate flags
             size_t i = 0;
@@ -3499,12 +2994,7 @@ bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sh
             return false;
         }
 
-        sRDUP.me = 0;
-        VectorCopy(params->angles, sRDUP.angles);
-        VectorCopy(params->origin, sRDUP.position);
-        VectorCopy(params->scale, sRDUP.scale);
-        VectorClear(sRDUP.velocity);
-        G2_InitIK(ghoul2, &sRDUP, curTime, rmod_a, g2index);
+        G2_InitIK(ghoul2, params->angles, params->origin, params->scale, curTime, rmod_a, g2index);
         return true;
     }
 
@@ -3512,7 +3002,7 @@ bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sh
         return false;
     }
 
-    int index = G2_Find_Bone(mod_a, blist, boneName);
+    int index = G2_Find_Bone(&g2, blist, boneName);
 
     if (index == -1) {
         index = G2_Add_Bone(mod_a, blist, boneName);
@@ -3564,8 +3054,8 @@ bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sh
     G2_Set_Bone_Rag(rmod_a, blist, boneName, g2, params->scale, params->origin);
 
     int startFrame = params->startFrame, endFrame = params->endFrame;
-    ghoul2::BoundFrames(startFrame,
-                        endFrame); // the frames the game gives, bounded as the API bounds them before endFrame - 1 (an end of INT_MIN would overflow)
+    // the frames the game gives, bounded by the animation's file before endFrame - 1 (an end of INT_MIN would overflow)
+    ghoul2::BoundFramesToFile(startFrame, endFrame, rmod_a->numFrames);
 
     if (bone.startFrame != startFrame || bone.endFrame != endFrame ||
         params->forceAnimOnBone) { // if it's already on this anim leave it alone, to allow smooth transitions into IK on the current anim if it is so desired.
@@ -3576,7 +3066,7 @@ bool G2_SetBoneIKState(CGhoul2Info_v& ghoul2, int time, const char* boneName, sh
     G2_ConstructGhoulSkeleton(ghoul2, curTime, false, params->scale);
 
     bone.lastTimeUpdated = 0;
-    G2_Set_Bone_Angles_Rag(g2, rmod_a, blist, boneName, pcjFlags, params->radius, curTime, params->pcjMins, params->pcjMaxs, params->blendTime);
+    G2_Set_Bone_Angles_Rag(g2, rmod_a, blist, boneName, curTime, pcjFlags, params->radius, params->pcjMins, params->pcjMaxs, params->blendTime);
 
     if (!G2_RagDollSetup(g2, curTime, true, params->origin, false)) {
         assert(!"failed to add any rag bones");
@@ -3617,10 +3107,15 @@ void G2_Init_Bone_List(boneInfo_v& blist, int numBones)
     blist.reserve(numBones);
 }
 
-int G2_Get_Bone_Index(CGhoul2Info* ghoul2, const char* boneName)
+int G2_Get_Bone_Index(CGhoul2Info* ghoul2, const char* boneName, bool bAddIfNotFound)
 {
-    model_t* mod_m = R_GetModelByHandle(RE_RegisterModel(ghoul2->mFileName));
-    model_t* mod_a = R_GetModelByHandle(mod_m->mdxm->animIndex);
-
-    return (G2_Find_Bone(mod_a, ghoul2->mBlist, boneName));
+    if (bAddIfNotFound) {
+        // searched first, as every other caller of G2_Add_Bone does: it takes the list's first free entry before it looks
+        // further, so that a bone listed after a freed entry would get a second one
+        const int index = G2_Find_Bone(ghoul2, ghoul2->mBlist, boneName);
+        return index != -1 ? index : G2_Add_Bone(ghoul2->animModel, ghoul2->mBlist, boneName);
+    }
+    else {
+        return G2_Find_Bone(ghoul2, ghoul2->mBlist, boneName);
+    }
 }

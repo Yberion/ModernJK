@@ -2302,37 +2302,8 @@ enum class connstate_t {
 // a gore mark a game asks of Ghoul2, one definition for the three games
 #include <shared/qcommon/q_ghoul2gore.h>
 
-// rww - used for my ik stuff (ported directly from mp)
-typedef struct {
-    vec3_t angles;
-    vec3_t position;
-    vec3_t scale;
-    vec3_t velocity;
-    int me;
-} sharedRagDollUpdateParams_t;
-
-// rww - update parms for ik bone stuff
-typedef struct {
-    char boneName[512];   // name of bone
-    vec3_t desiredOrigin; // world coordinate that this bone should be attempting to reach
-    vec3_t origin;        // world coordinate of the entity who owns the g2 instance that owns the bone
-    float movementSpeed;  // how fast the bone should move toward the destination
-} sharedIKMoveParams_t;
-
-typedef struct {
-    vec3_t pcjMins;              // ik joint limit
-    vec3_t pcjMaxs;              // ik joint limit
-    vec3_t origin;               // origin of caller
-    vec3_t angles;               // angles of caller
-    vec3_t scale;                // scale of caller
-    float radius;                // bone rad
-    int blendTime;               // bone blend time
-    ragBoneFlags_t pcjOverrides; // override ik bone flags
-    int startFrame;              // base pose start
-    int endFrame;                // base pose end
-} sharedSetBoneIKStateParams_t;
-
-enum class sharedEIKMoveState { IKS_NONE = 0, IKS_DYNAMIC };
+// the inverse kinematics' parameters a game gives Ghoul2, one definition for the three games
+#include <shared/qcommon/q_ghoul2ik.h>
 
 /*
 ========================================================================

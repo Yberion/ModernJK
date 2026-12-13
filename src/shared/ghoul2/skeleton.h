@@ -139,6 +139,22 @@ constexpr void BoundFrames(int& startFrame, int& endFrame) noexcept
     }
 }
 
+// an animation's frames bounded by its file of numFrames frames (any int a call gives: the game's, the ragdoll's, the
+// inverse kinematics'): a start out of [0, numFrames) is 0, then an end below LowestEndFrame is 1 and an end past
+// numFrames is numFrames, the end not being shown (the file's last frame the last shown)
+constexpr void BoundFramesToFile(int& startFrame, int& endFrame, int numFrames) noexcept
+{
+    if (startFrame < 0 || startFrame >= numFrames) {
+        startFrame = 0;
+    }
+    if (endFrame < LowestEndFrame(startFrame, endFrame)) {
+        endFrame = 1;
+    }
+    else if (endFrame > numFrames) {
+        endFrame = numFrames;
+    }
+}
+
 // each bone's override: the place of its first entry in the engines' list of overrides, as a search from the list's start
 // found it, in place of that search; built again when the list changes
 class OverrideIndex {

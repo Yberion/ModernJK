@@ -779,10 +779,6 @@ extern vm_t* currentVM;
 extern void* gpvCachedMapDiskImage;
 extern bool gbUsingCachedMapDataRightNow;
 
-static char* GetSharedMemory(void)
-{
-    return sv.mSharedMemory;
-}
 static vm_t* GetCurrentVM(void)
 {
     return currentVM;
@@ -875,13 +871,10 @@ static void SV_InitRef(void)
     //	ri.CIN_PlayCinematic = CIN_PlayCinematic;
     //	ri.CIN_UploadCinematic = CIN_UploadCinematic;
 
-    // g2 data access
-    ri.GetSharedMemory = GetSharedMemory;
-
     // (c)g vm callbacks
     ri.GetCurrentVM = GetCurrentVM;
     //	ri.CGVMLoaded = CGVMLoaded;
-    //	ri.CGVM_RagCallback = CGVM_RagCallback;
+    //	ri.CGVM_RagTrace = CGVM_RagTrace;
 
     // ugly win32 backend
     ri.CM_GetCachedMapDiskImage = CM_GetCachedMapDiskImage;

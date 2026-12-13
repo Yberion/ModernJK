@@ -1004,11 +1004,6 @@ typedef struct cg_s {
         TCGGetBoltData getBoltData;
         TCGTrace trace;
         TCGG2Mark g2Mark;
-        ragCallbackDebugBox_t rcbDebugBox;
-        ragCallbackDebugLine_t rcbDebugLine;
-        ragCallbackBoneSnap_t rcbBoneSnap;
-        ragCallbackBoneInSolid_t rcbBoneInSolid;
-        ragCallbackTraceLine_t rcbTraceLine;
         TCGMiscEnt miscEnt;
         autoMapInput_t autoMapInput;
         TCGCameraShake cameraShake;
