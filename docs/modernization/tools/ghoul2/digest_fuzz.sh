@@ -22,15 +22,21 @@ for game in mp sp jo; do
 		exe=ghoul2_fuzz_calls_$game
 		corpus=calls_$game
 	fi
+	stopped=""
 	for side in a b; do
 		bin=$A
 		[ "$side" = b ] && bin=$B
 		rm -f "${OUT:?}/${game:?}_${side:?}.txt"
-		GHOUL2_FUZZ_DIGEST="$OUT/${game}_$side.txt" "$bin/$exe.exe" -runs=0 -shuffle=0 "$ROOT/build/ghoul2/fuzz/$corpus" > "$OUT/${game}_$side.log" 2>&1
+		# a run that stops (a crash, a sanitizer's report) writes only the inputs before it: told, never compared
+		if ! GHOUL2_FUZZ_DIGEST="$OUT/${game}_$side.txt" "$bin/$exe.exe" -runs=0 -shuffle=0 "$ROOT/build/ghoul2/fuzz/$corpus" > "$OUT/${game}_$side.log" 2>&1; then
+			stopped="$stopped $side"
+		fi
 	done
 	inputs=$(wc -l < "$OUT/${game}_a.txt")
 	differ=$(diff "$OUT/${game}_a.txt" "$OUT/${game}_b.txt" | grep -c '^<')
-	if [ "$differ" = 0 ] && [ "$inputs" -gt 0 ]; then
+	if [ -n "$stopped" ]; then
+		echo "$exe: STOPPED (build${stopped} stopped before the corpus' end; see $OUT/${game}_*.log)"
+	elif [ "$differ" = 0 ] && [ "$inputs" -gt 0 ]; then
 		echo "$exe: SAME ($inputs inputs)"
 	else
 		echo "$exe: DIFF ($differ of $inputs inputs; diff $OUT/${game}_a.txt $OUT/${game}_b.txt, the first column the input's FNV-1a hash)"

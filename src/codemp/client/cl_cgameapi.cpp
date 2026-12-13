@@ -607,32 +607,24 @@ static bool CL_G2API_SkinlessModel(void* ghlInfo, int modelIndex)
 
 static int CL_G2API_GetNumGoreMarks(void* ghlInfo, int modelIndex)
 {
-#ifdef _G2_GORE
     if (!ghlInfo)
         return 0;
     CGhoul2Info_v& g2 = *((CGhoul2Info_v*)ghlInfo);
     return re->G2API_GetNumGoreMarks(g2, modelIndex);
-#else
-    return 0;
-#endif
 }
 
 static void CL_G2API_AddSkinGore(void* ghlInfo, SSkinGoreData* gore)
 {
-#ifdef _G2_GORE
     if (!ghlInfo)
         return;
     re->G2API_AddSkinGore(*((CGhoul2Info_v*)ghlInfo), *(SSkinGoreData*)gore);
-#endif
 }
 
 static void CL_G2API_ClearSkinGore(void* ghlInfo)
 {
-#ifdef _G2_GORE
     if (!ghlInfo)
         return;
     re->G2API_ClearSkinGore(*((CGhoul2Info_v*)ghlInfo));
-#endif
 }
 
 static int CL_G2API_Ghoul2Size(void* ghlInfo)

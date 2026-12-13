@@ -226,9 +226,7 @@ void G2_CopyPose(CGhoul2Info& to, const CGhoul2Info& from)
     to.mBoneCache = cache;
     to.mTransformedVertsArray = nullptr; // skinned again at its first test
     to.mMeshFrameNum = 0;
-#ifdef _G2_GORE
     to.mGoreSetTag = 0;
-#endif
     if (!from.mBoneCache) {
         if (to.mBoneCache) {
             to.mBoneCache->mLastConstruction.valid = false;

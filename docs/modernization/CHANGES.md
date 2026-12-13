@@ -59,7 +59,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 42. **The single player's bodies posed by the server**: the single player's server poses every body at its tick, your player at each command, and judges the blows and the shots on those poses, no longer on what the last frame drew (blades 56 ms old, an NPC hit 36.5 units off its place); the bodies' turns the same at every frame rate and in real time under the force speed; the riders and the held bodies placed by the server (section [74](#74-the-single-players-bodies-posed-by-the-server)).
 43. **Ghoul2's results the same at every run**: the animated models' calls give the same results to the bit at every run, with any build: a saber blow is no longer tested on a body's previous model, a model bolted to another (a saber in a hand) follows its parent's change at once, and memory nothing wrote is no longer read (section [75](#75-ghoul2s-results-the-same-at-every-run)).
 44. **Ghoul2's records written once, its limits the same**: the three games share one definition of the animated models' records, with 1,024 instances and 8 models an instance in each: the single player no longer stops at its 513th instance ("Out of ghoul2 info slots"), the multiplayer no longer refuses an instance's sixth model; about 6,300 lines no game reached removed (section [76](#76-ghoul2s-records-written-once-its-limits-the-same-in-the-three-games)).
-45. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+45. **Ghoul2's surfaces, bolts and gore written once**: a limb cut off a body keeps hidden the parts its skin hides (a customisable character's other hands and heads were drawn again on its cut-off limb), in the three games one code for the surfaces, the bolts, the traces' walk and the gore marks, Jedi Outcast's skins applied as Jedi Academy's, about 4,900 lines fewer (section [77](#77-ghoul2s-surfaces-bolts-and-gore-written-once-a-cut-limb-keeping-its-hidden-parts-hidden)).
+46. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -204,6 +205,7 @@ Each line links to its section.
 | [26. Shots](#26-the-shots-towards-the-point-aimed-at) | from a fixed point beside the eyes, parallel to the view; the NPCs and the bots fire beside what they aim at, the emplaced gun beside its crosshair | from the same point towards the point the eyes aim at, for every shooter; the crosshair where the shot lands |
 | [75. Ghoul2's results the same at every run](#75-ghoul2s-results-the-same-at-every-run) | a saber blow could be tested on a body's previous model; a saber bolted to a hand could follow the hand of before; memory nothing wrote read by the bones, the ragdoll and the single player's traces | the same results to the bit at every run, checked by a digest of every call |
 | [76. Ghoul2's records written once](#76-ghoul2s-records-written-once-its-limits-the-same-in-the-three-games) | a definition of the records in each game; the single player stopped at its 513th instance, the multiplayer refused an instance's sixth model; about 6,300 lines no game reached | one definition, 1,024 instances and 8 models an instance in the three games; the code no game reaches removed |
+| [77. Ghoul2's surfaces, bolts and gore written once](#77-ghoul2s-surfaces-bolts-and-gore-written-once-a-cut-limb-keeping-its-hidden-parts-hidden) | a copy of the surfaces, bolts, traces' walk and gore in each game; a limb cut off in the multiplayer lost the overrides that hid its skin's other parts; the single player's limbs kept the whole body's; Jedi Outcast applied no skin's hidden surfaces | one code; a limb keeps its own parts' overrides, hidden ones included, and drops the rest of the body's in the three games; Jedi Outcast's skins applied |
 
 **The sound**
 
@@ -3147,5 +3149,38 @@ The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) secti
 | the checks | | the scenarios, the single player's sessions, the demo and the fuzzers the same as part 1's code patched with the part's changes of a result; `sp_save_load.sh` ([tools/ghoul2](tools/ghoul2/)) |
 
 The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 5, decisions 4, 16 and 28 to 30.
+
+</details>
+
+### 77. Ghoul2's surfaces, bolts and gore written once, a cut limb keeping its hidden parts hidden
+
+**Before.** Each game had its own copy of the animated models' surfaces, bolts, traces' walk and gore marks (Ghoul2's `G2_surfaces.cpp`, `G2_bolts.cpp`, `G2_misc.cpp` and the gore). When the multiplayer cut a limb off a body, it removed the overrides of the surfaces no longer drawn, among them those a skin turns off: 140 of Jedi Academy's 305 skins hide surfaces, many under a limb (a customisable character's other hands, heads and torsos), which the limb then drew again. The single player kept the whole body's overrides, bolts and bolted models on a limb. Its search of a surface's override went through a cache of 512 surfaces, written past by a mesh of more. Jedi Outcast applied no skin's hidden surfaces. Each copy also held the generated surfaces and the bolts on a surface's number, which no game makes.
+
+**Now.** One code for the three games. A limb keeps every surface under its root and every bone they refer to, drawn or not, so that its hidden parts stay hidden, and drops the rest of the body's overrides, bolts and bolted models, in the three games. A freed bolt or surface override leaves the list's end trimmed; a surface's override is found by a search of the model's list. A skin turns off the surfaces it hides and leaves the others as the model's file has them, Jedi Outcast's as Jedi Academy's. One gore structure, the gore compiled in the three games; the generated surfaces and the bolts on a surface's number removed with their interfaces' entries.
+
+**Why.** Plan step 34 writes the three games' Ghoul2 code once; of two behaviours, the most correct is kept (plan step 34, part 3).
+
+**Gain.** The limbs' hidden parts; about 4,900 lines fewer. **Cost**: none measured in the games: the scenarios, the single player's sessions and the multiplayer demo give the same digests as the code before; the server's tick the same within the measure's noise (Windows, clang, 16 bots, the same games played: `mp/ffa3` 118.8 to 119.2 µs, `mp/ctf5` 125.1 to 125.1, `mp/ffa2` 113.1 to 112.7).
+
+| fix | before | now |
+|---|---|---|
+| a limb cut off a body whose skin hides surfaces under it (the multiplayer) | the hidden surfaces drawn again on the limb (shown on the calls: a surface turned off, then the root set at its parent, reads as drawn) | kept hidden |
+| a limb cut off in the single player | the whole body's overrides, bolts and bolted models kept on the limb | those of the rest of the body removed, as in the multiplayer |
+| a surface's override in the single player, a mesh of more than 512 surfaces | the cache written past its end | a search of the list, no bound |
+| Jedi Outcast's skins | their hidden surfaces never applied | applied as Jedi Academy's (none of its 105 skins hides one) |
+| a gore mark on a scaled body in the multiplayer (Desann, scale 1.35) | made on the body at scale 1, and the entity's scale zeroed until its next drawing | made at the body's scale |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the code | `G2_surfaces.cpp`, `G2_bolts.cpp`, `G2_misc.cpp` in each renderer (the multiplayer's client, its dedicated server, the single player), the multiplayer's `G2_gore.cpp` | `src/shared/ghoul2/engine/G2_surfaces.cpp`, `G2_bolts.cpp`, `G2_misc.cpp`, `G2_gore.cpp`, declared by `G2_model.h`; each renderer compiles them with its own `tr_local.h`; each tree's own part `G2_Remove_Bone_Index`, `G2_RemoveInstanceModel`, `G2_GoreMarkTime`, `G2_GoreMarksAllModels`; the single player's saved instances in `G2_save.cpp` |
+| the root surface | the surfaces drawn under it (`G2_FindRecursiveSurface`), the bones they refer to (`G2_ConstructUsedBoneList`) | every surface of its subtree and every bone they refer to |
+| the gore | `SSkinGoreData` in each tree's `q_shared.h`, the multiplayer's without the single player's direction, depths and first model; `_G2_GORE` | one definition, `src/shared/qcommon/q_ghoul2gore.h`; the multiplayer's marks oriented by their angle between depths ±1000 (every triangle under the mark, as before); `CGAME_API_VERSION` 18; the gore compiled in the three games, Jedi Outcast's saved games unchanged; a mark's time given by its caller |
+| the generated surfaces | `G2API_AddSurface`, `G2API_RemoveSurface`, `G2API_AddBoltSurfNum`, the surface 10000, `surfaceInfo_t`'s `gen*`, `boltInfo_t`'s `surfaceType` | removed, with `G2API_RemoveBolt` and `G2API_GetParentSurface`, which no game calls: `REF_API_VERSION` 19 (multiplayer) and 24 (single player), `GAME_API_VERSION` 17 (Jedi Academy, Jedi Outcast); the single player's saved games of before load (the same bytes) |
+| the checks | | the scenarios, the single player's sessions and the demo the same as part 2's code; the calls' fuzzers the same as part 2's code patched with the part's changes of a result |
+
+The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 6, decisions 5 to 7, 14, 15 and 31 to 37.
 
 </details>

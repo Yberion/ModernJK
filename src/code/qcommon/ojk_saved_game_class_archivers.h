@@ -113,20 +113,26 @@ public:
     {
         saved_game.write<int32_t>(instance.offFlags);
         saved_game.write<int32_t>(instance.surface);
-        saved_game.write<float>(instance.genBarycentricJ);
-        saved_game.write<float>(instance.genBarycentricI);
-        saved_game.write<int32_t>(instance.genPolySurfaceIndex);
-        saved_game.write<int32_t>(instance.genLod);
+        // the place of a generated surface, which no game makes
+        const float noBarycentric = 0.0f;
+        const int32_t noSurface = 0;
+        saved_game.write<float>(noBarycentric);
+        saved_game.write<float>(noBarycentric);
+        saved_game.write<int32_t>(noSurface);
+        saved_game.write<int32_t>(noSurface);
     }
 
     static void sg_import(SavedGameHelper& saved_game, surfaceInfo_t& instance)
     {
         saved_game.read<int32_t>(instance.offFlags);
         saved_game.read<int32_t>(instance.surface);
-        saved_game.read<float>(instance.genBarycentricJ);
-        saved_game.read<float>(instance.genBarycentricI);
-        saved_game.read<int32_t>(instance.genPolySurfaceIndex);
-        saved_game.read<int32_t>(instance.genLod);
+        // the place of a generated surface, which no game makes
+        float barycentric = 0.0f;
+        int32_t surface = 0;
+        saved_game.read<float>(barycentric);
+        saved_game.read<float>(barycentric);
+        saved_game.read<int32_t>(surface);
+        saved_game.read<int32_t>(surface);
     }
 };
 
@@ -294,7 +300,9 @@ public:
     {
         saved_game.write<int32_t>(instance.boneNumber);
         saved_game.write<int32_t>(instance.surfaceNumber);
-        saved_game.write<int32_t>(instance.surfaceType);
+        // the type of the surface of a bolt on a surface's number, which no game makes
+        const int32_t surfaceType = 0;
+        saved_game.write<int32_t>(surfaceType);
         saved_game.write<int32_t>(instance.boltUsed);
     }
 
@@ -302,7 +310,9 @@ public:
     {
         saved_game.read<int32_t>(instance.boneNumber);
         saved_game.read<int32_t>(instance.surfaceNumber);
-        saved_game.read<int32_t>(instance.surfaceType);
+        // the type of the surface of a bolt on a surface's number, which no game makes
+        int32_t surfaceType = 0;
+        saved_game.read<int32_t>(surfaceType);
         saved_game.read<int32_t>(instance.boltUsed);
     }
 };
@@ -326,9 +336,9 @@ public:
         saved_game.write<int32_t>(instance.mLodBias);
         saved_game.write<int32_t>(instance.mNewOrigin);
 
-#ifdef _G2_GORE
+#ifndef JK2_MODE
         saved_game.write<int32_t>(instance.mGoreSetTag);
-#endif // _G2_GORE
+#endif // !JK2_MODE
 
         saved_game.write<int32_t>(instance.mModel);
         saved_game.write<int8_t>(instance.mFileName);
@@ -353,9 +363,9 @@ public:
         saved_game.read<int32_t>(instance.mLodBias);
         saved_game.read<int32_t>(instance.mNewOrigin);
 
-#ifdef _G2_GORE
+#ifndef JK2_MODE
         saved_game.read<int32_t>(instance.mGoreSetTag);
-#endif // _G2_GORE
+#endif // !JK2_MODE
 
         saved_game.read<int32_t>(instance.mModel);
         saved_game.read<int8_t>(instance.mFileName);

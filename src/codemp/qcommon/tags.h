@@ -39,16 +39,15 @@ TAGDEF(ALL), TAGDEF(BOTLIB),
     TAGDEF(HUNK_MARK1),       // hunk allocations before the mark is set
     TAGDEF(HUNK_MARK2),       // hunk allocations after the mark is set
     TAGDEF(EVENT),
-    TAGDEF(FILESYS),     // general filesystem usage
-    TAGDEF(GHOUL2),      // Ghoul2 stuff
-    TAGDEF(GHOUL2_GORE), // Ghoul2 gore stuff
-    TAGDEF(LISTFILES),   // for "*.blah" lists
-    TAGDEF(STATIC),      // special usage for 1-byte allocations from 0..9 to avoid CopyString() slowdowns during cvar value copies
-    TAGDEF(SMALL),       // used by S_Malloc, but probably more of a hint now. Will be dumped later
-    TAGDEF(MODEL_MD3),   // specific model types' disk images
-    TAGDEF(MODEL_GLM),   //	   "
-    TAGDEF(MODEL_GLA),   //	   "
-    TAGDEF(ICARUS),      // Memory used internally by the Icarus scripting system
+    TAGDEF(FILESYS),   // general filesystem usage
+    TAGDEF(GHOUL2),    // Ghoul2 stuff
+    TAGDEF(LISTFILES), // for "*.blah" lists
+    TAGDEF(STATIC),    // special usage for 1-byte allocations from 0..9 to avoid CopyString() slowdowns during cvar value copies
+    TAGDEF(SMALL),     // used by S_Malloc, but probably more of a hint now. Will be dumped later
+    TAGDEF(MODEL_MD3), // specific model types' disk images
+    TAGDEF(MODEL_GLM), //	   "
+    TAGDEF(MODEL_GLA), //	   "
+    TAGDEF(ICARUS),    // Memory used internally by the Icarus scripting system
     // sorry, I don't want to have to keep adding these and recompiling, so there may be more than I need
     TAGDEF(ICARUS2), // for debugging mem leaks in icarus -rww
     TAGDEF(ICARUS3), // for debugging mem leaks in icarus -rww

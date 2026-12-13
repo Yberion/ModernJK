@@ -74,6 +74,10 @@ def ndiff(a, b):
 
 
 for f in FILES:
+    # a file written once has no copies left to compare (src/shared/ghoul2/engine)
+    if not all(os.path.exists(os.path.join(REPO, d, f + ".cpp")) for d in COPIES.values()):
+        print("=== %s: written once, src/shared/ghoul2/engine/%s.cpp" % (f, f))
+        continue
     parts = {c: split(os.path.join(REPO, d, f + ".cpp")) for c, d in COPIES.items()}
     names = []
     for c in COPIES:

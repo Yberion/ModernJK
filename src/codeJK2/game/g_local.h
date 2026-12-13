@@ -358,7 +358,6 @@ int G_SoundIndex(const char* name);
 Ghoul2 Insert Start
 */
 int G_SkinIndex(const char* name);
-void G_SetBoltSurfaceRemoval(const int entNum, const int modelIndex, const int boltIndex, const int surfaceIndex = -1, float duration = 5000);
 /*
 Ghoul2 Insert End
 */

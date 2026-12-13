@@ -1982,8 +1982,6 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
 #define G2EX(x) re.G2API_##x = G2Digested<decltype(re.G2API_##x)>::Entry<G2API_##x>()
 
     G2EX(AddBolt);
-    G2EX(AddBoltSurfNum);
-    G2EX(AddSurface);
     G2EX(AnimateG2Models);
     G2EX(AttachEnt);
     G2EX(AttachG2Model);
@@ -2003,7 +2001,6 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
     G2EX(GetBoltMatrix);
     G2EX(GetGhoul2ModelFlags);
     G2EX(GetGLAName);
-    G2EX(GetParentSurface);
     G2EX(GetRagBonePos);
     G2EX(GetSurfaceIndex);
     G2EX(GetSurfaceName);
@@ -2025,10 +2022,8 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
     G2EX(RagForceSolve);
     G2EX(RagPCJConstraint);
     G2EX(RagPCJGradientSpeed);
-    G2EX(RemoveBolt);
     G2EX(RemoveBone);
     G2EX(RemoveGhoul2Model);
-    G2EX(RemoveSurface);
     G2EX(SaveGhoul2Models);
     G2EX(SetAnimIndex);
     G2EX(SetBoneAnim);
@@ -2051,10 +2046,8 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
     G2EX(StopBoneAnimIndex);
     G2EX(StopBoneAngles);
     G2EX(StopBoneAnglesIndex);
-#ifdef _G2_GORE
     G2EX(AddSkinGore);
     G2EX(ClearSkinGore);
-#endif
 
     // Swap_Init();
 

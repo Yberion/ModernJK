@@ -94,7 +94,7 @@ enum class thinkFunc_t {
     thinkF_misc_replicator_item_finish_spawn,
     thinkF_fx_runner_link,
     thinkF_fx_runner_think,
-    thinkF_removeBoltSurface,
+    thinkF_removeBoltSurface_reserved, // a think no entity has any more, its number kept for the saved games of before
     thinkF_set_MiscAnim,
     thinkF_LimbThink,
     thinkF_laserTrapThink,
@@ -193,7 +193,6 @@ extern void misc_replicator_item_finish_spawn(gentity_t* self);
 extern void fx_runner_link(gentity_t* self);
 extern void fx_runner_think(gentity_t* self);
 extern void set_MiscAnim(gentity_t* self);
-extern void removeBoltSurface(gentity_t* self);
 extern void LimbThink(gentity_t* ent);
 extern void laserTrapThink(gentity_t* self);
 extern void TieFighterThink(gentity_t* self);

@@ -49,16 +49,12 @@ inline constexpr int G2_MAX_INSTANCE_MODELS = 8;
 //
 //   G H O U L  I I  D E F I N E S
 //
-// we save the whole surfaceInfo_t struct
+// a surface's override
 struct surfaceInfo_t {
     g2SurfaceFlags_t offFlags; // what the flags are for this model
-    int surface;           // index into array held inside the model definition of pointers to the actual surface data loaded in - used by both client and game
-    float genBarycentricJ; // point 0 barycentric coors
-    float genBarycentricI; // point 1 barycentric coors - point 2 is 1 - point0 - point1
-    int genPolySurfaceIndex; // used to point back to the original surface and poly if this is a generated surface
-    int genLod;              // used to determine original lod of original surface and poly hit location
+    int surface; // index into array held inside the model definition of pointers to the actual surface data loaded in - used by both client and game
 
-    surfaceInfo_t() : offFlags(g2SurfaceFlags_t::G2SURFACEFLAG_NONE), surface(0), genBarycentricJ(0), genBarycentricI(0), genPolySurfaceIndex(0), genLod(0) {}
+    surfaceInfo_t() : offFlags(g2SurfaceFlags_t::G2SURFACEFLAG_NONE), surface(0) {}
 };
 
 #include <shared/ghoul2/engine/G2_bone_list.h>
@@ -155,13 +151,12 @@ struct boneInfo_t {
     {
     }
 };
-// we save from top to boltUsed here.
+// a bolt, on a surface or a bone
 struct boltInfo_t {
-    int boneNumber;               // bone number bolt attaches to
-    int surfaceNumber;            // surface number bolt attaches to
-    g2SurfaceFlags_t surfaceType; // if we attach to a surface, this tells us if it is an original surface or a generated one - doesn't go across the network
-    int boltUsed;                 // nor does this
-    boltInfo_t() : boneNumber(-1), surfaceNumber(-1), surfaceType(g2SurfaceFlags_t::G2SURFACEFLAG_NONE), boltUsed(0) {}
+    int boneNumber;    // bone number bolt attaches to
+    int surfaceNumber; // surface number bolt attaches to
+    int boltUsed;      // how many uses it has
+    boltInfo_t() : boneNumber(-1), surfaceNumber(-1), boltUsed(0) {}
 };
 
 typedef std::vector<surfaceInfo_t> surfaceInfo_v;
@@ -186,9 +181,7 @@ public:
     int mSurfaceRoot;
     int mLodBias;
     int mNewOrigin; // this contains the bolt index of the new origin for this model
-#ifdef _G2_GORE
     int mGoreSetTag;
-#endif
     qhandle_t mModel; // this and the next entries do NOT go across the network. They are for gameside access ONLY
     char mFileName[MAX_QPATH];
     int mAnimFrameDefault;
@@ -213,12 +206,9 @@ public:
 
     CGhoul2Info()
         : mModelindex(-1), animModelIndexOffset(0), mCustomShader(0), mCustomSkin(0), mModelBoltLink(0), mSurfaceRoot(0), mLodBias(0), mNewOrigin(-1),
-#ifdef _G2_GORE
-          mGoreSetTag(0),
-#endif
-          mModel(0), mAnimFrameDefault(0), mSkelFrameNum(-1), mMeshFrameNum(-1), mFlags(ghoul2Flags_t::GHOUL2_NONE), mTransformedVertsArray(nullptr),
-          mBoneCache(nullptr), mSkin(0), mValid(false), currentModel(nullptr), currentModelSize(0), animModel(nullptr), currentAnimModelSize(0),
-          aHeader(nullptr), mSetupGeneration(0)
+          mGoreSetTag(0), mModel(0), mAnimFrameDefault(0), mSkelFrameNum(-1), mMeshFrameNum(-1), mFlags(ghoul2Flags_t::GHOUL2_NONE),
+          mTransformedVertsArray(nullptr), mBoneCache(nullptr), mSkin(0), mValid(false), currentModel(nullptr), currentModelSize(0), animModel(nullptr),
+          currentAnimModelSize(0), aHeader(nullptr), mSetupGeneration(0)
     {
         mFileName[0] = 0;
     }

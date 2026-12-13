@@ -21,177 +21,20 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-#include <server/exe_headers.h>
+// G2_misc.cpp -- the models' listings, the traces through a model's surfaces and the gore marks they make: the same in
+// the three games' renderers, each compiling it against its own headers (ghoul2/G2_skeleton.h, its renderer's
+// tr_local.h)
+#include <ghoul2/G2_skeleton.h>
 
-#ifndef __Q_SHARED_H
-#include <qcommon/q_shared.h>
-#endif
-
-#include <rd-common/tr_common.h>
-
-#if !defined(TR_LOCAL_H)
 #include "tr_local.h"
-#endif
 
-#if !defined(G2_H_INC)
-#include <ghoul2/G2.h>
-#endif
+#include <shared/qcommon/q_heap_allocator.h>
 
-#if !defined(MINIHEAP_H_INC)
-#include <qcommon/MiniHeap.h>
-#endif
-
-#define G2_MODEL_OK(g) ((g) && (g)->mValid && (g)->aHeader && (g)->currentModel && (g)->animModel)
-
-#include <server/server.h>
-
-#include <float.h>
+#include <cstring>
 #include <utility>
 
-#include <qcommon/ojk_saved_game_helper.h>
+static int goreModelIndex;
 
-#include <shared/ghoul2/skin.h>
-
-#include <new>
-
-#ifdef _G2_GORE
-#include <ghoul2/ghoul2_gore.h>
-
-constexpr int GORE_TAG_UPPER = 256;
-constexpr int GORE_TAG_MASK = ~255;
-
-static int CurrentTag = GORE_TAG_UPPER + 1;
-static int CurrentTagUpper = GORE_TAG_UPPER;
-
-static std::map<int, GoreTextureCoordinates> GoreRecords;
-static std::map<std::pair<int, int>, int> GoreTagsTemp; // this is a surface index to gore tag map used only
-                                                        // temporarily during the generation phase so we reuse gore tags per LOD
-int goreModelIndex;
-
-static cvar_t* cg_g2MarksAllModels = nullptr;
-
-GoreTextureCoordinates* FindGoreRecord(int tag);
-static inline void DestroyGoreTexCoordinates(int tag)
-{
-    GoreTextureCoordinates* gTC = FindGoreRecord(tag);
-    if (!gTC) {
-        return;
-    }
-    (*gTC).~GoreTextureCoordinates();
-    // I don't know what's going on here, it should call the destructor for
-    // this when it erases the record but sometimes it doesn't. -rww
-}
-
-// TODO: This needs to be set via a scalability cvar with some reasonable minimum value if pgore is used at all
-constexpr int MAX_GORE_RECORDS = 500;
-
-int AllocGoreRecord()
-{
-    while (GoreRecords.size() > MAX_GORE_RECORDS) {
-        int tagHigh = (*GoreRecords.begin()).first & GORE_TAG_MASK;
-        std::map<int, GoreTextureCoordinates>::iterator it;
-        GoreTextureCoordinates* gTC;
-
-        it = GoreRecords.begin();
-        gTC = &(*it).second;
-
-        if (gTC) {
-            gTC->~GoreTextureCoordinates();
-        }
-        GoreRecords.erase(GoreRecords.begin());
-        while (GoreRecords.size()) {
-            if (((*GoreRecords.begin()).first & GORE_TAG_MASK) != tagHigh) {
-                break;
-            }
-            it = GoreRecords.begin();
-            gTC = &(*it).second;
-
-            if (gTC) {
-                gTC->~GoreTextureCoordinates();
-            }
-            GoreRecords.erase(GoreRecords.begin());
-        }
-    }
-    int ret = CurrentTag;
-    GoreRecords[CurrentTag] = GoreTextureCoordinates();
-    CurrentTag++;
-    return ret;
-}
-
-void ResetGoreTag()
-{
-    GoreTagsTemp.clear();
-    CurrentTag = CurrentTagUpper;
-    CurrentTagUpper += GORE_TAG_UPPER;
-}
-
-GoreTextureCoordinates* FindGoreRecord(int tag)
-{
-    std::map<int, GoreTextureCoordinates>::iterator i = GoreRecords.find(tag);
-    if (i != GoreRecords.end()) {
-        return &(*i).second;
-    }
-    return nullptr;
-}
-
-void* G2_GetGoreRecord(int tag)
-{
-    return FindGoreRecord(tag);
-}
-
-void DeleteGoreRecord(int tag)
-{
-    DestroyGoreTexCoordinates(tag);
-    GoreRecords.erase(tag);
-}
-
-static int CurrentGoreSet = 1;            // this is a UUID for gore sets
-static std::map<int, CGoreSet*> GoreSets; // map from uuid to goreset
-
-CGoreSet* FindGoreSet(int goreSetTag)
-{
-    std::map<int, CGoreSet*>::iterator f = GoreSets.find(goreSetTag);
-    if (f != GoreSets.end()) {
-        return (*f).second;
-    }
-    return nullptr;
-}
-
-CGoreSet* NewGoreSet()
-{
-    CGoreSet* ret = new CGoreSet(CurrentGoreSet++);
-    GoreSets[ret->mMyGoreSetTag] = ret;
-    ret->mRefCount = 1;
-    return ret;
-}
-
-void DeleteGoreSet(int goreSetTag)
-{
-    std::map<int, CGoreSet*>::iterator f = GoreSets.find(goreSetTag);
-    if (f != GoreSets.end()) {
-        if ((*f).second->mRefCount == 0 || (*f).second->mRefCount - 1 == 0) {
-            delete (*f).second;
-            GoreSets.erase(f);
-        }
-        else {
-            (*f).second->mRefCount--;
-        }
-    }
-}
-
-CGoreSet::~CGoreSet()
-{
-    std::multimap<int, SGoreSurface>::iterator i;
-    for (i = mGoreRecords.begin(); i != mGoreRecords.end(); ++i) {
-        DeleteGoreRecord((*i).second.mGoreTag);
-    }
-};
-#endif
-
-extern mdxaBone_t worldMatrix;
-extern mdxaBone_t worldMatrixInv;
-
-const mdxaBone_t& EvalBoneCache(int index, CBoneCache* boneCache);
 class CTraceSurface {
 public:
     int surfaceNum;
@@ -203,8 +46,6 @@ public:
     CollisionRecord_t* collRecMap;
     const int entNum;
     const int modelIndex;
-    const skin_t* skin;
-    const shader_t* cust_shader;
     intptr_t* TransformedVertsArray;
     const EG2_Collision eG2TraceType;
     float m_fRadius;
@@ -212,7 +53,6 @@ public:
     const std::vector<ghoul2::TriangleTree>* trees = nullptr; // the surfaces' trees, at the traces' level of detail
     CBoneCache* boneCache = nullptr;                          // the model's skeleton in the pose, for a surface skinned at its first sweep
 
-#ifdef _G2_GORE
     // gore application thing
     float ssize;
     float tsize;
@@ -222,27 +62,16 @@ public:
 
     //	Procedural-gore application things
     SSkinGoreData* gore;
-#endif
 
     CTraceSurface(int initsurfaceNum, surfaceInfo_v& initrootSList, const model_t* initcurrentModel, int initlod, vec3_t initrayStart, vec3_t initrayEnd,
-                  CollisionRecord_t* initcollRecMap, int initentNum, int initmodelIndex, const skin_t* initskin, const shader_t* initcust_shader,
-                  intptr_t* initTransformedVertsArray, const EG2_Collision einitG2TraceType,
-#ifdef _G2_GORE
-                  float fRadius, float initssize, float inittsize, float inittheta, int initgoreShader, CGhoul2Info* initghoul2info, SSkinGoreData* initgore
-#else
-                  float fRadius
-#endif
-                  )
+                  CollisionRecord_t* initcollRecMap, int initentNum, int initmodelIndex, intptr_t* initTransformedVertsArray,
+                  const EG2_Collision einitG2TraceType, float fRadius, float initssize, float inittsize, float inittheta, int initgoreShader,
+                  CGhoul2Info* initghoul2info, SSkinGoreData* initgore)
         :
 
           surfaceNum(initsurfaceNum), rootSList(initrootSList), currentModel(initcurrentModel), lod(initlod), collRecMap(initcollRecMap), entNum(initentNum),
-          modelIndex(initmodelIndex), skin(initskin), cust_shader(initcust_shader), TransformedVertsArray(initTransformedVertsArray),
-          eG2TraceType(einitG2TraceType),
-#ifdef _G2_GORE
-          m_fRadius(fRadius), ssize(initssize), tsize(inittsize), theta(inittheta), goreShader(initgoreShader), ghoul2info(initghoul2info), gore(initgore)
-#else
-          m_fRadius(fRadius)
-#endif
+          modelIndex(initmodelIndex), TransformedVertsArray(initTransformedVertsArray), eG2TraceType(einitG2TraceType), m_fRadius(fRadius), ssize(initssize),
+          tsize(inittsize), theta(inittheta), goreShader(initgoreShader), ghoul2info(initghoul2info), gore(initgore)
     {
         VectorCopy(initrayStart, rayStart);
         VectorCopy(initrayEnd, rayEnd);
@@ -262,7 +91,7 @@ void G2_List_Model_Surfaces(const char* fileName)
 
     for (x = 0; x < mod_m->mdxm->numSurfaces; x++) {
         Q_Println("Surface {} Name {}", x, surf->name);
-        if (r_verbose->value) {
+        if (r_verbose->integer) {
             Q_Println("Num Descendants {}", surf->numChildren);
             for (i = 0; i < surf->numChildren; i++) {
                 Q_Println("Descendant {}", surf->childIndexes[i]);
@@ -300,7 +129,7 @@ void G2_List_Model_Bones(const char* fileName, int frame)
         Q_Println("X pos {:f}, Y pos {:f}, Z pos {:f}", skel->BasePoseMat.matrix[0][3], skel->BasePoseMat.matrix[1][3], skel->BasePoseMat.matrix[2][3]);
 
         // if we are in verbose mode give us more details
-        if (r_verbose->value) {
+        if (r_verbose->integer) {
             Q_Println("Num Descendants {}", skel->numChildren);
             for (i = 0; i < skel->numChildren; i++) {
                 Q_Println("Num Descendants {}", skel->numChildren);
@@ -346,7 +175,6 @@ int G2_DecideTraceLod(CGhoul2Info& ghoul2, int useLod)
     if (ghoul2.mLodBias > returnLod) {
         returnLod = ghoul2.mLodBias;
     }
-    assert(G2_MODEL_OK(&ghoul2));
 
     assert(ghoul2.currentModel);
     assert(ghoul2.currentModel->mdxm);
@@ -360,8 +188,8 @@ int G2_DecideTraceLod(CGhoul2Info& ghoul2, int useLod)
     return returnLod;
 }
 
-void R_TransformEachSurface(const mdxmSurface_t* surface, vec3_t scale, IHeapAllocator* G2VertSpace, intptr_t* TransformedVertsArray, CBoneCache* boneCache,
-                            const ghoul2::TriangleTree* tree, bool lazy)
+static void R_TransformEachSurface(const mdxmSurface_t* surface, vec3_t scale, IHeapAllocator* G2VertSpace, intptr_t* TransformedVertsArray,
+                                   CBoneCache* boneCache, const ghoul2::TriangleTree* tree, bool lazy)
 {
     // alloc some space for the transformed verts to get put in, and the triangles' tree's boxes after them
     const std::size_t vertsBytes = G2_SkinnedVerticesBytes(surface->numVerts);
@@ -370,17 +198,16 @@ void R_TransformEachSurface(const mdxmSurface_t* surface, vec3_t scale, IHeapAll
     auto* TransformedVerts = (float*)space;
     TransformedVertsArray[surface->thisSurfaceIndex] = (intptr_t)TransformedVerts;
     if (!TransformedVerts) {
-        assert(TransformedVerts);
-        Q_Error(errorParm_t::ERR_DROP, "Ran out of transform space for Ghoul2 Models. Adjust G2_MINIHEAP_SIZE in sv_init.cpp.");
+        Q_Error(errorParm_t::ERR_DROP, "Ran out of transform space for Ghoul2 Models.");
     }
 
     // skinned now, or for the traces at the first sweep that may reach it (G2_SweepSurface)
     G2_PrepareTraceSurface(surface, scale, boneCache, space, tree, lazy);
 }
 
-void G2_TransformSurfaces(int surfaceNum, surfaceInfo_v& rootSList, CBoneCache* boneCache, const model_t* currentModel, int lod, vec3_t scale,
-                          IHeapAllocator* G2VertSpace, intptr_t* TransformedVertArray, bool secondTimeAround, const std::vector<ghoul2::TriangleTree>* trees,
-                          bool lazy)
+static void G2_TransformSurfaces(int surfaceNum, surfaceInfo_v& rootSList, CBoneCache* boneCache, const model_t* currentModel, int lod, vec3_t scale,
+                                 IHeapAllocator* G2VertSpace, intptr_t* TransformedVertArray, bool secondTimeAround,
+                                 const std::vector<ghoul2::TriangleTree>* trees, bool lazy)
 {
     int i;
     assert(currentModel);
@@ -418,41 +245,21 @@ void G2_TransformSurfaces(int surfaceNum, surfaceInfo_v& rootSList, CBoneCache* 
     }
 }
 
+// whether a gore mark is made on the first model of an instance only: unless cg_g2MarksAllModels asks for all, or the
+// mark starts at another model
+static bool G2_GoreFirstModelOnly(const SSkinGoreData* gore)
+{
+    return !(gore && gore->firstModel > 0) && !G2_GoreMarksAllModels();
+}
+
 // main calling point for the model transform for collision detection. At this point all of the skeleton has been transformed.
-#ifdef _G2_GORE
 void G2_TransformModel(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace, int useLod, bool ApplyGore, SSkinGoreData* gore)
-#else
-void G2_TransformModel(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace, int useLod)
-#endif
 {
     int i, lod;
     vec3_t correctScale;
     // each surface skinned at the first sweep that may reach it (G2_PrepareTraceSurface), unless the gore reads every vertex
-#ifdef _G2_GORE
     const bool lazy = !ApplyGore;
-#else
-    const bool lazy = true;
-#endif
-
-#if !defined(JK2_MODE) || defined(_G2_GORE)
-    bool firstModelOnly = false;
-#endif // !JK2_MODE || _G2_GORE
-
-#ifndef JK2_MODE
-    if (cg_g2MarksAllModels == nullptr) {
-        cg_g2MarksAllModels = ri.Cvar_Get("cg_g2MarksAllModels", "0", cvarFlags_t::CVAR_NONE);
-    }
-
-    if (cg_g2MarksAllModels == nullptr || !cg_g2MarksAllModels->integer) {
-        firstModelOnly = true;
-    }
-#endif // !JK2_MODE
-
-#ifdef _G2_GORE
-    if (gore && gore->firstModel > 0) {
-        firstModelOnly = false;
-    }
-#endif
+    const bool firstModelOnly = ApplyGore && G2_GoreFirstModelOnly(gore);
 
     VectorCopy(scale, correctScale);
     // check for scales of 0 - that's the default I believe
@@ -474,12 +281,10 @@ void G2_TransformModel(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, 
             continue;
         }
         assert(g.mBoneCache);
-        assert(G2_MODEL_OK(&g));
         // stop us building this model more than once per frame
         g.mMeshFrameNum = frameNum;
 
         // decide the LOD
-#ifdef _G2_GORE
         if (ApplyGore) {
             lod = useLod;
             assert(g.currentModel);
@@ -493,47 +298,36 @@ void G2_TransformModel(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, 
                 continue;
             }
         }
-        else
-#endif
-        {
+        else {
             lod = G2_DecideTraceLod(g, useLod);
         }
 
         // give us space for the transformed vertex array to be put in
         g.mTransformedVertsArray = (intptr_t*)G2VertSpace->MiniHeapAlloc(g.currentModel->mdxm->numSurfaces * sizeof(intptr_t));
         if (!g.mTransformedVertsArray) {
-            Q_Error(errorParm_t::ERR_DROP, "Ran out of transform space for Ghoul2 Models. Adjust G2_MINIHEAP_SIZE in sv_init.cpp.");
+            Q_Error(errorParm_t::ERR_DROP, "Ran out of transform space for Ghoul2 Models.");
         }
 
         memset(g.mTransformedVertsArray, 0, (g.currentModel->mdxm->numSurfaces * sizeof(intptr_t)));
 
-        G2_FindOverrideSurface(-1, g.mSlist); // reset the quick surface override lookup;
         // recursively call the model surface transform
         // the surfaces' trees refitted with them at the traces' level of detail
         G2_TransformSurfaces(g.mSurfaceRoot, g.mSlist, g.mBoneCache, g.currentModel, lod, correctScale, G2VertSpace, g.mTransformedVertsArray, false,
                              lod == G2_TRACE_LOD ? G2_TriangleTrees(g.currentModel->mdxm) : nullptr, lazy);
 
-#ifdef _G2_GORE
-
         if (ApplyGore && firstModelOnly) {
             // we don't really need to do multiple models for gore.
             break;
         }
-#endif
     }
 }
 
 // the models skinned at the traces' level of detail into a heap (G2_skin_cache.cpp)
 void G2_SkinModelForTrace(CGhoul2Info_v& ghoul2, const int frameNum, vec3_t scale, IHeapAllocator* G2VertSpace)
 {
-#ifdef _G2_GORE
     G2_TransformModel(ghoul2, frameNum, scale, G2VertSpace, G2_TRACE_LOD, false);
-#else
-    G2_TransformModel(ghoul2, frameNum, scale, G2VertSpace, G2_TRACE_LOD);
-#endif
 }
 
-#ifdef _G2_GORE
 struct SVertexTemp {
     int flags;
     int touch;
@@ -704,8 +498,9 @@ static void G2_GorePolys(const mdxmSurface_t* surface, CTraceSurface& TS, const 
     }
 
     int newTag;
-    std::map<std::pair<int, int>, int>::iterator f = GoreTagsTemp.find(std::make_pair(goreModelIndex, TS.surfaceNum));
-    if (f == GoreTagsTemp.end()) // need to generate a record
+    std::map<std::pair<int, int>, int>& goreTagsTemp = G2_GoreTagsTemp();
+    std::map<std::pair<int, int>, int>::iterator f = goreTagsTemp.find(std::make_pair(goreModelIndex, TS.surfaceNum));
+    if (f == goreTagsTemp.end()) // need to generate a record
     {
         newTag = AllocGoreRecord();
         CGoreSet* goreSet = nullptr;
@@ -717,22 +512,24 @@ static void G2_GorePolys(const mdxmSurface_t* surface, CTraceSurface& TS, const 
             TS.ghoul2info->mGoreSetTag = goreSet->mMyGoreSetTag;
         }
         assert(goreSet);
+        // the mark's time, its caller's
+        const int markTime = G2_GoreMarkTime(*TS.gore);
         SGoreSurface add;
         add.shader = TS.goreShader;
         add.mDeleteTime = 0;
         if (TS.gore->lifeTime) {
-            add.mDeleteTime = TS.gore->currentTime + TS.gore->lifeTime;
+            add.mDeleteTime = markTime + TS.gore->lifeTime;
         }
         add.mFadeTime = TS.gore->fadeOutTime;
         add.mFadeRGB = TS.gore->fadeRGB;
         add.mGoreTag = newTag;
 
-        add.mGoreGrowStartTime = TS.gore->currentTime;
+        add.mGoreGrowStartTime = markTime;
         if (TS.gore->growDuration == -1) {
             add.mGoreGrowEndTime = -1; // set this to -1 to disable growing
         }
         else {
-            add.mGoreGrowEndTime = TS.gore->currentTime + TS.gore->growDuration;
+            add.mGoreGrowEndTime = markTime + TS.gore->growDuration;
         }
 
         assert(TS.gore->growDuration != 0);
@@ -741,7 +538,7 @@ static void G2_GorePolys(const mdxmSurface_t* surface, CTraceSurface& TS, const 
         add.mGoreGrowOffset = TS.gore->goreScaleStartFraction;
 
         goreSet->mGoreRecords.insert(std::make_pair(TS.surfaceNum, add));
-        GoreTagsTemp[std::make_pair(goreModelIndex, TS.surfaceNum)] = newTag;
+        goreTagsTemp[std::make_pair(goreModelIndex, TS.surfaceNum)] = newTag;
     }
     else {
         newTag = (*f).second;
@@ -758,10 +555,11 @@ static void G2_GorePolys(const mdxmSurface_t* surface, CTraceSurface& TS, const 
                             sizeof(float) * 2 * newNumVerts + // texture coordinates
                             sizeof(int) * newNumTris * 3;     // new indecies
 
-        int* data = (int*)R_Malloc(sizeof(int) * size, memtag::TAG_GHOUL2, true);
+        int* data = (int*)Z_Malloc(sizeof(int) * size, memtag::TAG_GHOUL2, true);
 
-        if (gore->tex[TS.lod])
-            R_Free(gore->tex[TS.lod]);
+        if (gore->tex[TS.lod]) {
+            Z_Free(gore->tex[TS.lod]);
+        }
 
         gore->tex[TS.lod] = (float*)data;
         *data++ = newNumVerts;
@@ -802,7 +600,6 @@ static void G2_GorePolys(const mdxmSurface_t* surface, CTraceSurface& TS, const 
         //		assert((data - (int *)gore->tex[TS.lod]) * sizeof(int) == size);
     }
 }
-#endif
 
 // look at a surface and then do the trace on each poly
 static void G2_TraceSurfaces(CTraceSurface& TS)
@@ -828,19 +625,15 @@ static void G2_TraceSurfaces(CTraceSurface& TS)
 
     // if this surface is not off, try to hit it
     if (!Any(offFlags)) {
-#ifdef _G2_GORE
         if (TS.collRecMap) {
-#endif
             // the exact sweep of a sphere of the trace's radius (0 for a point), the contacts kept
             const ghoul2::Sweep sweep{
                 .start = {TS.rayStart[0], TS.rayStart[1], TS.rayStart[2]}, .end = {TS.rayEnd[0], TS.rayEnd[1], TS.rayEnd[2]}, .radius = TS.m_fRadius};
             G2_SweepSurface(sweep, surface, (float*)TS.TransformedVertsArray[surface->thisSurfaceIndex], TS.trees, TS.modelIndex, *TS.contacts, TS.boneCache);
-#ifdef _G2_GORE
         }
         else {
             G2_GorePolys(surface, TS, surfInfo);
         }
-#endif
     }
 
     // if we are turning off all descendants, then stop this recursion now
@@ -855,108 +648,51 @@ static void G2_TraceSurfaces(CTraceSurface& TS)
     }
 }
 
-#ifdef _G2_GORE
 void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, CollisionRecord_t* collRecMap, int entNum, EG2_Collision eG2TraceType, int useLod,
                     float fRadius, float ssize, float tsize, float theta, int shader, SSkinGoreData* gore, bool skipIfLODNotMatch)
-#else
-void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, CollisionRecord_t* collRecMap, int entNum, EG2_Collision eG2TraceType, int useLod,
-                    float fRadius)
-#endif
 {
     int i, lod;
-    skin_t* skin;
-    shader_t* cust_shader;
-#if !defined(JK2_MODE) || defined(_G2_GORE)
-    bool firstModelOnly = false;
-#endif // !JK2_MODE || _G2_GORE
-    int firstModel = 0;
-
-#ifndef JK2_MODE
-    if (cg_g2MarksAllModels == nullptr) {
-        cg_g2MarksAllModels = ri.Cvar_Get("cg_g2MarksAllModels", "0", cvarFlags_t::CVAR_NONE);
-    }
-
-    if (cg_g2MarksAllModels == nullptr || !cg_g2MarksAllModels->integer) {
-        firstModelOnly = true;
-    }
-#endif // !JK2_MODE
-
-#ifdef _G2_GORE
-    if (gore && gore->firstModel > 0) {
-        firstModel = gore->firstModel;
-        firstModelOnly = false;
-    }
-#endif
+    // a gore mark (no records' map) on the first model only, or from the one it asks
+    const bool firstModelOnly = !collRecMap && G2_GoreFirstModelOnly(gore);
+    const int firstModel = gore && gore->firstModel > 0 ? gore->firstModel : 0;
 
     // the nearest contact over the models, and for G2_COLLIDE the farthest, where the trace leaves the model: the
     // single player's games read the entry and the exit (the saber's damage the blade's length between them)
     G2TraceContacts contacts;
     contacts.wantFarthest = eG2TraceType == EG2_Collision::G2_COLLIDE;
-#ifdef _G2_GORE
     bool firstModelReached = false;
-#endif
     // walk each possible model for this entity and try tracing against it
     for (i = firstModel; i < ghoul2.size(); i++) {
         CGhoul2Info& g = ghoul2[i];
-#ifdef _G2_GORE
         goreModelIndex = i;
         // don't bother with models that we don't care about.
         if (g.mModelindex == -1) {
             continue;
         }
-#endif
         // don't bother with models that we don't care about.
         if (!g.mValid) {
             continue;
         }
-#ifdef _G2_GORE
         // the gore of the first model only: the one G2_TransformModel built, even when it is not traced (its level of
         // detail another, no collision); the next ones were not built for it
-        if (!collRecMap && firstModelOnly && std::exchange(firstModelReached, true)) {
+        if (firstModelOnly && std::exchange(firstModelReached, true)) {
             break;
         }
-#endif
-        assert(G2_MODEL_OK(&ghoul2[i]));
         // do we really want to collide with this object?
         if (Any(g.mFlags & ghoul2Flags_t::GHOUL2_NOCOLLIDE)) {
             continue;
         }
 
-        if (g.mCustomShader) {
-            cust_shader = R_GetShaderByHandle(g.mCustomShader);
-        }
-        else {
-            cust_shader = nullptr;
-        }
-
-        // figure out the custom skin thing
-        if (g.mSkin > 0 && g.mSkin < tr.numSkins) {
-            skin = R_GetSkinByHandle(g.mSkin);
-        }
-        else {
-            skin = nullptr;
-        }
-
         lod = G2_DecideTraceLod(g, useLod);
 
-#ifndef JK2_MODE
         if (skipIfLODNotMatch) { // we only want to hit this SPECIFIC LOD...
             if (lod != useLod) { // doesn't match, skip this model
                 continue;
             }
         }
-#endif // !JK2_MODE
 
-        // reset the quick surface override lookup
-        G2_FindOverrideSurface(-1, g.mSlist);
-
-#ifdef _G2_GORE
-        CTraceSurface TS(g.mSurfaceRoot, g.mSlist, g.currentModel, lod, rayStart, rayEnd, collRecMap, entNum, i, skin, cust_shader, g.mTransformedVertsArray,
-                         eG2TraceType, fRadius, ssize, tsize, theta, shader, &g, gore);
-#else
-        CTraceSurface TS(g.mSurfaceRoot, g.mSlist, g.currentModel, lod, rayStart, rayEnd, collRecMap, entNum, i, skin, cust_shader, g.mTransformedVertsArray,
-                         eG2TraceType, fRadius);
-#endif
+        CTraceSurface TS(g.mSurfaceRoot, g.mSlist, g.currentModel, lod, rayStart, rayEnd, collRecMap, entNum, i, g.mTransformedVertsArray, eG2TraceType,
+                         fRadius, ssize, tsize, theta, shader, &g, gore);
         TS.contacts = &contacts;
         TS.boneCache = g.mBoneCache;
         // the surfaces' trees, refitted when the model was skinned at the traces' level of detail
@@ -964,12 +700,10 @@ void G2_TraceModels(CGhoul2Info_v& ghoul2, vec3_t rayStart, vec3_t rayEnd, Colli
         // start the surface recursion loop
         G2_TraceSurfaces(TS);
 
-#ifdef _G2_GORE
-        if (!collRecMap && firstModelOnly) {
+        if (firstModelOnly) {
             // we don't really need to do multiple models for gore.
             break;
         }
-#endif
     }
 
     // the records after those the trace holds
@@ -996,7 +730,7 @@ void TransformAndTranslatePoint(const vec3_t in, vec3_t out, mdxaBone_t* mat)
 // create a matrix using a set of angles
 void Create_Matrix(const float* angle, mdxaBone_t* matrix)
 {
-    vec3_t axis[3];
+    matrix3_t axis;
 
     // convert angles to axis
     AnglesToAxis(angle, axis);
@@ -1072,163 +806,4 @@ void* G2_FindSurface(const model_s* mod, int index, int lod)
     current += indexes->offsets[index];
 
     return (void*)current;
-}
-
-#define SURFACE_SAVE_BLOCK_SIZE sizeof(surfaceInfo_t)
-#define BOLT_SAVE_BLOCK_SIZE sizeof(boltInfo_t)
-#define BONE_SAVE_BLOCK_SIZE sizeof(boneInfo_t)
-
-void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2)
-{
-    ojk::SavedGameHelper saved_game(::ri.saved_game);
-
-    saved_game.reset_buffer();
-
-    // is there anything to save?
-    if (!ghoul2.IsValid() || ghoul2.size() == 0) {
-        const int zero_size = 0;
-
-#ifdef JK2_MODE
-        saved_game.write<int32_t>(zero_size);
-
-        saved_game.write_chunk_and_size<int32_t>(INT_ID('G', 'L', '2', 'S'), INT_ID('G', 'H', 'L', '2'));
-#else
-        saved_game.write_chunk<int32_t>(INT_ID('G', 'H', 'L', '2'),
-                                        zero_size); // write out a zero buffer
-#endif // JK2_MODE
-
-        return;
-    }
-
-    // save out how many ghoul2 models we have
-    const int model_count = static_cast<int>(ghoul2.size());
-
-    saved_game.write<int32_t>(model_count);
-
-    for (int i = 0; i < model_count; ++i) {
-        // first save out the ghoul2 details themselves
-        saved_game.write<>(ghoul2[i]);
-
-        // save out how many surfaces we have
-        const int surface_count = static_cast<int>(ghoul2[i].mSlist.size());
-
-        saved_game.write<int32_t>(surface_count);
-
-        // now save the all the surface list info
-        for (int x = 0; x < surface_count; ++x) {
-            saved_game.write<>(ghoul2[i].mSlist[x]);
-        }
-
-        // save out how many bones we have
-        const int bone_count = static_cast<int>(ghoul2[i].mBlist.size());
-
-        saved_game.write<int32_t>(bone_count);
-
-        // now save the all the bone list info
-        for (int x = 0; x < bone_count; ++x) {
-            saved_game.write<>(ghoul2[i].mBlist[x]);
-        }
-
-        // save out how many bolts we have
-        const int bolt_count = static_cast<int>(ghoul2[i].mBltlist.size());
-
-        saved_game.write<int32_t>(bolt_count);
-
-        // lastly save the all the bolt list info
-        for (int x = 0; x < bolt_count; ++x) {
-            saved_game.write<>(ghoul2[i].mBltlist[x]);
-        }
-    }
-
-#ifdef JK2_MODE
-    saved_game.write_chunk_and_size<int32_t>(INT_ID('G', 'L', '2', 'S'), INT_ID('G', 'H', 'L', '2'));
-#else
-    saved_game.write_chunk(INT_ID('G', 'H', 'L', '2'));
-#endif // JK2_MODE
-}
-
-// FIXME Remove 'buffer' parameter
-void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
-{
-    static_cast<void>(buffer);
-
-    ojk::SavedGameHelper saved_game(::ri.saved_game);
-
-    // first thing, lets see how many ghoul2 models we have, and resize our buffers accordingly
-    int model_count = 0;
-
-#ifdef JK2_MODE
-    if (saved_game.get_buffer_size() > 0) {
-#endif // JK2_MODE
-
-        saved_game.read<int32_t>(model_count);
-
-#ifdef JK2_MODE
-    }
-#endif // JK2_MODE
-
-    ghoul2.resize(model_count);
-
-    // did we actually resize to a value?
-    if (model_count == 0) {
-        // no, ok, well, done then.
-        return;
-    }
-
-    // now we have enough instances, lets go through each one and load up the relevant details
-    for (decltype(model_count) i = 0; i < model_count; ++i) {
-        ghoul2[i].mSkelFrameNum = 0;
-        ghoul2[i].mModelindex = -1;
-        ghoul2[i].mFileName[0] = 0;
-        ghoul2[i].mValid = false;
-
-        // load the ghoul2 info from the buffer
-        saved_game.read<>(ghoul2[i]);
-
-        if (ghoul2[i].mModelindex != -1 && ghoul2[i].mFileName[0]) {
-            ghoul2[i].mModelindex = i;
-
-            ::G2_SetupModelPointers(&ghoul2[i]);
-        }
-
-        // give us enough surfaces to load up the data
-        int surface_count = 0;
-
-        saved_game.read<int32_t>(surface_count);
-
-        ghoul2[i].mSlist.resize(surface_count);
-
-        // now load all the surfaces
-        for (decltype(surface_count) x = 0; x < surface_count; ++x) {
-            saved_game.read<>(ghoul2[i].mSlist[x]);
-        }
-
-        // give us enough bones to load up the data
-        int bone_count = 0;
-
-        saved_game.read<int32_t>(bone_count);
-
-        ghoul2[i].mBlist.resize(bone_count);
-
-        // now load all the bones
-        for (decltype(bone_count) x = 0; x < bone_count; ++x) {
-            saved_game.read<>(ghoul2[i].mBlist[x]);
-            ghoul2[i].mBlist[x].anglesInputs.valid = false;
-        }
-        ghoul2[i].mBlist.Changed();
-
-        // give us enough bolts to load up the data
-        int bolt_count = 0;
-
-        saved_game.read<int32_t>(bolt_count);
-
-        ghoul2[i].mBltlist.resize(bolt_count);
-
-        // now load all the bolts
-        for (decltype(bolt_count) x = 0; x < bolt_count; ++x) {
-            saved_game.read<>(ghoul2[i].mBltlist[x]);
-        }
-    }
-
-    saved_game.ensure_all_data_read();
 }

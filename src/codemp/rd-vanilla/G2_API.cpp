@@ -448,9 +448,7 @@ void G2API_CleanGhoul2Models(CGhoul2Info_v** ghoul2Ptr)
     if (*ghoul2Ptr) {
         CGhoul2Info_v& ghoul2 = *(*ghoul2Ptr);
 
-#ifdef _G2_GORE
         G2API_ClearSkinGore(ghoul2);
-#endif
 
         delete *ghoul2Ptr;
         *ghoul2Ptr = nullptr;
@@ -547,7 +545,6 @@ bool G2API_SetLodBias(CGhoul2Info* ghlInfo, int lodBias)
     return false;
 }
 
-void G2_SetSurfaceOnOffFromSkin(CGhoul2Info* ghlInfo, qhandle_t renderSkin);
 bool G2API_SetSkin(CGhoul2Info_v& ghoul2, int modelIndex, qhandle_t customSkin, qhandle_t renderSkin)
 {
     if (!ghoul2.InRange(modelIndex)) {
@@ -586,7 +583,7 @@ bool G2API_SetSurfaceOnOff(CGhoul2Info_v& ghoul2, const char* surfaceName, const
     if (G2_SetupModelPointers(ghlInfo)) {
         // ensure we flush the cache
         ghlInfo->mMeshFrameNum = 0;
-        return G2_SetSurfaceOnOff(ghlInfo, ghlInfo->mSlist, surfaceName, flags);
+        return G2_SetSurfaceOnOff(ghlInfo, surfaceName, flags);
     }
     return false;
 }
@@ -598,34 +595,6 @@ bool G2API_SetRootSurface(CGhoul2Info_v& ghoul2, const int modelIndex, const cha
     }
 
     return false;
-}
-
-int G2API_AddSurface(CGhoul2Info* ghlInfo, int surfaceNumber, int polyNumber, float BarycentricI, float BarycentricJ, int lod)
-{
-    if (G2_SetupModelPointers(ghlInfo)) {
-        // ensure we flush the cache
-        ghlInfo->mMeshFrameNum = 0;
-        return G2_AddSurface(ghlInfo, surfaceNumber, polyNumber, BarycentricI, BarycentricJ, lod);
-    }
-    return -1;
-}
-
-bool G2API_RemoveSurface(CGhoul2Info* ghlInfo, const int index)
-{
-    if (G2_SetupModelPointers(ghlInfo)) {
-        // ensure we flush the cache
-        ghlInfo->mMeshFrameNum = 0;
-        return G2_RemoveSurface(ghlInfo->mSlist, index);
-    }
-    return false;
-}
-
-int G2API_GetParentSurface(CGhoul2Info* ghlInfo, const int index)
-{
-    if (G2_SetupModelPointers(ghlInfo)) {
-        return G2_GetParentSurface(ghlInfo, index);
-    }
-    return -1;
 }
 
 std::optional<g2SurfaceFlags_t> G2API_GetSurfaceRenderStatus(CGhoul2Info_v& ghoul2, int modelIndex, const char* surfaceName)
@@ -665,13 +634,11 @@ bool G2API_RemoveGhoul2Model(CGhoul2Info_v** ghlRemove, const int modelIndex)
     }
 
     if (ghlInfo.InRange(modelIndex)) {
-#ifdef _G2_GORE
         // Cleanup the gore attached to this model
         if (ghlInfo[modelIndex].mGoreSetTag) {
             DeleteGoreSet(ghlInfo[modelIndex].mGoreSetTag);
             ghlInfo[modelIndex].mGoreSetTag = 0;
         }
-#endif
 
         if (ghlInfo[modelIndex].mBoneCache) {
             RemoveBoneCache(ghlInfo[modelIndex].mBoneCache);
@@ -731,13 +698,11 @@ bool G2API_RemoveGhoul2Models(CGhoul2Info_v** ghlRemove)
         if (ghlInfo[modelIndex].mModelindex == -1) {
             continue;
         }
-#ifdef _G2_GORE
         // Cleanup the gore attached to this model
         if (ghlInfo[modelIndex].mGoreSetTag) {
             DeleteGoreSet(ghlInfo[modelIndex].mGoreSetTag);
             ghlInfo[modelIndex].mGoreSetTag = 0;
         }
-#endif
 
         if (ghlInfo[modelIndex].mBoneCache) {
             RemoveBoneCache(ghlInfo[modelIndex].mBoneCache);
@@ -1332,14 +1297,6 @@ bool G2API_IKMove(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params)
     return G2_IKMove(ghoul2, time, params);
 }
 
-bool G2API_RemoveBolt(CGhoul2Info* ghlInfo, const int index)
-{
-    if (G2_SetupModelPointers(ghlInfo)) {
-        return G2_Remove_Bolt(ghlInfo->mBltlist, index);
-    }
-    return false;
-}
-
 int G2API_AddBolt(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName)
 {
     //	assert(ghoul2.size()>modelIndex);
@@ -1349,14 +1306,6 @@ int G2API_AddBolt(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneN
         if (G2_SetupModelPointers(ghlInfo)) {
             return G2_Add_Bolt(ghlInfo, ghlInfo->mBltlist, ghlInfo->mSlist, boneName);
         }
-    }
-    return -1;
-}
-
-int G2API_AddBoltSurfNum(CGhoul2Info* ghlInfo, const int surfIndex)
-{
-    if (G2_SetupModelPointers(ghlInfo)) {
-        return G2_Add_Bolt_Surf_Num(ghlInfo, ghlInfo->mBltlist, ghlInfo->mSlist, surfIndex);
     }
     return -1;
 }
@@ -1610,12 +1559,8 @@ void G2API_CollisionDetect(CollisionRecord_t* collRecMap, CGhoul2Info_v& ghoul2,
         TransformAndTranslatePoint(rayEnd, transRayEnd, &worldMatrixInv);
 
         // now walk each model and check the ray against each poly - sigh, this is SO expensive. I wish there was a better way to do this.
-#ifdef _G2_GORE
         G2_TraceModels(ghoul2, transRayStart, transRayEnd, collRecMap, entNum, static_cast<EG2_Collision>(traceFlags), G2_TRACE_LOD, fRadius, 0, 0, 0, 0,
                        nullptr, false);
-#else
-        G2_TraceModels(ghoul2, transRayStart, transRayEnd, collRecMap, entNum, static_cast<EG2_Collision>(traceFlags), G2_TRACE_LOD, fRadius);
-#endif
         int i;
         for (i = 0; i < MAX_G2_COLLISIONS && collRecMap[i].mEntityNum != -1; i++)
             ;
@@ -1703,19 +1648,19 @@ int G2API_CopyGhoul2Instance(CGhoul2Info_v& g2From, CGhoul2Info_v& g2To, int mod
 #endif
         g2To.DeepCopy(g2From);
 
-#ifdef _G2_GORE // check through gore stuff then, as well.
         int model = 0;
 
         while (model < g2To.size()) {
             if (g2To[model].mGoreSetTag) {
                 CGoreSet* gore = FindGoreSet(g2To[model].mGoreSetTag);
                 assert(gore);
-                gore->mRefCount++;
+                if (gore) {
+                    gore->mRefCount++;
+                }
             }
 
             model++;
         }
-#endif
         // G2ANIM(ghoul2From,"G2API_CopyGhoul2Instance (source)");
         // G2ANIM(ghoul2To,"G2API_CopyGhoul2Instance (dest)");
     }
@@ -1750,11 +1695,9 @@ void G2API_CopySpecificG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2
         ghoul2To[modelTo].mTransformedVertsArray = nullptr;
         ghoul2To[modelTo].mSkelFrameNum = 0;
         ghoul2To[modelTo].mMeshFrameNum = 0;
-#ifdef _G2_GORE
         if (CGoreSet* gore = ghoul2To[modelTo].mGoreSetTag ? FindGoreSet(ghoul2To[modelTo].mGoreSetTag) : nullptr) {
             gore->mRefCount++;
         }
-#endif
     }
 }
 
@@ -1815,7 +1758,7 @@ char* G2API_GetSurfaceName(CGhoul2Info_v& ghoul2, int modelIndex, int surfNumber
             return noSurface;
         }
 
-        surf = (mdxmSurface_t*)G2_FindSurface((void*)mod, surfNumber, 0);
+        surf = (mdxmSurface_t*)G2_FindSurface(mod, surfNumber, 0);
         if (surf) {
 #ifndef FINAL_BUILD
             if (surf->thisSurfaceIndex < 0 || surf->thisSurfaceIndex >= mod->mdxm->numSurfaces) {
@@ -1928,7 +1871,6 @@ int G2API_Ghoul2Size(CGhoul2Info_v& ghoul2)
     return ghoul2.size();
 }
 
-#ifdef _G2_GORE
 void ResetGoreTag(); // put here to reduce coupling
 
 // way of seeing how many marks are on a model currently -rww
@@ -1969,6 +1911,10 @@ void G2API_AddSkinGore(CGhoul2Info_v& ghoul2, SSkinGoreData& gore)
         assert(0); // can't add gore without a shot direction
         return;
     }
+    // the levels of detail of the instance's first model: none for an empty instance or a free first index
+    if (!ghoul2.InRange(0) || !ghoul2[0].currentModel) {
+        return;
+    }
 
     // make sure we have transformed the whole skeletons for each model
     // G2_ConstructGhoulSkeleton(ghoul2, gore.currentTime, nullptr, true, gore.angles, gore.position, gore.scale, false);
@@ -1981,6 +1927,11 @@ void G2API_AddSkinGore(CGhoul2Info_v& ghoul2, SSkinGoreData& gore)
     vec3_t transRayDirection, transHitLocation;
     TransformAndTranslatePoint(gore.hitLocation, transHitLocation, &worldMatrixInv);
     TransformPoint(gore.rayDirection, transRayDirection, &worldMatrixInv);
+    if (!gore.useTheta) {
+        vec3_t t;
+        VectorCopy(gore.uaxis, t);
+        TransformPoint(t, gore.uaxis, &worldMatrixInv);
+    }
 
     int lod;
     ResetGoreTag();
@@ -1990,14 +1941,13 @@ void G2API_AddSkinGore(CGhoul2Info_v& ghoul2, SSkinGoreData& gore)
         // now having done that, time to build the model
         ri.GetG2VertSpaceServer()->ResetHeap();
 
-        G2_TransformModel(ghoul2, gore.currentTime, gore.scale, ri.GetG2VertSpaceServer(), lod, true);
+        G2_TransformModel(ghoul2, gore.currentTime, gore.scale, ri.GetG2VertSpaceServer(), lod, true, &gore);
 
         // now walk each model and compute new texture coordinates
         G2_TraceModels(ghoul2, transHitLocation, transRayDirection, nullptr, gore.entNum, EG2_Collision::G2_NOCOLLIDE, lod, 0.0f, gore.SSize, gore.TSize,
                        gore.theta, gore.shader, &gore, true);
     }
 }
-#endif
 
 bool G2_TestModelPointers(CGhoul2Info* ghlInfo) // returns true if the model is properly set up
 {
@@ -2150,4 +2100,27 @@ const char* G2API_GetModelName(CGhoul2Info_v& ghoul2, int modelIndex)
         return "";
     }
     return ghoul2[modelIndex].mFileName;
+}
+
+// a model removed from an instance the caller holds (G2_SetRootSurface)
+bool G2_RemoveInstanceModel(CGhoul2Info_v& ghoul2, int modelIndex)
+{
+    CGhoul2Info_v* instance = &ghoul2;
+    return G2API_RemoveGhoul2Model(&instance, modelIndex);
+}
+
+// a gore mark's time: the renderer's clock
+int G2_GoreMarkTime(const SSkinGoreData& /*gore*/)
+{
+    return G2API_GetTime(0);
+}
+
+// whether a gore mark is made on every model of an instance
+bool G2_GoreMarksAllModels()
+{
+    static cvar_t* cg_g2MarksAllModels = nullptr;
+    if (cg_g2MarksAllModels == nullptr) {
+        cg_g2MarksAllModels = ri.Cvar_Get("cg_g2MarksAllModels", "0", cvarFlags_t::CVAR_NONE, "");
+    }
+    return cg_g2MarksAllModels != nullptr && cg_g2MarksAllModels->integer;
 }

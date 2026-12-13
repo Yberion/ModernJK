@@ -1437,24 +1437,17 @@ class CBoneCache;
 
 class CRenderableSurface {
 public:
-#ifdef _G2_GORE
     surfaceType_t ident;
-#else
-    const surfaceType_t ident; // ident of this surface - required so the materials renderer knows what sort of surface this refers to
-#endif
     CBoneCache* boneCache;      // pointer to transformed bone list for this surf
     mdxmSurface_t* surfaceData; // pointer to surface data loaded into file - only used by client renderer DO NOT USE IN GAME SIDE - if there is a vid restart
                                 // this will be out of wack on the game
-#ifdef _G2_GORE
-    float* alternateTex; // alternate texture coordinates.
+    float* alternateTex;        // alternate texture coordinates.
     void* goreChain;
 
     float scale;
     float fade;
     float impactTime; // this is a number between 0 and 1 that dictates the progression of the bullet impact
-#endif
 
-#ifdef _G2_GORE
     CRenderableSurface& operator=(const CRenderableSurface& src)
     {
         ident = src.ident;
@@ -1465,27 +1458,16 @@ public:
 
         return *this;
     }
-#endif
 
-    CRenderableSurface()
-        : ident(surfaceType_t::SF_MDX), boneCache(nullptr),
-#ifdef _G2_GORE
-          surfaceData(nullptr), alternateTex(nullptr), goreChain(nullptr)
-#else
-          surfaceData(nullptr)
-#endif
-    {
-    }
+    CRenderableSurface() : ident(surfaceType_t::SF_MDX), boneCache(nullptr), surfaceData(nullptr), alternateTex(nullptr), goreChain(nullptr) {}
 
     void Init()
     {
         boneCache = nullptr;
         surfaceData = nullptr;
-#ifdef _G2_GORE
         ident = surfaceType_t::SF_MDX;
         alternateTex = nullptr;
         goreChain = nullptr;
-#endif
     }
 };
 

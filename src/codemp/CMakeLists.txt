@@ -40,26 +40,30 @@ if(modernjk_BUILD_FUZZ_TESTS)
 	# Ghoul2's engine side keeps the engine's shape and is not run through clang-tidy (GUIDELINES section 5): the library's
 	# checks (src/shared/ghoul2/.clang-tidy, every finding an error) would otherwise apply to its files here
 	set_source_files_properties(
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_gore.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_misc.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_surfaces.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
 		PROPERTIES SKIP_LINTING ON)
 	add_executable(ghoul2_fuzz_calls
 		ghoul2/fuzz/fuzz_calls.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
-		ghoul2/G2_gore.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_gore.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_misc.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_surfaces.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 		qcommon/q_shared.cpp
 		rd-dedicated/G2_API.cpp
-		rd-dedicated/G2_bolts.cpp
 		rd-dedicated/G2_bones.cpp
-		rd-dedicated/G2_misc.cpp
-		rd-dedicated/G2_surfaces.cpp
 		rd-dedicated/tr_backend.cpp
 		rd-dedicated/tr_ghoul2.cpp
 		rd-dedicated/tr_init.cpp
@@ -68,7 +72,8 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		rd-dedicated/tr_model.cpp
 		rd-dedicated/tr_shader.cpp
 		rd-dedicated/tr_skin.cpp)
-	target_include_directories(ghoul2_fuzz_calls PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
+	# rd-dedicated: the renderer's tr_local.h for Ghoul2's shared files (src/shared/ghoul2/engine)
+	target_include_directories(ghoul2_fuzz_calls PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/rd-dedicated" "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
 	# RENDERER: the instances reached as the renderer's own (G2_types.h)
 	target_compile_definitions(ghoul2_fuzz_calls PRIVATE DEDICATED RENDERER "GHOUL2_FUZZ_MODELS_DEFAULT=\"${PROJECT_SOURCE_DIR}/build/ghoul2/models\"")
 	target_link_libraries(ghoul2_fuzz_calls PRIVATE modernjk_shared_common modernjk_ghoul2 modernjk_options modernjk_warnings modernjk_defines)
@@ -180,8 +185,11 @@ if(modernjk_BUILD_MP_SERVER)
 	set_target_properties(modernjkded PROPERTIES OUTPUT_NAME "modernjkded.${modernjk_ARCH}")
 	# the dedicated server's renderer (the models' bones and tags, for the server's traces) and the null client
 	target_sources(modernjkded PRIVATE
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
-		ghoul2/G2_gore.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_gore.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_misc.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_surfaces.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
@@ -189,10 +197,7 @@ if(modernjk_BUILD_MP_SERVER)
 		null/null_client.cpp
 		null/null_renderer.cpp
 		rd-dedicated/G2_API.cpp
-		rd-dedicated/G2_bolts.cpp
 		rd-dedicated/G2_bones.cpp
-		rd-dedicated/G2_misc.cpp
-		rd-dedicated/G2_surfaces.cpp
 		rd-dedicated/tr_backend.cpp
 		rd-dedicated/tr_ghoul2.cpp
 		rd-dedicated/tr_init.cpp
@@ -204,8 +209,10 @@ if(modernjk_BUILD_MP_SERVER)
 	if(WIN32)
 		target_sources(modernjkded PRIVATE win32/modernjkded.rc)
 	endif()
-	# RENDERER: the instances reached as its renderer's own (G2_types.h)
+	# RENDERER: the instances reached as its renderer's own (G2_types.h); rd-dedicated: the renderer's tr_local.h for
+	# Ghoul2's shared files (src/shared/ghoul2/engine)
 	target_compile_definitions(modernjkded PRIVATE DEDICATED RENDERER)
+	target_include_directories(modernjkded PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/rd-dedicated")
 	target_link_libraries(modernjkded PRIVATE mp_engine_common modernjk_sys_dedicated modernjk_ghoul2 modernjk_options
 		modernjk_warnings modernjk_defines)
 	install(TARGETS modernjkded RUNTIME DESTINATION "${modernjk_INSTALL_JKA}")

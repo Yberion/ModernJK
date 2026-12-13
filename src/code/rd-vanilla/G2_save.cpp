@@ -1,0 +1,195 @@
+/*
+===========================================================================
+Copyright (C) 2000 - 2013, Raven Software, Inc.
+Copyright (C) 2001 - 2013, Activision, Inc.
+Copyright (C) 2013 - 2015, OpenJK contributors
+Copyright (C) 2026, ModernJK contributors
+
+This file is part of the OpenJK source code.
+
+OpenJK is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 2 as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; if not, see <http://www.gnu.org/licenses/>.
+===========================================================================
+*/
+
+// G2_save.cpp -- the models of an instance in a single player's saved game: each model's record, its surface, bone and
+// bolt overrides (the records' archivers, qcommon/ojk_saved_game_class_archivers.h)
+#include <server/exe_headers.h>
+
+#ifndef __Q_SHARED_H
+#include <qcommon/q_shared.h>
+#endif
+
+#if !defined(TR_LOCAL_H)
+#include "tr_local.h"
+#endif
+
+#if !defined(G2_H_INC)
+#include <ghoul2/G2.h>
+#endif
+
+#include <qcommon/ojk_saved_game_helper.h>
+
+void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2)
+{
+    ojk::SavedGameHelper saved_game(::ri.saved_game);
+
+    saved_game.reset_buffer();
+
+    // is there anything to save?
+    if (!ghoul2.IsValid() || ghoul2.size() == 0) {
+        const int zero_size = 0;
+
+#ifdef JK2_MODE
+        saved_game.write<int32_t>(zero_size);
+
+        saved_game.write_chunk_and_size<int32_t>(INT_ID('G', 'L', '2', 'S'), INT_ID('G', 'H', 'L', '2'));
+#else
+        saved_game.write_chunk<int32_t>(INT_ID('G', 'H', 'L', '2'),
+                                        zero_size); // write out a zero buffer
+#endif // JK2_MODE
+
+        return;
+    }
+
+    // save out how many ghoul2 models we have
+    const int model_count = static_cast<int>(ghoul2.size());
+
+    saved_game.write<int32_t>(model_count);
+
+    for (int i = 0; i < model_count; ++i) {
+        // first save out the ghoul2 details themselves
+        saved_game.write<>(ghoul2[i]);
+
+        // save out how many surfaces we have
+        const int surface_count = static_cast<int>(ghoul2[i].mSlist.size());
+
+        saved_game.write<int32_t>(surface_count);
+
+        // now save the all the surface list info
+        for (int x = 0; x < surface_count; ++x) {
+            saved_game.write<>(ghoul2[i].mSlist[x]);
+        }
+
+        // save out how many bones we have
+        const int bone_count = static_cast<int>(ghoul2[i].mBlist.size());
+
+        saved_game.write<int32_t>(bone_count);
+
+        // now save the all the bone list info
+        for (int x = 0; x < bone_count; ++x) {
+            saved_game.write<>(ghoul2[i].mBlist[x]);
+        }
+
+        // save out how many bolts we have
+        const int bolt_count = static_cast<int>(ghoul2[i].mBltlist.size());
+
+        saved_game.write<int32_t>(bolt_count);
+
+        // lastly save the all the bolt list info
+        for (int x = 0; x < bolt_count; ++x) {
+            saved_game.write<>(ghoul2[i].mBltlist[x]);
+        }
+    }
+
+#ifdef JK2_MODE
+    saved_game.write_chunk_and_size<int32_t>(INT_ID('G', 'L', '2', 'S'), INT_ID('G', 'H', 'L', '2'));
+#else
+    saved_game.write_chunk(INT_ID('G', 'H', 'L', '2'));
+#endif // JK2_MODE
+}
+
+// FIXME Remove 'buffer' parameter
+void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
+{
+    static_cast<void>(buffer);
+
+    ojk::SavedGameHelper saved_game(::ri.saved_game);
+
+    // first thing, lets see how many ghoul2 models we have, and resize our buffers accordingly
+    int model_count = 0;
+
+#ifdef JK2_MODE
+    if (saved_game.get_buffer_size() > 0) {
+#endif // JK2_MODE
+
+        saved_game.read<int32_t>(model_count);
+
+#ifdef JK2_MODE
+    }
+#endif // JK2_MODE
+
+    ghoul2.resize(model_count);
+
+    // did we actually resize to a value?
+    if (model_count == 0) {
+        // no, ok, well, done then.
+        return;
+    }
+
+    // now we have enough instances, lets go through each one and load up the relevant details
+    for (decltype(model_count) i = 0; i < model_count; ++i) {
+        ghoul2[i].mSkelFrameNum = 0;
+        ghoul2[i].mModelindex = -1;
+        ghoul2[i].mFileName[0] = 0;
+        ghoul2[i].mValid = false;
+
+        // load the ghoul2 info from the buffer
+        saved_game.read<>(ghoul2[i]);
+
+        if (ghoul2[i].mModelindex != -1 && ghoul2[i].mFileName[0]) {
+            ghoul2[i].mModelindex = i;
+
+            ::G2_SetupModelPointers(&ghoul2[i]);
+        }
+
+        // give us enough surfaces to load up the data
+        int surface_count = 0;
+
+        saved_game.read<int32_t>(surface_count);
+
+        ghoul2[i].mSlist.resize(surface_count);
+
+        // now load all the surfaces
+        for (decltype(surface_count) x = 0; x < surface_count; ++x) {
+            saved_game.read<>(ghoul2[i].mSlist[x]);
+        }
+
+        // give us enough bones to load up the data
+        int bone_count = 0;
+
+        saved_game.read<int32_t>(bone_count);
+
+        ghoul2[i].mBlist.resize(bone_count);
+
+        // now load all the bones
+        for (decltype(bone_count) x = 0; x < bone_count; ++x) {
+            saved_game.read<>(ghoul2[i].mBlist[x]);
+            ghoul2[i].mBlist[x].anglesInputs.valid = false;
+        }
+        ghoul2[i].mBlist.Changed();
+
+        // give us enough bolts to load up the data
+        int bolt_count = 0;
+
+        saved_game.read<int32_t>(bolt_count);
+
+        ghoul2[i].mBltlist.resize(bolt_count);
+
+        // now load all the bolts
+        for (decltype(bolt_count) x = 0; x < bolt_count; ++x) {
+            saved_game.read<>(ghoul2[i].mBltlist[x]);
+        }
+    }
+
+    saved_game.ensure_all_data_read();
+}

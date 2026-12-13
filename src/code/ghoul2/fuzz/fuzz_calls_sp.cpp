@@ -291,6 +291,11 @@ void* Z_Malloc(int iSize, memtag_t eTag, bool bZeroit, int /*iAlign*/)
 {
     return R_Malloc(iSize, eTag, bZeroit);
 }
+int Z_Free(void* ptr)
+{
+    R_Free(ptr);
+    return 0;
+}
 // the renderer's start, its scene, its commands and the maps' models (a name starting with '#'), which the game's
 // Ghoul2 calls never reach
 glconfig_t glConfig;
@@ -569,21 +574,17 @@ void Session::Call(Reader& in)
         }
         break;
     }
-    case 7: { // SV_G2API_AddBolt, SV_G2API_AddBoltSurfNum, SV_G2API_RemoveBolt
+    case 7: { // SV_G2API_AddBolt
         const std::size_t slot = in.Byte() % instances.size();
         CGhoul2Info* model = Model(in, instances[slot]);
         const std::uint8_t which = in.Byte();
-        const int index = ListIndex(in);
+        static_cast<void>(ListIndex(in)); // the index of the calls no game makes, read as before
         if (model != nullptr) {
             switch (which % 3) {
             case 0:
                 bolts[slot] = G2Digest_Call<G2API_AddBolt>(model, (which & 8U) != 0 ? bone : surface);
                 break;
-            case 1:
-                bolts[slot] = G2Digest_Call<G2API_AddBoltSurfNum>(model, index);
-                break;
-            default:
-                G2Digest_Call<G2API_RemoveBolt>(model, (which & 8U) != 0 ? bolts[slot] : index);
+            default: // a bolt on a surface's number, a bolt removed, which no game makes
                 break;
             }
         }
@@ -646,24 +647,20 @@ void Session::Call(Reader& in)
         }
         break;
     }
-    case 12: { // SV_G2API_AddSurface, SV_G2API_RemoveSurface, SV_G2API_GetParentSurface, SV_G2API_GetSurfaceName
+    case 12: { // SV_G2API_GetSurfaceName
         CGhoul2Info* model = Model(in, Instance(in));
         const int index = ListIndex(in);
-        const int poly = in.IntWithin(0, 1000, (in.Byte() & 7U) == 0);
-        const float bi = Value(in, 1.0f);
-        const float bj = Value(in, 1.0f);
-        const int lod = in.IntWithin(-1, 4, (in.Byte() & 7U) == 0);
+        // the place of a generated surface, read as before
+        static_cast<void>(in.IntWithin(0, 1000, (in.Byte() & 7U) == 0));
+        static_cast<void>(Value(in, 1.0f));
+        static_cast<void>(Value(in, 1.0f));
+        static_cast<void>(in.IntWithin(-1, 4, (in.Byte() & 7U) == 0));
         const std::uint8_t which = in.Byte();
         if (model != nullptr) {
             switch (which % 4) {
             case 0:
-                G2Digest_Call<G2API_AddSurface>(model, index, poly, bi, bj, lod);
-                break;
             case 1:
-                G2Digest_Call<G2API_RemoveSurface>(model, index);
-                break;
-            case 2:
-                static_cast<void>(G2Digest_Call<G2API_GetParentSurface>(model, index));
+            case 2: // a generated surface, a surface's parent, which no game asks
                 break;
             default:
                 static_cast<void>(G2Digest_Call<G2API_GetSurfaceName>(model, index));

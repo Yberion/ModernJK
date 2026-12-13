@@ -24,65 +24,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #ifndef __GHOUL2_GORE_H
 #define __GHOUL2_GORE_H
 
-#ifdef _G2_GORE
-
-#include <shared/qcommon/q_limits.h>
-#include <shared/qcommon/q_renderer.h>
-struct GoreTextureCoordinates {
-    float* tex[MAX_LODS];
-
-    GoreTextureCoordinates()
-    {
-        int i;
-        for (i = 0; i < MAX_LODS; i++) {
-            tex[i] = nullptr;
-        }
-    }
-    ~GoreTextureCoordinates()
-    {
-        int i;
-        for (i = 0; i < MAX_LODS; i++) {
-            if (tex[i]) {
-                extern void R_Free(void* pvAddress);
-                R_Free(tex[i]);
-                tex[i] = nullptr;
-            }
-        }
-    }
-};
-
-int AllocGoreRecord();
-GoreTextureCoordinates* FindGoreRecord(int tag);
-void DeleteGoreRecord(int tag);
-
-struct SGoreSurface {
-    int shader;
-    int mGoreTag;
-    int mDeleteTime;
-    int mFadeTime;
-    bool mFadeRGB;
-
-    int mGoreGrowStartTime;
-    int mGoreGrowEndTime; // set this to -1 to disable growing
-    // curscale = (curtime-mGoreGrowStartTime)*mGoreGrowFactor + mGoreGrowOffset;
-    float mGoreGrowFactor;
-    float mGoreGrowOffset;
-};
-
-class CGoreSet {
-public:
-    int mMyGoreSetTag;
-    unsigned char mRefCount;
-    std::multimap<int, SGoreSurface> mGoreRecords; // a map from surface index
-    CGoreSet(int tag) : mMyGoreSetTag(tag), mRefCount(0) {}
-    ~CGoreSet();
-};
-
-CGoreSet* FindGoreSet(int goreSetTag);
-CGoreSet* NewGoreSet();
-void DeleteGoreSet(int goreSetTag);
-
-#endif // _G2_GORE
+// the gore marks a model holds, the three games' (G2_gore.cpp)
+#include <shared/ghoul2/engine/G2_gore.h>
 
 struct SRagDollEffectorCollision {
     vec3_t effectorPosition;

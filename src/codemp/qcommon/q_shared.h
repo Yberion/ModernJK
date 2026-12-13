@@ -1729,42 +1729,8 @@ enum class memtag {
 template <> inline constexpr bool enableEnumArithmetic<memtag> = true;
 typedef memtag memtag_t;
 
-// rww - conveniently toggle "gore" code, for model decals and stuff.
-#define _G2_GORE
-
-typedef struct SSkinGoreData_s {
-    vec3_t angles;
-    vec3_t position;
-    int currentTime;
-    int entNum;
-    vec3_t rayDirection; // in world space
-    vec3_t hitLocation;  // in world space
-    vec3_t scale;
-    float SSize; // size of splotch in the S texture direction in world units
-    float TSize; // size of splotch in the T texture direction in world units
-    float theta; // angle to rotate the splotch
-
-    // growing stuff
-    int growDuration;             // time over which we want this to scale up, set to -1 for no scaling
-    float goreScaleStartFraction; // fraction of the final size at which we want the gore to initially appear
-
-    bool frontFaces;
-    bool backFaces;
-    bool baseModelOnly;
-    int lifeTime;         // effect expires after this amount of time
-    int fadeOutTime;      // specify the duration of fading, from the lifeTime (e.g. 3000 will start fading 3 seconds before removal and be faded entirely by
-                          // removal)
-    int shrinkOutTime;    // unimplemented
-    float alphaModulate;  // unimplemented
-    vec3_t tint;          // unimplemented
-    float impactStrength; // unimplemented
-
-    int shader; // shader handle
-
-    int myIndex; // used internally
-
-    bool fadeRGB; // specify fade method to modify RGB (by default, the alpha is set instead)
-} SSkinGoreData;
+// a gore mark a game asks of Ghoul2, one definition for the three games
+#include <shared/qcommon/q_ghoul2gore.h>
 
 /*
 ========================================================================

@@ -21,10 +21,8 @@
 add_library(sp_renderer_common INTERFACE)
 target_sources(sp_renderer_common INTERFACE
 	G2_API.cpp
-	G2_bolts.cpp
 	G2_bones.cpp
-	G2_misc.cpp
-	G2_surfaces.cpp
+	G2_save.cpp
 	tr_WorldEffects.cpp
 	tr_arb.cpp
 	tr_backend.cpp
@@ -54,15 +52,20 @@ target_sources(sp_renderer_common INTERFACE
 	tr_world.cpp
 	../qcommon/q_shared.cpp
 	../rd-common/tr_font.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_gore.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_misc.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_surfaces.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_curve.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_debug_draw.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_patch_stitch.cpp)
-target_include_directories(sp_renderer_common INTERFACE "${PROJECT_SOURCE_DIR}/src/code" "${PROJECT_SOURCE_DIR}/src")
+# its own folder: the renderer's tr_local.h for Ghoul2's shared files (src/shared/ghoul2/engine)
+target_include_directories(sp_renderer_common INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src/code" "${PROJECT_SOURCE_DIR}/src")
 target_compile_definitions(sp_renderer_common INTERFACE RENDERER _JK2EXE)
 target_link_libraries(sp_renderer_common INTERFACE vendored::gsl_lite modernjk_shared_common modernjk_safe_string
 	modernjk_rd_common modernjk_render_output_engine modernjk_ghoul2 OpenGL::GL)

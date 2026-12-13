@@ -1222,22 +1222,6 @@ void G_RunMissile(gentity_t* ent)
             // process collision records here...
             // make sure we only do this once, not for all the entrance wounds we might generate
             if ((coll.mFlags & G2_FRONTFACE) /* && !(hitModel)*/ && hitEnt->health) {
-                // create a new surface using the details of what poly/surface/model we hit
-                //				int newSurface = gi.G2API_AddSurface(&hitEnt->ghoul2[coll.mModelIndex], coll.mSurfaceIndex, coll.mPolyIndex, coll.mBarycentricI,
-                // coll.mBarycentricJ, 10); 				surfaceInfo_t	*newSuf = &hitEnt->ghoul2[coll.mModelIndex].mSlist[newSurface];
-                // attach a bolt to this surface
-                //				int newBolt = gi.G2API_AddBoltSurfNum(&hitEnt->ghoul2[coll.mModelIndex], newSurface);
-                // now attach an effect to this new bolt
-
-                //	Bolting on this effect just looks dumb and adds lots of unnecessary effects to the scene
-                //
-                //				G_PlayEffect( G_EffectIndex( "blaster/smoke_bolton") , coll.mModelIndex, newBolt, hitEnt->s.number);
-                //
-                //
-
-                //				G_SetBoltSurfaceRemoval(coll.mEntityNum, coll.mModelIndex, newBolt, newSurface, 10000);
-                //				hitModel = true;
-
                 if (trHitLoc == hitLocation_t::HL_NONE) {
                     G_GetHitLocFromSurfName(&g_entities[coll.mEntityNum],
                                             gi.G2API_GetSurfaceName(&g_entities[coll.mEntityNum].ghoul2[coll.mModelIndex], coll.mSurfaceIndex), &trHitLoc,

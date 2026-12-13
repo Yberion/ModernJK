@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_sound.h>
 
-inline constexpr int GAME_API_VERSION = 16;
+inline constexpr int GAME_API_VERSION = 17;
 
 // entity->svFlags
 // the server does not know how to interpret most of the values
@@ -280,8 +280,6 @@ typedef struct game_import_s {
     bool (*G2API_RemoveGhoul2Model)(CGhoul2Info_v& ghlInfo, const int modelIndex);
     bool (*G2API_SetSurfaceOnOff)(CGhoul2Info* ghlInfo, const char* surfaceName, const g2SurfaceFlags_t flags);
     bool (*G2API_SetRootSurface)(CGhoul2Info_v& ghlInfo, const int modelIndex, const char* surfaceName);
-    bool (*G2API_RemoveSurface)(CGhoul2Info* ghlInfo, const int index);
-    int (*G2API_AddSurface)(CGhoul2Info* ghlInfo, int surfaceNumber, int polyNumber, float BarycentricI, float BarycentricJ, int lod);
     bool (*G2API_GetBoneAnim)(CGhoul2Info* ghlInfo, const char* boneName, const int currentTime, float* currentFrame, int* startFrame, int* endFrame,
                               boneFlags_t* flags, float* animSpeed, int* modelList);
     bool (*G2API_GetBoneAnimIndex)(CGhoul2Info* ghlInfo, const int iBoneIndex, const int currentTime, float* currentFrame, int* startFrame, int* endFrame,
@@ -295,9 +293,7 @@ typedef struct game_import_s {
     bool (*G2API_StopBoneAnim)(CGhoul2Info* ghlInfo, const char* boneName);
     bool (*G2API_StopBoneAngles)(CGhoul2Info* ghlInfo, const char* boneName);
     bool (*G2API_RemoveBone)(CGhoul2Info* ghlInfo, const char* boneName);
-    bool (*G2API_RemoveBolt)(CGhoul2Info* ghlInfo, const int index);
     int (*G2API_AddBolt)(CGhoul2Info* ghlInfo, const char* boneName);
-    int (*G2API_AddBoltSurfNum)(CGhoul2Info* ghlInfo, const int surfIndex);
     bool (*G2API_AttachG2Model)(CGhoul2Info* ghlInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int toModel);
     bool (*G2API_DetachG2Model)(CGhoul2Info* ghlInfo);
     bool (*G2API_AttachEnt)(int* boltInfo, CGhoul2Info* ghlInfoTo, int toBoltIndex, int entNum, int toModelNum);
@@ -315,7 +311,6 @@ typedef struct game_import_s {
     void (*G2API_GiveMeVectorFromMatrix)(mdxaBone_t& boltMatrix, orientations_t flags, vec3_t& vec);
     void (*G2API_CleanGhoul2Models)(CGhoul2Info_v& ghoul2);
     IGhoul2InfoArray& (*TheGhoul2InfoArray)();
-    int (*G2API_GetParentSurface)(CGhoul2Info* ghlInfo, const int index);
     int (*G2API_GetSurfaceIndex)(CGhoul2Info* ghlInfo, const char* surfaceName);
     char* (*G2API_GetSurfaceName)(CGhoul2Info* ghlInfo, int surfNumber);
     char* (*G2API_GetGLAName)(CGhoul2Info* ghlInfo);

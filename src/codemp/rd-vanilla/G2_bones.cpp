@@ -3785,19 +3785,6 @@ void G2_Init_Bone_List(boneInfo_v& blist, int numBones)
     blist.reserve(numBones);
 }
 
-void G2_RemoveRedundantBoneOverrides(boneInfo_v& blist, int* activeBones)
-{
-    // walk the surface list, removing surface overrides or generated surfaces that are pointing at surfaces that aren't active anymore
-    for (size_t i = 0; i < blist.size(); i++) {
-        if (blist[i].boneNumber != -1) {
-            if (!activeBones[blist[i].boneNumber]) {
-                blist[i].flags = boneFlags_t::BONE_NONE;
-                G2_Remove_Bone_Index(blist, i);
-            }
-        }
-    }
-}
-
 int G2_Get_Bone_Index(CGhoul2Info* ghoul2, const char* boneName)
 {
     model_t* mod_m = R_GetModelByHandle(RE_RegisterModel(ghoul2->mFileName));

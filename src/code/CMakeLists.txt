@@ -103,9 +103,13 @@ if(modernjk_BUILD_FUZZ_TESTS)
 	# Ghoul2's engine side keeps the engine's shape and is not run through clang-tidy (GUIDELINES section 5): the library's
 	# checks (src/shared/ghoul2/.clang-tidy, every finding an error) would otherwise apply to its files here
 	set_source_files_properties(
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_gore.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_misc.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
+		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_surfaces.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
 		PROPERTIES SKIP_LINTING ON)
@@ -115,18 +119,21 @@ if(modernjk_BUILD_FUZZ_TESTS)
 			ghoul2/fuzz/fuzz_calls_sp.cpp
 			qcommon/q_shared.cpp
 			rd-vanilla/G2_API.cpp
-			rd-vanilla/G2_bolts.cpp
 			rd-vanilla/G2_bones.cpp
-			rd-vanilla/G2_misc.cpp
-			rd-vanilla/G2_surfaces.cpp
+			rd-vanilla/G2_save.cpp
 			rd-vanilla/tr_ghoul2.cpp
 			rd-vanilla/tr_model.cpp
+			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
+			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_gore.cpp
+			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_misc.cpp
 			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
+			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_surfaces.cpp
 			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 			${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp)
-		target_include_directories(${fuzzer} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
+		# rd-vanilla: the renderer's tr_local.h for Ghoul2's shared files (src/shared/ghoul2/engine)
+		target_include_directories(${fuzzer} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/rd-vanilla" "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
 		target_compile_definitions(${fuzzer} PRIVATE RENDERER _JK2EXE)
 		if(game STREQUAL "jo")
 			target_compile_definitions(${fuzzer} PRIVATE JK2_MODE "GHOUL2_FUZZ_MODELS_DEFAULT=\"${PROJECT_SOURCE_DIR}/build/ghoul2/jo/models\"")

@@ -4919,7 +4919,9 @@ void CG_AddGhoul2Mark(int shader, float size, vec3_t start, vec3_t end, int entn
     */
     // rwwFIXMEFIXME: fade has sorting issues with other non-fading decals, disabled until fixed
 
-    goreSkin.baseModelOnly = false;
+    goreSkin.useTheta = true;
+    goreSkin.depthStart = -1000;
+    goreSkin.depthEnd = 1000;
 
     goreSkin.currentTime = cg.time;
     goreSkin.entNum = entnum;
@@ -4932,7 +4934,7 @@ void CG_AddGhoul2Mark(int shader, float size, vec3_t start, vec3_t end, int entn
         VectorSet(goreSkin.scale, 1.0f, 1.0f, 1.0f);
     }
     else {
-        VectorCopy(goreSkin.scale, scale);
+        VectorCopy(scale, goreSkin.scale);
     }
 
     VectorCopy(start, goreSkin.hitLocation);

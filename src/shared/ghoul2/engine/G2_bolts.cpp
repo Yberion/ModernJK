@@ -21,85 +21,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-#include <server/exe_headers.h>
+// G2_bolts.cpp -- a model's bolts, so that entities can attach themselves to any surface or bone of it: the same in the
+// three games' renderers, each compiling it against its own headers (ghoul2/G2_skeleton.h, its renderer's tr_local.h)
+#include <ghoul2/G2_skeleton.h>
 
-#ifndef __Q_SHARED_H
-#include <qcommon/q_shared.h>
-#endif
-
-#if !defined(TR_LOCAL_H)
 #include "tr_local.h"
-#endif
 
-#if !defined(G2_H_INC)
-#include <ghoul2/G2.h>
-#endif
-
-#define G2_MODEL_OK(g) ((g) && (g)->mValid && (g)->aHeader && (g)->currentModel && (g)->animModel)
-
-//=====================================================================================================================
-// Bolt List handling routines - so entities can attach themselves to any part of the model in question
-
-// Given a bone number, see if that surface is already in our surfacelist list
-int G2_Find_Bolt_Surface_Num(boltInfo_v& bltlist, const int surfaceNum, const g2SurfaceFlags_t flags)
-{
-    // look through entire list
-    for (size_t i = 0; i < bltlist.size(); i++) {
-        if ((bltlist[i].surfaceNumber == surfaceNum) && ((bltlist[i].surfaceType & flags) == flags)) {
-            return i;
-        }
-    }
-
-    // didn't find it
-    return -1;
-}
-
-//=========================================================================================
-//// Public Bolt Routines
-int G2_Add_Bolt_Surf_Num(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist, const int surfNum)
-{
-    assert(ghlInfo && ghlInfo->mValid);
-    boltInfo_t tempBolt;
-
-    assert(surfNum >= 0 && surfNum < (int)slist.size());
-    // ensure surface num is valid
-    if (surfNum >= (int)slist.size()) {
-        return -1;
-    }
-
-    // look through entire list - see if it's already there first
-    for (size_t i = 0; i < bltlist.size(); i++) {
-        // already there??
-        if (bltlist[i].surfaceNumber == surfNum) {
-            // increment the usage count
-            bltlist[i].boltUsed++;
-            return i;
-        }
-    }
-
-    // we have a surface
-    // look through entire list - see if it's already there first
-    for (size_t i = 0; i < bltlist.size(); i++) {
-        // if this surface entry has info in it, bounce over it
-        if (bltlist[i].boneNumber == -1 && bltlist[i].surfaceNumber == -1) {
-            // if we found an entry that had a -1 for the bone / surface number, then we hit a surface / bone slot that was empty
-            bltlist[i].surfaceNumber = surfNum;
-            bltlist[i].surfaceType = g2SurfaceFlags_t::G2SURFACEFLAG_GENERATED;
-            bltlist[i].boltUsed = 1;
-            return i;
-        }
-    }
-
-    // ok, we didn't find an existing surface of that name, or an empty slot. Lets add an entry
-    tempBolt.surfaceNumber = surfNum;
-    tempBolt.surfaceType = g2SurfaceFlags_t::G2SURFACEFLAG_GENERATED;
-    tempBolt.boneNumber = -1;
-    tempBolt.boltUsed = 1;
-    bltlist.push_back(tempBolt);
-    return bltlist.size() - 1;
-}
-
-void G2_Bolt_Not_Found(const char* boneName, const char* modName);
 int G2_Add_Bolt(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist, const char* boneName)
 {
     assert(ghlInfo && ghlInfo->mValid);
@@ -108,8 +35,6 @@ int G2_Add_Bolt(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist,
     mdxaSkelOffsets_t* offsets;
     boltInfo_t tempBolt;
     g2SurfaceFlags_t flags;
-
-    assert(G2_MODEL_OK(ghlInfo));
 
     // first up, we'll search for that which this bolt names in all the surfaces
     surfNum = G2_IsSurfaceLegal(ghlInfo->currentModel, boneName, &flags);
@@ -133,7 +58,6 @@ int G2_Add_Bolt(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist,
                 // if we found an entry that had a -1 for the bone / surface number, then we hit a surface / bone slot that was empty
                 bltlist[i].surfaceNumber = surfNum;
                 bltlist[i].boltUsed = 1;
-                bltlist[i].surfaceType = g2SurfaceFlags_t::G2SURFACEFLAG_NONE;
                 return i;
             }
         }
@@ -142,7 +66,6 @@ int G2_Add_Bolt(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist,
         tempBolt.surfaceNumber = surfNum;
         tempBolt.boneNumber = -1;
         tempBolt.boltUsed = 1;
-        tempBolt.surfaceType = g2SurfaceFlags_t::G2SURFACEFLAG_NONE;
         bltlist.push_back(tempBolt);
         return bltlist.size() - 1;
     }
@@ -164,10 +87,6 @@ int G2_Add_Bolt(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist,
     // check to see we did actually make a match with a bone in the model
     if (x == ghlInfo->aHeader->numBones) {
         // didn't find it? Error
-        // assert(0&&x == mod_a->mdxa->numBones);
-#if _DEBUG
-        G2_Bolt_Not_Found(boneName, ghlInfo->mFileName);
-#endif
         return -1;
     }
 
@@ -188,7 +107,6 @@ int G2_Add_Bolt(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist,
             // if we found an entry that had a -1 for the bonenumber, then we hit a bone slot that was empty
             bltlist[i].boneNumber = x;
             bltlist[i].boltUsed = 1;
-            bltlist[i].surfaceType = g2SurfaceFlags_t::G2SURFACEFLAG_NONE;
             return i;
         }
     }
@@ -197,29 +115,74 @@ int G2_Add_Bolt(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist,
     tempBolt.boneNumber = x;
     tempBolt.surfaceNumber = -1;
     tempBolt.boltUsed = 1;
-    tempBolt.surfaceType = g2SurfaceFlags_t::G2SURFACEFLAG_NONE;
     bltlist.push_back(tempBolt);
     return bltlist.size() - 1;
 }
 
-// Given a model handle, and a bone name, we want to remove this bone from the bone override list
+// remove a use of a bolt; unused, it is freed, and the free bolts at the list's end are removed
 bool G2_Remove_Bolt(boltInfo_v& bltlist, int index)
 {
-    // did we find it? (one of the list's bolts: a game's call may give any int)
-    if (index >= 0 && index < (int)bltlist.size()) {
-        bltlist[index].boltUsed--;
-        if (!bltlist[index].boltUsed) {
-            // set this bone to not used
-            bltlist[index].boneNumber = -1;
-            bltlist[index].surfaceNumber = -1;
-        }
-        return true;
+    // one of the list's bolts: a caller may give any int
+    if (index < 0 || index >= (int)bltlist.size()) {
+        return false;
     }
-    return false;
+    bltlist[index].boltUsed--;
+    if (!bltlist[index].boltUsed) {
+        // set this bone to not used
+        bltlist[index].boneNumber = -1;
+        bltlist[index].surfaceNumber = -1;
+
+        unsigned int newSize = bltlist.size();
+        // now look through the list from the back and see if there is a block of -1's we can resize off the end of the list
+        for (int i = bltlist.size() - 1; i > -1; i--) {
+            if ((bltlist[i].surfaceNumber == -1) && (bltlist[i].boneNumber == -1)) {
+                newSize = i;
+            }
+            // once we hit one that isn't a -1, we are done.
+            else {
+                break;
+            }
+        }
+        // do we need to resize?
+        if (newSize != bltlist.size()) {
+            // yes, so lets do it
+            bltlist.resize(newSize);
+        }
+    }
+    return true;
 }
 
 // set the bolt list to all unused so the bone transformation routine ignores it.
 void G2_Init_Bolt_List(boltInfo_v& bltlist)
 {
     bltlist.clear();
+}
+
+// remove any bolts that reference surfaces or bones that aren't active anymore
+void G2_RemoveRedundantBolts(boltInfo_v& bltlist, int* activeSurfaces, int* activeBones)
+{
+    // walk the bolt list
+    for (size_t i = 0; i < bltlist.size(); i++) {
+        // are we using this bolt?
+        if ((bltlist[i].surfaceNumber != -1) || (bltlist[i].boneNumber != -1)) {
+            // is this referenceing a surface?
+            if (bltlist[i].surfaceNumber != -1) {
+                // look for it in the active surfaces list
+                if (!activeSurfaces[bltlist[i].surfaceNumber]) {
+                    // no - we want to remove this bolt, regardless of how many people are using it
+                    bltlist[i].boltUsed = 1;
+                    G2_Remove_Bolt(bltlist, i);
+                }
+            }
+            // no, must be looking at a bone then
+            else {
+                // is that bone active then?
+                if (!activeBones[bltlist[i].boneNumber]) {
+                    // no - we want to remove this bolt, regardless of how many people are using it
+                    bltlist[i].boltUsed = 1;
+                    G2_Remove_Bolt(bltlist, i);
+                }
+            }
+        }
+    }
 }

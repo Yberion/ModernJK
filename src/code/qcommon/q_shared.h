@@ -34,11 +34,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/qcommon/q_color.h>
 #include <shared/qcommon/q_string.h>
 
-// rww - conveniently toggle "gore" code, for model decals and stuff.
-#ifndef JK2_MODE
-#define _G2_GORE
-#endif // !JK2_MODE
-
 #if JK2_MODE
 #define PRODUCT_NAME "openjo_sp"
 
@@ -2304,45 +2299,8 @@ enum class connstate_t {
     CA_CINEMATIC     // playing a cinematic or a static pic, not connected to a server
 };
 
-typedef struct SSkinGoreData_s {
-    vec3_t angles;
-    vec3_t position;
-    int currentTime;
-    int entNum;
-    vec3_t rayDirection; // in world space
-    vec3_t hitLocation;  // in world space
-    vec3_t scale;
-    float SSize;      // size of splotch in the S texture direction in world units
-    float TSize;      // size of splotch in the T texture direction in world units
-    float theta;      // angle to rotate the splotch
-    vec3_t uaxis;     // mark direction
-    float depthStart; // limit marks begin depth
-    float depthEnd;   // depth to stop making marks
-
-    bool useTheta;
-    bool frontFaces;
-    bool backFaces;
-    bool fadeRGB; // specify fade method to modify RGB (by default, the alpha is set instead)
-
-    // growing stuff
-    int growDuration;             // time over which we want this to scale up, set to -1 for no scaling
-    float goreScaleStartFraction; // fraction of the final size at which we want the gore to initially appear
-
-    // bool		baseModelOnly;
-    int lifeTime;    // effect expires after this amount of time
-    int firstModel;  // which model to start the gore on (can skip the first)
-    int fadeOutTime; // specify the duration of fading, from the lifeTime (e.g. 3000 will start fading 3 seconds before removal and be faded entirely by
-                     // removal)
-    // int				shrinkOutTime;			// unimplemented
-    // float			alphaModulate;			// unimplemented
-    // vec3_t			tint;					// unimplemented
-    // float			impactStrength;			// unimplemented
-
-    int shader; // shader handle
-
-    int myIndex; // used internally
-
-} SSkinGoreData;
+// a gore mark a game asks of Ghoul2, one definition for the three games
+#include <shared/qcommon/q_ghoul2gore.h>
 
 // rww - used for my ik stuff (ported directly from mp)
 typedef struct {

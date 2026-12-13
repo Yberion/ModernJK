@@ -20,10 +20,7 @@
 # The multiplayer client's renderer (OpenGL), which the client loads
 add_library(rd-vanilla MODULE
 	G2_API.cpp
-	G2_bolts.cpp
 	G2_bones.cpp
-	G2_misc.cpp
-	G2_surfaces.cpp
 	tr_WorldEffects.cpp
 	tr_arb.cpp
 	tr_backend.cpp
@@ -50,8 +47,11 @@ add_library(rd-vanilla MODULE
 	tr_surface.cpp
 	tr_surfacesprites.cpp
 	tr_world.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_file.cpp
-	../ghoul2/G2_gore.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_gore.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_misc.cpp
+	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_surfaces.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skin_cache.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_trace.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
@@ -62,7 +62,8 @@ add_library(rd-vanilla MODULE
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_debug_draw.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_patch_stitch.cpp)
 set_target_properties(rd-vanilla PROPERTIES OUTPUT_NAME "rd-vanilla_${modernjk_ARCH}" PREFIX "")
-target_include_directories(rd-vanilla PRIVATE "${PROJECT_SOURCE_DIR}/src/codemp" "${PROJECT_SOURCE_DIR}/src")
+# its own folder: the renderer's tr_local.h for Ghoul2's shared files (src/shared/ghoul2/engine)
+target_include_directories(rd-vanilla PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src/codemp" "${PROJECT_SOURCE_DIR}/src")
 # RENDERER: the instances reached as the renderer's own (G2_types.h)
 target_compile_definitions(rd-vanilla PRIVATE RENDERER)
 target_link_libraries(rd-vanilla PRIVATE modernjk_shared_common modernjk_rd_common modernjk_render_output_engine modernjk_ghoul2 OpenGL::GL modernjk_options
