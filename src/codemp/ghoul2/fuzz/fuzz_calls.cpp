@@ -18,15 +18,25 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-// fuzz_calls.cpp -- libFuzzer target on the dedicated server's renderer (rd-dedicated): the Ghoul2 calls a game module
-// makes through the server's game API (server/sv_gameapi.cpp's wrappers, the same arguments: the instance the game
-// holds, the server's time), one after the other with any values the input gives: models created on the game's own
-// models, removed, copied and duplicated; bones' animations, angles and their removal; bolts and their matrices, with
-// and without the skeleton's reconstruction; the surfaces on and off and the root surface; a new origin; the ragdoll
-// set, animated, pushed and reset; the inverse kinematics; the traces' test. The renderer's sources are built here as the server builds them, against what this
-// file gives in place of the engine: its import table (the files read from a folder of the game's extracted models, GHOUL2_FUZZ_MODELS or the build's
-// build/ghoul2/models; silent commands; the cvars kept here; a world without walls for the ragdoll), the zone's memory from the C library, a silent print; an
-// error that drops the server's game (Q_Error) ends the input, as the map ends. Example:
+// fuzz_calls.cpp -- libFuzzer targets on the multiplayer's renderers: the Ghoul2 calls a game module makes through the
+// server's game API (server/sv_gameapi.cpp's wrappers, the same arguments: the instance the game holds, the server's
+// time), one after the other with any values the input gives: models created on the game's own models, removed, copied
+// and duplicated; bones' animations, angles and their removal; bolts and their matrices, with and without the
+// skeleton's reconstruction; the surfaces on and off and the root surface; a new origin; a pose copied; the ragdoll
+// set, animated, pushed and reset; the inverse kinematics; the traces' test.
+// - ghoul2_fuzz_calls (DEDICATED), on the dedicated server's renderer (rd-dedicated): its sources are built as the
+//   server builds them, against what this file gives in place of the engine.
+// - ghoul2_fuzz_calls_cl, on the client's renderer (rd-vanilla): the same calls, made by the listen server's game, the
+//   cgame or the UI, as the input says at each model's creation, so that their models' registrations share the cache as
+//   on a listen server (client/cl_cgameapi.cpp's and cl_uiapi.cpp's wrappers); with the calls only the cgame and the UI
+//   make: the gore marks, an entity or a model bolted to a model, the skinless models, and the instances drawn. Its
+//   Ghoul2 files and its models' cache are built as the renderer builds them, against what this file gives in place of
+//   the engine and of the rest of the renderer: the shaders, the skins, the lighting, and the back end, to which an
+//   entity's surfaces are handed once it has added them all, each body's before its gore marks.
+// What this file gives in place of the engine: its import table (the files read from a folder of the game's extracted
+// models, GHOUL2_FUZZ_MODELS or the build's build/ghoul2/models; silent commands; the cvars kept here; a world without
+// walls for the ragdoll), the zone's memory from the C library, a silent print; an error that drops the module
+// (Q_Error) ends the input, as the map ends. Example:
 //   ghoul2_fuzz_calls <work folder>
 
 #include <ghoul2/G2.h>
@@ -34,7 +44,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/ghoul2/engine/G2_digest_fuzz.h>
 #include <ghoul2/g2_local.h>
 #include <qcommon/MiniHeap.h>
+#ifdef DEDICATED
 #include <rd-dedicated/tr_local.h>
+#else
+#include <rd-vanilla/tr_local.h>
+#endif
 #include <shared/ghoul2/fuzz/reader.h>
 
 #include <array>
@@ -48,8 +62,19 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <string>
 #include <vector>
 
+#ifdef DEDICATED
 extern void R_SVModelInit(void);
 refexport_t* GetRefAPI(int apiVersion, refimport_t* rimp);
+#else
+// the drawing's calls (tr_ghoul2.cpp)
+void R_AddGhoulSurfaces(trRefEntity_t* ent);
+void RB_SurfaceGhoul(CRenderableSurface* surf);
+
+refimport_t ri;
+trGlobals_t tr;
+shaderCommands_t tess;
+glconfig_t glConfig;
+#endif
 
 // the engine's zone: the C library's memory
 void* Z_Malloc(int iSize, memtag_t /*eTag*/, bool bZeroit, int /*iAlign*/)
@@ -204,12 +229,17 @@ void BoxTrace(trace_t* results, const vec3_t /*start*/, const vec3_t end, const 
     results->entityNum = ENTITYNUM_NONE;
 }
 
-// the calls come from the game's module, which registers the server's models
+// the module the calls come from: the server's game, which registers the server's models, or (the client's target) the
+// cgame or the UI, whose models the client registers
+vm_t& CurrentModule()
+{
+    static vm_t module{};
+    return module;
+}
+
 vm_t* CurrentVM()
 {
-    static vm_t game{};
-    game.slot = vmSlots_t::VM_GAME;
-    return &game;
+    return &CurrentModule();
 }
 
 // the server's space for the models skinned by the traces' test (sv_init.cpp's)
@@ -224,19 +254,10 @@ IHeapAllocator* VertSpaceServer()
     return &VertSpace();
 }
 
-// the renderer's exports, for the calls the game API makes through them
-refexport_t*& Exports()
+// the engine's import table
+refimport_t Imports()
 {
-    static refexport_t* re = nullptr;
-    return re;
-}
-
-void InitRenderer()
-{
-    if (Exports() != nullptr) {
-        return;
-    }
-    static refimport_t imports{};
+    refimport_t imports{};
     imports.Milliseconds = Milliseconds;
     imports.Hunk_Alloc = HunkAlloc;
     imports.Z_Free = Z_Free;
@@ -254,6 +275,24 @@ void InitRenderer()
     imports.Com_TheHunkMarkHasBeenMade = HunkMarkMade;
     imports.GetCurrentVM = CurrentVM;
     imports.GetG2VertSpaceServer = VertSpaceServer;
+    return imports;
+}
+
+#ifdef DEDICATED
+
+// the renderer's exports, for the calls the game API makes through them
+refexport_t*& Exports()
+{
+    static refexport_t* re = nullptr;
+    return re;
+}
+
+void InitRenderer()
+{
+    if (Exports() != nullptr) {
+        return;
+    }
+    static refimport_t imports = Imports();
     CvarGet("dedicated", "1", cvarFlags_t::CVAR_NONE, nullptr);
     CvarGet("r_ghoul2Digest", G2Digest_FuzzFile() != nullptr ? "1" : "0", cvarFlags_t::CVAR_NONE, nullptr);
     refexport_t* re = GetRefAPI(REF_API_VERSION, &imports);
@@ -262,6 +301,68 @@ void InitRenderer()
     re->InitShaders(true);
     re->SVModelInit();
 }
+
+#else
+
+// the cgame is loaded: the ragdoll's traces are its own, in a world without walls
+bool CGVMLoaded()
+{
+    return true;
+}
+
+void RagTrace(trace_t* results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int /*passEntityNum*/, contentsFlags_t mask)
+{
+    BoxTrace(results, start, end, mins, maxs, 0, mask);
+}
+
+// the shaders of the models: one default shader
+shader_t& DefaultShader()
+{
+    static shader_t shader{};
+    shader.defaultShader = true;
+    return shader;
+}
+
+// the surfaces an entity's drawing adds, handed to the back end once it has added them all
+std::vector<surfaceType_t*>& AddedSurfaces()
+{
+    static std::vector<surfaceType_t*> surfaces;
+    return surfaces;
+}
+
+// the back end: the surfaces drawn in the order added, each body's before the gore marks chained to it
+void DrawAddedSurfaces()
+{
+    for (surfaceType_t* surface : AddedSurfaces()) {
+        if (*surface == surfaceType_t::SF_MDX) {
+            RB_SurfaceGhoul(reinterpret_cast<CRenderableSurface*>(surface));
+        }
+    }
+    AddedSurfaces().clear();
+}
+
+void InitRenderer()
+{
+    static bool done = false;
+    if (done) {
+        return;
+    }
+    done = true;
+    ri = Imports();
+    ri.CGVMLoaded = CGVMLoaded;
+    ri.CGVM_RagTrace = RagTrace;
+    g2Digest.on = G2Digest_FuzzFile() != nullptr;
+    R_ModelInit();
+    // a world without fog, which the drawing of an entity reads unless the scene has none (a menu's, RDF_NOWORLDMODEL)
+    static world_t world{};
+    tr.world = &world;
+    tr.defaultShader = &DefaultShader();
+    tr.shadowShader = &DefaultShader();
+    tr.projectionShadowShader = &DefaultShader();
+    tess.shader = &DefaultShader();
+}
+
+#endif
 
 // the game's models the instances are made of: the players' skeleton, a player, a creature and a vehicle with their own
 // skeletons, a weapon on the built-in skeleton of one bone; a file missing, a name longer than an instance's record
@@ -279,6 +380,16 @@ constexpr std::array<const char*, 20> BONES{"model_root", "pelvis",  "Motion",  
                                             "face",       "",        "no_such_bone", "r_hand"};
 constexpr std::array<const char*, 12> SURFACES{"head",  "torso",  "hips",       "r_arm",          "l_arm", "r_leg",
                                                "l_leg", "r_hand", "head_torso", "torso_cap_head", "",      "no_such_surface"};
+
+#ifdef DEDICATED
+constexpr unsigned CALLS = 26;
+#else
+// with the cgame's and the UI's own calls and the drawing
+constexpr unsigned CALLS = 31;
+// the modules a model's creation comes from: the listen server's game before the client loads its media (the server's
+// registration), the cgame and the UI (the client's)
+constexpr std::array<vmSlots_t, 3> MODULES{vmSlots_t::VM_GAME, vmSlots_t::VM_CGAME, vmSlots_t::VM_UI};
+#endif
 
 using ghoul2::fuzz::Reader;
 
@@ -345,13 +456,17 @@ void Session::Call(Reader& in)
 {
     const std::uint8_t op = in.Byte();
     const char* bone = BONES[in.Byte() % BONES.size()];
-    switch (op % 26) {
+    switch (op % CALLS) {
     case 0: { // a model, as SV_G2API_InitGhoul2Model: no instance and no call for a name the renderer refuses
         CGhoul2Info_v*& g2 = Instance(in);
         const char* model = MODELS[in.Byte() % MODELS.size()];
         const int modelIndex = ModelIndex(in);
         const int modelFlags = in.IntWithin(0, 0, true);
         const int lodBias = in.IntWithin(-2, 4, false);
+#ifndef DEDICATED
+        // the module making this call and those after it (CL_G2API_InitGhoul2Model for the cgame and the UI)
+        CurrentModule().slot = MODULES[in.Byte() % MODULES.size()];
+#endif
         if (model[0] != '\0' && std::strlen(model) < sizeof(CGhoul2Info::mFileName)) {
             if (g2 == nullptr) {
                 g2 = new CGhoul2Info_v;
@@ -531,8 +646,13 @@ void Session::Call(Reader& in)
             case 2:
                 G2Digest_Call<G2API_RagEffectorGoal>(*g2, bone, (which & 8U) != 0 ? nullptr : a);
                 break;
-            case 3: // the call no game made (G2API_GetRagBonePos, no effect)
+            case 3: { // SV_G2API_CopyGhoul2Pose, where a call no game made was: the input read as before
+                CGhoul2Info_v* to = instances[(which / 6) % instances.size()];
+                if (to != nullptr) {
+                    G2Digest_Call<G2API_CopyGhoul2Pose>(*g2, *to);
+                }
                 break;
+            }
             case 4:
                 G2Digest_Call<G2API_RagEffectorKick>(*g2, bone, a);
                 break;
@@ -675,6 +795,92 @@ void Session::Call(Reader& in)
         }
         break;
     }
+#ifndef DEDICATED
+    case 26: { // CL_G2API_AddSkinGore (the cgame's CG_AddGhoul2Mark), CL_G2API_ClearSkinGore
+        CGhoul2Info_v* g2 = Instance(in);
+        SSkinGoreData gore{};
+        Vector(in, 360.0f, gore.angles);
+        Vector(in, 256.0f, gore.position);
+        gore.currentTime = time;
+        gore.entNum = in.IntWithin(0, 1023, false);
+        Vector(in, 1.0f, gore.rayDirection);
+        Vector(in, 256.0f, gore.hitLocation);
+        Vector(in, 2.0f, gore.scale);
+        gore.SSize = Value(in, 16.0f);
+        gore.TSize = Value(in, 16.0f);
+        gore.theta = Value(in, 360.0f);
+        Vector(in, 1.0f, gore.uaxis);
+        gore.depthStart = Value(in, 1000.0f);
+        gore.depthEnd = Value(in, 1000.0f);
+        gore.useTheta = (in.Byte() & 1U) != 0;
+        gore.frontFaces = (in.Byte() & 1U) != 0;
+        gore.backFaces = (in.Byte() & 1U) != 0;
+        gore.growDuration = in.IntWithin(-1, 1000, false);
+        gore.goreScaleStartFraction = Value(in, 1.0f);
+        gore.lifeTime = in.IntWithin(0, 10000, false);
+        gore.firstModel = in.IntWithin(0, 4, (in.Byte() & 7U) == 0);
+        gore.fadeOutTime = in.IntWithin(0, 10000, false);
+        const bool clear = (in.Byte() & 7U) == 0;
+        if (g2 != nullptr) {
+            if (clear) {
+                G2Digest_Call<G2API_ClearSkinGore>(*g2);
+            }
+            else {
+                G2Digest_Call<G2API_AddSkinGore>(*g2, gore);
+            }
+        }
+        break;
+    }
+    case 27: { // CL_G2API_GetNumGoreMarks, CL_G2API_SkinlessModel
+        CGhoul2Info_v* g2 = Instance(in);
+        const int modelIndex = ModelIndex(in);
+        if (g2 != nullptr) {
+            static_cast<void>(G2Digest_Call<G2API_GetNumGoreMarks>(*g2, modelIndex));
+            static_cast<void>(G2Digest_Call<G2API_SkinlessModel>(*g2, modelIndex));
+        }
+        break;
+    }
+    case 28: { // CGFX_PlayBoltedEffectID, CL_G2API_AttachEnt: an entity (an effect) bolted to a model's bolt
+        const std::size_t slot = in.Byte() % instances.size();
+        const int modelIndex = ModelIndex(in);
+        const int bolt = (in.Byte() & 3U) != 0 ? bolts[slot] : in.IntWithin(-2, 64, (in.Byte() & 1U) != 0);
+        const int entNum = in.IntWithin(0, 1023, (in.Byte() & 7U) == 0);
+        const int toModel = ModelIndex(in);
+        if (instances[slot] != nullptr) {
+            int boltInfo = 0;
+            G2Digest_Call<G2API_AttachEnt>(&boltInfo, *instances[slot], modelIndex, bolt, entNum, toModel);
+        }
+        break;
+    }
+    case 29: { // CL_G2API_AttachG2Model (the UI's): a model bolted to another instance's bolt
+        CGhoul2Info_v* from = Instance(in);
+        const int modelFrom = ModelIndex(in);
+        const std::size_t slot = in.Byte() % instances.size();
+        const int bolt = (in.Byte() & 3U) != 0 ? bolts[slot] : in.IntWithin(-2, 64, (in.Byte() & 1U) != 0);
+        const int toModel = ModelIndex(in);
+        if (from != nullptr && instances[slot] != nullptr) {
+            G2Digest_Call<G2API_AttachG2Model>(*from, modelFrom, *instances[slot], bolt, toModel);
+        }
+        break;
+    }
+    case 30: { // the instance drawn (the cgame's entity, RE_AddRefEntityToScene, its Ghoul2 surfaces), the back end
+        CGhoul2Info_v* g2 = Instance(in);
+        trRefEntity_t ent{};
+        Vector(in, 360.0f, ent.e.angles);
+        Vector(in, 256.0f, ent.e.origin);
+        AnglesToAxis(ent.e.angles, ent.e.axis);
+        Vector(in, 2.0f, ent.e.modelScale);
+        ent.e.renderfx = static_cast<renderFxFlags_t>(in.Word());
+        tr.refdef.time = time;
+        tr.refdef.rdflags = (in.Byte() & 3U) == 0 ? refdefFlags_t::RDF_NOWORLDMODEL : refdefFlags_t::RDF_NONE;
+        if (g2 != nullptr) {
+            ent.e.ghoul2 = g2;
+            R_AddGhoulSurfaces(&ent);
+            DrawAddedSurfaces();
+        }
+        break;
+    }
+#endif
     default: // a model removed by its index, as the game's SV_G2API_HasGhoul2ModelOnIndex then SV_G2API_RemoveGhoul2Models
     {
         CGhoul2Info_v*& g2 = Instance(in);
@@ -689,10 +895,94 @@ void Session::Call(Reader& in)
 
 } // namespace
 
+#ifndef DEDICATED
+// the rest of the renderer the models' cache and the drawing call: no culling, no light, one default shader, no skin;
+// the surfaces kept for the back end, whose batch is emptied when it is full; no images, no lightmaps
+cullResult_t R_CullLocalPointAndRadius(const vec3_t /*origin*/, float /*radius*/)
+{
+    return cullResult_t::CULL_IN;
+}
+void R_SetupEntityLighting(const trRefdef_t* /*refdef*/, trRefEntity_t* /*ent*/) {}
+shader_t* R_GetShaderByHandle(qhandle_t /*hShader*/)
+{
+    return &DefaultShader();
+}
+shader_t* R_FindShader(const char* /*name*/, const int* /*lightmapIndex*/, const byte* /*styles*/, bool /*mipRawImage*/)
+{
+    return &DefaultShader();
+}
+qhandle_t RE_RegisterShader(const char* /*name*/)
+{
+    return 0;
+}
+bool ShaderHashTableExists()
+{
+    return true;
+}
+void KillTheShaderHashTable() {}
+skin_t* R_GetSkinByHandle(qhandle_t /*hSkin*/)
+{
+    return nullptr;
+}
+float ProjectRadius(float /*r*/, vec3_t /*location*/)
+{
+    return 1.0f;
+}
+void R_AddDrawSurf(surfaceType_t* surface, shader_t* /*shader*/, int /*fogIndex*/, int /*dlightMap*/)
+{
+    AddedSurfaces().push_back(surface);
+}
+void RB_CheckOverflow(int /*verts*/, int /*indexes*/)
+{
+    if (tess.numVertexes + 1000 >= SHADER_MAX_VERTEXES || tess.numIndexes + 6000 >= SHADER_MAX_INDEXES) {
+        tess.numVertexes = 0;
+        tess.numIndexes = 0;
+    }
+}
+void R_Images_DeleteLightMaps() {}
+bool RE_RegisterImages_LevelLoadEnd()
+{
+    return false;
+}
+const int lightmapsNone[MAXLIGHTMAPS] = {LIGHTMAP_NONE, LIGHTMAP_NONE, LIGHTMAP_NONE, LIGHTMAP_NONE};
+const byte stylesDefault[MAXLIGHTMAPS] = {LS_NORMAL, LS_LSNONE, LS_LSNONE, LS_LSNONE};
+// the renderer's start, its scene and the maps' models (a name starting with '#'), which the Ghoul2 calls never reach
+void R_Init() {}
+void RE_ClearScene() {}
+void RE_LoadWorldMap_Actual(const char* /*name*/, world_t& /*worldData*/, int /*index*/) {}
+// no glow pass: a surface's drawing frees it
+bool g_bRenderGlowingObjects = false;
+bool g_bDynamicGlowSupported = false;
+
+// the cvars the renderer's files read, at the renderer's defaults; the ragdoll's on (broadsword 1), as a player sets it
+cvar_t* r_lodbias = CvarGet("r_lodbias", "0", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* r_lodscale = CvarGet("r_lodscale", "5", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* r_autolodscalevalue = CvarGet("r_autolodscalevalue", "0", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* r_shadows = CvarGet("cg_shadows", "1", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* r_shadowRange = CvarGet("r_shadowRange", "1000", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* r_noServerGhoul2 = CvarGet("r_noserverghoul2", "0", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* r_DynamicGlow = CvarGet("r_DynamicGlow", "0", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* r_Ghoul2AnimSmooth = CvarGet("r_ghoul2animsmooth", "0.3", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* r_modelpoolmegs = CvarGet("r_modelpoolmegs", "20", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* r_verbose = CvarGet("r_verbose", "0", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* broadsword = CvarGet("broadsword", "1", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* broadsword_kickbones = CvarGet("broadsword_kickbones", "1", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* broadsword_kickorigin = CvarGet("broadsword_kickorigin", "1", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* broadsword_dontstopanim = CvarGet("broadsword_dontstopanim", "0", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* broadsword_waitforshot = CvarGet("broadsword_waitforshot", "0", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* broadsword_ragtobase = CvarGet("broadsword_ragtobase", "2", cvarFlags_t::CVAR_NONE, nullptr);
+cvar_t* broadsword_dircap = CvarGet("broadsword_dircap", "64", cvarFlags_t::CVAR_NONE, nullptr);
+#endif
+
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size)
 {
     InitRenderer();
     G2Digest_FuzzStart();
+    CurrentModule().slot = vmSlots_t::VM_GAME;
+#ifndef DEDICATED
+    // the surfaces of a drawing an error left in the middle, not drawn
+    AddedSurfaces().clear();
+#endif
     Reader in({data, size});
     Session session;
     try {

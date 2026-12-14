@@ -32,10 +32,13 @@ if(modernjk_BUILD_MP_CLIENT)
 	add_subdirectory(ui)
 	add_subdirectory(rd-vanilla)
 endif()
-# The dedicated server's renderer fuzzed through the Ghoul2 calls a game module makes (ghoul2/fuzz/fuzz_calls.cpp): its
-# sources built here as the server builds them, the engine's parts they call given by the target; the game's models
-# extracted into build/ghoul2/models (GHOUL2_FUZZ_MODELS for another folder). Clang only, instrumented for libFuzzer as
-# the other fuzzers (llvm-mingw's driver refuses -fsanitize=fuzzer: the coverage it implies and libFuzzer's archive)
+# The multiplayer's renderers fuzzed through the Ghoul2 calls their modules make (ghoul2/fuzz/fuzz_calls.cpp): the
+# dedicated server's (ghoul2_fuzz_calls) through the server's game API, its sources built here as the server builds
+# them, the engine's parts they call given by the target; the client's (ghoul2_fuzz_calls_cl) through the game's, the
+# cgame's and the UI's, with the drawing, its Ghoul2 files and its models' cache built here as the renderer builds them,
+# the rest of the renderer given by the target. The game's models extracted into build/ghoul2/models
+# (GHOUL2_FUZZ_MODELS for another folder). Clang only, instrumented for libFuzzer as the other fuzzers (llvm-mingw's
+# driver refuses -fsanitize=fuzzer: the coverage it implies and libFuzzer's archive)
 if(modernjk_BUILD_FUZZ_TESTS)
 	# Ghoul2's engine side keeps the engine's shape and is not run through clang-tidy (GUIDELINES section 5): the library's
 	# checks (src/shared/ghoul2/.clang-tidy, every finding an error) would otherwise apply to its files here
@@ -53,7 +56,7 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_triangle_trees.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_load.cpp
 		PROPERTIES SKIP_LINTING ON)
-	add_executable(ghoul2_fuzz_calls
+	set(ghoul2_fuzz_shared
 		ghoul2/fuzz/fuzz_calls.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_API.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_bolts.cpp
@@ -68,7 +71,9 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_load.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_model.cpp
 		${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
-		qcommon/q_shared.cpp
+		qcommon/q_shared.cpp)
+	add_executable(ghoul2_fuzz_calls
+		${ghoul2_fuzz_shared}
 		rd-dedicated/tr_backend.cpp
 		rd-dedicated/tr_ghoul2.cpp
 		rd-dedicated/tr_init.cpp
@@ -77,19 +82,27 @@ if(modernjk_BUILD_FUZZ_TESTS)
 		rd-dedicated/tr_model.cpp
 		rd-dedicated/tr_shader.cpp
 		rd-dedicated/tr_skin.cpp)
-	# rd-dedicated: the renderer's tr_local.h for Ghoul2's shared files (src/shared/ghoul2/engine)
+	# the renderer's folder: its tr_local.h for Ghoul2's shared files (src/shared/ghoul2/engine)
 	target_include_directories(ghoul2_fuzz_calls PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/rd-dedicated" "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
-	# RENDERER: the instances reached as the renderer's own (G2_types.h)
-	target_compile_definitions(ghoul2_fuzz_calls PRIVATE DEDICATED RENDERER "GHOUL2_FUZZ_MODELS_DEFAULT=\"${PROJECT_SOURCE_DIR}/build/ghoul2/models\"")
-	target_link_libraries(ghoul2_fuzz_calls PRIVATE modernjk_shared_common modernjk_ghoul2 modernjk_options modernjk_warnings modernjk_defines)
-	if(MINGW)
-		target_compile_options(ghoul2_fuzz_calls PRIVATE -fsanitize-coverage=inline-8bit-counters,pc-table,trace-cmp)
-		execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -print-resource-dir OUTPUT_VARIABLE clang_resources OUTPUT_STRIP_TRAILING_WHITESPACE)
-		target_link_libraries(ghoul2_fuzz_calls PRIVATE "${clang_resources}/lib/windows/libclang_rt.fuzzer-x86_64.a")
-	else()
-		target_compile_options(ghoul2_fuzz_calls PRIVATE -fsanitize=fuzzer-no-link)
-		target_link_options(ghoul2_fuzz_calls PRIVATE -fsanitize=fuzzer)
-	endif()
+	target_compile_definitions(ghoul2_fuzz_calls PRIVATE DEDICATED)
+	add_executable(ghoul2_fuzz_calls_cl
+		${ghoul2_fuzz_shared}
+		rd-vanilla/tr_ghoul2.cpp
+		rd-vanilla/tr_model.cpp)
+	target_include_directories(ghoul2_fuzz_calls_cl PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/rd-vanilla" "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
+	foreach(fuzzer IN ITEMS ghoul2_fuzz_calls ghoul2_fuzz_calls_cl)
+		# RENDERER: the instances reached as the renderer's own (G2_types.h)
+		target_compile_definitions(${fuzzer} PRIVATE RENDERER "GHOUL2_FUZZ_MODELS_DEFAULT=\"${PROJECT_SOURCE_DIR}/build/ghoul2/models\"")
+		target_link_libraries(${fuzzer} PRIVATE modernjk_shared_common modernjk_ghoul2 modernjk_options modernjk_warnings modernjk_defines)
+		if(MINGW)
+			target_compile_options(${fuzzer} PRIVATE -fsanitize-coverage=inline-8bit-counters,pc-table,trace-cmp)
+			execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -print-resource-dir OUTPUT_VARIABLE clang_resources OUTPUT_STRIP_TRAILING_WHITESPACE)
+			target_link_libraries(${fuzzer} PRIVATE "${clang_resources}/lib/windows/libclang_rt.fuzzer-x86_64.a")
+		else()
+			target_compile_options(${fuzzer} PRIVATE -fsanitize=fuzzer-no-link)
+			target_link_options(${fuzzer} PRIVATE -fsanitize=fuzzer)
+		endif()
+	endforeach()
 endif()
 
 if(NOT modernjk_BUILD_MP_CLIENT AND NOT modernjk_BUILD_MP_SERVER)

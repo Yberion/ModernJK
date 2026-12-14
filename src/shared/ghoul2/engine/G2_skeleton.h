@@ -210,10 +210,15 @@ public:
         assert(mBones.size());
         return mBones[0];
     }
+    // a bone a bolt is read on: in the drawing, smoothed at this drawing as its model's surfaces are drawn, so that a
+    // model bolted to it follows the drawn bone whichever of the two is evaluated first; else the exact bone
     const mdxaBone_t& EvalUnsmooth(int index)
     {
         EvalLow(index);
-        if (mSmoothingActive && mSmoothBones[index].touch) {
+        if (mSmoothingActive) {
+            if (mSmoothBones[index].touch != mCurrentTouch) {
+                SmoothLow(index);
+            }
             return mSmoothBones[index].boneMatrix;
         }
         return mFinalBones[index].boneMatrix;

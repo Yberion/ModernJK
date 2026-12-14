@@ -63,7 +63,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 46. **Ghoul2's bones, ragdoll and inverse kinematics written once**: in Jedi Academy a body falling into the ragdoll makes a fall sound when its joints snap, as in the multiplayer; in the three games one code for the bones' animations and angles, the ragdoll and the inverse kinematics, about 8,900 lines fewer (section [78](#78-ghoul2s-bones-ragdoll-and-inverse-kinematics-written-once-a-body-heard-falling-in-jedi-academy)).
 47. **Ghoul2's calls written once**: in the multiplayer a model drawn just after a listen server's map loads is posed at its frame's time (it was posed 365 ms in the past, the server's clock), a missing bolt no longer ends the game; in the three games one code for the calls the engines make, each naming its model by the instance and its index and giving its time, about 4,600 lines fewer (section [79](#79-ghoul2s-calls-written-once-each-call-giving-its-model-and-its-time)).
 48. **Ghoul2's and models' code written once**: in the multiplayer a mod's two models naming the same missing animation no longer crash the game, a client on a server no longer keeps every map's images (197 MB of textures after six maps, now those of the map); in the single player a saber's or a weapon's point is taken where the body is, not where it was last drawn; the MD3 files checked before they are read; about 4,200 lines fewer (section [80](#80-ghoul2s-and-models-code-written-once-a-bolt-at-the-pose-asked)).
-49. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+49. **The multiplayer client's Ghoul2 calls fuzzed**: the calls only the cgame and the UI make (the gore, the attachments) and the drawing of the models are now tested with random inputs, as the server's are; the defects they led to are fixed: a bolt read through freed memory after a model was added to a body (no game reaches it in the tests), a mod's model attached to a bone drawn a frame behind the hand, and in the single player a bolt read just after a drawing taken from the drawing's smoothing, up to 24 units off a falling body's pose (section [81](#81-the-multiplayer-clients-ghoul2-calls-fuzzed-three-bolt-defects-fixed)).
+50. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -212,6 +213,7 @@ Each line links to its section.
 | [78. Ghoul2's bones, ragdoll and inverse kinematics written once](#78-ghoul2s-bones-ragdoll-and-inverse-kinematics-written-once-a-body-heard-falling-in-jedi-academy) | a copy of the bones, the ragdoll and the inverse kinematics in each game; Jedi Academy's ragdoll silent at a joint's snap; the multiplayer's bones' list grown by a read, its frames bounded at 100,000, its blends cut by a set without one | one code; the fall sound in Jedi Academy; the list trimmed, the frames bounded by the animation's file, the blend kept; about 8,900 lines fewer |
 | [79. Ghoul2's calls written once](#79-ghoul2s-calls-written-once-each-call-giving-its-model-and-its-time) | a copy of the Ghoul2 calls in each game, the single player's naming a model by its address, unchecked; the multiplayer's renderer posing on two clocks of its own, a model drawn after a listen server's map loads 365 ms in the past; a missing bolt ending the multiplayer's game; the bolts' axes on a global flag a failed call left set | one code; each call names its model by the instance and its index, checked, and gives its time; a missing bolt refused; each call asks its bolts' axes |
 | [80. Ghoul2's and models' code written once](#80-ghoul2s-and-models-code-written-once-a-bolt-at-the-pose-asked) | a copy of the models' code in each game, the multiplayer's server's own registration; a model that did not load given again as a bad model (a crash); a client on a remote server never counting a level, keeping every map's images and models; the single player's bolts at the bones last drawn smoothed; the MD3 files read unchecked | one code and one registration; a model that did not load refused again; each level counted, the images and models of the levels before freed; the bolts at the pose asked; the MD3 files checked |
+| [81. The multiplayer client's Ghoul2 calls fuzzed](#81-the-multiplayer-clients-ghoul2-calls-fuzzed-three-bolt-defects-fixed) | the cgame's and the UI's calls and the drawing fuzzed by none; a bolt read after a model was added evaluated through freed memory; a model attached to a bone drawn a frame behind it; a single player's bolt read after a drawing smoothed | `ghoul2_fuzz_calls_cl`; the skeleton set up again after a model is added; an attached model on the bone as drawn; every bolt outside the drawing exact |
 
 **The sound**
 
@@ -3299,5 +3301,38 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 8, de
 | the checks | | the scenarios (the golden SAME), the single player's sessions, the demo and the calls' fuzzers the same as part 5's code patched with the part's changes of a result, a saved game of part 0 the same |
 
 The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 9, decisions 5, 12, 13, 17 and 52 to 59.
+
+</details>
+
+### 81. The multiplayer client's Ghoul2 calls fuzzed, three bolt defects fixed
+
+**Before.** The Ghoul2 calls only the multiplayer's cgame and UI make (the gore marks, an entity or a model attached to a model, the skinless models) and the client's drawing of the models were tested by no fuzzer: the server's drives the dedicated server's renderer. The single player's fuzzer drew each surface the moment it was added, before its gore marks were chained to it, so that the copy of a body's vertices into its marks was never tested. In the three games, a bolt read just after a model was added to its instance, at the time of the bolt before it, evaluated the skeleton through the bone list the instance freed when it grew. In the drawing, a model attached to a bone was placed on its parent's bone as smoothed at the parent's last drawing, a frame behind. In the single player, a bolt the game read at the time of a drawing that followed its skeleton's construction took the drawing's smoothed bones, not the pose at the time asked.
+
+**Now.** `ghoul2_fuzz_calls_cl` drives the client's renderer with the game's, the cgame's and the UI's calls and the drawing, the listen server's game, the cgame and the UI sharing the models' cache; the single player's fuzzer draws an entity's surfaces once it has added them all, as the renderer's back end does. A bolt read after a model was added sets the skeleton up again. A model attached to a bone follows the bone as drawn. Every bolt read outside the drawing is on the exact bone.
+
+**Why.** The client's calls fuzzed once the renderers' code is one (plan step 24's decision 173, plan step 34's decision 18); the defects the fuzzer led to, each decided (plan step 34, part 7).
+
+**Gain.** No read of freed memory after a model is added (none in the games' checks; a mod's order of calls could); a mod's model attached to a bone moving with the hand; the single player's falling bodies' bolts at the pose asked (on `ja_ragdoll`, 402 bolts were read off it, up to 23.9 units). **Cost**: a skeleton set up again after a model is added, before the next bolt (none in the checks); the scenarios' statistics and the multiplayer's demo the same; the server's tick not measured (a comparison a bolt read).
+
+| fix | before | now |
+|---|---|---|
+| a bolt read after a model was added to the instance, at the time of the bolt before (the three games) | its bones evaluated through the bone list of before, freed (AddressSanitizer's heap use after free; no game reaches it in the checks) | the skeleton set up again |
+| a model attached to a bone, drawn (the multiplayer and Jedi Academy; a mod's, the games attach theirs to surface tags) | on its parent's bone smoothed at the parent's last drawing, a frame behind the drawn bone | on the bone as drawn |
+| a bolt the game reads at the time of a drawing that followed its skeleton's construction (Jedi Academy) | at the drawing's smoothed bones: on `ja_ragdoll`, 402 of 434 such reads off the pose asked, 1.07 units on average, 23.9 at most | at the pose asked, as every other bolt read outside the drawing |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the fuzzers of the calls | `ghoul2_fuzz_calls` (the dedicated server's renderer), `ghoul2_fuzz_calls_sp`, `ghoul2_fuzz_calls_jo` | `ghoul2_fuzz_calls_cl` too (`fuzz_calls.cpp` without `DEDICATED` on the client's `rd-vanilla/tr_ghoul2.cpp` and `tr_model.cpp`; the gore, `G2API_AttachEnt`, `G2API_SkinlessModel`, `G2API_AttachG2Model`, `R_AddGhoulSurfaces`; the module of each model's creation chosen by the input); `G2API_CopyGhoul2Pose` in the multiplayer's two; `digest_fuzz.sh` over the four |
+| the single player's fuzzer's drawing | each surface drawn at once | an entity's surfaces drawn once added, each body's before its marks |
+| a moved model's bone cache | kept by `G2_NeedsRecalc` | a construction when the cache's list (`CBoneCache::rootBoneList`) is not its model's |
+| a bone a model is attached to, in the drawing | `CBoneCache::EvalUnsmooth`: the matrix of its last smoothing, or the exact one before any | smoothed at this drawing when it is not yet |
+| a bolt outside the drawing | `EvalUnsmooth`: smoothed when a drawing at the same time left the cache smoothed | the exact bone (`G2_GetBoltMatrixLow`) |
+| Jedi Outcast's skeletons in the drawing | smoothing set, unused (its drawing skins with the exact bones) | not smoothed (`G2_DRAWING_SMOOTHS`, each tree's Ghoul2 header) |
+| the checks | | the scenarios (the golden SAME, the Ghoul2 digests SAME), the demo, a saved game of part 0 and the sessions the same as part 6's but `ja_ragdoll`; the fuzzers the same as part 6's code patched with the part's changes of a result; the four fuzzers' corpora the same with the locals at zero or a pattern and the heap at 0 or 255 |
+
+The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 10, decisions 60 to 68.
 
 </details>

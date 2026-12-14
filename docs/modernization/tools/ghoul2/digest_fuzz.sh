@@ -4,9 +4,10 @@
 # order (-shuffle=0: an input's results may depend on the inputs before it, through the renderer's caches), and writes a
 # line per run of an input (the input's hash, its calls' digest, their count; libFuzzer runs some inputs a second time,
 # the same ones in both builds: 12 of 14 344 for the multiplayer's corpus, 360 of 8 988 for the single player's, on
-# 12 December 2026); the two builds' files compared line by line.
-# Usage: digest_fuzz.sh <bin folder A> <bin folder B> [out folder]; the corpora in build/ghoul2/fuzz (calls, calls_sp,
-# calls_jo). Both builds must have the digest (part 1 of plan step 34 onwards).
+# 12 December 2026); the two builds' files compared line by line. A fuzzer one build lacks (the multiplayer client's
+# before part 7 of plan step 34) is told, not compared.
+# Usage: digest_fuzz.sh <bin folder A> <bin folder B> [out folder]; the corpora in build/ghoul2/fuzz (calls, calls_cl,
+# calls_sp, calls_jo). Both builds must have the digest (part 1 of plan step 34 onwards).
 set -u
 A=$1
 B=$2
@@ -15,12 +16,19 @@ ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
 # the models both builds read: this tree's, a build of a worktree finding none in its own (GHOUL2_FUZZ_MODELS)
 export GHOUL2_FUZZ_MODELS="${GHOUL2_FUZZ_MODELS:-$ROOT/build/ghoul2/models}"
 mkdir -p "$OUT"
-for game in mp sp jo; do
+for game in mp cl sp jo; do
 	exe=ghoul2_fuzz_calls
 	corpus=calls
 	if [ "$game" != mp ]; then
 		exe=ghoul2_fuzz_calls_$game
 		corpus=calls_$game
+	fi
+	absent=""
+	[ -f "$A/$exe.exe" ] || absent="$absent A"
+	[ -f "$B/$exe.exe" ] || absent="$absent B"
+	if [ -n "$absent" ]; then
+		echo "$exe: ABSENT (not in build${absent}; not compared)"
+		continue
 	fi
 	stopped=""
 	for side in a b; do

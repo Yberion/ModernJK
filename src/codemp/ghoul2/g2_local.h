@@ -55,6 +55,9 @@ inline constexpr bool G2_RAG_PUSHED_OFF_WALLS = false;
 // renamed into it when it loads (G2_load.cpp)
 inline constexpr int G2_GAME_HUMANOID_BONES = 53;
 
+// whether the drawing skins its models with their bones smoothed (r_Ghoul2AnimSmooth)
+inline constexpr bool G2_DRAWING_SMOOTHS = true;
+
 // The models' cache generation: changed whenever a model may be freed, loaded again or its handle change, and at each
 // level's load, where the models in use are registered again (tr_model.cpp)
 int R_ModelGeneration(void);

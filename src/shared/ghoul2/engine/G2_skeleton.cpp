@@ -650,12 +650,14 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
 }
 
 // the client's smoothing of a skeleton it draws (r_Ghoul2AnimSmooth), set at the skeleton's construction: the drawing's
-// only, so that a bolt asked outside the drawing is at the pose of the time asked, not at the bones last drawn smoothed
+// only, so that a bolt asked outside the drawing is at the pose of the time asked, not at the bones last drawn
+// smoothed; none where the drawing skins its models with the exact bones (G2_DRAWING_SMOOTHS), so that a model bolted
+// to a bone follows the bone as drawn
 void G2_BoneSmoothing(CBoneCache& cache, const CGhoul2Info& ghoul2, const boneInfo_v& rootBoneList, int time, bool smooth)
 {
     // master smoothing control: the setting read by the drawing only (a renderer that never draws registers none)
     float val = 0.0f;
-    if (HackadelicOnClient && smooth) {
+    if (G2_DRAWING_SMOOTHS && HackadelicOnClient && smooth) {
         val = r_Ghoul2AnimSmooth->value;
     }
     if (val > 0.0f && val < 1.0f) {
@@ -865,7 +867,9 @@ void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, m
         mdxaSkelOffsets_t* offsets;
         offsets = (mdxaSkelOffsets_t*)((byte*)boneCache.header + sizeof(mdxaHeader_t));
         skel = (mdxaSkel_t*)((byte*)boneCache.header + sizeof(mdxaHeader_t) + offsets->offsets[boltList[boltNum].boneNumber]);
-        Multiply_3x4Matrix(&retMatrix, &boneCache.EvalUnsmooth(boltList[boltNum].boneNumber), &skel->BasePoseMat);
+        // the bone smoothed in the drawing only: outside it, the exact bone, whatever a drawing at the same time left
+        const int bone = boltList[boltNum].boneNumber;
+        Multiply_3x4Matrix(&retMatrix, HackadelicOnClient ? &boneCache.EvalUnsmooth(bone) : &boneCache.Eval(bone), &skel->BasePoseMat);
     }
     else if (boltList[boltNum].surfaceNumber >= 0) {
         const mdxmSurface_t* surface = (mdxmSurface_t*)G2_FindSurface(boneCache.mod, boltList[boltNum].surfaceNumber, 0);
@@ -913,7 +917,10 @@ bool G2_NeedsRecalc(CGhoul2Info* ghlInfo, int frameNum)
 {
     G2_SetupModelPointers(ghlInfo);
     // not sure if I still need this test, probably
-    if (ghlInfo->mSkelFrameNum != frameNum || !ghlInfo->mBoneCache || ghlInfo->mBoneCache->mod != ghlInfo->currentModel) {
+    // a cache whose bone list is not the model's own was set up before the model's record moved (a model added to the
+    // instance grows its vector): its bones, evaluated on demand, would read the list of before, freed
+    if (ghlInfo->mSkelFrameNum != frameNum || !ghlInfo->mBoneCache || ghlInfo->mBoneCache->mod != ghlInfo->currentModel ||
+        ghlInfo->mBoneCache->rootBoneList != &ghlInfo->mBlist) {
         ghlInfo->mSkelFrameNum = frameNum;
         return true;
     }

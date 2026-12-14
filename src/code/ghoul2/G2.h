@@ -57,6 +57,13 @@ inline constexpr int G2_GAME_HUMANOID_BONES = 72;
 inline constexpr int G2_GAME_HUMANOID_BONES = 53;
 #endif
 
+// whether the drawing skins its models with their bones smoothed (r_Ghoul2AnimSmooth): Jedi Outcast's draws them exact
+#ifdef JK2_MODE
+inline constexpr bool G2_DRAWING_SMOOTHS = false;
+#else
+inline constexpr bool G2_DRAWING_SMOOTHS = true;
+#endif
+
 // the saved games' models (G2_save.cpp), the game's calls
 void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2);
 void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer);

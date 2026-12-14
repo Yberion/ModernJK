@@ -28,8 +28,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // of the traces; the instances drawn. The renderer's Ghoul2 files and its models' cache are built here as the renderer
 // builds them, against what this file gives in place of the engine and of the drawing: the import table (the files read
 // from a folder of the game's extracted models, GHOUL2_FUZZ_MODELS or the build's; the cvars kept here; a world without
-// walls for the ragdoll), the shaders, the skins, the lighting and the drawn surfaces handed to the back end at once, a
-// silent print; an error that drops the game (Q_Error) ends the input, as the level ends. Example:
+// walls for the ragdoll), the shaders, the skins, the lighting and the back end, to which an entity's surfaces are
+// handed once it has added them all, each body's before its gore marks, a silent print; an error that drops the game
+// (Q_Error) ends the input, as the level ends. Example:
 //   ghoul2_fuzz_calls_sp <work folder>
 
 #include <server/exe_headers.h>
@@ -207,10 +208,28 @@ CMiniHeap* VertSpaceServer()
     return &VertSpace();
 }
 
+// the surfaces an entity's drawing adds, handed to the back end once it has added them all
+std::vector<const surfaceType_t*>& AddedSurfaces()
+{
+    static std::vector<const surfaceType_t*> surfaces;
+    return surfaces;
+}
+
+// the back end: the surfaces drawn in the order added, each body's before the gore marks chained to it
+void DrawAddedSurfaces()
+{
+    for (const surfaceType_t* surface : AddedSurfaces()) {
+        if (*surface == surfaceType_t::SF_MDX) {
+            RB_SurfaceGhoul((CRenderableSurface*)surface);
+        }
+    }
+    AddedSurfaces().clear();
+}
+
 } // namespace
 
-// the drawing, given by this file: no culling, no light, each surface handed to the back end at once, the back end's
-// batch emptied when it is full
+// the drawing, given by this file: no culling, no light, the surfaces kept for the back end, whose batch is emptied
+// when it is full
 cullResult_t R_CullLocalPointAndRadius(const vec3_t /*pt*/, float /*radius*/)
 {
     return cullResult_t::CULL_IN;
@@ -230,9 +249,7 @@ skin_t* R_GetSkinByHandle(qhandle_t /*hSkin*/)
 }
 void R_AddDrawSurf(const surfaceType_t* surface, const shader_t* /*shader*/, int /*fogIndex*/, int /*dlightMap*/)
 {
-    if (*surface == surfaceType_t::SF_MDX) {
-        RB_SurfaceGhoul((CRenderableSurface*)surface);
-    }
+    AddedSurfaces().push_back(surface);
 }
 void RB_CheckOverflow(int /*verts*/, int /*indexes*/)
 {
@@ -866,7 +883,7 @@ void Session::Call(Reader& in)
         }
         break;
     }
-    case 26: { // the instance drawn (the cgame's entity, RE_AddRefEntityToScene then the scene's Ghoul2 surfaces)
+    case 26: { // the instance drawn (the cgame's entity, RE_AddRefEntityToScene, its Ghoul2 surfaces), the back end
         CGhoul2Info_v& g2 = Instance(in);
         trRefEntity_t ent{};
         Vector(in, 360.0f, ent.e.angles);
@@ -879,6 +896,7 @@ void Session::Call(Reader& in)
         if (g2.size() != 0) {
             ent.e.ghoul2 = &g2;
             R_AddGhoulSurfaces(&ent);
+            DrawAddedSurfaces();
         }
         break;
     }
@@ -894,6 +912,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 {
     InitRenderer();
     G2Digest_FuzzStart();
+    // the surfaces of a drawing an error left in the middle, not drawn
+    AddedSurfaces().clear();
     Reader in({data, size});
     Session session;
     try {
