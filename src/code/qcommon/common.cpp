@@ -52,6 +52,7 @@ cvar_t* com_speeds;
 cvar_t* com_developer;
 cvar_t* com_timescale;
 cvar_t* com_fixedtime;
+cvar_t* com_timedemo;
 cvar_t* com_debugSeed;
 cvar_t* com_sv_running;
 cvar_t* com_cl_running;
@@ -1170,6 +1171,7 @@ void Com_Init(char* commandLine)
         // loads, a run replays the same game
         com_debugSeed = Cvar_Get("com_debugSeed", "0", cvarFlags_t::CVAR_CHEAT);
         com_speeds = Cvar_Get("com_speeds", "0", cvarFlags_t::CVAR_NONE);
+        com_timedemo = Cvar_Get("timedemo", "0", cvarFlags_t::CVAR_NONE);
 
         cl_paused = Cvar_Get("cl_paused", "0", cvarFlags_t::CVAR_ROM);
         sv_paused = Cvar_Get("sv_paused", "0", cvarFlags_t::CVAR_ROM);
@@ -1404,16 +1406,21 @@ void Com_Frame(void)
         }
 
         // Figure out how much time we have
-        int fps;
-        if (com_minimized->integer && com_maxfpsMinimized->integer > 0)
-            fps = com_maxfpsMinimized->integer;
-        else if (com_unfocused->integer && com_maxfpsUnfocused->integer > 0)
-            fps = com_maxfpsUnfocused->integer;
-        else
-            fps = com_maxfps->integer;
+        if (com_timedemo->integer)
+            deadline = started; // the frames back to back: what a frame does is fixedtime's, not the real time's
+        else {
+            int fps;
+            if (com_minimized->integer && com_maxfpsMinimized->integer > 0)
+                fps = com_maxfpsMinimized->integer;
+            else if (com_unfocused->integer && com_maxfpsUnfocused->integer > 0)
+                fps = com_maxfpsUnfocused->integer;
+            else
+                fps = com_maxfps->integer;
 
-        deadline =
-            Com_NextFrameDeadline({.deadline = std::chrono::nanoseconds{deadline}, .started = std::chrono::nanoseconds{started}}, Com_FramePeriod(fps)).count();
+            deadline =
+                Com_NextFrameDeadline({.deadline = std::chrono::nanoseconds{deadline}, .started = std::chrono::nanoseconds{started}}, Com_FramePeriod(fps))
+                    .count();
+        }
         Sys_WaitUntil(deadline);
         started = Sys_Nanoseconds();
         Platform_Frame();

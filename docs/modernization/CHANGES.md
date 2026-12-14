@@ -1990,6 +1990,7 @@ The work: [progress/step-15-platform.md](progress/step-15-platform.md) sections 
 | The dedicated server alone (two bots, 100 Hz, Windows) | 7.4 to 8.9 % of a core | 1.5 to 6.6 % from one start to the next |
 | The dedicated server in the fast mode of the game's measures (`timedemo`, Windows) | 85 to 88 % of a core each (it spun its last millisecond) | 3 to 4.5 % |
 | `com_maxfps 0` | a thousand frames a second at most, the wait spun | the same |
+| `timedemo` in the single player (14 December 2026, for the renderer's measures) | none: without a cap, a frame of 1 ms at least | as the multiplayer's: the frames back to back, their time `fixedtime`'s |
 | `com_busyWait` | 1 spun the whole wait | removed (its default, a sleep, kept) |
 
 Costs, all of them CPU, since the wait spins over what the system's sleep cannot hit. Windows' waitable timer of high resolution wakes on the system clock's tick, 0.5 ms apart at its fastest on the machine measured (Microsoft's documentation: its accuracy "is limited only by the maximum supported resolution of the system clock"), so a start on time costs half a tick of spin a wait on average; nothing found that sleeps finer. The client at 100 and 125 frames a second takes 2 to 5 points more of a core (33 and 39 % on a demo against 29 and 34 %), about the same at 144 and 333 on a demo, less in a game (34 and 49 % against 48 and 78 %). The Windows dedicated server with a client takes 7.4 to 10.8 % of a core against 1.0 to 1.9 %. The Linux dedicated server on a shared virtual processor, over 120 s: 1.7 % on an empty level, 2.3 % with two bots, 5.4 % with sixteen, against 0.85, 1.5 and 4.4 %. A thread, asleep in the system, and a queue that keeps its buffers (1,024 packets at most between two frames) in the multiplayer's programs; no byte on the network.
@@ -2006,8 +2007,9 @@ Costs, all of them CPU, since the wait spins over what the system's sleep cannot
 | The command ticks | `CL_NextCommandMsec()` read the clock itself | `CL_NextCommandMsec(time)`, the millisecond it is read at given, so that the wait's end is that millisecond plus its answer |
 | The arrival used | `Sys_Milliseconds()` when the packet was handled | `NET_PacketMilliseconds()` for the snapshot's ping, the server list's, the server's ping of a client, the server's budget of packets and the rate of packets without a connection; `client_t::inputArrival` in nanoseconds and the margin computed in nanoseconds (`SV_RunClientCommands`) |
 | `com_busyWait` | a cvar, and a `Sys_Sleep(5)` in the main loop it alone used | removed |
+| The single player's `timedemo` | none | `com_timedemo` in `src/code/qcommon/common.cpp`, the deadline its frame's start |
 
-The work: [progress/step-15-platform.md](progress/step-15-platform.md) section 18.
+The work: [progress/step-15-platform.md](progress/step-15-platform.md) section 18; the single player's `timedemo`, [progress/step-25-renderer.md](progress/step-25-renderer.md) decision 10.
 
 </details>
 
