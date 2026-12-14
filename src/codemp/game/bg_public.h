@@ -77,9 +77,7 @@ inline constexpr int SCORE_NOT_PRESENT = -9999; // for the CS_SCORES[12] when on
 
 inline constexpr int VOTE_TIME = 30000; // 30 seconds before vote times out
 
-inline constexpr int DEFAULT_MINS_2 = -24;
-inline constexpr int DEFAULT_MAXS_2 = 40;
-inline constexpr int CROUCH_MAXS_2 = 16;
+#include <shared/qcommon/q_playerbox.h>
 inline constexpr int STANDARD_VIEWHEIGHT_OFFSET = -4;
 
 inline constexpr int MINS_Z = -24;

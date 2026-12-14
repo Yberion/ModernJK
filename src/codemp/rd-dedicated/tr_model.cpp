@@ -23,7 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 // tr_model.cpp -- the dedicated server renderer's part of the models' code (src/shared/rd-common/tr_model.cpp has the
-// rest): a level's start and end, the models' files a pure server allows, its hunk cleared
+// rest, the two multiplayer renderers' part src/codemp/rd-common/tr_ghoul2_common.cpp): a level's start and end
 
 #include "tr_local.h"
 
@@ -48,31 +48,5 @@ void RE_RegisterMedia_LevelLoadEnd(void)
     RE_RegisterModels_LevelLoadEnd(false);
 }
 
-// the checksum of the pk3 a model's file is read from, -1 for a file outside a pk3
-int R_ModelPakChecksum(const char* name)
-{
-    int iCheckSum = -1;
-    return ri.FS_FileIsInPAK(name, &iCheckSum) == 1 ? iCheckSum : -1;
-}
-
-// whether a model's file still comes from the pk3 it was read from, as a pure server allows
-bool R_ModelFileStillPure(const char* name, int pakChecksum)
-{
-    int iCheckSum = -1;
-    const int iInPak = ri.FS_FileIsInPAK(name, &iCheckSum);
-    return iInPak != -1 && iCheckSum == pakChecksum;
-}
-
-extern void KillTheShaderHashTable(void);
-void RE_HunkClearCrap(void)
-{ // get your dirty sticky assets off me, you damn dirty hunk!
-    KillTheShaderHashTable();
-    R_ClearModels();
-    tr.numShaders = 0;
-    tr.numSkins = 0;
-}
-
-void R_SVModelInit()
-{
-    R_ModelInit();
-}
+// no sub-BSP: the dedicated server registers no client model
+void RE_LoadWorldMap_Actual(const char* /*name*/, world_t& /*worldData*/, int /*index*/) {}

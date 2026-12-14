@@ -27,7 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // name, its files kept in a cache across the levels, the MD3 meshes and their tags. Each renderer compiles it with its
 // own tr_local.h (its memory, R_Malloc and R_Hunk_Alloc, its engine's)
 
-#include "tr_local.h"
+#include <tr_local.h>
 #include <qcommon/sstring.h>
 
 #include <shared/ghoul2/engine/G2_file.h>
@@ -252,6 +252,10 @@ extern cvar_t* r_modelpoolmegs;
 //
 bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel /* = false */)
 {
+    // no cache before the models are set up (the dedicated server's, at its first map's start)
+    if (!CachedModels) {
+        return false;
+    }
     modelGeneration++; // the models a Ghoul2 skeleton kept may be freed (R_ModelGeneration)
     bool bAtLeastoneModelFreed = false;
 
@@ -260,7 +264,9 @@ bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel /* = 
     }
     else {
         int iLoadedModelBytes = GetModelDataAllocSize();
-        const int iMaxModelBytes = r_modelpoolmegs->integer * 1024 * 1024;
+        // the dedicated server registers no r_modelpoolmegs (its renderer's settings are never registered): only an
+        // allocation's failure frees its models, every one not of this level
+        const int iMaxModelBytes = r_modelpoolmegs ? r_modelpoolmegs->integer * 1024 * 1024 : 0;
 
         for (CachedModels_t::iterator itModel = CachedModels->begin();
              itModel != CachedModels->end() && (bDeleteEverythingNotUsedThisLevel || iLoadedModelBytes > iMaxModelBytes);) {
@@ -302,6 +308,9 @@ bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel /* = 
 //
 void RE_RegisterModels_DumpNonPure(void)
 {
+    if (!CachedModels) { // the dedicated server's first map: no model yet
+        return;
+    }
     modelGeneration++; // the models a Ghoul2 skeleton kept may be freed (R_ModelGeneration)
     Q_DPrintln("RE_RegisterModels_DumpNonPure():");
 
@@ -350,11 +359,7 @@ void RE_RegisterModels_Info_f(void)
     for (CachedModels_t::iterator itModel = CachedModels->begin(); itModel != CachedModels->end(); ++itModel, iModel++) {
         CachedEndianedModelBinary_t& CachedModel = (*itModel).second;
 
-        Q_Print("{}/{}: \"{}\" ({} bytes)", iModel, iModels, (*itModel).first.c_str(), CachedModel.iAllocSize);
-
-#ifdef _DEBUG
-        Q_Println(", lvl {}", CachedModel.iLastLevelUsedOn);
-#endif
+        Q_Println("{}/{}: \"{}\" ({} bytes), lvl {}", iModel, iModels, (*itModel).first.c_str(), CachedModel.iAllocSize, CachedModel.iLastLevelUsedOn);
 
         iTotalBytes += CachedModel.iAllocSize;
     }
@@ -363,6 +368,9 @@ void RE_RegisterModels_Info_f(void)
 
 void RE_RegisterModels_DeleteAll(void)
 {
+    if (!CachedModels) { // the dedicated server's first map: no model yet
+        return;
+    }
     modelGeneration++; // the models a Ghoul2 skeleton kept are freed (R_ModelGeneration)
 
     for (CachedModels_t::iterator itModel = CachedModels->begin(); itModel != CachedModels->end();) {
@@ -375,6 +383,25 @@ void RE_RegisterModels_DeleteAll(void)
 
         CachedModels->erase(itModel++);
     }
+}
+
+void RE_RegisterModels_Forget(const char* psModelFileName)
+{
+    char sModelName[MAX_QPATH];
+
+    Q_strncpyz(sModelName, psModelFileName, sizeof(sModelName));
+    Q_strlwr(sModelName);
+
+    const CachedModels_t::iterator itModel = CachedModels->find(sModelName);
+    if (itModel == CachedModels->end()) {
+        return;
+    }
+    modelGeneration++; // a model's file freed (R_ModelGeneration)
+    if (itModel->second.pModelDiskImage) {
+        G2_ForgetTriangleTrees(itModel->second.pModelDiskImage);
+        R_Free(itModel->second.pModelDiskImage);
+    }
+    CachedModels->erase(itModel);
 }
 
 static int giRegisterMedia_CurrentLevel = 0;
@@ -493,10 +520,6 @@ void RE_InsertModelIntoHash(const char* name, model_t* mod)
 Ghoul2 Insert End
 */
 
-#ifndef DEDICATED
-void RE_LoadWorldMap_Actual(const char* name, world_t& worldData, int index); // should only be called for sub-bsp instances
-#endif
-
 /*
 ====================
 R_RegisterModel_Actual
@@ -517,6 +540,7 @@ static qhandle_t R_RegisterModel_Actual(const char* name, const modelRegistratio
     int ident;
     bool loaded;
     int numLoaded;
+    int md3Frames = 0; // the frames of the MD3's levels of detail loaded
     /*
     Ghoul2 Insert Start
     */
@@ -561,10 +585,8 @@ static qhandle_t R_RegisterModel_Actual(const char* name, const modelRegistratio
         char temp[MAX_QPATH];
 
         tr.numBSPModels++;
-#ifndef DEDICATED
         RE_LoadWorldMap_Actual(Q_Format("maps/{}.bsp", name + 1).c_str(), tr.bspModels[tr.numBSPModels - 1],
                                tr.numBSPModels); // this calls R_LoadSubmodels which will put them into the Hash
-#endif
         Q_FormatTo(std::span(temp, MAX_QPATH), "*{}-0", tr.numBSPModels);
         hash = generateHashValue(temp, FILE_HASH_SIZE);
         for (mh = mhHashTable[hash]; mh; mh = mh->next) {
@@ -685,6 +707,15 @@ static qhandle_t R_RegisterModel_Actual(const char* name, const modelRegistratio
             }
         }
         else {
+            // an MD3's levels of detail of one frame count: the drawing bounds an entity's frame by the first's, then
+            // reads the frames of the level it draws
+            if (mod->type == modtype_t::MOD_MESH) {
+                if (numLoaded && mod->md3[lod]->numFrames != md3Frames) {
+                    Q_PrintlnWarning("RE_RegisterModel: {} has {} frames, its next level of detail {}: refused", filename, mod->md3[lod]->numFrames, md3Frames);
+                    goto fail;
+                }
+                md3Frames = mod->md3[lod]->numFrames;
+            }
             mod->numLods++;
             numLoaded++;
             // if we have a valid model and are biased
@@ -726,18 +757,20 @@ fail:
 // wrapper function needed to avoid problems with mid-function returns so I can safely use this bool to tell the
 //	z_malloc-fail recovery code whether it's safe to ditch any model caches...
 //
-// set during a registration and those it makes (a mesh registers its animation), as it was after
+// set during a registration and those it makes (a mesh registers its animation), put back after as it was before, an
+// error that ends the registration (an exception) included
 bool gbInsideRegisterModel = false;
 qhandle_t R_RegisterModel(const char* name, modelRegistration_t registration)
 {
-    const bool bWhatitwas = gbInsideRegisterModel;
-    gbInsideRegisterModel = true; // !!!!!!!!!!!!!!
+    struct Inside {
+        const bool before = gbInsideRegisterModel;
+        Inside() { gbInsideRegisterModel = true; }
+        ~Inside() { gbInsideRegisterModel = before; }
+        Inside(const Inside&) = delete;
+        Inside& operator=(const Inside&) = delete;
+    } inside;
 
-    qhandle_t q = R_RegisterModel_Actual(name, registration);
-
-    gbInsideRegisterModel = bWhatitwas;
-
-    return q;
+    return R_RegisterModel_Actual(name, registration);
 }
 
 qhandle_t RE_RegisterModel(const char* name)
@@ -959,9 +992,12 @@ static md3Tag_t* R_GetTag(md3Header_t* mod, int frame, const char* tagName)
     md3Tag_t* tag;
     int i;
 
+    // it is possible to have a bad frame while changing models, so don't error: the nearest of the file's
     if (frame >= mod->numFrames) {
-        // it is possible to have a bad frame while changing models, so don't error
         frame = mod->numFrames - 1;
+    }
+    else if (frame < 0) {
+        frame = 0;
     }
 
     tag = (md3Tag_t*)((byte*)mod + mod->ofsTags) + frame * mod->numTags;

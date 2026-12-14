@@ -139,7 +139,6 @@ void turretG2_set_models(gentity_t* self, bool dying)
                                     //configstring -rww
                                     0,
                                     0,
-                                    0,
                                     0);
         */
     }
@@ -153,7 +152,7 @@ void turretG2_set_models(gentity_t* self, bool dying)
                                         // note, this is not the same kind of index - this one's referring to the actual
                                         // index of the model in the g2 instance, whereas modelindex is the index of a
                                         // configstring -rww
-                                        0, 0, 0, 0);
+                                        0, 0, 0);
         }
         else {
             self->s.modelindex = G_ModelIndex(name3);
@@ -163,7 +162,7 @@ void turretG2_set_models(gentity_t* self, bool dying)
                                         // note, this is not the same kind of index - this one's referring to the actual
                                         // index of the model in the g2 instance, whereas modelindex is the index of a
                                         // configstring -rww
-                                        0, 0, 0, 0);
+                                        0, 0, 0);
         }
 
         self->s.modelGhoul2 = 1;

@@ -46,9 +46,7 @@ extern float DEFAULT_MINS_1;
 extern float DEFAULT_MAXS_0;
 extern float DEFAULT_MAXS_1;
 extern float DEFAULT_PLAYER_RADIUS;
-inline constexpr int DEFAULT_MINS_2 = -24;
-inline constexpr int DEFAULT_MAXS_2 = 40; // was 32, but too short for player
-inline constexpr int CROUCH_MAXS_2 = 16;
+#include <shared/qcommon/q_playerbox.h>
 
 inline constexpr int ATST_MINS0 = -40;
 inline constexpr int ATST_MINS1 = -40;

@@ -514,10 +514,9 @@ static bool SV_G2API_HaveWeGhoul2Models(CGhoul2Info_v& ghoul2)
     return re.G2API_HaveWeGhoul2Models(ghoul2);
 }
 
-static int SV_G2API_InitGhoul2Model(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
-                                    int lodBias)
+static int SV_G2API_InitGhoul2Model(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin, int modelFlags, int lodBias)
 {
-    return re.G2API_InitGhoul2Model(ghoul2, fileName, modelIndex, customSkin, customShader, modelFlags, lodBias);
+    return re.G2API_InitGhoul2Model(ghoul2, fileName, modelIndex, customSkin, modelFlags, lodBias);
 }
 
 static void SV_G2API_ListBones(CGhoul2Info_v& ghoul2, int modelIndex, int frame)

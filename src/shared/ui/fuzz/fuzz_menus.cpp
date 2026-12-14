@@ -149,8 +149,9 @@ uiImport_t MakeImport()
     };
     import.R_RegisterSkin = [](const char* /*name*/) { return qhandle_t{0}; };
     import.G2_HaveWeGhoul2Models = [](void* /*ghoul2*/) { return false; };
-    import.G2API_InitGhoul2Model = [](void** /*ghoul2*/, const char* /*name*/, int /*index*/, qhandle_t /*skin*/, qhandle_t /*shader*/, int /*flags*/,
-                                      int /*lodBias*/) { return -1; };
+    import.G2API_InitGhoul2Model = [](void** /*ghoul2*/, const char* /*name*/, int /*index*/, qhandle_t /*skin*/, int /*flags*/, int /*lodBias*/) {
+        return -1;
+    };
     import.G2API_CleanGhoul2Models = [](void** ghoul2) { *ghoul2 = nullptr; };
     import.Key_IsDown = [](fakeAscii_t /*key*/) { return false; };
     import.GetClipboardData = [](char* buffer, int size) {

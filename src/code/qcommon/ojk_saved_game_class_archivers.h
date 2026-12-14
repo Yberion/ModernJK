@@ -113,26 +113,12 @@ public:
     {
         saved_game.write<int32_t>(instance.offFlags);
         saved_game.write<int32_t>(instance.surface);
-        // the place of a generated surface, which no game makes
-        const float noBarycentric = 0.0f;
-        const int32_t noSurface = 0;
-        saved_game.write<float>(noBarycentric);
-        saved_game.write<float>(noBarycentric);
-        saved_game.write<int32_t>(noSurface);
-        saved_game.write<int32_t>(noSurface);
     }
 
     static void sg_import(SavedGameHelper& saved_game, surfaceInfo_t& instance)
     {
         saved_game.read<int32_t>(instance.offFlags);
         saved_game.read<int32_t>(instance.surface);
-        // the place of a generated surface, which no game makes
-        float barycentric = 0.0f;
-        int32_t surface = 0;
-        saved_game.read<float>(barycentric);
-        saved_game.read<float>(barycentric);
-        saved_game.read<int32_t>(surface);
-        saved_game.read<int32_t>(surface);
     }
 };
 
@@ -300,9 +286,6 @@ public:
     {
         saved_game.write<int32_t>(instance.boneNumber);
         saved_game.write<int32_t>(instance.surfaceNumber);
-        // the type of the surface of a bolt on a surface's number, which no game makes
-        const int32_t surfaceType = 0;
-        saved_game.write<int32_t>(surfaceType);
         saved_game.write<int32_t>(instance.boltUsed);
     }
 
@@ -310,9 +293,6 @@ public:
     {
         saved_game.read<int32_t>(instance.boneNumber);
         saved_game.read<int32_t>(instance.surfaceNumber);
-        // the type of the surface of a bolt on a surface's number, which no game makes
-        int32_t surfaceType = 0;
-        saved_game.read<int32_t>(surfaceType);
         saved_game.read<int32_t>(instance.boltUsed);
     }
 };
@@ -329,7 +309,6 @@ public:
         saved_game.write<int32_t>(instance.animModelIndexOffset);
 #endif // !JK2_MODE
 
-        saved_game.write<int32_t>(instance.mCustomShader);
         saved_game.write<int32_t>(instance.mCustomSkin);
         saved_game.write<int32_t>(instance.mModelBoltLink);
         saved_game.write<int32_t>(instance.mSurfaceRoot);
@@ -356,7 +335,6 @@ public:
         saved_game.read<int32_t>(instance.animModelIndexOffset);
 #endif // !JK2_MODE
 
-        saved_game.read<int32_t>(instance.mCustomShader);
         saved_game.read<int32_t>(instance.mCustomSkin);
         saved_game.read<int32_t>(instance.mModelBoltLink);
         saved_game.read<int32_t>(instance.mSurfaceRoot);

@@ -93,6 +93,10 @@ inline void R_ImageFree(void* ptr)
     Z_Free(ptr);
 }
 
+// whether a model is registered by the server's registration (each renderer's tr_ghoul2.cpp: the dedicated server's
+// always, the listen server's for its game's calls while the client's assets are not loading)
+bool G2_RegistersOnServer();
+
 // The memory of the models' code the renderers share (shared/rd-common/tr_model.cpp, shared/ghoul2/engine), under the
 // single player renderer's names, in this renderer's allocator: its hunk the engine's, freed at a new map (Hunk_Clear),
 // whose blocks always start at zero

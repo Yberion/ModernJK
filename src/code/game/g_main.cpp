@@ -1450,7 +1450,7 @@ bool G_RagDoll(gentity_t* ent, vec3_t forcedAngles)
         VectorCopy(ent->s.modelScale, tParms.scale);
         tParms.me = ent->s.number;
 
-        tParms.collisionType = 1;
+        tParms.fromFall = true;
         tParms.RagPhase = CRagDollParams::ERagPhase::RP_DEATH_COLLISION;
         tParms.fShotStrength = 4;
 

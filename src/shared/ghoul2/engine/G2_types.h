@@ -42,7 +42,7 @@ inline constexpr int G2_MODEL_BITS = 10;
 inline constexpr int G2_INDEX_MASK = MAX_G2_MODELS - 1;
 static_assert(MAX_G2_MODELS == 1 << G2_MODEL_BITS);
 // the models an instance holds at most, its first and those added to it (G2API_InitGhoul2Model, the multiplayer's
-// G2API_CopySpecificG2Model): the skeletons' construction lists them in 32 entries on the stack (G2_Sort_Models)
+// G2API_CopySpecificG2Model): the skeletons' construction lists them in as many entries on the stack (G2_Sort_Models)
 inline constexpr int G2_MAX_INSTANCE_MODELS = 8;
 
 //===================================================================
@@ -57,7 +57,7 @@ struct surfaceInfo_t {
     surfaceInfo_t() : offFlags(g2SurfaceFlags_t::G2SURFACEFLAG_NONE), surface(0) {}
 };
 
-#include <shared/ghoul2/engine/G2_bone_list.h>
+#include "G2_bone_list.h"
 
 // we save the whole structure here.
 struct boneInfo_t {
@@ -175,7 +175,6 @@ public:
     // save from here
     int mModelindex;
     int animModelIndexOffset; // the level's humanoid animation, after the model's own (the single player's G2API_SetAnimIndex)
-    qhandle_t mCustomShader;
     qhandle_t mCustomSkin;
     int mModelBoltLink;
     int mSurfaceRoot;
@@ -205,10 +204,10 @@ public:
                           // its animation file's offset (animModelIndexOffset) was set
 
     CGhoul2Info()
-        : mModelindex(-1), animModelIndexOffset(0), mCustomShader(0), mCustomSkin(0), mModelBoltLink(0), mSurfaceRoot(0), mLodBias(0), mNewOrigin(-1),
-          mGoreSetTag(0), mModel(0), mAnimFrameDefault(0), mSkelFrameNum(-1), mMeshFrameNum(-1), mFlags(ghoul2Flags_t::GHOUL2_NONE),
-          mTransformedVertsArray(nullptr), mBoneCache(nullptr), mSkin(0), mValid(false), currentModel(nullptr), currentModelSize(0), animModel(nullptr),
-          currentAnimModelSize(0), aHeader(nullptr), mSetupGeneration(0)
+        : mModelindex(-1), animModelIndexOffset(0), mCustomSkin(0), mModelBoltLink(0), mSurfaceRoot(0), mLodBias(0), mNewOrigin(-1), mGoreSetTag(0), mModel(0),
+          mAnimFrameDefault(0), mSkelFrameNum(-1), mMeshFrameNum(-1), mFlags(ghoul2Flags_t::GHOUL2_NONE), mTransformedVertsArray(nullptr), mBoneCache(nullptr),
+          mSkin(0), mValid(false), currentModel(nullptr), currentModelSize(0), animModel(nullptr), currentAnimModelSize(0), aHeader(nullptr),
+          mSetupGeneration(0)
     {
         mFileName[0] = 0;
     }
@@ -227,7 +226,8 @@ public:
 };
 
 // the renderer's instances as each module reaches them, by a name of its own: the renderer's, the single player's
-// engine's (through the renderer) and its game's (through the engine)
+// engine's (through the renderer), and the single player's game's and the multiplayer's engine's (through the engine,
+// or the renderer)
 #ifdef RENDERER
 IGhoul2InfoArray& TheGhoul2InfoArray();
 #elif _JK2EXE

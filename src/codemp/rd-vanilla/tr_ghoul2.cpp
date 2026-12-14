@@ -37,15 +37,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2_skeleton.h>
 #include <ghoul2/G2_gore.h>
 
-// rww - RAGDOLL_BEGIN
-#ifdef __linux__
-#include <math.h>
-#else
-#include <float.h>
-#endif
-
-// rww - RAGDOLL_END
-
 qhandle_t goreShader = -1;
 
 class CRenderSurface {
@@ -681,7 +672,7 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
     CBoneCache* bones = surf->boneCache;
 
     // first up, sanity check our numbers
-    RB_CheckOverflow(surface->numVerts, surface->numTriangles);
+    RB_CheckOverflow(surface->numVerts, surface->numTriangles * 3); // the indexes, three a triangle
 
     //
     // deform the vertexes by the lerped bones
@@ -860,25 +851,9 @@ static bool G2_ShouldRegisterServer(void)
     return false;
 }
 
-qhandle_t G2_RegisterModel(const char* fileName)
+bool G2_RegistersOnServer()
 {
-    if (G2_Dedicated() || G2_ShouldRegisterServer()) { // supreme hackery!
-        return R_RegisterModel(fileName, modelRegistration_t::SERVER);
-    }
-    return RE_RegisterModel(fileName);
-}
-
-// no level has its own copy of an animation in the multiplayer
-void G2_RegisterLevelAnimations(const char* /*animName*/) {}
-
-void* G2_PersistentMalloc(size_t size)
-{
-    return Z_Malloc(size, memtag::TAG_GHOUL2);
-}
-
-void G2_PersistentFree(const void* data)
-{
-    Z_Free(const_cast<void*>(data));
+    return G2_Dedicated() || G2_ShouldRegisterServer(); // supreme hackery!
 }
 
 // the ragdoll's traces: the cgame's (its entities and the world), the world alone without a cgame (a listen server's game
@@ -893,14 +868,4 @@ void Rag_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const ve
     results->entityNum = ENTITYNUM_NONE;
     ri.CM_BoxTrace(results, start, end, mins, maxs, 0, contentmask);
     results->entityNum = results->fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
-}
-
-// whether a gore mark is made on every model of an instance
-bool G2_GoreMarksAllModels()
-{
-    static cvar_t* cg_g2MarksAllModels = nullptr;
-    if (cg_g2MarksAllModels == nullptr) {
-        cg_g2MarksAllModels = ri.Cvar_Get("cg_g2MarksAllModels", "0", cvarFlags_t::CVAR_NONE, "");
-    }
-    return cg_g2MarksAllModels != nullptr && cg_g2MarksAllModels->integer;
 }

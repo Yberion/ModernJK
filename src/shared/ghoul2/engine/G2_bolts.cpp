@@ -25,7 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // three games' renderers, each compiling it against its own headers (ghoul2/G2_skeleton.h, its renderer's tr_local.h)
 #include <ghoul2/G2_skeleton.h>
 
-#include "tr_local.h"
+#include <tr_local.h>
 
 int G2_Add_Bolt(CGhoul2Info* ghlInfo, boltInfo_v& bltlist, surfaceInfo_v& slist, const char* boneName)
 {

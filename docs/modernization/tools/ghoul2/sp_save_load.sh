@@ -7,9 +7,10 @@
 # the Ghoul2 calls over them (r_ghoul2Digest, part 1 of step 34 onwards; a load is not replayed bit for bit, the game
 # resuming at the real time: two loads of one build give other digests) and the entities, which every loading build
 # gives the same when the load is the same (a hash of the list). Each client opens a visible window for 10 to 40
-# seconds, shown without taking the focus.
+# seconds, shown without taking the focus. A loading build refuses a saved game of another version (iSAVEGAME_VERSION,
+# src/code/server/server.h): 0 calls and 0 entities, its log naming both versions.
 # usage: sp_save_load.sh <out folder> <saving bin folder> <loading bin folder>...
-# example: sp_save_load.sh /e/Git/jka/ModernJK/build/ghoul2/save /e/Git/jka/ModernJK_pre34/build/windows-clang-release/bin \
+# example: sp_save_load.sh /e/Git/jka/ModernJK/build/ghoul2/save /e/Git/jka/ModernJK/build/windows-clang-release/bin \
 #          /e/Git/jka/ModernJK/build/windows-clang-release/bin /e/Git/jka/ModernJK_ref34/build/windows-clang-release/bin
 set -e
 OUT=$1

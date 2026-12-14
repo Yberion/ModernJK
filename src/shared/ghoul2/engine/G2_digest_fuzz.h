@@ -28,8 +28,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
-#include <fstream>
 
 // the file the digests go to, none when the digest is off
 inline const char* G2Digest_FuzzFile()
@@ -55,6 +55,8 @@ inline void G2Digest_FuzzEnd(const std::uint8_t* data, std::size_t size)
     const std::uint64_t count = g2Digest.calls;
     G2Digest_FuzzStart();
     G2Digest_Bytes(data, size);
-    std::ofstream out(file, std::ios::app);
-    out << Q_Format("{:016x} {:016x} {}\n", g2Digest.hash, calls, count).c_str();
+    if (std::FILE* out = std::fopen(file, "a")) {
+        Q_FilePrintln(out, "{:016x} {:016x} {}", g2Digest.hash, calls, count);
+        std::fclose(out);
+    }
 }

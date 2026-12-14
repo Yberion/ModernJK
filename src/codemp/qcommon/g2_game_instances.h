@@ -2,9 +2,9 @@
 ===========================================================================
 Copyright (C) 2026, ModernJK contributors
 
-This file is part of the OpenJK source code.
+This file is part of the ModernJK source code.
 
-OpenJK is free software; you can redistribute it and/or modify it
+ModernJK is free software; you can redistribute it and/or modify it
 under the terms of the GNU General Public License version 2 as
 published by the Free Software Foundation.
 
@@ -19,8 +19,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 // g2_game_instances.h -- the games' Ghoul2 instances, which the engine allocates and frees for the game, the cgame and
-// the UI: a module holds a pointer to one (given to the engine by its address), null until its first model, set back
-// to null once a removal leaves it without a model or once it is cleaned; the renderer's calls take the instance
+// the UI: a module holds a pointer to one (given to the engine by its address), allocated at the first model asked (and
+// kept when that model does not load), set back to null once a removal leaves it without a model or once it is
+// cleaned; the renderer's calls take the instance
 #pragma once
 
 #include <rd-common/tr_public.h>
@@ -43,8 +44,7 @@ inline bool G2_GameModelNameTaken(const char* fileName)
 
 // a model added to an instance, the instance allocated for the first: kept when its model does not load, none for a name
 // the renderer refuses (the module's pointer left as it was)
-inline int G2_GameInitGhoul2Model(void* ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
-                                  int lodBias)
+inline int G2_GameInitGhoul2Model(void* ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, int modelFlags, int lodBias)
 {
     if (!ghoul2Ptr || !G2_GameModelNameTaken(fileName)) {
         return -1;
@@ -53,7 +53,7 @@ inline int G2_GameInitGhoul2Model(void* ghoul2Ptr, const char* fileName, int mod
     if (!ghoul2) {
         ghoul2 = new CGhoul2Info_v;
     }
-    return re->G2API_InitGhoul2Model(*ghoul2, fileName, modelIndex, customSkin, customShader, modelFlags, lodBias);
+    return re->G2API_InitGhoul2Model(*ghoul2, fileName, modelIndex, customSkin, modelFlags, lodBias);
 }
 
 // an instance whose last model a removal took, freed

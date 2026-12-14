@@ -244,7 +244,7 @@ gentity_t* TossClientItems(gentity_t* self)
             }
             // well, dropped weapons are G2 models, so they have to be initialised if they want to draw..give us a radius so we don't get prematurely culled
             if (weapon != weapon_t::WP_THERMAL && weapon != weapon_t::WP_TRIP_MINE && weapon != weapon_t::WP_DET_PACK) {
-                gi.G2API_InitGhoul2Model(dropped->ghoul2, item->world_model, G_ModelIndex(item->world_model), NULL_HANDLE, NULL_HANDLE, 0, 0);
+                gi.G2API_InitGhoul2Model(dropped->ghoul2, item->world_model, G_ModelIndex(item->world_model), NULL_HANDLE, 0, 0);
                 dropped->s.radius = 10;
             }
         }

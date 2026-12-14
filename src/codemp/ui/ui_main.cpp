@@ -9313,7 +9313,7 @@ static void UI_BuildPlayerModel_List(bool inGameLoad)
                 int g2Model;
                 void* ghoul2 = nullptr;
                 Q_FormatTo(fpath, "models/players/{}/model.glm", dirptr);
-                g2Model = trap->G2API_InitGhoul2Model(&ghoul2, fpath, 0, 0, 0, 0, 0);
+                g2Model = trap->G2API_InitGhoul2Model(&ghoul2, fpath, 0, 0, 0, 0);
                 if (g2Model >= 0) {
                     //					trap->G2API_RemoveGhoul2Model( &ghoul2, 0 );
                     trap->G2API_CleanGhoul2Models(&ghoul2);

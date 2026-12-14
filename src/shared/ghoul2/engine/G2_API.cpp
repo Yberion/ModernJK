@@ -26,12 +26,13 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // tree's model registration and memory from its tr_ghoul2.cpp (G2_API.h)
 #include <ghoul2/G2_skeleton.h>
 
-#include "tr_local.h"
+#include <tr_local.h>
 
 #include <qcommon/MiniHeap.h>
-#include <shared/ghoul2/engine/G2_ragdoll.h>
+#include "G2_ragdoll.h"
 
 #include <algorithm>
+#include <climits>
 #include <cstdint>
 #include <cstring>
 #include <list>
@@ -116,6 +117,9 @@ static size_t DeserializeGhoul2Info(const char* buffer, CGhoul2Info& g2Info)
     size = offsetof(CGhoul2Info, mTransformedVertsArray) - offsetof(CGhoul2Info, mModelindex);
     memcpy(&g2Info.mModelindex, buffer, size);
     buffer += size;
+    // the gore sets lived in the renderer restarted, which numbers its new sets from 1 again: a tag kept would name
+    // another model's marks
+    g2Info.mGoreSetTag = 0;
 
     // Surfaces vector
     size = *(int*)buffer;
@@ -161,7 +165,8 @@ class Ghoul2InfoArray : public IGhoul2InfoArray {
 
         mInfos[idx].clear();
 
-        if ((mIds[idx] >> G2_MODEL_BITS) > (1 << (31 - G2_MODEL_BITS))) {
+        // the next id past an int's range (about 2,100,000 frees of the slot): the slot's first id again
+        if (mIds[idx] > INT_MAX - MAX_G2_MODELS) {
             mIds[idx] = MAX_G2_MODELS + idx; // rollover reset id to minimum value
             mFreeIndecies.push_back(idx);
         }
@@ -445,7 +450,7 @@ bool G2_SetupModelPointers(CGhoul2Info_v& ghoul2) // returns true if any model i
 //=====================================================================================================================
 // the instances and their models
 
-// this is the ONLY function to read entity states directly
+// an instance's gore marks and models freed
 void G2API_CleanGhoul2Models(CGhoul2Info_v& ghoul2)
 {
     G2API_ClearSkinGore(ghoul2);
@@ -458,7 +463,7 @@ qhandle_t G2API_PrecacheGhoul2Model(const char* fileName)
 }
 
 // initialise all that needs to be on a new Ghoul II model
-int G2API_InitGhoul2Model(CGhoul2Info_v& ghoul2, const char* fileName, int, qhandle_t customSkin, qhandle_t customShader, int modelFlags, int lodBias)
+int G2API_InitGhoul2Model(CGhoul2Info_v& ghoul2, const char* fileName, int, qhandle_t customSkin, int modelFlags, int lodBias)
 {
     // are we actually asking for a model to be loaded.
     if (!fileName || !fileName[0]) {
@@ -501,7 +506,6 @@ int G2API_InitGhoul2Model(CGhoul2Info_v& ghoul2, const char* fileName, int, qhan
     else {
         G2_Init_Bone_List(ghoul2[model].mBlist, ghoul2[model].aHeader->numBones);
         G2_Init_Bolt_List(ghoul2[model].mBltlist);
-        ghoul2[model].mCustomShader = customShader;
         ghoul2[model].mCustomSkin = customSkin;
         ghoul2[model].mLodBias = lodBias;
         ghoul2[model].mAnimFrameDefault = 0;
@@ -589,8 +593,9 @@ bool G2API_IsGhoul2InfovValid(CGhoul2Info_v& ghoul2)
     return ghoul2.IsValid();
 }
 
-// the instance's handle, given to each list of models allocated and never again, 0 for none: what a game keeps to know an
-// instance again, which the list's address, given again by the heap once the list is freed, does not tell
+// the instance's handle, given to each list of models allocated and not again before its slot's ids wrap (about
+// 2,100,000 frees of one slot), 0 for none: what a game keeps to know an instance again, which the list's address,
+// given again by the heap once the list is freed, does not tell
 int G2API_InstanceHandle(CGhoul2Info_v& ghoul2)
 {
     return ghoul2.Handle();
@@ -613,7 +618,9 @@ const char* G2API_GetModelName(CGhoul2Info_v& ghoul2, int modelIndex)
 // NOTE if modelIndex = -1 then copy all the models
 void G2API_CopyGhoul2Instance(CGhoul2Info_v& ghoul2From, CGhoul2Info_v& ghoul2To, int modelIndex)
 {
-    if (ghoul2From.IsValid()) {
+    // an instance onto itself (one list, two handles to it) left as it is
+    if (ghoul2From.IsValid() && ghoul2From.Handle() != ghoul2To.Handle()) {
+        G2API_ClearSkinGore(ghoul2To); // the gore sets of the models replaced
         ghoul2To.DeepCopy(ghoul2From);
 
         //(since we are sharing this gore set with the copied instance we will have to increment
@@ -639,10 +646,14 @@ void G2API_CopySpecificG2Model(CGhoul2Info_v& ghoul2From, int modelFrom, CGhoul2
         if (ghoul2To.size() <= modelTo) {
             ghoul2To.resize(modelTo + 1);
         }
-        // remove the bonecache before we stomp over this instance.
+        // remove the bonecache before we stomp over this instance, and give back its gore set
         if (ghoul2To[modelTo].mBoneCache) {
             RemoveBoneCache(ghoul2To[modelTo].mBoneCache);
             ghoul2To[modelTo].mBoneCache = nullptr;
+        }
+        if (ghoul2To[modelTo].mGoreSetTag && &ghoul2To[modelTo] != &ghoul2From[modelFrom]) {
+            DeleteGoreSet(ghoul2To[modelTo].mGoreSetTag);
+            ghoul2To[modelTo].mGoreSetTag = 0;
         }
         ghoul2To[modelTo] = ghoul2From[modelFrom];
         // the copy's own skeleton and skinned vertices, made when it is first evaluated, as an instance's copy makes them
@@ -670,12 +681,14 @@ bool G2API_CopyGhoul2Pose(CGhoul2Info_v& g2From, CGhoul2Info_v& g2To)
     return true;
 }
 
-// each model's drawn skin from the game's list, by its custom skin's index in it
+// each model's drawn skin from the game's list of G2_GAME_SKINS, by its custom skin's index in it: none for an index
+// out of the list (the single player's sabers set -1)
 void G2API_SetGhoul2ModelIndexes(CGhoul2Info_v& ghoul2, qhandle_t* modelList, qhandle_t* skinList)
 {
     for (int i = 0; i < ghoul2.size(); i++) {
         if (ghoul2[i].mModelindex != -1) {
-            ghoul2[i].mSkin = skinList[ghoul2[i].mCustomSkin];
+            const int skin = ghoul2[i].mCustomSkin;
+            ghoul2[i].mSkin = skin >= 0 && skin < G2_GAME_SKINS ? skinList[skin] : 0;
         }
     }
 }

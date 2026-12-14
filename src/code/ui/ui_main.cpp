@@ -2374,7 +2374,7 @@ static void UI_BuildPlayerModel_List(bool inGameLoad)
             if (!inGameLoad && ui_PrecacheModels.integer) {
                 CGhoul2Info_v ghoul2;
                 Q_FormatTo(fpath, "models/players/{}/model.glm", dirptr);
-                int g2Model = DC->g2_InitGhoul2Model(ghoul2, fpath, 0, 0, 0, 0, 0);
+                int g2Model = DC->g2_InitGhoul2Model(ghoul2, fpath, 0, 0, 0, 0);
                 if (g2Model >= 0) {
                     DC->g2_RemoveGhoul2Model(ghoul2, 0);
                 }

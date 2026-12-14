@@ -25,19 +25,30 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // bolt overrides (the records' archivers, qcommon/ojk_saved_game_class_archivers.h)
 #include <server/exe_headers.h>
 
-#ifndef __Q_SHARED_H
 #include <qcommon/q_shared.h>
-#endif
-
-#if !defined(TR_LOCAL_H)
 #include "tr_local.h"
-#endif
-
-#if !defined(G2_H_INC)
 #include <ghoul2/G2.h>
-#endif
 
 #include <qcommon/ojk_saved_game_helper.h>
+
+// a list's count as a saved game gives it: within 0 and most (a list's entries freed in its middle are kept, so that
+// its model's count does not bound it), else the saved game damaged
+static int G2_SavedCount(int count, int most)
+{
+    if (count < 0 || count > most) {
+        ::ri.saved_game->throw_error();
+    }
+    return count;
+}
+
+// a number a saved game gives a model's override, bolt or root: none (-1) when allowed, else within the model's count
+static void G2_CheckSavedNumber(int number, int count, bool noneAllowed)
+{
+    if ((number == -1 && noneAllowed) || (number >= 0 && number < count)) {
+        return;
+    }
+    ::ri.saved_game->throw_error();
+}
 
 void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2)
 {
@@ -151,6 +162,8 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
 
         // load the ghoul2 info from the buffer
         saved_game.read<>(ghoul2[i]);
+        // the gore sets are not saved, and a new session numbers its own from 1: a tag kept would name another model's
+        ghoul2[i].mGoreSetTag = 0;
 
         if (ghoul2[i].mModelindex != -1 && ghoul2[i].mFileName[0]) {
             ghoul2[i].mModelindex = i;
@@ -158,16 +171,27 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
             ::G2_SetupModelPointers(&ghoul2[i]);
         }
 
+        // the model's surfaces and bones, which its lists' numbers name (a damaged saved game refused); a model not set
+        // up (its file missing) is refused by every call and never drawn, its lists never followed
+        constexpr int ANY = 1 << 16;
+        const bool checked = ghoul2[i].mValid && ghoul2[i].currentModel && ghoul2[i].currentModel->mdxm && ghoul2[i].aHeader;
+        const int numSurfaces = checked ? ghoul2[i].currentModel->mdxm->numSurfaces : ANY;
+        const int numBones = checked ? ghoul2[i].aHeader->numBones : ANY;
+        if (checked) {
+            G2_CheckSavedNumber(ghoul2[i].mSurfaceRoot, numSurfaces, false);
+        }
+
         // give us enough surfaces to load up the data
         int surface_count = 0;
 
         saved_game.read<int32_t>(surface_count);
 
-        ghoul2[i].mSlist.resize(surface_count);
+        ghoul2[i].mSlist.resize(G2_SavedCount(surface_count, ANY));
 
         // now load all the surfaces
         for (decltype(surface_count) x = 0; x < surface_count; ++x) {
             saved_game.read<>(ghoul2[i].mSlist[x]);
+            G2_CheckSavedNumber(ghoul2[i].mSlist[x].surface, numSurfaces, true);
         }
 
         // give us enough bones to load up the data
@@ -175,12 +199,13 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
 
         saved_game.read<int32_t>(bone_count);
 
-        ghoul2[i].mBlist.resize(bone_count);
+        ghoul2[i].mBlist.resize(G2_SavedCount(bone_count, ANY));
 
         // now load all the bones
         for (decltype(bone_count) x = 0; x < bone_count; ++x) {
             saved_game.read<>(ghoul2[i].mBlist[x]);
             ghoul2[i].mBlist[x].anglesInputs.valid = false;
+            G2_CheckSavedNumber(ghoul2[i].mBlist[x].boneNumber, numBones, true);
         }
         ghoul2[i].mBlist.Changed();
 
@@ -189,11 +214,13 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer)
 
         saved_game.read<int32_t>(bolt_count);
 
-        ghoul2[i].mBltlist.resize(bolt_count);
+        ghoul2[i].mBltlist.resize(G2_SavedCount(bolt_count, ANY));
 
         // now load all the bolts
         for (decltype(bolt_count) x = 0; x < bolt_count; ++x) {
             saved_game.read<>(ghoul2[i].mBltlist[x]);
+            G2_CheckSavedNumber(ghoul2[i].mBltlist[x].boneNumber, numBones, true);
+            G2_CheckSavedNumber(ghoul2[i].mBltlist[x].surfaceNumber, numSurfaces, true);
         }
     }
 

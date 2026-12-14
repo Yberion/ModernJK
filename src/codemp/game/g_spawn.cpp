@@ -1298,7 +1298,7 @@ void SP_worldspawn(void)
     if (!precachedKyle) {
         int defSkin;
 
-        trap->G2API_InitGhoul2Model(&precachedKyle, "models/players/" DEFAULT_MODEL "/model.glm", 0, 0, -20, 0, 0);
+        trap->G2API_InitGhoul2Model(&precachedKyle, "models/players/" DEFAULT_MODEL "/model.glm", 0, 0, 0, 0);
 
         if (precachedKyle) {
             defSkin = trap->R_RegisterSkin("models/players/" DEFAULT_MODEL "/model_default.skin");
@@ -1307,7 +1307,7 @@ void SP_worldspawn(void)
     }
 
     if (!g2SaberInstance) {
-        trap->G2API_InitGhoul2Model(&g2SaberInstance, DEFAULT_SABER_MODEL, 0, 0, -20, 0, 0);
+        trap->G2API_InitGhoul2Model(&g2SaberInstance, DEFAULT_SABER_MODEL, 0, 0, 0, 0);
 
         if (g2SaberInstance) {
             // indicate we will be bolted to model 0 (ie the player) on bolt 0 (always the right hand) when we get copied

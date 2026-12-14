@@ -25,7 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // headers (ghoul2/G2_skeleton.h, its renderer's tr_local.h); the marks' texture coordinates in the engine's zone
 #include <ghoul2/G2_skeleton.h>
 
-#include "tr_local.h"
+#include <tr_local.h>
 
 #include <cstring>
 
@@ -120,11 +120,6 @@ GoreTextureCoordinates* FindGoreRecord(int tag)
         return &(*i).second;
     }
     return nullptr;
-}
-
-void* G2_GetGoreRecord(int tag)
-{
-    return FindGoreRecord(tag);
 }
 
 void DeleteGoreRecord(int tag)

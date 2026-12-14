@@ -6208,7 +6208,7 @@ void WP_SaberAddG2Model(gentity_t* saberent, const char* saberModel, qhandle_t s
         saberent->s.modelindex = G_ModelIndex(DEFAULT_SABER_MODEL);
     }
     // FIXME: use customSkin?
-    trap->G2API_InitGhoul2Model(&saberent->ghoul2, saberModel, saberent->s.modelindex, saberSkin, 0, 0, 0);
+    trap->G2API_InitGhoul2Model(&saberent->ghoul2, saberModel, saberent->s.modelindex, saberSkin, 0, 0);
 }
 
 // Make the saber go flying directly out of the owner's hand in the specified direction

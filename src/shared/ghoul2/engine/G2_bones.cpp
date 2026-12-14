@@ -26,9 +26,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // tr_local.h), each game's tuning of the ragdoll from its tree's Ghoul2 header (G2_RAG_*)
 #include <ghoul2/G2_skeleton.h>
 
-#include "tr_local.h"
+#include <tr_local.h>
 
-#include <shared/ghoul2/engine/G2_ragdoll.h>
+#include "G2_ragdoll.h"
+#include <shared/qcommon/q_playerbox.h>
 
 #include <cfloat>
 #include <cstring>
@@ -664,7 +665,7 @@ bool G2_Get_Bone_Anim(CGhoul2Info* ghlInfo, boneInfo_v& blist, const char* boneN
 // given a model, bonelist and bonename, lets pause an anim if it's playing.
 bool G2_Pause_Bone_Anim_Index(boneInfo_v& blist, const int boneIndex, const int currentTime, int numFrames)
 {
-    if (boneIndex >= 0 && boneIndex < (int)blist.size()) {
+    if (boneIndex >= 0 && boneIndex < (int)blist.size() && blist[boneIndex].boneNumber != -1) {
         // are we pausing or un pausing?
         if (blist[boneIndex].pauseTime) {
             int startFrame, endFrame;
@@ -762,24 +763,14 @@ constexpr contentsFlags_t RAG_MASK =
     contentsFlags_t::
         CONTENTS_TERRAIN; //|CONTENTS_SHOTCLIP|CONTENTS_TERRAIN//(/*MASK_SOLID|*/CONTENTS_SOLID|CONTENTS_PLAYERCLIP|CONTENTS_SHOTCLIP|CONTENTS_TERRAIN|CONTENTS_BODY)
 
-// the bottom of a body's box below its origin, the games' DEFAULT_MINS_2 (their bg_public.h, which the renderer leaves out)
-constexpr int RAG_DEFAULT_MINS_2 = -24;
-
 extern cvar_t* broadsword;
-extern cvar_t* broadsword_kickbones;
 extern cvar_t* broadsword_kickorigin;
 extern cvar_t* broadsword_dontstopanim;
 extern cvar_t* broadsword_waitforshot;
-extern cvar_t* broadsword_playflop;
-
-extern cvar_t* broadsword_effcorr;
 
 extern cvar_t* broadsword_ragtobase;
 
 extern cvar_t* broadsword_dircap;
-
-extern cvar_t* broadsword_extra1;
-extern cvar_t* broadsword_extra2;
 
 #define flrand Q_flrand
 
@@ -1047,8 +1038,7 @@ bool G2_Set_Bone_Anim_No_BS(CGhoul2Info& ghoul2, const mdxaHeader_t* mod, boneIn
         blist[index].startFrame = startFrame;
         blist[index].animSpeed = animSpeed;
         blist[index].pauseTime = 0;
-        //		blist[index].boneMap = nullptr;
-        //		blist[index].lastTime = blist[index].startTime = (currentTime - (((setFrame - (float)startFrame) * 50.0)/ animSpeed));
+        //		blist[index].startTime = (currentTime - (((setFrame - (float)startFrame) * 50.0)/ animSpeed));
         blist[index].flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
         blist[index].flags |= modFlags & boneFlags_t::BONE_ANIM_TOTAL; // the call's animation flags only
 
@@ -1065,8 +1055,7 @@ bool G2_Set_Bone_Anim_No_BS(CGhoul2Info& ghoul2, const mdxaHeader_t* mod, boneIn
         blist[index].startFrame = startFrame;
         blist[index].animSpeed = animSpeed;
         blist[index].pauseTime = 0;
-        //		blist[index].boneMap = nullptr;
-        //		blist[index].lastTime = blist[index].startTime = (currentTime - (((setFrame - (float)startFrame) * 50.0f)/ animSpeed));
+        //		blist[index].startTime = (currentTime - (((setFrame - (float)startFrame) * 50.0f)/ animSpeed));
         blist[index].flags &= ~(boneFlags_t::BONE_ANIM_TOTAL);
         blist[index].flags |= modFlags & boneFlags_t::BONE_ANIM_TOTAL; // the call's animation flags only
 
@@ -1149,7 +1138,7 @@ void G2_SetRagDoll(CGhoul2Info_v& ghoul2V, CRagDollParams* parms, int currentTim
         }
         break;
     case CRagDollParams::ERagPhase::RP_DEATH_COLLISION:
-        if (parms->collisionType) {
+        if (parms->fromFall) {
             ghoul2.mFlags |= ghoul2Flags_t::GHOUL2_RAG_COLLISION_SLIDE;
         }
         else {
@@ -2026,7 +2015,7 @@ static bool G2_RagDollSettlePositionNumeroTrois(CGhoul2Info_v& ghoul2V, const ve
         }
 
         if (Any(bone.RagFlags & ragBoneFlags_t::RAG_PCJ_PELVIS)) {
-            VectorSet(goalSpot, params->position[0], params->position[1], (params->position[2] + RAG_DEFAULT_MINS_2) + ((bone.radius * entScale[2]) + 2));
+            VectorSet(goalSpot, params->position[0], params->position[1], (params->position[2] + DEFAULT_MINS_2) + ((bone.radius * entScale[2]) + 2));
 
             VectorSubtract(goalSpot, e.currentOrigin, desiredPelvisOffset);
             haveDesiredPelvisOffset = true;

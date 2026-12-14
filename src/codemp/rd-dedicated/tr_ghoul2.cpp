@@ -25,24 +25,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "tr_local.h"
 #include <qcommon/qcommon.h>
 #include <ghoul2/G2.h>
-#include <shared/ghoul2/skeleton.h>
-
-#include <bit>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
 #include <ghoul2/g2_local.h>
 #include <ghoul2/G2_skeleton.h>
 #include <ghoul2/G2_gore.h>
-
-// rww - RAGDOLL_BEGIN
-#ifdef __linux__
-#include <math.h>
-#else
-#include <float.h>
-#endif
-// rww - RAGDOLL_END
 
 /*
 ==============
@@ -84,25 +69,9 @@ static bool G2_ShouldRegisterServer(void)
     return false;
 }
 
-qhandle_t G2_RegisterModel(const char* fileName)
+bool G2_RegistersOnServer()
 {
-    if (G2_Dedicated() || G2_ShouldRegisterServer()) { // supreme hackery!
-        return R_RegisterModel(fileName, modelRegistration_t::SERVER);
-    }
-    return RE_RegisterModel(fileName);
-}
-
-// no level has its own copy of an animation in the multiplayer
-void G2_RegisterLevelAnimations(const char* /*animName*/) {}
-
-void* G2_PersistentMalloc(size_t size)
-{
-    return Z_Malloc(size, memtag::TAG_GHOUL2);
-}
-
-void G2_PersistentFree(const void* data)
-{
-    Z_Free(const_cast<void*>(data));
+    return G2_Dedicated() || G2_ShouldRegisterServer(); // supreme hackery!
 }
 
 // the ragdoll's traces: the world alone (no cgame)
@@ -112,14 +81,4 @@ void Rag_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const ve
     results->entityNum = ENTITYNUM_NONE;
     ri.CM_BoxTrace(results, start, end, mins, maxs, 0, contentmask);
     results->entityNum = results->fraction != 1.0 ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
-}
-
-// whether a gore mark is made on every model of an instance
-bool G2_GoreMarksAllModels()
-{
-    static cvar_t* cg_g2MarksAllModels = nullptr;
-    if (cg_g2MarksAllModels == nullptr) {
-        cg_g2MarksAllModels = ri.Cvar_Get("cg_g2MarksAllModels", "0", cvarFlags_t::CVAR_NONE, "");
-    }
-    return cg_g2MarksAllModels != nullptr && cg_g2MarksAllModels->integer;
 }

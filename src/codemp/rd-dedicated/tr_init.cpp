@@ -186,21 +186,14 @@ cvar_t* r_noPrecacheGLA;
 cvar_t* r_noServerGhoul2;
 cvar_t* r_Ghoul2AnimSmooth = nullptr;
 // cvar_t	*r_Ghoul2UnSqash;
-// cvar_t	*r_Ghoul2TimeBase=0; from single player
 // cvar_t	*r_Ghoul2NoLerp;
 // cvar_t	*r_Ghoul2NoBlend;
 
 cvar_t* broadsword = nullptr;
-cvar_t* broadsword_kickbones = nullptr;
 cvar_t* broadsword_kickorigin = nullptr;
-cvar_t* broadsword_playflop = nullptr;
 cvar_t* broadsword_dontstopanim = nullptr;
 cvar_t* broadsword_waitforshot = nullptr;
-cvar_t* broadsword_smallbbox = nullptr;
-cvar_t* broadsword_extra1 = nullptr;
-cvar_t* broadsword_extra2 = nullptr;
 
-cvar_t* broadsword_effcorr = nullptr;
 cvar_t* broadsword_ragtobase = nullptr;
 cvar_t* broadsword_dircap = nullptr;
 
@@ -438,15 +431,9 @@ Ghoul2 Insert Start
     r_noServerGhoul2 = ri.Cvar_Get("r_noserverghoul2", "0", cvarFlags_t::CVAR_CHEAT, "");
     r_Ghoul2AnimSmooth = ri.Cvar_Get("r_ghoul2animsmooth", "0.3", cvarFlags_t::CVAR_NONE, "");
     broadsword = ri.Cvar_Get("broadsword", "0", cvarFlags_t::CVAR_NONE, "");
-    broadsword_kickbones = ri.Cvar_Get("broadsword_kickbones", "1", cvarFlags_t::CVAR_NONE, "");
     broadsword_kickorigin = ri.Cvar_Get("broadsword_kickorigin", "1", cvarFlags_t::CVAR_NONE, "");
     broadsword_dontstopanim = ri.Cvar_Get("broadsword_dontstopanim", "0", cvarFlags_t::CVAR_NONE, "");
     broadsword_waitforshot = ri.Cvar_Get("broadsword_waitforshot", "0", cvarFlags_t::CVAR_NONE, "");
-    broadsword_playflop = ri.Cvar_Get("broadsword_playflop", "1", cvarFlags_t::CVAR_NONE, "");
-    broadsword_smallbbox = ri.Cvar_Get("broadsword_smallbbox", "0", cvarFlags_t::CVAR_NONE, "");
-    broadsword_extra1 = ri.Cvar_Get("broadsword_extra1", "0", cvarFlags_t::CVAR_NONE, "");
-    broadsword_extra2 = ri.Cvar_Get("broadsword_extra2", "0", cvarFlags_t::CVAR_NONE, "");
-    broadsword_effcorr = ri.Cvar_Get("broadsword_effcorr", "1", cvarFlags_t::CVAR_NONE, "");
     broadsword_ragtobase = ri.Cvar_Get("broadsword_ragtobase", "2", cvarFlags_t::CVAR_NONE, "");
     broadsword_dircap = ri.Cvar_Get("broadsword_dircap", "64", cvarFlags_t::CVAR_NONE, "");
     /*
@@ -601,8 +588,6 @@ refexport_t* GetRefAPI(int apiVersion, refimport_t* rimp)
     re.G2API_InitGhoul2Model = G2Digested<decltype(re.G2API_InitGhoul2Model)>::Entry<G2API_InitGhoul2Model>();
     re.G2API_InstanceHandle = G2API_InstanceHandle; // an identity, not a pose: not in the digest
     re.G2API_IsGhoul2InfovValid = G2Digested<decltype(re.G2API_IsGhoul2InfovValid)>::Entry<G2API_IsGhoul2InfovValid>();
-    re.G2API_ListBones = G2Digested<decltype(re.G2API_ListBones)>::Entry<G2API_ListBones>();
-    re.G2API_ListSurfaces = G2Digested<decltype(re.G2API_ListSurfaces)>::Entry<G2API_ListSurfaces>();
     re.G2API_PrecacheGhoul2Model = G2Digested<decltype(re.G2API_PrecacheGhoul2Model)>::Entry<G2API_PrecacheGhoul2Model>();
     re.G2API_RagEffectorGoal = G2Digested<decltype(re.G2API_RagEffectorGoal)>::Entry<G2API_RagEffectorGoal>();
     re.G2API_RagEffectorKick = G2Digested<decltype(re.G2API_RagEffectorKick)>::Entry<G2API_RagEffectorKick>();

@@ -200,7 +200,7 @@ void CreateLaserTrap(gentity_t* laserTrap, vec3_t start, gentity_t* owner)
     laserTrap->s.radius = 60;
     VectorSet(laserTrap->s.modelScale, 1.0f, 1.0f, 1.0f);
     gi.G2API_InitGhoul2Model(laserTrap->ghoul2, weaponData[weapon_t::WP_TRIP_MINE].missileMdl, G_ModelIndex(weaponData[weapon_t::WP_TRIP_MINE].missileMdl),
-                             NULL_HANDLE, NULL_HANDLE, 0, 0);
+                             NULL_HANDLE, 0, 0);
 }
 
 //---------------------------------------------------------

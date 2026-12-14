@@ -56,7 +56,8 @@ void RE_RegisterModels_StoreShaderRequest(const char* psModelFileName, const cha
 void RE_RegisterModels_LevelLoadBegin(const char* psMapName); // the level counted when its map's name changes
 bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel = false);
 void RE_RegisterModels_DeleteAll(void);
-void RE_RegisterModels_DumpNonPure(void); // the files a pure server's pk3s do not give freed
+void RE_RegisterModels_DumpNonPure(void);                   // the files a pure server's pk3s do not give freed
+void RE_RegisterModels_Forget(const char* psModelFileName); // a file the cache took for a model refused, freed
 void RE_RegisterModels_Info_f(void);
 int RE_RegisterMedia_GetLevel(void);
 
@@ -69,6 +70,9 @@ bool R_LoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
 // server)
 int R_ModelPakChecksum(const char* name);
 bool R_ModelFileStillPure(const char* name, int pakChecksum);
+// a sub-BSP's map (a '#' model) loaded into its world: the drawing's renderers' (tr_bsp.cpp), nothing on the dedicated
+// server, which registers no client model
+void RE_LoadWorldMap_Actual(const char* name, world_t& worldData, int index);
 
 // each tree's (its tr_ghoul2.cpp): the animations a mesh's registration adds beside the one it names (the single
 // player's level's own copy of the humanoid's, which Jedi Academy's instances reach by their animModelIndexOffset)

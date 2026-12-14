@@ -50,6 +50,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <rd-vanilla/tr_local.h>
 #endif
 #include <shared/ghoul2/fuzz/reader.h>
+#ifndef DEDICATED
+#include <shared/ghoul2/engine/G2_fuzz_skins.h>
+#endif
 
 #include <array>
 #include <cstddef>
@@ -471,7 +474,7 @@ void Session::Call(Reader& in)
             if (g2 == nullptr) {
                 g2 = new CGhoul2Info_v;
             }
-            G2Digest_Call<G2API_InitGhoul2Model>(*g2, model, modelIndex, 0, 0, modelFlags, lodBias);
+            G2Digest_Call<G2API_InitGhoul2Model>(*g2, model, modelIndex, 0, modelFlags, lodBias);
         }
         break;
     }
@@ -553,7 +556,8 @@ void Session::Call(Reader& in)
         mdxaBone_t matrix{};
         const std::uint8_t method = in.Byte();
         if (instances[slot] != nullptr) {
-            // SV_G2API_GetBoltMatrix and SV_G2API_GetBoltMatrix_NoReconstruct turned, SV_G2API_GetBoltMatrix_NoRecNoRot the model's
+            // SV_G2API_GetBoltMatrix's turned axes (twice: the inputs read as before the call no game made was
+            // removed), SV_G2API_GetBoltMatrix_NoRecNoRot's the model's
             const g2BoltAxes_t axes = method % 3 == 2 ? g2BoltAxes_t::MODEL : g2BoltAxes_t::TURNED_90_Z;
             G2Digest_Call<G2API_GetBoltMatrix>(*instances[slot], modelIndex, bolt, &matrix, angles, position, time, nullptr, scale, axes);
         }
@@ -596,7 +600,7 @@ void Session::Call(Reader& in)
         params.me = in.IntWithin(0, 1023, false);
         params.startFrame = Frame(in);
         params.endFrame = Frame(in);
-        params.collisionType = in.IntWithin(0, 1, false);
+        params.fromFall = in.IntWithin(0, 1, false) != 0;
         params.RagPhase = static_cast<CRagDollParams::ERagPhase>(in.IntWithin(0, 6, false));
         params.effectorsToTurnOff = static_cast<ragEffectorFlags_t>(in.Word());
         if (g2 != nullptr) {
@@ -739,8 +743,15 @@ void Session::Call(Reader& in)
         CGhoul2Info_v* g2 = Instance(in);
         const int modelIndex = ModelIndex(in);
         if (g2 != nullptr) {
-            G2Digest_Call<G2API_SetSkin>(*g2, modelIndex, 0, 0);
-            G2Digest_Call<G2API_AbsurdSmoothing>(*g2, (in.Byte() & 1U) != 0);
+            // the smoothing's byte, its other bits the client's skin (the dedicated server registers none)
+            const std::uint8_t bits = in.Byte();
+#ifdef DEDICATED
+            const qhandle_t skin = 0;
+#else
+            const qhandle_t skin = (bits >> 1U) % (FUZZ_SKINS + 1);
+#endif
+            G2Digest_Call<G2API_SetSkin>(*g2, modelIndex, skin, skin);
+            G2Digest_Call<G2API_AbsurdSmoothing>(*g2, (bits & 1U) != 0);
             static_cast<void>(G2Digest_Call<G2API_HaveWeGhoul2Models>(*g2));
             static_cast<void>(G2Digest_Call<G2API_Ghoul2Size>(*g2));
         }
@@ -920,9 +931,9 @@ bool ShaderHashTableExists()
     return true;
 }
 void KillTheShaderHashTable() {}
-skin_t* R_GetSkinByHandle(qhandle_t /*hSkin*/)
+skin_t* R_GetSkinByHandle(qhandle_t hSkin)
 {
-    return nullptr;
+    return G2Fuzz_Skin(hSkin, SURFACES, DefaultShader());
 }
 float ProjectRadius(float /*r*/, vec3_t /*location*/)
 {
@@ -966,7 +977,6 @@ cvar_t* r_Ghoul2AnimSmooth = CvarGet("r_ghoul2animsmooth", "0.3", cvarFlags_t::C
 cvar_t* r_modelpoolmegs = CvarGet("r_modelpoolmegs", "20", cvarFlags_t::CVAR_NONE, nullptr);
 cvar_t* r_verbose = CvarGet("r_verbose", "0", cvarFlags_t::CVAR_NONE, nullptr);
 cvar_t* broadsword = CvarGet("broadsword", "1", cvarFlags_t::CVAR_NONE, nullptr);
-cvar_t* broadsword_kickbones = CvarGet("broadsword_kickbones", "1", cvarFlags_t::CVAR_NONE, nullptr);
 cvar_t* broadsword_kickorigin = CvarGet("broadsword_kickorigin", "1", cvarFlags_t::CVAR_NONE, nullptr);
 cvar_t* broadsword_dontstopanim = CvarGet("broadsword_dontstopanim", "0", cvarFlags_t::CVAR_NONE, nullptr);
 cvar_t* broadsword_waitforshot = CvarGet("broadsword_waitforshot", "0", cvarFlags_t::CVAR_NONE, nullptr);

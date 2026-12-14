@@ -43,10 +43,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <ghoul2/ghoul2_gore.h>
 
-// rww - RAGDOLL_BEGIN
-#include <float.h>
-// rww - RAGDOLL_END
-
 qhandle_t goreShader = -1;
 
 static inline float G2_GetVertBoneWeightNotSlow(const mdxmVertex_t* pVert, const int iWeightNum)
@@ -699,7 +695,7 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
     CBoneCache* bones = surf->boneCache;
 
     // first up, sanity check our numbers
-    RB_CheckOverflow(surface->numVerts, surface->numTriangles);
+    RB_CheckOverflow(surface->numVerts, surface->numTriangles * 3); // the indexes, three a triangle
 
     //
     // deform the vertexes by the lerped bones

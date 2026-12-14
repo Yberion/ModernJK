@@ -7650,7 +7650,7 @@ void BG_IK_MoveArm(void* ghoul2, int lHandBolt, int time, entityState_t* ent, an
 
     if (*ikInProgress && !forceHalt) { // actively update our ik state.
         sharedIKMoveParams_t ikM;
-        sharedRagDollUpdateParams_t tuParms;
+        sharedRagDollUpdateParams_t tuParms{};
         vec3_t tAngles;
 
         // set the argument struct up

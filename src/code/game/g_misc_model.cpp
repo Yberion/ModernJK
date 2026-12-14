@@ -168,7 +168,7 @@ void SP_misc_model_ghoul(gentity_t* ent)
 {
 #if 1
     ent->s.modelindex = G_ModelIndex(ent->model);
-    gi.G2API_InitGhoul2Model(ent->ghoul2, ent->model, ent->s.modelindex, NULL_HANDLE, NULL_HANDLE, 0, 0);
+    gi.G2API_InitGhoul2Model(ent->ghoul2, ent->model, ent->s.modelindex, NULL_HANDLE, 0, 0);
     ent->s.radius = 50;
 
     G_SetOrigin(ent, ent->s.origin);

@@ -1626,13 +1626,12 @@ void G_SetG2PlayerModel(gentity_t* const ent, const char* modelName, const char*
         Vehicle_t* pVeh = ent->m_pVehicle;
         pVeh->m_pVehicleInfo->RegisterAssets(pVeh);
         ent->playerModel = gi.G2API_InitGhoul2Model(ent->ghoul2, Q_Format("models/players/{}/model.glm", modelName).c_str(), pVeh->m_pVehicleInfo->modelIndex,
-                                                    G_SkinIndex(skinName), NULL_HANDLE, 0, 0);
+                                                    G_SkinIndex(skinName), 0, 0);
     }
     else {
         // NOTE: it still loads the default skin's tga's because they're referenced in the .glm.
-        ent->playerModel =
-            gi.G2API_InitGhoul2Model(ent->ghoul2, Q_Format("models/players/{}/model.glm", modelName).c_str(),
-                                     G_ModelIndex(Q_Format("models/players/{}/model.glm", modelName).c_str()), G_SkinIndex(skinName), NULL_HANDLE, 0, 0);
+        ent->playerModel = gi.G2API_InitGhoul2Model(ent->ghoul2, Q_Format("models/players/{}/model.glm", modelName).c_str(),
+                                                    G_ModelIndex(Q_Format("models/players/{}/model.glm", modelName).c_str()), G_SkinIndex(skinName), 0, 0);
     }
     if (ent->playerModel == -1) { // try the stormtrooper as a default
         Q_Println(S_COLOR_RED "G_SetG2PlayerModel: cannot load model {}", modelName);
@@ -1640,7 +1639,7 @@ void G_SetG2PlayerModel(gentity_t* const ent, const char* modelName, const char*
         Q_FormatTo(skinName, "models/players/{}/model_default.skin", modelName);
         skin = gi.RE_RegisterSkin(skinName);
         ent->playerModel = gi.G2API_InitGhoul2Model(ent->ghoul2, Q_Format("models/players/{}/model.glm", modelName).c_str(),
-                                                    G_ModelIndex(Q_Format("models/players/{}/model.glm", modelName).c_str()), NULL_HANDLE, NULL_HANDLE, 0, 0);
+                                                    G_ModelIndex(Q_Format("models/players/{}/model.glm", modelName).c_str()), NULL_HANDLE, 0, 0);
     }
     if (ent->playerModel == -1) { // very bad thing here!
         Q_Error(errorParm_t::ERR_DROP, "Cannot fall back to default model {}!", modelName);

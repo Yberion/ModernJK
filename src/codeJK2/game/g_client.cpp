@@ -754,8 +754,9 @@ void G_SetSkin(gentity_t* ent, const char* modelName, const char* customSkin)
     int skin = gi.RE_RegisterSkin(skinName);
     if (skin) {
         // put it in the config strings
-        // and set the ghoul2 model to use it
-        gi.G2API_SetSkin(ent->ghoul2, ent->playerModel, G_SkinIndex(skinName), skin);
+        // and set the ghoul2 model to use it, its surfaces left as they are: the game's skins turn none off, and a
+        // skin's surfaces applied clear the model's overrides (a saved game's, such as the AT-ST's lost guns)
+        gi.G2API_SetSkin(ent->ghoul2, ent->playerModel, G_SkinIndex(skinName), 0);
     }
 }
 
@@ -1212,13 +1213,12 @@ void G_SetG2PlayerModel(gentity_t* const ent, const char* modelName, const char*
     gi.RE_RegisterSkin(skinName);
     // now generate the ghoul2 model this client should be.
     // NOTE: for some reason, it still loads the default skin's tga's?  Because they're referenced in the .glm?
-    ent->playerModel =
-        gi.G2API_InitGhoul2Model(ent->ghoul2, Q_Format("models/players/{}/model.glm", modelName).c_str(),
-                                 G_ModelIndex(Q_Format("models/players/{}/model.glm", modelName).c_str()), G_SkinIndex(skinName), NULL_HANDLE, 0, 0);
+    ent->playerModel = gi.G2API_InitGhoul2Model(ent->ghoul2, Q_Format("models/players/{}/model.glm", modelName).c_str(),
+                                                G_ModelIndex(Q_Format("models/players/{}/model.glm", modelName).c_str()), G_SkinIndex(skinName), 0, 0);
     if (ent->playerModel == -1) { // try the stormtrooper as a default
         modelName = "stormtrooper";
         ent->playerModel = gi.G2API_InitGhoul2Model(ent->ghoul2, Q_Format("models/players/{}/model.glm", modelName).c_str(),
-                                                    G_ModelIndex(Q_Format("models/players/{}/model.glm", modelName).c_str()), NULL_HANDLE, NULL_HANDLE, 0, 0);
+                                                    G_ModelIndex(Q_Format("models/players/{}/model.glm", modelName).c_str()), NULL_HANDLE, 0, 0);
     }
 
     if (!Q_stricmp("kyle", modelName)) {

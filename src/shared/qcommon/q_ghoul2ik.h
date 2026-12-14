@@ -25,8 +25,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // definition for the three games
 #pragma once
 
-#include <shared/qcommon/q_ghoul2flags.h>
-#include <shared/qcommon/q_math.h>
+#include "q_ghoul2flags.h"
+#include "q_math.h"
 
 // rww - update parms for ik bone stuff
 typedef struct sharedIKMoveParams_s {
@@ -51,4 +51,4 @@ typedef struct sharedSetBoneIKStateParams_s {
                           // restarted on the bone with the specified frames anyway.
 } sharedSetBoneIKStateParams_t;
 
-enum class sharedEIKMoveState { IKS_NONE = 0, IKS_DYNAMIC };
+enum class sharedEIKMoveState { IKS_NONE, IKS_DYNAMIC };

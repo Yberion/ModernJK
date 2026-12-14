@@ -42,7 +42,6 @@ int AllocGoreRecord();
 GoreTextureCoordinates* FindGoreRecord(int tag);
 void DeleteGoreRecord(int tag);
 void ResetGoreTag();
-void* G2_GetGoreRecord(int tag);
 
 struct SGoreSurface {
     int shader;

@@ -94,7 +94,6 @@ enum class thinkFunc_t {
     thinkF_misc_replicator_item_finish_spawn,
     thinkF_fx_runner_link,
     thinkF_fx_runner_think,
-    thinkF_removeBoltSurface_reserved, // a think no entity has any more, its number kept for the saved games of before
     thinkF_set_MiscAnim,
     thinkF_LimbThink,
     thinkF_laserTrapThink,

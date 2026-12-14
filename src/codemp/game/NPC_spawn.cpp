@@ -1873,7 +1873,7 @@ bool NPC_VehiclePrecache(gentity_t* spawner)
         if (pVehInfo->skin && pVehInfo->skin[0]) {
             skin = trap->R_RegisterSkin(Q_Format("models/players/{}/model_{}.skin", pVehInfo->model, pVehInfo->skin).c_str());
         }
-        trap->G2API_InitGhoul2Model(&tempG2, Q_Format("models/players/{}/model.glm", pVehInfo->model).c_str(), 0, skin, 0, 0, 0);
+        trap->G2API_InitGhoul2Model(&tempG2, Q_Format("models/players/{}/model.glm", pVehInfo->model).c_str(), 0, skin, 0, 0);
         if (tempG2) { // now, cache the anim config.
             char GLAName[1024];
 

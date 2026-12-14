@@ -1,6 +1,6 @@
 # What this branch changes compared with OpenJK
 
-Last update: 12 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 67), the blends from the pose they leave (section 70), your player and the bodies drawn and posed (sections 73 and 74).
+Last update: 14 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 67), the blends from the pose they leave (section 70), your player and the bodies drawn and posed (sections 73 and 74), the animated models' code written once (sections 75 to 82).
 
 This page lists every change of the branch, with its reason and what it gives. The work follows the goals stated in the [README](README.md): no loss of precision, no compatibility constraint, as few network settings as possible, a netcode other JKA forks can reuse, Windows and Linux. The measurements in full, and the history of each change, are in the step documents of [progress/](progress/README.md).
 
@@ -64,7 +64,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 47. **Ghoul2's calls written once**: in the multiplayer a model drawn just after a listen server's map loads is posed at its frame's time (it was posed 365 ms in the past, the server's clock), a missing bolt no longer ends the game; in the three games one code for the calls the engines make, each naming its model by the instance and its index and giving its time, about 4,600 lines fewer (section [79](#79-ghoul2s-calls-written-once-each-call-giving-its-model-and-its-time)).
 48. **Ghoul2's and models' code written once**: in the multiplayer a mod's two models naming the same missing animation no longer crash the game, a client on a server no longer keeps every map's images (197 MB of textures after six maps, now those of the map); in the single player a saber's or a weapon's point is taken where the body is, not where it was last drawn; the MD3 files checked before they are read; about 4,200 lines fewer (section [80](#80-ghoul2s-and-models-code-written-once-a-bolt-at-the-pose-asked)).
 49. **The multiplayer client's Ghoul2 calls fuzzed**: the calls only the cgame and the UI make (the gore, the attachments) and the drawing of the models are now tested with random inputs, as the server's are; the defects they led to are fixed: a bolt read through freed memory after a model was added to a body (no game reaches it in the tests), a mod's model attached to a bone drawn a frame behind the hand, and in the single player a bolt read just after a drawing taken from the drawing's smoothing, up to 24 units off a falling body's pose (section [81](#81-the-multiplayer-clients-ghoul2-calls-fuzzed-three-bolt-defects-fixed)).
-50. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+50. **Ghoul2's audit**: a dedicated server whose `sv_pure` is set starts its first map again, Jedi Outcast's player keeps its model's state at a saved game's load, a mod's malformed model is refused with why instead of crashing the game, a single player's body no longer takes another's gore marks after a load.
+51. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -119,6 +120,8 @@ The client side is OpenJK with its defaults (`cl_maxpackets 63`, `cl_timeNudge 0
 | Your own player in the single player, from your key to the screen | 59 to 66 ms: the command run at the next frame, the player drawn between two snapshots and smoothed (measured) | the same | 0 ms: run before the frame, drawn as the game holds it (measured; one frame at p95) | [73](#73-your-player-in-the-single-player-drawn-when-its-command-runs) |
 | Your shot's projectile in the single player, after its sound | 62 to 100 ms (measured; 248 to 400 under the force speed at its level 3), the shot launched 5 to 41 ms after the command | the same | 0 ms, at the muzzle, launched at the command (measured) | [73](#73-your-player-in-the-single-player-drawn-when-its-command-runs) |
 | The blade the single player's server traces, against the one drawn | the drawing's, 56 ms old (measured) | the same | the server's pose of the tick: 0 ms (measured) | [74](#74-the-single-players-bodies-posed-by-the-server) |
+| A model drawn on a listen server's first frames after its map loads | posed at the server's clock: 365 ms behind its frame (48 of 37,500 drawings in 40 s, measured) | the same | at its frame's time: 0 ms (measured) | [79](#79-ghoul2s-calls-written-once-each-call-giving-its-model-and-its-time) |
+| The cgame's load of a map played before, on a remote server | 0.05 s, every map's images kept (197 MB after six maps) | the same | 0.26 to 0.31 s, its images read again, the map's own kept (48 to 75 MB; measured) | [80](#80-ghoul2s-and-models-code-written-once-a-bolt-at-the-pose-asked) |
 | The ping shown | counted in server frames: steps of 50 ms | steps of 25 ms | the real round trip, to the millisecond | [7](#7-ping-measured-in-real-time) |
 | A player's model loaded during the game (at the first scoreboard, or when you die: the client stops and sends nothing meanwhile) | more than 71 ms per model (measured with the textures compressed by the driver, as OpenJK does, and this branch's image decoder, which is faster than OpenJK's) | the same | 20 ms per model (measured: ten models in 202 ms) | [25](#25-client-fixes-outside-the-netcode) |
 | A change of the display applied (Alt+Enter, a resolution, a screen) | a restart of the video that makes the window again: 493 to 732 ms (measured with this branch's build on SDL 2, the same code) | the same | 5 to 18 ms, nothing restarted (328 to 418 ms with step 15's first restart of the video in the same window) | [42](#42-the-pictures-output-stage) |
@@ -213,6 +216,7 @@ Each line links to its section.
 | [78. Ghoul2's bones, ragdoll and inverse kinematics written once](#78-ghoul2s-bones-ragdoll-and-inverse-kinematics-written-once-a-body-heard-falling-in-jedi-academy) | a copy of the bones, the ragdoll and the inverse kinematics in each game; Jedi Academy's ragdoll silent at a joint's snap; the multiplayer's bones' list grown by a read, its frames bounded at 100,000, its blends cut by a set without one | one code; the fall sound in Jedi Academy; the list trimmed, the frames bounded by the animation's file, the blend kept; about 8,900 lines fewer |
 | [79. Ghoul2's calls written once](#79-ghoul2s-calls-written-once-each-call-giving-its-model-and-its-time) | a copy of the Ghoul2 calls in each game, the single player's naming a model by its address, unchecked; the multiplayer's renderer posing on two clocks of its own, a model drawn after a listen server's map loads 365 ms in the past; a missing bolt ending the multiplayer's game; the bolts' axes on a global flag a failed call left set | one code; each call names its model by the instance and its index, checked, and gives its time; a missing bolt refused; each call asks its bolts' axes |
 | [80. Ghoul2's and models' code written once](#80-ghoul2s-and-models-code-written-once-a-bolt-at-the-pose-asked) | a copy of the models' code in each game, the multiplayer's server's own registration; a model that did not load given again as a bad model (a crash); a client on a remote server never counting a level, keeping every map's images and models; the single player's bolts at the bones last drawn smoothed; the MD3 files read unchecked | one code and one registration; a model that did not load refused again; each level counted, the images and models of the levels before freed; the bolts at the pose asked; the MD3 files checked |
+| [82. Ghoul2's audit](#82-ghoul2s-audit-a-dedicated-servers-first-map-a-players-surfaces-at-a-load-the-gore-marks-sets) | a dedicated server stopped at its first map with `sv_pure` set; Jedi Outcast's load cleared its player's surfaces' state; a single player's body kept its gore set's tag past its set; a mod's malformed model could crash the game | the map loads; the state kept; the tag dropped; the model refused with why |
 | [81. The multiplayer client's Ghoul2 calls fuzzed](#81-the-multiplayer-clients-ghoul2-calls-fuzzed-three-bolt-defects-fixed) | the cgame's and the UI's calls and the drawing fuzzed by none; a bolt read after a model was added evaluated through freed memory; a model attached to a bone drawn a frame behind it; a single player's bolt read after a drawing smoothed | `ghoul2_fuzz_calls_cl`; the skeleton set up again after a model is added; an attached model on the bone as drawn; every bolt outside the drawing exact |
 
 **The sound**
@@ -3107,6 +3111,8 @@ The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) secti
 
 </details>
 
+## S. Ghoul2 written once
+
 ### 75. Ghoul2's results the same at every run
 
 **Before.** The animated models' code (Ghoul2) gave results that changed from one run to the next or from one build to another: the multiplayer's saber kept a body's past poses while its model's address stayed the same, which the memory gives to the next model once one is freed; a model bolted to another was posed again only when itself changed; several values were read from memory nothing had written.
@@ -3127,11 +3133,27 @@ The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) secti
 | a bone override added (the ragdoll's and the inverse kinematics' fields) | about 60 fields what the memory held | zero |
 | the ragdoll's parameters of a held body (the single player) | the settle frame and the ground what the memory held | known values: frame 0, no ground |
 
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the digest | | `src/shared/ghoul2/engine/G2_digest.h` and `G2_digest_fuzz.h`: every call's results and the vertices drawn folded into a 64-bit FNV-1a hash when `r_ghoul2Digest` (a cheat) is set before the renderer loads, printed by `g2digest`; the fuzzers' `GHOUL2_FUZZ_DIGEST`; the references: `scenarios_ghoul2.txt` (424 lines), the single player's sessions, a multiplayer demo, `digest_fuzz.sh` |
+| a body's past poses for the saber | known by the instance's address | by its handle: `G2API_InstanceHandle`, `CGhoul2Info_v::Handle` (`REF_API_VERSION` 17, `GAME_API_VERSION` 10) |
+| a bolted model's chain | its own model's construction only (`G2_NeedsRecalc`) | the models it is bolted to read too (`G2_NeedsRecalcBolted`, `G2_calls.h`, a test in `test/ghoul2`) |
+| an orientation | any value | one of the six axes (`G2_IsAxis`) |
+| the records | `boneInfo_t`, the single player's `trace_t`, `CRagDollUpdateParams` with fields left to the memory | every field given a value |
+| an animation's or angles' call | every flag given set | `BONE_ANIM_TOTAL`'s or `BONE_ANGLES_TOTAL`'s only |
+
+The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 4, decisions 1 and 22 to 27.
+
+</details>
+
 ### 76. Ghoul2's records written once, its limits the same in the three games
 
 **Before.** Each game defined the animated models' records (Ghoul2's instances, their models, bones, bolts and surfaces) itself, with its own limits: the single player stopped with "Out of ghoul2 info slots" at its 513th instance, the multiplayer refused an instance's sixth model. About 6,300 lines of the three copies were reached by no game: the multiplayer's saved instances, the cgames' resize exports, the timers and the leak tracker, the big-endian and `#if 0` blocks. In the multiplayer, a bone whose animation had ended kept its entry in the overrides' list with a flag no call needs.
 
-**Now.** One definition for the three games (`src/shared/ghoul2/engine/G2_types.h`), with 1,024 instances and 8 models an instance in each. The code no game reaches is removed with its interfaces' entries. A bone's entry is freed when its animation ends, as in the single player. The single player's saved games of before load.
+**Now.** One definition for the three games (`src/shared/ghoul2/engine/G2_types.h`), with 1,024 instances and 8 models an instance in each. The code no game reaches is removed with its interfaces' entries. A bone's entry is freed by the next stop or removal once its animation has ended, as in the single player. The single player's saved games of before load.
 
 **Why.** Plan step 34 writes the three games' Ghoul2 code once: the types first, so that the code written once later works on the same records (plan step 34, part 2).
 
@@ -3141,7 +3163,7 @@ The work: [progress/step-33-prediction.md](progress/step-33-prediction.md) secti
 |---|---|---|
 | the single player's instances (a level with many animated models) | the game stopped at the 513th ("Out of ghoul2 info slots") | 1,024, as in the multiplayer |
 | an instance's models in the multiplayer | a sixth refused | 8, as in the single player |
-| a bone whose animation ended (the multiplayer) | its entry kept, `G2API_GetBoneAnim` giving back a flag no call sets | freed, as in the single player |
+| a bone whose animation ended (the multiplayer) | its entry kept for ever, `G2API_GetBoneAnim` giving back a flag no call sets | freed by the next stop or removal, as in the single player |
 | the single player's Ghoul2 timers (Windows builds) | a timer around each Ghoul2 surface drawn, read by `com_G2Report`, whose default printed nothing | removed with the setting |
 
 <details>
@@ -3183,7 +3205,7 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 5, de
 
 | | before | now |
 |---|---|---|
-| the code | `G2_surfaces.cpp`, `G2_bolts.cpp`, `G2_misc.cpp` in each renderer (the multiplayer's client, its dedicated server, the single player), the multiplayer's `G2_gore.cpp` | `src/shared/ghoul2/engine/G2_surfaces.cpp`, `G2_bolts.cpp`, `G2_misc.cpp`, `G2_gore.cpp`, declared by `G2_model.h`; each renderer compiles them with its own `tr_local.h`; each tree's own part `G2_Remove_Bone_Index`, `G2_RemoveInstanceModel`, `G2_GoreMarkTime`, `G2_GoreMarksAllModels`; the single player's saved instances in `G2_save.cpp` |
+| the code | `G2_surfaces.cpp`, `G2_bolts.cpp`, `G2_misc.cpp` in each renderer (the multiplayer's client, its dedicated server, the single player), the multiplayer's `G2_gore.cpp` | `src/shared/ghoul2/engine/G2_surfaces.cpp`, `G2_bolts.cpp`, `G2_misc.cpp`, `G2_gore.cpp`, declared by `G2_model.h`; each renderer compiles them with its own `tr_local.h`; each tree's own part `G2_GoreMarksAllModels` (the bone overrides' removal shared with the bones since section 78, a model's removal and a mark's time the shared calls' since section 79); the single player's saved instances in `G2_save.cpp` |
 | the root surface | the surfaces drawn under it (`G2_FindRecursiveSurface`), the bones they refer to (`G2_ConstructUsedBoneList`) | every surface of its subtree and every bone they refer to |
 | the gore | `SSkinGoreData` in each tree's `q_shared.h`, the multiplayer's without the single player's direction, depths and first model; `_G2_GORE` | one definition, `src/shared/qcommon/q_ghoul2gore.h`; the multiplayer's marks oriented by their angle between depths ±1000 (every triangle under the mark, as before); `CGAME_API_VERSION` 18; the gore compiled in the three games, Jedi Outcast's saved games unchanged; a mark's time given by its caller |
 | the generated surfaces | `G2API_AddSurface`, `G2API_RemoveSurface`, `G2API_AddBoltSurfNum`, the surface 10000, `surfaceInfo_t`'s `gen*`, `boltInfo_t`'s `surfaceType` | removed, with `G2API_RemoveBolt` and `G2API_GetParentSurface`, which no game calls: `REF_API_VERSION` 19 (multiplayer) and 24 (single player), `GAME_API_VERSION` 17 (Jedi Academy, Jedi Outcast); the single player's saved games of before load (the same bytes) |
@@ -3224,7 +3246,7 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 6, de
 | the code no game reaches | Jedi Academy's game's inverse kinematics (`PM_IKUpdate`, `BG_IK_MoveLimb`); the games' imports `G2API_SetBoneIKState`, `G2API_IKMove`, Jedi Outcast's `G2API_SetRagDoll`, `G2API_AnimateG2Models`; the ragdoll's `_OLD_STYLE_SETTLE` versions, debug drawings and counters, `RagDollBegin`, `RagDollSettled`, `Collision`, `DebugLine`, `groundEnt`; `r_ghoul2blendmultiplier` | removed: `REF_API_VERSION` 25 (single player), `GAME_API_VERSION` 18 (Jedi Academy, Jedi Outcast) |
 | the checks | | the scenarios, the single player's four sessions and the demo the same as part 3's code; the calls' fuzzers and the session `ja_ragdoll` the same as part 3's code patched with the part's changes of a result |
 
-The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 7, decisions 5, 7 to 10, 21 and 35 to 43.
+The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 7, decisions 5, 7 to 10, 21, 35 and 39 to 43.
 
 </details>
 
@@ -3285,7 +3307,7 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 8, de
 | a saber's or a weapon's point read by the single player's game (Jedi Academy) | at the bones last drawn, smoothed: 1.7 units off on average on `t2_rancor`, 34 at most for a body out of view | at the pose of the time asked, as in the multiplayer |
 | an NPC's stump's cap after a limb is cut (the multiplayer's server) | its surface not found by its name (`torso_cap_head_off` in the file): the cap off on the server, the client drawing it | turned on, the server's traces hitting it as drawn |
 | a mesh registered first by a listen server's game | its surfaces' names, as the file wrote them, given to the client through the shared cache (read) | the same names for both |
-| a damaged single player's saved game naming more than 8 models in an instance | the models listed past the skeleton's list of 32 on the stack | refused as damaged |
+| a damaged single player's saved game naming more than 8 models in an instance | loaded whatever its count; past 32, the models listed beyond the skeleton's list on the stack | refused as damaged |
 | an MD3 file malformed, missing a level of detail or holding a surface of 1,000 vertices or 2,000 triangles | read past its end, or the game ended (`ERR_DROP`), or a null drawn (a crash) | refused with why; none of the games' 871 files |
 
 <details>
@@ -3317,7 +3339,7 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 9, de
 | fix | before | now |
 |---|---|---|
 | a bolt read after a model was added to the instance, at the time of the bolt before (the three games) | its bones evaluated through the bone list of before, freed (AddressSanitizer's heap use after free; no game reaches it in the checks) | the skeleton set up again |
-| a model attached to a bone, drawn (the multiplayer and Jedi Academy; a mod's, the games attach theirs to surface tags) | on its parent's bone smoothed at the parent's last drawing, a frame behind the drawn bone | on the bone as drawn |
+| a model attached to a bone, drawn (the multiplayer and Jedi Academy; a mod's, the games attach theirs to surface tags) | on its parent's bone smoothed at the parent's last drawing, a frame behind the drawn bone, then smoothed by its own model | on the bone smoothed at this drawing, then smoothed by its own model: a third of a frame behind the drawn bone (found by the audit; since section 82, on the exact bone, smoothed by its own model as its parent's bone is) |
 | a bolt the game reads at the time of a drawing that followed its skeleton's construction (Jedi Academy) | at the drawing's smoothed bones: on `ja_ragdoll`, 402 of 434 such reads off the pose asked, 1.07 units on average, 23.9 at most | at the pose asked, as every other bolt read outside the drawing |
 
 <details>
@@ -3334,5 +3356,65 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 9, de
 | the checks | | the scenarios (the golden SAME, the Ghoul2 digests SAME), the demo, a saved game of part 0 and the sessions the same as part 6's but `ja_ragdoll`; the fuzzers the same as part 6's code patched with the part's changes of a result; the four fuzzers' corpora the same with the locals at zero or a pattern and the heap at 0 or 255 |
 
 The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 10, decisions 60 to 68.
+
+</details>
+
+### 82. Ghoul2's audit: a dedicated server's first map, a player's surfaces at a load, the gore marks' sets
+
+**Before.** Since the models' code was written once (section 80), a dedicated server stopped at its first map when `sv_pure` was set (a game folder's configuration may set it) or under `devmapmdl` and `devmapall`; since Jedi Outcast's skins were applied (section 77), its player lost its model's surfaces' state at a saved game's load (the AT-ST's lost side guns drawn and firing again); a single player's body out of view at a load could take another body's gore marks; the instances' ids overflowed after about 2,100,000 frees of one slot; a thrown saber of the single player read its skin before the cgame's list; a mod's malformed model could crash the drawing, the ragdoll or the bolts; a Ghoul2 surface drawn after others of its shader could write past the drawing's indexes.
+
+**Now.** The server loads its map; Jedi Outcast keeps its player's surfaces' state; a model follows its gore marks' set only while it exists, and gives it back when it is copied over; the ids wrap within an int; a saber without a skin draws without one; the files' checks refuse a malformed model with why (none of the games' files); the batch is drawn before an overflow.
+
+**Why.** Plan step 34's audit (part 8): ten readers went through the step, every point verified at its last commit; the points that need no decision fixed.
+
+**Gain.** A pure dedicated server runs again; Jedi Outcast's saved games keep the player's model as it was saved; no read past an array on a mod's model, after a load or in a batch of large surfaces.
+
+| fix | before | now |
+|---|---|---|
+| a dedicated server's first map with `sv_pure` set, `devmapmdl` or `devmapall` | the server stopped (a null cache read) | the map loaded |
+| Jedi Outcast's player at a saved game's load | its model's surface overrides cleared by its skin's: the AT-ST's lost side guns drawn and firing again | kept, as before section 77 |
+| a model's gore set at a single player's load or a renderer's restart | its tag kept, naming the next marks' set: a body out of view drawing another's marks | dropped, the marks lost as before |
+| a model or an instance copied over another holding gore marks | their set kept for ever | given back |
+| an instance copied onto itself | emptied | left as it is |
+| a slot of the instances freed 2,097,151 times | a negative handle: the instance refused, the slot lost | the slot's first id again |
+| the single player's thrown saber | its skin read before the cgame's list at every frame | none |
+| a mod's malformed model: an `.md3` holding a Ghoul2 file, an MD3's levels of other frames, its floats not finite or its offsets not aligned, a mesh's surface of 1,000 vertices or 9 levels of detail, a bone without a name, 100,000 frames, a bolt on a surface of 2 vertices | a crash or a read past the arrays | refused with why, or no bolt |
+| a Ghoul2 surface drawn after others of its shader | its indexes counted a third: written past the array | the batch drawn first |
+| a drop during a model's registration | the registration's flag left set: no model freed at a level's end | put back |
+| a single player's saved game of before | loaded, with the bytes of what no game has any more | refused with its version's message (version 5) |
+| a model attached to a bone, drawn (a mod's) | smoothed twice: a third of a frame behind its parent's drawn bone; a bolt read on it after a drawing at the same time off the exact pose | on the exact bone, smoothed by its own model as its parent's bone is |
+| a damaged single player's saved game | its overrides' and bolts' numbers followed: a write past the bone cache | refused as damaged |
+| a pose copied onto another model from a model without a bone cache (the fuzzer's; the game copies between the same models) | the destination's cache kept, its tables the old skeleton's: read and written past them | the cache made again |
+| a mesh refused at its first registration (its animation missing), asked again once the animation loads | taken from the cache unprocessed: its surfaces' names and shaders wrong, no triangle trees | read again and processed |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the models' cache before it exists | read by `RE_RegisterModels_DumpNonPure`, `RE_RegisterModels_DeleteAll`, `RE_RegisterModels_LevelLoadEnd` | nothing done; the dedicated server's `r_modelpoolmegs`, never registered, read only where it is |
+| Jedi Outcast's `G_SetSkin` | `G2API_SetSkin` given its skin's surfaces | none (`renderSkin` 0) |
+| the gore sets' tags | kept by `DeserializeGhoul2Info` and the single player's `G2_LoadGhoul2Model` | dropped; `G2API_CopyGhoul2Instance` clears the destination's marks, `G2API_CopySpecificG2Model` and `G2_CopyPose` give the destination's set back; an instance or a model onto itself left |
+| the instances' ids | rolled over when `(id >> 10) > 1 << 21`, never | when `id > INT_MAX - MAX_G2_MODELS` |
+| `G2API_SetGhoul2ModelIndexes` | `skinList[mCustomSkin]` | within `G2_GAME_SKINS` (each tree's Ghoul2 header) |
+| the files' checks | | `G2_CheckFile` (an `.md3` name an MD3), `ghoul2::CheckMd3File` (offsets aligned, floats finite), `CheckMeshFile` (fewer than 1,000 vertices and 2,000 triangles a surface, `MAX_LEVELS_OF_DETAIL` 8), `CheckAnimationFile` (named bones, fewer than `FRAMES_LIMIT` frames), `RE_RegisterModel` (an MD3's levels of one frame count); `test/ghoul2` |
+| a surface bolt, a tag | three vertices read from any surface; a tag's frame bounded above | the identity on a surface of fewer; bounded below too (`R_GetTag`) |
+| `RB_SurfaceGhoul` | `RB_CheckOverflow(numVerts, numTriangles)` | `numTriangles * 3` |
+| the registration's flag | put back after the call returns | put back as the call ends, an exception included |
+| a pause by an index | accepted on a free entry | refused |
+| an attached model's bone in the drawing | `CBoneCache::EvalUnsmooth`, smoothed at this drawing; Jedi Outcast's skeletons not smoothed (`G2_DRAWING_SMOOTHS`) | `Eval`, the exact bone; both removed |
+| a single player's saved game | its models' count checked | each override's, bolt's and root's number within its model, the lists' counts within 65,536 (`G2_save.cpp`) |
+| a mesh refused at its first registration | kept in the models' cache | dropped (`RE_RegisterModels_Forget`) |
+| a model's bone cache of another skeleton's size | reused (`G2_TransformGhoulBones`) | made again |
+| the multiplayer renderers' own part | the same functions in `rd-vanilla` and `rd-dedicated` | `src/codemp/rd-common/tr_ghoul2_common.cpp`; each renderer's `G2_RegistersOnServer` |
+| a player's box's heights | `DEFAULT_MINS_2`, `DEFAULT_MAXS_2`, `CROUCH_MAXS_2` in the three `bg_public.h`, `RAG_DEFAULT_MINS_2` in the ragdoll | `src/shared/qcommon/q_playerbox.h` |
+| the single player's saved games | zeros for the generated surfaces, a bolt's surface type, the custom shader; `thinkF_removeBoltSurface_reserved` | removed; `iSAVEGAME_VERSION` 5 |
+| the ragdoll's collision | `int collisionType` | `bool fromFall` (`GAME_API_VERSION` 20 in Jedi Academy and Jedi Outcast) |
+| the interfaces | | removed: the multiplayer renderer's `G2API_ListBones` and `G2API_ListSurfaces`, the modules' `G2API_GetBoltMatrix_NoReconstruct`, `G2API_InitGhoul2Model`'s `customShader` and `CGhoul2Info::mCustomShader` (multiplayer `REF_API_VERSION` 23, `GAME_API_VERSION` 13, `CGAME_API_VERSION` 21, `UI_API_VERSION` 15; single player `REF_API_VERSION` 27); the settings `broadsword_kickbones`, `broadsword_playflop`, `broadsword_effcorr`, `broadsword_extra1`, `broadsword_extra2`, `broadsword_smallbbox`, read by no code |
+| the calls' fuzzers | no skin | 15 skins of the fuzzers' surfaces' names (`G2_fuzz_skins.h`), the client's and the single player's targets |
+| the code | | the includes after GUIDELINES.md section 4, the orphans the step left, the declarations written twice, the dedicated server's sub-BSP its own part, `modelcacheinfo`'s line, the comments |
+| the checks | | the calls' fuzzers the same as part 7's code patched with the part's changes of a result (an instance copied onto itself and the gore sets given back: the multiplayer's 1,086 inputs, the client's 528, Jedi Outcast's 63; a free entry's pause: 1); the scenarios (the golden SAME, the Ghoul2 digests SAME), the demo and the single player's five sessions the same as part 7's; a saved game of part 0 the same as part 7's until decision 88, then refused with its version's message; a saved game of part 8's build loaded without error, the same entities as one of the build without decision 88; the four calls' fuzzers and the files' fuzzer two minutes each, no error; the drawing's overflow counted in none of the games' checks; the tick not measured |
+
+The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 11, decisions 69 to 88.
 
 </details>

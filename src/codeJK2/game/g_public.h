@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_sound.h>
 
-inline constexpr int GAME_API_VERSION = 19;
+inline constexpr int GAME_API_VERSION = 20;
 
 // entity->svFlags
 // the server does not know how to interpret most of the values
@@ -260,8 +260,7 @@ typedef struct game_import_s {
     */
     qhandle_t (*G2API_PrecacheGhoul2Model)(const char* fileName);
 
-    int (*G2API_InitGhoul2Model)(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
-                                 int lodBias);
+    int (*G2API_InitGhoul2Model)(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin, int modelFlags, int lodBias);
     bool (*G2API_SetSkin)(CGhoul2Info_v& ghoul2, int modelIndex, qhandle_t customSkin, qhandle_t renderSkin);
     bool (*G2API_SetBoneAnim)(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName, const int startFrame, const int endFrame,
                               const boneFlags_t flags, const float animSpeed, const int currentTime, const float setFrame, const int blendTime);

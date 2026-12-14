@@ -664,8 +664,8 @@ void UI_SaberAttachToChar(itemDef_t* item)
 
         UI_GetSaberForMenu(saber, saberNum);
 
-        if (UI_SaberModelForSaber(saber, modelPath)) {                                            // successfully found a model
-            int g2Saber = trap->G2API_InitGhoul2Model(&(item->ghoul2), modelPath, 0, 0, 0, 0, 0); // add the model
+        if (UI_SaberModelForSaber(saber, modelPath)) {                                         // successfully found a model
+            int g2Saber = trap->G2API_InitGhoul2Model(&(item->ghoul2), modelPath, 0, 0, 0, 0); // add the model
             if (g2Saber) {
                 int boltNum;
                 // get the customSkin, if any

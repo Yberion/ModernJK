@@ -26,7 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // library's view of them, a construction with the last one's inputs kept, an override's angles' matrix kept for the same
 // inputs
 #include <ghoul2/G2_skeleton.h>
-#include "tr_local.h"
+#include <tr_local.h>
 
 #include <bit>
 #include <cstdint>
@@ -222,6 +222,13 @@ void G2_TransformBone(int child, CBoneCache& BC)
 
 void G2_CopyPose(CGhoul2Info& to, const CGhoul2Info& from)
 {
+    if (&to == &from) { // a model's pose onto itself: nothing changes
+        return;
+    }
+    if (to.mGoreSetTag) { // the model's own marks, which the pose's copy does not keep
+        DeleteGoreSet(to.mGoreSetTag);
+        to.mGoreSetTag = 0;
+    }
     CBoneCache* const cache = to.mBoneCache;
     to = from;
     to.mBoneCache = cache;
@@ -275,12 +282,17 @@ void G2_TransformGhoulBones(boneInfo_v& rootBoneList, mdxaBone_t& rootMatrix, CG
         assert(0); // this would be strange
         return;
     }
+    // a cache of another skeleton made again (a pose copied onto another model from a model without one leaves the
+    // model's own: its bones' tables the old skeleton's)
+    if (ghoul2.mBoneCache && ghoul2.mBoneCache->mBones.size() != static_cast<size_t>(aHeader->numBones)) {
+        RemoveBoneCache(ghoul2.mBoneCache);
+        ghoul2.mBoneCache = nullptr;
+    }
     if (!ghoul2.mBoneCache) {
         ghoul2.mBoneCache = new CBoneCache(currentModel, aHeader);
     }
     ghoul2.mBoneCache->mod = currentModel;
     ghoul2.mBoneCache->header = aHeader;
-    assert(ghoul2.mBoneCache->mBones.size() == (unsigned)aHeader->numBones);
 
     ghoul2.mBoneCache->mSmoothingActive = false;
     G2_BoneSmoothing(*ghoul2.mBoneCache, ghoul2, rootBoneList, time, smooth);
@@ -348,8 +360,7 @@ void G2_Generate_Matrix_If_Changed(const model_s* mod, const mdxaHeader_t* skele
 }
 
 //=====================================================================================================================
-// a skeleton's construction for a time and its readings: the bones' matrices, a bolt's, the ragdoll's (formerly each
-// renderer's tr_ghoul2.cpp)
+// a skeleton's construction for a time and its readings: the bones' matrices, a bolt's, the ragdoll's
 
 bool HackadelicOnClient = false; // means this is a render traversal
 
@@ -651,13 +662,12 @@ void G2_RagGetAnimMatrix(CGhoul2Info& ghoul2, const int boneNum, mdxaBone_t& mat
 
 // the client's smoothing of a skeleton it draws (r_Ghoul2AnimSmooth), set at the skeleton's construction: the drawing's
 // only, so that a bolt asked outside the drawing is at the pose of the time asked, not at the bones last drawn
-// smoothed; none where the drawing skins its models with the exact bones (G2_DRAWING_SMOOTHS), so that a model bolted
-// to a bone follows the bone as drawn
+// smoothed
 void G2_BoneSmoothing(CBoneCache& cache, const CGhoul2Info& ghoul2, const boneInfo_v& rootBoneList, int time, bool smooth)
 {
-    // master smoothing control: the setting read by the drawing only (a renderer that never draws registers none)
+    // master smoothing control: the setting read by the drawing only (a renderer that never draws never reads it)
     float val = 0.0f;
-    if (G2_DRAWING_SMOOTHS && HackadelicOnClient && smooth) {
+    if (HackadelicOnClient && smooth) {
         val = r_Ghoul2AnimSmooth->value;
     }
     if (val > 0.0f && val < 1.0f) {
@@ -694,8 +704,8 @@ void G2_BoneSmoothing(CBoneCache& cache, const CGhoul2Info& ghoul2, const boneIn
 
 constexpr int MDX_TAG_ORIGIN = 2;
 
-// NOTE!! This assumes at least one model will NOT have a parent. If it does - we are screwed
-// (no longer: the models bolted in a loop come last, as models without a parent, so that every model is built)
+// the models in their skeletons' construction order, each after the model it is bolted to; the models bolted in a loop
+// come last, as models without a parent, so that every model is built
 // returns the instance's count of models, read once (an instance's size asks its table through two virtual calls)
 int G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* const modelCount)
 {
@@ -867,13 +877,19 @@ void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, m
         mdxaSkelOffsets_t* offsets;
         offsets = (mdxaSkelOffsets_t*)((byte*)boneCache.header + sizeof(mdxaHeader_t));
         skel = (mdxaSkel_t*)((byte*)boneCache.header + sizeof(mdxaHeader_t) + offsets->offsets[boltList[boltNum].boneNumber]);
-        // the bone smoothed in the drawing only: outside it, the exact bone, whatever a drawing at the same time left
-        const int bone = boltList[boltNum].boneNumber;
-        Multiply_3x4Matrix(&retMatrix, HackadelicOnClient ? &boneCache.EvalUnsmooth(bone) : &boneCache.Eval(bone), &skel->BasePoseMat);
+        // the exact bone, in the drawing too, as a surface tag's: a model bolted to it is smoothed by its own skeleton,
+        // which then follows its parent's drawn bone (the same factor), and its bones are exact outside the drawing
+        Multiply_3x4Matrix(&retMatrix, &boneCache.Eval(boltList[boltNum].boneNumber), &skel->BasePoseMat);
     }
     else if (boltList[boltNum].surfaceNumber >= 0) {
         const mdxmSurface_t* surface = (mdxmSurface_t*)G2_FindSurface(boneCache.mod, boltList[boltNum].surfaceNumber, 0);
-        G2_ProcessSurfaceBolt2(boneCache, surface, boltNum, boltList, (model_t*)boneCache.mod, retMatrix);
+        // the bolt's triangle its surface's first three vertices: a surface of fewer (a mod's file) gives none
+        if (surface && surface->numVerts >= 3) {
+            G2_ProcessSurfaceBolt2(boneCache, surface, boltNum, boltList, (model_t*)boneCache.mod, retMatrix);
+        }
+        else {
+            retMatrix = identityMatrix;
+        }
     }
     else {
         // we have a bolt without a bone or surface, not a huge problem but we ought to at least clear the bolt matrix
@@ -916,7 +932,6 @@ void RootMatrix(CGhoul2Info_v& ghoul2, int time, const vec3_t scale, mdxaBone_t&
 bool G2_NeedsRecalc(CGhoul2Info* ghlInfo, int frameNum)
 {
     G2_SetupModelPointers(ghlInfo);
-    // not sure if I still need this test, probably
     // a cache whose bone list is not the model's own was set up before the model's record moved (a model added to the
     // instance grows its vector): its bones, evaluated on demand, would read the list of before, freed
     if (ghlInfo->mSkelFrameNum != frameNum || !ghlInfo->mBoneCache || ghlInfo->mBoneCache->mod != ghlInfo->currentModel ||

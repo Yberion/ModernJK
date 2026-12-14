@@ -60,6 +60,7 @@ add_library(rd-vanilla MODULE
 	${PROJECT_SOURCE_DIR}/src/shared/ghoul2/engine/G2_skeleton.cpp
 	../qcommon/q_shared.cpp
 	../rd-common/tr_font.cpp
+	../rd-common/tr_ghoul2_common.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_curve.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_debug_draw.cpp
 	${PROJECT_SOURCE_DIR}/src/shared/rd-common/tr_patch_stitch.cpp)

@@ -50,7 +50,7 @@ inline std::optional<G2BoltLink> G2_BoltLinkOf(int link, int modelIndex, int mod
     return G2BoltLink{.model = model, .bolt = (link >> BOLT_SHIFT) & BOLT_AND};
 }
 // whether the skeleton must be constructed again at frameNum before a bolt of the instance's model modelIndex is read:
-// that model's (needsRecalc, each tree's G2_NeedsRecalc, which notes a model constructed at frameNum) or that of a model
+// that model's (needsRecalc, G2_NeedsRecalc, which notes a model constructed at frameNum) or that of a model
 // it is bolted to, directly or through others: a call that changes a model marks that model only, and a bolted model
 // follows its parent's bolt. Each model of the chain is noted; a chain that loops ends once it went through as many
 // models as the instance holds

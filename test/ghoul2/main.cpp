@@ -1112,7 +1112,7 @@ RefBone RandomOverride(qrand_t& rng, const RefSkeleton& k, int bone, int time)
     }
     b.startFrame = Q_RandInt(&rng, 0, k.numFrames - 1);
     b.endFrame = Q_RandInt(&rng, 0, 3) == 0 ? b.startFrame : Q_RandInt(&rng, 0, k.numFrames - 1);
-    ghoul2::BoundFrames(b.startFrame, b.endFrame); // as the engines bound a call's frames, TimeAnimation's precondition
+    ghoul2::BoundFrames(b.startFrame, b.endFrame); // within FRAMES_LIMIT, TimeAnimation's precondition
     b.startTime = time - Q_RandInt(&rng, -200, 3000);
     b.pauseTime = Q_RandInt(&rng, 0, 4) == 0 ? time - Q_RandInt(&rng, -100, 2000) : 0;
     b.animSpeed = Q_RandInt(&rng, 0, 5) == 0 ? 0.0f : Q_RandFloat(&rng, -2.0f, 2.0f);
@@ -1797,12 +1797,14 @@ void TestTheAnimationFilesAreChecked()
     CHECK_EQUAL(changed(offsetof(mdxaHeader_t, numBones), 0), "its 0 bones are out of 1 to 256");
     CHECK_EQUAL(changed(offsetof(mdxaHeader_t, numBones), 257), "its 257 bones are out of 1 to 256");
     CHECK_EQUAL(changed(offsetof(mdxaHeader_t, numFrames), 0), "its 0 frames are fewer than 1");
+    CHECK_EQUAL(changed(offsetof(mdxaHeader_t, numFrames), ghoul2::FRAMES_LIMIT), "its 100000 frames are more than 99999");
     CHECK_EQUAL(changed(offsetof(mdxaHeader_t, ofsSkel), 116), "its bones start at byte 116, not at 112 after their offsets");
 
     // the bones: one after the other, a tree
     CHECK_EQUAL(changed(104, good.f.GetInt(104) + 4),
                 fmt::format("bone 1 lies at byte {}, not at {} after the one before it", good.bones[1] + 4, good.bones[1]));
     CHECK_EQUAL(changed(good.bones[1] + offsetof(mdxaSkel_t, parent), 3), "bone 1 names parent 3, out of the file's 3");
+    CHECK_EQUAL(changed(good.bones[2] + offsetof(mdxaSkel_t, name), 0), "bone 2 has no name");
     CHECK_EQUAL(changed(good.bones[1] + offsetof(mdxaSkel_t, parent), 1), "bone 1 names itself as its parent");
     CHECK_EQUAL(changed(good.bones[0] + offsetof(mdxaSkel_t, numChildren), 3), "bone 0 lists 3 children, out of the file's 3");
     CHECK_EQUAL(changed(good.bones[2] + offsetof(mdxaSkel_t, children), 5), "bone 2 lists child 5, out of the file's 3");
@@ -1846,7 +1848,8 @@ void TestTheMeshFilesAreChecked()
     unnamed.Unterminate(offsetof(mdxmHeader_t, animName));
     CHECK_EQUAL(check(unnamed), "its animation's name has no end within its 64 bytes");
     CHECK_EQUAL(changed(offsetof(mdxmHeader_t, numSurfaces), 0), "its 0 surfaces are fewer than 1");
-    CHECK_EQUAL(changed(offsetof(mdxmHeader_t, numLODs), 0), "its 0 levels of detail are fewer than 1");
+    CHECK_EQUAL(changed(offsetof(mdxmHeader_t, numLODs), 0), "its 0 levels of detail are out of 1 to 8");
+    CHECK_EQUAL(changed(offsetof(mdxmHeader_t, numLODs), 9), "its 9 levels of detail are out of 1 to 8");
     CHECK_EQUAL(changed(offsetof(mdxmHeader_t, ofsSurfHierarchy), 176), "its surfaces' hierarchy starts at byte 176, not at 172 after their offsets");
 
     // the hierarchy: one after the other, a tree at most 256 deep
@@ -1870,8 +1873,8 @@ void TestTheMeshFilesAreChecked()
     CHECK_EQUAL(changed(good.surfaces[1][0] + offsetof(mdxmSurface_t, thisSurfaceIndex), 1), "LOD 1 surface 0 is numbered 1");
     CHECK_EQUAL(changed(good.surfaces[0][1] + offsetof(mdxmSurface_t, ofsHeader), -4),
                 fmt::format("LOD 0 surface 1 names its header -4 bytes away, not {}", -static_cast<std::int64_t>(good.surfaces[0][1])));
-    CHECK_EQUAL(changed(good.surfaces[0][0] + offsetof(mdxmSurface_t, numVerts), 1001), "LOD 0 surface 0 has 1001 vertices, out of 0 to 1000");
-    CHECK_EQUAL(changed(good.surfaces[0][0] + offsetof(mdxmSurface_t, numTriangles), 2001), "LOD 0 surface 0 has 2001 triangles, out of 0 to 2000");
+    CHECK_EQUAL(changed(good.surfaces[0][0] + offsetof(mdxmSurface_t, numVerts), 1000), "LOD 0 surface 0 has 1000 vertices, out of 0 to 999");
+    CHECK_EQUAL(changed(good.surfaces[0][0] + offsetof(mdxmSurface_t, numTriangles), 2000), "LOD 0 surface 0 has 2000 triangles, out of 0 to 1999");
     CHECK_EQUAL(changed(good.surfaces[0][0] + offsetof(mdxmSurface_t, ofsVerts), 56),
                 "LOD 0 surface 0's vertices start at its byte 56, not at 52 after its triangles");
     CHECK_EQUAL(changed(good.surfaces[0][1] + 40 + 8, 3), "LOD 0 surface 1 triangle 0 names vertex 3, out of its 3");
@@ -1982,8 +1985,13 @@ void TestTheMd3FilesAreChecked()
     FileBuilder untagged = good.f;
     untagged.Unterminate(good.tags + 112);
     CHECK_EQUAL(check(untagged), "tag 1's name has no end within its 64 bytes");
+    // the offsets aligned, the frames' and the tags' floats finite
+    CHECK_EQUAL(changed(92, 110), "its frames start at byte 110, not a multiple of 4");
+    CHECK_EQUAL(changed(108 + 56 + 36, 0x7f800000), "frame 1 has a float that is not finite");           // its radius, infinite
+    CHECK_EQUAL(changed(good.tags + 112 + 64 + 44, 0x7fc00000), "tag 1 has a float that is not finite"); // its last axis', NaN
     // a surface's arrays within it and apart, its counts within the drawing's limits, its triangles within its vertices
     CHECK_EQUAL(changed(surface + 72, 1), "surface 0 has 1 frames, not the file's 2");
+    CHECK_EQUAL(changed(surface + 96, 190), "surface 0's texture coordinates at its byte 190, not a multiple of 4");
     CHECK_EQUAL(changed(surface + 80, 1000), "surface 0 has 1000 vertices, out of 0 to 999");
     CHECK_EQUAL(changed(surface + 84, 2000), "surface 0 has 2000 triangles, out of 0 to 1999");
     CHECK_EQUAL(changed(surface + 104, 264), fmt::format("surface 0 ends at its byte 264, out of 108 to the surfaces' end {}", size - surface));

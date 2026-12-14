@@ -288,11 +288,12 @@ struct SurfacePlace {
     if (surface.ofsHeader != -p.at) {
         return Refused("LOD {} surface {} names its header {} bytes away, not {}", p.lod, p.index, surface.ofsHeader, -p.at);
     }
-    if (surface.numVerts < 0 || surface.numVerts > SHADER_MAX_VERTEXES) {
-        return Refused("LOD {} surface {} has {} vertices, out of 0 to {}", p.lod, p.index, surface.numVerts, SHADER_MAX_VERTEXES);
+    // fewer than the drawing's limits, which it stops the game at
+    if (surface.numVerts < 0 || surface.numVerts >= SHADER_MAX_VERTEXES) {
+        return Refused("LOD {} surface {} has {} vertices, out of 0 to {}", p.lod, p.index, surface.numVerts, SHADER_MAX_VERTEXES - 1);
     }
-    if (surface.numTriangles < 0 || surface.numTriangles > SHADER_MAX_INDEXES / CORNERS) {
-        return Refused("LOD {} surface {} has {} triangles, out of 0 to {}", p.lod, p.index, surface.numTriangles, SHADER_MAX_INDEXES / CORNERS);
+    if (surface.numTriangles < 0 || surface.numTriangles >= SHADER_MAX_INDEXES / CORNERS) {
+        return Refused("LOD {} surface {} has {} triangles, out of 0 to {}", p.lod, p.index, surface.numTriangles, (SHADER_MAX_INDEXES / CORNERS) - 1);
     }
     if (surface.numBoneReferences < 0) {
         return Refused("LOD {} surface {} has {} bone references", p.lod, p.index, surface.numBoneReferences);
@@ -392,36 +393,75 @@ constexpr std::int64_t MD3_TEXTURE_BYTES = 8;   // md3St_t
 constexpr std::int64_t MD3_VERTEX_BYTES = 8;    // md3XyzNormal_t
 
 struct Md3Header {
-    std::int32_t ident;
-    std::int32_t version;
-    std::array<char, MD3_NAME_BYTES> name;
-    std::int32_t flags;
-    std::int32_t numFrames;
-    std::int32_t numTags;
-    std::int32_t numSurfaces;
-    std::int32_t numSkins;
-    std::int32_t ofsFrames;
-    std::int32_t ofsTags;
-    std::int32_t ofsSurfaces;
-    std::int32_t ofsEnd;
+    std::int32_t ident = 0;
+    std::int32_t version = 0;
+    std::array<char, MD3_NAME_BYTES> name{};
+    std::int32_t flags = 0;
+    std::int32_t numFrames = 0;
+    std::int32_t numTags = 0;
+    std::int32_t numSurfaces = 0;
+    std::int32_t numSkins = 0;
+    std::int32_t ofsFrames = 0;
+    std::int32_t ofsTags = 0;
+    std::int32_t ofsSurfaces = 0;
+    std::int32_t ofsEnd = 0;
 };
 static_assert(sizeof(Md3Header) == 108);
 
 struct Md3Surface {
-    std::int32_t ident;
-    std::array<char, MD3_NAME_BYTES> name;
-    std::int32_t flags;
-    std::int32_t numFrames;
-    std::int32_t numShaders;
-    std::int32_t numVerts;
-    std::int32_t numTriangles;
-    std::int32_t ofsTriangles;
-    std::int32_t ofsShaders;
-    std::int32_t ofsSt;
-    std::int32_t ofsXyzNormals;
-    std::int32_t ofsEnd;
+    std::int32_t ident = 0;
+    std::array<char, MD3_NAME_BYTES> name{};
+    std::int32_t flags = 0;
+    std::int32_t numFrames = 0;
+    std::int32_t numShaders = 0;
+    std::int32_t numVerts = 0;
+    std::int32_t numTriangles = 0;
+    std::int32_t ofsTriangles = 0;
+    std::int32_t ofsShaders = 0;
+    std::int32_t ofsSt = 0;
+    std::int32_t ofsXyzNormals = 0;
+    std::int32_t ofsEnd = 0;
 };
 static_assert(sizeof(Md3Surface) == 108);
+
+// an MD3's frame: its bounds, its origin and its radius, then its name
+constexpr std::int64_t MD3_FRAME_FLOATS = 10;
+// a tag's origin and axes, after its name
+constexpr std::int64_t MD3_TAG_FLOATS = 12;
+
+// the offsets the loader and the drawing follow to their records (ints and floats): aligned on 4 bytes
+[[nodiscard]] bool Aligned(std::int64_t offset) noexcept
+{
+    return offset % INT_BYTES == 0;
+}
+
+// a float of the file neither infinite nor NaN (its exponent's bits not all set)
+[[nodiscard]] bool Finite(std::span<const std::byte> file, std::int64_t at) noexcept
+{
+    constexpr std::uint32_t exponent = 0x7F800000U;
+    return (std::bit_cast<std::uint32_t>(Read<float>(file, at)) & exponent) != exponent;
+}
+
+// count floats after each of records records, each recordBytes long from at, skip bytes into it: the first not finite,
+// or none (-1)
+struct FloatRecords {
+    std::int64_t at = 0;
+    std::int64_t count = 0;
+    std::int64_t recordBytes = 0;
+    std::int64_t skip = 0;
+    std::int64_t floats = 0;
+};
+[[nodiscard]] std::int64_t FirstNotFinite(std::span<const std::byte> file, const FloatRecords& r) noexcept
+{
+    for (std::int64_t i = 0; i < r.count; i++) {
+        for (std::int64_t k = 0; k < r.floats; k++) {
+            if (!Finite(file, r.at + (i * r.recordBytes) + r.skip + (k * INT_BYTES))) {
+                return i;
+            }
+        }
+    }
+    return -1;
+}
 
 // a run of bytes a part of the file holds, empty when it holds none
 struct Run {
@@ -512,6 +552,16 @@ struct Md3SurfacePlace {
     if (surface.ofsEnd < headerBytes || at + surface.ofsEnd > end) {
         return Refused("surface {} ends at its byte {}, out of {} to the surfaces' end {}", index, surface.ofsEnd, headerBytes, end - at);
     }
+    const std::array<std::pair<std::int32_t, std::string_view>, 5> offsets{{{surface.ofsShaders, "shaders"},
+                                                                            {surface.ofsTriangles, "triangles"},
+                                                                            {surface.ofsSt, "texture coordinates"},
+                                                                            {surface.ofsXyzNormals, "vertices"},
+                                                                            {surface.ofsEnd, "end"}}};
+    for (const auto& [offset, what] : offsets) {
+        if (!Aligned(offset)) {
+            return Refused("surface {}'s {} at its byte {}, not a multiple of 4", index, what, offset);
+        }
+    }
     const std::int64_t triangles = at + surface.ofsTriangles;
     const std::int64_t shaders = at + surface.ofsShaders;
     const std::array<Run, 4> runs{{
@@ -569,6 +619,9 @@ std::expected<void, std::string> CheckAnimationFile(std::span<const std::byte> f
     if (header.numFrames < 1) {
         return Refused("its {} frames are fewer than 1", header.numFrames);
     }
+    if (header.numFrames >= FRAMES_LIMIT) {
+        return Refused("its {} frames are more than {}", header.numFrames, FRAMES_LIMIT - 1);
+    }
     // the bones' offsets from the header's end, then the bones
     // no loop: a bone at most numBones deep
     const HierarchyPlace place{.table = headerBytes, .count = header.numBones, .fixedBytes = BONE_BYTES, .maxDepth = header.numBones, .what = "bone"};
@@ -583,6 +636,9 @@ std::expected<void, std::string> CheckAnimationFile(std::span<const std::byte> f
         const auto bone = Read<mdxaSkel_t>(file, at, BONE_BYTES);
         if (!Terminated(bone.name)) {
             return Refused("bone {}'s name has no end within its {} bytes", i, MDX_NAME_LENGTH);
+        }
+        if (bone.name[0] == '\0') { // a bone is found by its name
+            return Refused("bone {} has no name", i);
         }
         return Links{.parent = bone.parent, .numChildren = bone.numChildren};
     });
@@ -618,8 +674,8 @@ std::expected<void, std::string> CheckMeshFile(std::span<const std::byte> file)
     if (header.numSurfaces < 1) {
         return Refused("its {} surfaces are fewer than 1", header.numSurfaces);
     }
-    if (header.numLODs < 1) {
-        return Refused("its {} levels of detail are fewer than 1", header.numLODs);
+    if (header.numLODs < 1 || header.numLODs > MAX_LEVELS_OF_DETAIL) {
+        return Refused("its {} levels of detail are out of 1 to {}", header.numLODs, MAX_LEVELS_OF_DETAIL);
     }
     // the surfaces' offsets from the header's end, then their hierarchy
     const HierarchyPlace place{
@@ -684,6 +740,13 @@ std::expected<void, std::string> CheckMd3File(std::span<const std::byte> file)
     if (header.numSurfaces < 0) {
         return Refused("it has {} surfaces", header.numSurfaces);
     }
+    const std::array<std::pair<std::int32_t, std::string_view>, 3> offsets{
+        {{header.ofsFrames, "frames"}, {header.ofsTags, "tags"}, {header.ofsSurfaces, "surfaces"}}};
+    for (const auto& [offset, what] : offsets) {
+        if (!Aligned(offset)) {
+            return Refused("its {} start at byte {}, not a multiple of 4", what, offset);
+        }
+    }
     const std::int64_t numFrames = header.numFrames;
     const std::int64_t tags = std::int64_t{header.numTags} * numFrames;
     const std::array<Run, 2> tables{{
@@ -697,6 +760,19 @@ std::expected<void, std::string> CheckMd3File(std::span<const std::byte> file)
     if (const std::expected<void, std::string> named = CheckNames(file, {.at = header.ofsTags, .count = tags, .recordBytes = MD3_TAG_BYTES, .what = "tag"});
         !named) {
         return std::unexpected(named.error());
+    }
+    // the frames' and the tags' floats finite: the drawing turns a frame's radius into a level of detail (an int), the
+    // game places its models on the tags
+    if (const std::int64_t frame =
+            FirstNotFinite(file, {.at = header.ofsFrames, .count = numFrames, .recordBytes = MD3_FRAME_BYTES, .skip = 0, .floats = MD3_FRAME_FLOATS});
+        frame >= 0) {
+        return Refused("frame {} has a float that is not finite", frame);
+    }
+    if (const std::int64_t tag = FirstNotFinite(
+            file,
+            {.at = header.ofsTags, .count = tags, .recordBytes = MD3_TAG_BYTES, .skip = static_cast<std::int64_t>(MD3_NAME_BYTES), .floats = MD3_TAG_FLOATS});
+        tag >= 0) {
+        return Refused("tag {} has a float that is not finite", tag);
     }
     // the surfaces one after the other from the first, apart from the frames and the tags
     if (header.ofsSurfaces < headerBytes || header.ofsSurfaces > size) {

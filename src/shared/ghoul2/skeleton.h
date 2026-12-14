@@ -117,7 +117,8 @@ struct BoneOverride {
     int anglesBlendStart = 0;
 };
 
-// an override's frames lie below this, as the engines bound any int a call gives (BoundFrames)
+// an override's frames lie below this: the engines bound a call's frames by the animation's file (BoundFramesToFile),
+// whose frames the files' check keeps below it (CheckAnimationFile)
 inline constexpr int FRAMES_LIMIT = 100000;
 
 // the lowest end an animation's frames may have: the end is not shown, so that an animation played backwards (its start
@@ -205,8 +206,9 @@ struct AnimationFrames {
     float lerp = 0.0f;
 };
 
-// an override's animation at a time, as G2_TimingModel computed it, its frames as BoundFrames leaves them; none when the
-// animation has ended, neither looping nor frozen: the engine then clears the bone's animation flags, and the bone keeps its parent's frames
+// an override's animation at a time, as G2_TimingModel computed it, its frames bounded (BoundFramesToFile); none when
+// the animation has ended, neither looping nor frozen: the engine then clears the bone's animation flags, and the bone
+// keeps its parent's frames
 [[nodiscard]] std::optional<AnimationFrames> TimeAnimation(const BoneOverride& bone, int currentTime) noexcept;
 
 // a bone during its override's blend from the animation before to the new one: its matrix with each animation, composed

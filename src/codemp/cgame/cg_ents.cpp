@@ -1301,7 +1301,7 @@ static void CG_General(centity_t* cent)
             int l;
             int skin = 0;
 
-            trap->G2API_InitGhoul2Model(&cent->ghoul2, modelName, 0, 0, 0, 0, 0);
+            trap->G2API_InitGhoul2Model(&cent->ghoul2, modelName, 0, 0, 0, 0);
             if (cent->ghoul2 && trap->G2API_SkinlessModel(cent->ghoul2, 0)) { // well, you'd never want a skinless model, so try to get his skin...
                 Q_strncpyz(skinName, modelName, MAX_QPATH);
                 l = strlen(skinName);
@@ -2273,10 +2273,10 @@ static void CG_Missile(centity_t* cent)
             }
 
             if (saberModel && saberModel[0]) {
-                trap->G2API_InitGhoul2Model(&cent->ghoul2, saberModel, 0, 0, 0, 0, 0);
+                trap->G2API_InitGhoul2Model(&cent->ghoul2, saberModel, 0, 0, 0, 0);
             }
             else {
-                trap->G2API_InitGhoul2Model(&cent->ghoul2, DEFAULT_SABER_MODEL, 0, 0, 0, 0, 0);
+                trap->G2API_InitGhoul2Model(&cent->ghoul2, DEFAULT_SABER_MODEL, 0, 0, 0, 0);
             }
             return;
         }

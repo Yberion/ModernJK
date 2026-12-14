@@ -42,6 +42,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/ghoul2/engine/G2_digest_fuzz.h>
 #include <qcommon/MiniHeap.h>
 #include <shared/ghoul2/fuzz/reader.h>
+#include <shared/ghoul2/engine/G2_fuzz_skins.h>
 
 #include <array>
 #include <cstddef>
@@ -243,9 +244,10 @@ shader_t* R_FindShader(const char* /*name*/, const int* /*lightmapIndex*/, const
 {
     return &DefaultShader();
 }
-skin_t* R_GetSkinByHandle(qhandle_t /*hSkin*/)
+skin_t* FuzzSkin(qhandle_t hSkin); // the fuzzer's skins (G2_fuzz_skins.h), of its surfaces' names
+skin_t* R_GetSkinByHandle(qhandle_t hSkin)
 {
-    return nullptr;
+    return FuzzSkin(hSkin);
 }
 void R_AddDrawSurf(const surfaceType_t* surface, const shader_t* /*shader*/, int /*fogIndex*/, int /*dlightMap*/)
 {
@@ -322,7 +324,6 @@ cvar_t* r_modelpoolmegs = CvarGet("r_modelpoolmegs", "20", cvarFlags_t::CVAR_NON
 cvar_t* r_verbose = CvarGet("r_verbose", "0", cvarFlags_t::CVAR_NONE);
 cvar_t* r_lodbias = CvarGet("r_lodbias", "0", cvarFlags_t::CVAR_NONE);
 cvar_t* broadsword = CvarGet("broadsword", "1", cvarFlags_t::CVAR_NONE);
-cvar_t* broadsword_kickbones = CvarGet("broadsword_kickbones", "1", cvarFlags_t::CVAR_NONE);
 cvar_t* broadsword_kickorigin = CvarGet("broadsword_kickorigin", "1", cvarFlags_t::CVAR_NONE);
 cvar_t* broadsword_dontstopanim = CvarGet("broadsword_dontstopanim", "0", cvarFlags_t::CVAR_NONE);
 cvar_t* broadsword_waitforshot = CvarGet("broadsword_waitforshot", "0", cvarFlags_t::CVAR_NONE);
@@ -379,6 +380,15 @@ constexpr std::array<const char*, 20> BONES{"model_root", "pelvis",  "Motion",  
                                             "face",       "",        "no_such_bone", "r_hand"};
 constexpr std::array<const char*, 12> SURFACES{"head",  "torso",  "hips",       "r_arm",          "l_arm", "r_leg",
                                                "l_leg", "r_hand", "head_torso", "torso_cap_head", "",      "no_such_surface"};
+
+} // namespace
+
+skin_t* FuzzSkin(qhandle_t hSkin)
+{
+    return G2Fuzz_Skin(hSkin, SURFACES, DefaultShader());
+}
+
+namespace {
 
 using ghoul2::fuzz::Reader;
 
@@ -458,7 +468,7 @@ void Session::Call(Reader& in)
     switch (op % 28) {
     case 0: { // SV_G2API_InitGhoul2Model
         CGhoul2Info_v& g2 = Instance(in);
-        G2Digest_Call<G2API_InitGhoul2Model>(g2, MODELS[in.Byte() % MODELS.size()], ModelIndex(in), 0, 0, in.IntWithin(0, 0, true), in.IntWithin(-2, 4, false));
+        G2Digest_Call<G2API_InitGhoul2Model>(g2, MODELS[in.Byte() % MODELS.size()], ModelIndex(in), 0, in.IntWithin(0, 0, true), in.IntWithin(-2, 4, false));
         break;
     }
     case 1: // SV_G2API_CleanGhoul2Models
@@ -701,7 +711,7 @@ void Session::Call(Reader& in)
         static_cast<void>(in.IntWithin(-1, 1023, false)); // the ground's entity, which nothing reads
         params.startFrame = Frame(in);
         params.endFrame = Frame(in);
-        params.collisionType = in.IntWithin(0, 1, false);
+        params.fromFall = in.IntWithin(0, 1, false) != 0;
         params.RagPhase = static_cast<CRagDollParams::ERagPhase>(in.IntWithin(0, 6, false));
         params.effectorsToTurnOff = static_cast<ragEffectorFlags_t>(in.Word());
         G2Digest_Call<G2API_SetRagDoll>(g2, &params, time);
@@ -798,8 +808,8 @@ void Session::Call(Reader& in)
         static_cast<void>(G2Digest_Call<G2API_HaveWeGhoul2Models>(g2));
         if (model >= 0) {
             switch (which % 8) {
-            case 0:
-                G2Digest_Call<G2API_SetSkin>(g2, model, 0, 0);
+            case 0: // a skin's surfaces applied, the skin chosen by the byte's bits the other calls leave
+                G2Digest_Call<G2API_SetSkin>(g2, model, 0, (which >> 4U) % (FUZZ_SKINS + 1));
                 break;
             case 1:
             case 2:

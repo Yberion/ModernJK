@@ -669,8 +669,6 @@ void Hunk_Clear(void)
 
     //	Q_Println("Hunk_Clear: reset the hunk ok");
     VM_Clear();
-
-    // See if any ghoul2 stuff was leaked, at this point it should be all cleaned up.
 }
 
 /*

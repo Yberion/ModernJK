@@ -84,7 +84,7 @@ void CG_RegisterItemVisuals(int itemNum)
     Ghoul2 Insert Start
     */
     if (!Q_stricmp(&item->world_model[0][strlen(item->world_model[0]) - 4], ".glm")) {
-        handle = trap->G2API_InitGhoul2Model(&itemInfo->g2Models[0], item->world_model[0], 0, 0, 0, 0, 0);
+        handle = trap->G2API_InitGhoul2Model(&itemInfo->g2Models[0], item->world_model[0], 0, 0, 0, 0);
         if (handle < 0) {
             itemInfo->g2Models[0] = nullptr;
         }
@@ -2149,8 +2149,8 @@ void CG_InitG2Weapons(void)
             assert(item->giTag < MAX_WEAPONS);
 
             // initialise model
-            trap->G2API_InitGhoul2Model(&g2WeaponInstances[/*i*/ GI_Weapon(*item)], item->world_model[0], 0, 0, 0, 0, 0);
-            //			trap->G2API_InitGhoul2Model(&g2WeaponInstances[i], item->world_model[0],G_ModelIndex( item->world_model[0] ) , 0, 0, 0, 0);
+            trap->G2API_InitGhoul2Model(&g2WeaponInstances[/*i*/ GI_Weapon(*item)], item->world_model[0], 0, 0, 0, 0);
+            //			trap->G2API_InitGhoul2Model(&g2WeaponInstances[i], item->world_model[0],G_ModelIndex( item->world_model[0] ) , 0, 0, 0);
             if (g2WeaponInstances[/*i*/ GI_Weapon(*item)]) {
                 // indicate we will be bolted to model 0 (ie the player) on bolt 0 (always the right hand) when we get copied
                 trap->G2API_SetBoltInfo(g2WeaponInstances[/*i*/ GI_Weapon(*item)], 0, 0);

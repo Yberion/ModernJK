@@ -13,8 +13,10 @@ A=$1
 B=$2
 OUT=${3:-${TMP:-/tmp}/ghoul2_digest_fuzz}
 ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
-# the models both builds read: this tree's, a build of a worktree finding none in its own (GHOUL2_FUZZ_MODELS)
-export GHOUL2_FUZZ_MODELS="${GHOUL2_FUZZ_MODELS:-$ROOT/build/ghoul2/models}"
+# the models both builds read: this tree's, a build of a worktree finding none in its own (GHOUL2_FUZZ_MODELS, Jedi
+# Outcast's GHOUL2_FUZZ_MODELS_JO: its fuzzer reads its own game's files)
+MODELS="${GHOUL2_FUZZ_MODELS:-$ROOT/build/ghoul2/models}"
+MODELS_JO="${GHOUL2_FUZZ_MODELS_JO:-$ROOT/build/ghoul2/jo/models}"
 mkdir -p "$OUT"
 for game in mp cl sp jo; do
 	exe=ghoul2_fuzz_calls
@@ -36,7 +38,9 @@ for game in mp cl sp jo; do
 		[ "$side" = b ] && bin=$B
 		rm -f "${OUT:?}/${game:?}_${side:?}.txt"
 		# a run that stops (a crash, a sanitizer's report) writes only the inputs before it: told, never compared
-		if ! GHOUL2_FUZZ_DIGEST="$OUT/${game}_$side.txt" "$bin/$exe.exe" -runs=0 -shuffle=0 "$ROOT/build/ghoul2/fuzz/$corpus" > "$OUT/${game}_$side.log" 2>&1; then
+		models=$MODELS
+		[ "$game" = jo ] && models=$MODELS_JO
+		if ! GHOUL2_FUZZ_MODELS="$models" GHOUL2_FUZZ_DIGEST="$OUT/${game}_$side.txt" "$bin/$exe.exe" -runs=0 -shuffle=0 "$ROOT/build/ghoul2/fuzz/$corpus" > "$OUT/${game}_$side.log" 2>&1; then
 			stopped="$stopped $side"
 		fi
 	done

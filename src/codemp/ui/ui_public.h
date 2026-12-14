@@ -31,7 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <span>
 
-inline constexpr int UI_API_VERSION = 14;
+inline constexpr int UI_API_VERSION = 15;
 
 enum class fakeAscii_t; // shared/qcommon/q_keycodes.h
 
@@ -172,12 +172,9 @@ typedef struct uiImport_s {
     bool (*G2_HaveWeGhoul2Models)(void* ghoul2);
     bool (*G2API_GetBoltMatrix)(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles, const vec3_t position,
                                 const int frameNum, qhandle_t* modelList, vec3_t scale);
-    bool (*G2API_GetBoltMatrix_NoReconstruct)(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
-                                              const vec3_t position, const int frameNum, qhandle_t* modelList, vec3_t scale);
     bool (*G2API_GetBoltMatrix_NoRecNoRot)(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
                                            const vec3_t position, const int frameNum, qhandle_t* modelList, vec3_t scale);
-    int (*G2API_InitGhoul2Model)(void** ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
-                                 int lodBias);
+    int (*G2API_InitGhoul2Model)(void** ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, int modelFlags, int lodBias);
     void (*G2API_CollisionDetect)(CollisionRecord_t* collRecMap, void* ghoul2, const vec3_t angles, const vec3_t position, int frameNumber, int entNum,
                                   vec3_t rayStart, vec3_t rayEnd, vec3_t scale, int traceFlags, float fRadius);
     void (*G2API_CleanGhoul2Models)(void** ghoul2Ptr);

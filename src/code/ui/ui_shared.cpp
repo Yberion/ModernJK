@@ -296,7 +296,7 @@ bool UI_LoadModel(itemDef_t* item, const char* name)
     if (item->ghoul2.size() && item->ghoul2[0].mModelindex >= 0) {
         DC->g2_RemoveGhoul2Model(item->ghoul2, 0);
     }
-    return DC->g2_InitGhoul2Model(item->ghoul2, name, 0, 0, 0, 0, 0) >= 0;
+    return DC->g2_InitGhoul2Model(item->ghoul2, name, 0, 0, 0, 0) >= 0;
 }
 
 /*

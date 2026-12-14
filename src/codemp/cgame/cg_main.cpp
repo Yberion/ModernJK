@@ -167,7 +167,7 @@ static void C_G2Mark(void)
     }
 }
 
-// a ragdoll's bone snapping past its limit, or back within it: a body's fall sound -rww
+// a ragdoll's bone snapping past its limit, or back within it: a body's fall sound
 static void CG_RagBoneSnap(int entNum)
 {
     centity_t* cent = &cg_entities[entNum];

@@ -71,7 +71,7 @@ ghoul2::BoneOverride AnyOverride(Reader& in, const ghoul2::Animation& animation,
     o.flags = static_cast<OverrideFlags>(in.Word()) & ANY_FLAGS;
     o.startFrame = Frame(in, numFrames, farFrames);
     o.endFrame = Frame(in, numFrames, farFrames);
-    ghoul2::BoundFrames(o.startFrame, o.endFrame); // as the engines bound a call's frames
+    ghoul2::BoundFrames(o.startFrame, o.endFrame); // within FRAMES_LIMIT, as the engines' bound by a file leaves them
     o.startTime = Time(in, time, 3000, 200, farTimes);
     if ((mode & 4U) != 0) {
         o.pauseTime = Time(in, time, 2000, 100, farTimes);

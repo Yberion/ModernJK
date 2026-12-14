@@ -28,7 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // the ragdoll (G2_RAG_*); the functions each tree defines for them after
 #pragma once
 
-#include <shared/ghoul2/engine/G2_gore.h>
+#include "G2_gore.h"
 
 #include <optional>
 
@@ -106,6 +106,7 @@ void* G2_FindSurface(const model_s* mod, int index, int lod);
 extern mdxaBone_t worldMatrix;
 extern mdxaBone_t worldMatrixInv;
 void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, mdxaBone_t& retMatrix);
+void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool checkForNewOrigin, const vec3_t scale);
 void RemoveBoneCache(CBoneCache* boneCache);
 int G2_Sort_Models(CGhoul2Info_v& ghoul2, int* const modelList, int* const modelCount);
 void RootMatrix(CGhoul2Info_v& ghoul2, int time, const vec3_t scale, mdxaBone_t& retMatrix);
@@ -118,4 +119,4 @@ void Rag_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const ve
                const contentsFlags_t contentmask, const EG2_Collision eG2TraceType);
 
 // the calls the engines make for their games (G2_API.cpp)
-#include <shared/ghoul2/engine/G2_API.h>
+#include "G2_API.h"

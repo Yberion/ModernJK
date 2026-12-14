@@ -33,10 +33,5 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "G2_gore.h"
 #include "G2.h"
 
-// rww - RAGDOLL_BEGIN
-inline constexpr int NUM_G2T_TIME = 2;
-
-// rww - RAGDOLL_END
-
 // the instances and their models' records, the three games'
 #include <shared/ghoul2/engine/G2_types.h>

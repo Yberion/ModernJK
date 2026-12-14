@@ -1412,7 +1412,7 @@ bool G_SaberModelSetup(gentity_t* ent)
             if (ent->client->weaponGhoul2[i]) {
                 trap->G2API_CleanGhoul2Models(&(ent->client->weaponGhoul2[i]));
             }
-            trap->G2API_InitGhoul2Model(&ent->client->weaponGhoul2[i], ent->client->saber[i].model, 0, 0, -20, 0, 0);
+            trap->G2API_InitGhoul2Model(&ent->client->weaponGhoul2[i], ent->client->saber[i].model, 0, 0, 0, 0);
 
             if (ent->client->weaponGhoul2[i]) {
                 int j = 0;
@@ -1510,7 +1510,7 @@ void SetupGameGhoul2Model(gentity_t* ent, const char* modelname, const char* ski
         int defSkin;
 
         Q_FormatTo(afilename, "models/players/" DEFAULT_MODEL "/model.glm");
-        handle = trap->G2API_InitGhoul2Model(&precachedKyle, afilename, 0, 0, -20, 0, 0);
+        handle = trap->G2API_InitGhoul2Model(&precachedKyle, afilename, 0, 0, 0, 0);
 
         if (handle < 0) {
             return;
@@ -1616,7 +1616,7 @@ void SetupGameGhoul2Model(gentity_t* ent, const char* modelname, const char* ski
             }
 
             strcpy(modelFullPath, Q_Format("models/players/{}/model.glm", truncModelName).c_str());
-            handle = trap->G2API_InitGhoul2Model(&ent->ghoul2, modelFullPath, 0, skinHandle, -20, 0, 0);
+            handle = trap->G2API_InitGhoul2Model(&ent->ghoul2, modelFullPath, 0, skinHandle, 0, 0);
 
             if (handle < 0) { // Huh. Guess we don't have this model. Use the default.
 
@@ -1773,7 +1773,7 @@ void SetupGameGhoul2Model(gentity_t* ent, const char* modelname, const char* ski
                                   orientations_t::POSITIVE_X, nullptr, 0, level.time);
 
         if (!g2SaberInstance) {
-            trap->G2API_InitGhoul2Model(&g2SaberInstance, DEFAULT_SABER_MODEL, 0, 0, -20, 0, 0);
+            trap->G2API_InitGhoul2Model(&g2SaberInstance, DEFAULT_SABER_MODEL, 0, 0, 0, 0);
 
             if (g2SaberInstance) {
                 // indicate we will be bolted to model 0 (ie the player) on bolt 0 (always the right hand) when we get copied

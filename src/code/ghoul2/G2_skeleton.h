@@ -25,7 +25,4 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <ghoul2/G2.h>
 
-// the generation of the renderer's models' cache, changed whenever it frees or resets models (tr_model.cpp)
-int R_ModelGeneration(void);
-
 #include <shared/ghoul2/engine/G2_skeleton.h>

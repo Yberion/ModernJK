@@ -81,7 +81,7 @@ public:
     int startFrame;
     int endFrame;
 
-    int collisionType; // 1 = from a fall, 0 from effectors, this will be going away soon, hence no enum
+    bool fromFall = false; // a death collision from a fall (the body slides), else from its effectors
 
     bool CallRagDollBegin; // a return value, means that we are now begininng ragdoll and the NPC stuff needs to happen
 

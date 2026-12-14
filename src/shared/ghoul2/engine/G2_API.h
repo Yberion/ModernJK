@@ -42,8 +42,7 @@ bool G2_SetupModelPointers(CGhoul2Info* ghlInfo);
 
 // the instances and their models
 qhandle_t G2API_PrecacheGhoul2Model(const char* fileName);
-int G2API_InitGhoul2Model(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin = NULL_HANDLE, qhandle_t customShader = NULL_HANDLE,
-                          int modelFlags = 0, int lodBias = 0);
+int G2API_InitGhoul2Model(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin = NULL_HANDLE, int modelFlags = 0, int lodBias = 0);
 bool G2API_HasGhoul2ModelOnIndex(CGhoul2Info_v& ghoul2, const int modelIndex);
 bool G2API_RemoveGhoul2Model(CGhoul2Info_v& ghoul2, const int modelIndex);
 bool G2API_RemoveGhoul2Models(CGhoul2Info_v& ghoul2);

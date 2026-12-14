@@ -34,7 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/qcommon.h>
 #include <ghoul2/ghoul2_shared.h>
 
-inline constexpr int REF_API_VERSION = 22;
+inline constexpr int REF_API_VERSION = 23;
 
 //
 // these are the functions exported by the refresh module
@@ -174,12 +174,9 @@ typedef struct refexport_s {
     bool (*G2API_HasGhoul2ModelOnIndex)(CGhoul2Info_v& ghoul2, const int modelIndex);
     bool (*G2API_HaveWeGhoul2Models)(CGhoul2Info_v& ghoul2);
     bool (*G2API_IKMove)(CGhoul2Info_v& ghoul2, int time, sharedIKMoveParams_t* params);
-    int (*G2API_InitGhoul2Model)(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
-                                 int lodBias);
+    int (*G2API_InitGhoul2Model)(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin, int modelFlags, int lodBias);
     int (*G2API_InstanceHandle)(CGhoul2Info_v& ghoul2);
     bool (*G2API_IsGhoul2InfovValid)(CGhoul2Info_v& ghoul2);
-    void (*G2API_ListBones)(CGhoul2Info_v& ghoul2, int modelIndex, int frame);
-    void (*G2API_ListSurfaces)(CGhoul2Info_v& ghoul2, int modelIndex);
     qhandle_t (*G2API_PrecacheGhoul2Model)(const char* fileName);
     bool (*G2API_RagEffectorGoal)(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t pos);
     bool (*G2API_RagEffectorKick)(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t velocity);

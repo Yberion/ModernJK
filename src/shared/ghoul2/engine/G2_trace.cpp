@@ -29,7 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <new>
 #include <span>
 
-// each renderer's (tr_ghoul2.cpp): a bone's matrix in the skeleton, evaluated when first asked
+// a bone's matrix in the skeleton, evaluated when first asked (G2_skeleton.cpp)
 const mdxaBone_t& EvalBoneCache(int index, CBoneCache* boneCache);
 
 namespace {

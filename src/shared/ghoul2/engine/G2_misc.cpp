@@ -26,7 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // tr_local.h)
 #include <ghoul2/G2_skeleton.h>
 
-#include "tr_local.h"
+#include <tr_local.h>
 
 #include <shared/qcommon/q_heap_allocator.h>
 

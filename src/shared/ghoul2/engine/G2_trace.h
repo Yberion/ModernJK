@@ -20,8 +20,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // G2_trace.h -- Ghoul2's test of the traces, the engine's side the three games' renderers share: the level of detail
 // tested, the surfaces' trees of the models read, the models skinned for a test and kept per entity for their pose, a
-// surface swept and the records written from its contacts. What differs between the trees is a function of the same
-// name in each renderer (G2_SkinModelForTrace, G2_FindSurface, TransformAndTranslatePoint, TransformPoint, worldMatrix)
+// surface swept and the records written from its contacts
 #pragma once
 
 #include <shared/ghoul2/skin.h>

@@ -454,15 +454,6 @@ static bool CL_G2API_GetBoltMatrix(void* ghoul2, const int modelIndex, const int
                                    g2BoltAxes_t::TURNED_90_Z);
 }
 
-static bool CL_G2API_GetBoltMatrix_NoReconstruct(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
-                                                 const vec3_t position, const int frameNum, qhandle_t* modelList, vec3_t scale)
-{
-    if (!ghoul2)
-        return false;
-    return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale,
-                                   g2BoltAxes_t::TURNED_90_Z);
-}
-
 static bool CL_G2API_GetBoltMatrix_NoRecNoRot(void* ghoul2, const int modelIndex, const int boltIndex, mdxaBone_t* matrix, const vec3_t angles,
                                               const vec3_t position, const int frameNum, qhandle_t* modelList, vec3_t scale)
 {
@@ -471,10 +462,9 @@ static bool CL_G2API_GetBoltMatrix_NoRecNoRot(void* ghoul2, const int modelIndex
     return re->G2API_GetBoltMatrix(*((CGhoul2Info_v*)ghoul2), modelIndex, boltIndex, matrix, angles, position, frameNum, modelList, scale, g2BoltAxes_t::MODEL);
 }
 
-static int CL_G2API_InitGhoul2Model(void** ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
-                                    int lodBias)
+static int CL_G2API_InitGhoul2Model(void** ghoul2Ptr, const char* fileName, int modelIndex, qhandle_t customSkin, int modelFlags, int lodBias)
 {
-    return G2_GameInitGhoul2Model(ghoul2Ptr, fileName, modelIndex, customSkin, customShader, modelFlags, lodBias);
+    return G2_GameInitGhoul2Model(ghoul2Ptr, fileName, modelIndex, customSkin, modelFlags, lodBias);
 }
 
 static bool CL_G2API_SetSkin(void* ghoul2, int modelIndex, qhandle_t customSkin, qhandle_t renderSkin)
@@ -703,7 +693,7 @@ static void CL_G2API_SetRagDoll(void* ghoul2, sharedRagDollParams_t* params, int
     rdParams.startFrame = params->startFrame;
     rdParams.endFrame = params->endFrame;
 
-    rdParams.collisionType = params->collisionType;
+    rdParams.fromFall = params->collisionType != 0;
     rdParams.CallRagDollBegin = params->CallRagDollBegin;
 
     rdParams.RagPhase = (CRagDollParams::ERagPhase)params->RagPhase;
@@ -987,7 +977,6 @@ void CL_BindCGame(void)
         cgi.ROFF_Purge_Ent = CL_ROFF_Purge_Ent;
         cgi.G2_HaveWeGhoul2Models = CL_G2API_HaveWeGhoul2Models;
         cgi.G2API_GetBoltMatrix = CL_G2API_GetBoltMatrix;
-        cgi.G2API_GetBoltMatrix_NoReconstruct = CL_G2API_GetBoltMatrix_NoReconstruct;
         cgi.G2API_GetBoltMatrix_NoRecNoRot = CL_G2API_GetBoltMatrix_NoRecNoRot;
         cgi.G2API_InitGhoul2Model = CL_G2API_InitGhoul2Model;
         cgi.G2API_SetSkin = CL_G2API_SetSkin;

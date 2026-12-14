@@ -1,4 +1,5 @@
-"""Plan step 34, decision 12's probe: in the single player's renderer of a worktree, every bolt's matrix read outside the drawing
+"""Plan step 34, decision 12's probe: in the single player's renderer of a worktree at part 5's code (the skeleton's
+readings in src/code/rd-vanilla/tr_ghoul2.cpp until part 6), every bolt's matrix read outside the drawing
 compared with the exact pose's (the bones not smoothed). Usage: python -I smoothing_probe.py <worktree> [--remove]"""
 import sys
 from pathlib import Path

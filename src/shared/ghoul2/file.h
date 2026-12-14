@@ -41,20 +41,26 @@ inline constexpr std::int32_t MD3_IDENT = 0x33504449;
 // at most)
 inline constexpr int MAX_BONES = 256;
 
+// the levels of detail a mesh may have: the engines' gore marks keep their texture coordinates in a table of as many
+// (MAX_LODS; the game's files: 4 at most)
+inline constexpr int MAX_LEVELS_OF_DETAIL = 8;
+
 // the surfaces from a mesh's root to its deepest, both counted: the engines walk the hierarchy recursively (the game's
 // files: 9 at most)
 inline constexpr int MAX_SURFACE_DEPTH = 256;
 
-// an animation's file whole (mdxaHeader_t): nothing, or why it is refused. Its bones (at most MAX_BONES) one after the
-// other after their offsets, each bone's parent another bone (or none) and its children those whose parent it is, each
-// listed once, no loop; then numFrames frames of a 3-byte index per bone, each within the compressed bones that follow
-// from the next multiple of 4 bytes to the file's end
+// an animation's file whole (mdxaHeader_t): nothing, or why it is refused. Its bones (at most MAX_BONES) one after
+// the other after their offsets, each named, each bone's parent another bone (or none) and its children those whose
+// parent it is, each listed once, no loop; then numFrames frames (fewer than FRAMES_LIMIT, the overrides' bound) of a
+// 3-byte index per bone, each within the compressed bones that follow from the next multiple of 4 bytes to the file's
+// end
 [[nodiscard]] std::expected<void, std::string> CheckAnimationFile(std::span<const std::byte> file);
 
 // a mesh's file whole (mdxmHeader_t): nothing, or why it is refused. Its surfaces' hierarchy one after the other after
-// their offsets, a tree as the bones' at most MAX_SURFACE_DEPTH deep; then its levels of detail, each its surfaces'
-// offsets and its surfaces, each surface numbered by its place, its header, triangles, vertices, texture coordinates and
-// bone references one after the other, at most SHADER_MAX_VERTEXES vertices and SHADER_MAX_INDEXES / 3 triangles; each
+// their offsets, a tree as the bones' at most MAX_SURFACE_DEPTH deep; then its levels of detail (at most
+// MAX_LEVELS_OF_DETAIL), each its surfaces' offsets and its surfaces, each surface numbered by its place, its header,
+// triangles, vertices, texture coordinates and bone references one after the other, fewer than SHADER_MAX_VERTEXES
+// vertices and SHADER_MAX_INDEXES / 3 triangles (the drawing stops the game at either); each
 // triangle's corners within its vertices, each vertex's weights within its bone references, each of those within the
 // file's numBones (the animation's count, which the engines compare when they read the animation)
 [[nodiscard]] std::expected<void, std::string> CheckMeshFile(std::span<const std::byte> file);
@@ -64,7 +70,7 @@ inline constexpr int MAX_SURFACE_DEPTH = 256;
 // the others (the loader writes into the surfaces); each surface's shaders, triangles, texture coordinates and vertices
 // (each frame's) after its header, within it and apart, the file's frames, fewer than SHADER_MAX_VERTEXES vertices and
 // SHADER_MAX_INDEXES / 3 triangles (the drawing stops the game at either), each triangle's corners within its vertices;
-// every name ending within its bytes
+// every name ending within its bytes, every offset a multiple of 4 bytes, the frames' and the tags' floats finite
 [[nodiscard]] std::expected<void, std::string> CheckMd3File(std::span<const std::byte> file);
 
 } // namespace ghoul2

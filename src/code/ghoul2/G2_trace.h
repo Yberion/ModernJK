@@ -27,5 +27,5 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/ghoul2/engine/G2_trace.h>
 
-// the model's place in the world of the last test (G2_GenerateWorldMatrix, tr_ghoul2.cpp)
+// the model's place in the world of the last test (G2_GenerateWorldMatrix, G2_skeleton.cpp)
 extern mdxaBone_t worldMatrix;

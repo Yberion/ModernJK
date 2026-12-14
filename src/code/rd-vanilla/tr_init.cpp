@@ -154,19 +154,12 @@ cvar_t* r_modelpoolmegs;
 
 cvar_t* r_noGhoul2;
 cvar_t* r_Ghoul2AnimSmooth;
-cvar_t* r_Ghoul2TimeBase = nullptr;
 
 cvar_t* broadsword;
-cvar_t* broadsword_kickbones;
 cvar_t* broadsword_kickorigin;
-cvar_t* broadsword_playflop;
 cvar_t* broadsword_dontstopanim;
 cvar_t* broadsword_waitforshot;
-cvar_t* broadsword_smallbbox;
-cvar_t* broadsword_extra1;
-cvar_t* broadsword_extra2;
 
-cvar_t* broadsword_effcorr;
 cvar_t* broadsword_ragtobase;
 cvar_t* broadsword_dircap;
 
@@ -1512,18 +1505,11 @@ void R_Register(void)
     */
     r_noGhoul2 = ri.Cvar_Get("r_noghoul2", "0", cvarFlags_t::CVAR_CHEAT);
     r_Ghoul2AnimSmooth = ri.Cvar_Get("r_ghoul2animsmooth", "0.25", cvarFlags_t::CVAR_NONE);
-    r_Ghoul2TimeBase = ri.Cvar_Get("r_ghoul2timebase", "2", cvarFlags_t::CVAR_NONE);
 
     broadsword = ri.Cvar_Get("broadsword", "1", cvarFlags_t::CVAR_NONE);
-    broadsword_kickbones = ri.Cvar_Get("broadsword_kickbones", "1", cvarFlags_t::CVAR_NONE);
     broadsword_kickorigin = ri.Cvar_Get("broadsword_kickorigin", "1", cvarFlags_t::CVAR_NONE);
     broadsword_dontstopanim = ri.Cvar_Get("broadsword_dontstopanim", "0", cvarFlags_t::CVAR_NONE);
     broadsword_waitforshot = ri.Cvar_Get("broadsword_waitforshot", "0", cvarFlags_t::CVAR_NONE);
-    broadsword_playflop = ri.Cvar_Get("broadsword_playflop", "1", cvarFlags_t::CVAR_NONE);
-    broadsword_smallbbox = ri.Cvar_Get("broadsword_smallbbox", "0", cvarFlags_t::CVAR_NONE);
-    broadsword_extra1 = ri.Cvar_Get("broadsword_extra1", "0", cvarFlags_t::CVAR_NONE);
-    broadsword_extra2 = ri.Cvar_Get("broadsword_extra2", "0", cvarFlags_t::CVAR_NONE);
-    broadsword_effcorr = ri.Cvar_Get("broadsword_effcorr", "1", cvarFlags_t::CVAR_NONE);
     broadsword_ragtobase = ri.Cvar_Get("broadsword_ragtobase", "2", cvarFlags_t::CVAR_NONE);
     broadsword_dircap = ri.Cvar_Get("broadsword_dircap", "64", cvarFlags_t::CVAR_NONE);
 
@@ -1841,15 +1827,6 @@ extern void R_LoadImage(const char* shortname, byte** pic, int* width, int* heig
 extern void R_WorldEffectCommand(const char* command);
 extern bool R_inPVS(vec3_t p1, vec3_t p2);
 extern void RE_GetModelBounds(refEntity_t* refEnt, vec3_t bounds1, vec3_t bounds2);
-extern void G2API_AnimateG2Models(CGhoul2Info_v& ghoul2, int currentTime, CRagDollUpdateParams* params);
-extern bool G2API_GetRagBonePos(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t pos, vec3_t entAngles, vec3_t entPos, vec3_t entScale);
-extern bool G2API_RagEffectorKick(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t velocity);
-extern bool G2API_RagForceSolve(CGhoul2Info_v& ghoul2, bool force);
-extern bool G2API_RagEffectorGoal(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t pos);
-extern bool G2API_RagPCJGradientSpeed(CGhoul2Info_v& ghoul2, const char* boneName, const float speed);
-extern bool G2API_RagPCJConstraint(CGhoul2Info_v& ghoul2, const char* boneName, vec3_t min, vec3_t max);
-extern void G2API_SetRagDoll(CGhoul2Info_v& ghoul2, CRagDollParams* parms, int currentTime);
-extern IGhoul2InfoArray& TheGhoul2InfoArray();
 
 #ifdef JK2_MODE
 unsigned int AnyLanguage_ReadCharFromString_JK2(char** text, bool* pbIsTrailingPunctuation)

@@ -1,4 +1,5 @@
-"""Plan step 34, part 7's probe, in the shared Ghoul2 code of a worktree (src/shared/ghoul2/engine), printed to the
+"""Plan step 34, part 7's probe, in the shared Ghoul2 code of a worktree at part 6's code (src/shared/ghoul2/engine;
+part 7 changed the lines it patches), printed to the
 games' consoles:
 - G2STALELIST: the bone reads through a model's bone cache whose bone list is no longer the model's own (the instance's
   models moved by a model added to it, the cache still pointing at the list of before: a read of freed memory), among

@@ -54,6 +54,11 @@ bool G2_CheckFile(const char* name, const void* buffer, long length)
     else if (std::string_view(name).ends_with(".gla") && ident != MDXA_IDENT) {
         checked = std::unexpected(std::string("it is named as an animation but is not one"));
     }
+    // an MD3's levels of detail are read by their names (_1.md3, _2.md3) into the MD3's model: another type there
+    // would leave its levels unset
+    else if (std::string_view(name).ends_with(".md3") && ident != ghoul2::MD3_IDENT) {
+        checked = std::unexpected(std::string("it is named as an MD3 but is not one"));
+    }
     else if (ident == MDXA_IDENT) {
         checked = ghoul2::CheckAnimationFile(file);
     }

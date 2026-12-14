@@ -1760,7 +1760,7 @@ gentity_t* EWeb_Create(gentity_t* spawner)
     ent->s.g2radius = 128;
     ent->s.modelindex = G_ModelIndex((char*)modelName);
 
-    trap->G2API_InitGhoul2Model(&ent->ghoul2, modelName, 0, 0, 0, 0, 0);
+    trap->G2API_InitGhoul2Model(&ent->ghoul2, modelName, 0, 0, 0, 0);
 
     if (!ent->ghoul2) { // should not happen, but just to be safe.
         G_FreeEntity(ent);
@@ -2652,7 +2652,7 @@ void FinishSpawningItem(gentity_t* ent)
     /*	item = &bg_itemlist[ ent->s.modelindex ];
         if (!Q_stricmp(&item->world_model[0][strlen(item->world_model[0]) - 4], ".glm"))
         {
-            trap->G2API_InitGhoul2Model(&ent->s, item->world_model[0], G_ModelIndex(item->world_model[0] ), 0, 0, 0, 0);
+            trap->G2API_InitGhoul2Model(&ent->s, item->world_model[0], G_ModelIndex(item->world_model[0] ), 0, 0, 0);
             ent->s.radius = 60;
         }
     */

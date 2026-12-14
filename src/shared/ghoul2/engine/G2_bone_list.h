@@ -31,8 +31,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <utility>
 #include <vector>
 
-// the inputs an override's angles' matrix was last computed from (G2_Set_Bone_Angles_Matrix) and the matrix they gave:
-// the same inputs give it again, so it is not computed again while the matrix is still that one
+// the inputs an override's angles' matrix was last computed from (G2_Generate_Matrix_If_Changed) and the matrix they
+// gave: the same inputs give it again, so it is not computed again while the matrix is still that one
 struct G2AnglesInputs {
     float angles[3] = {};
     boneFlags_t flags = boneFlags_t::BONE_NONE;

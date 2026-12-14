@@ -223,7 +223,7 @@ void G_CreateG2AttachedWeaponModel(gentity_t* ent, const char* psWeaponModel)
         return;
     }
     // give us a sabre model
-    ent->weaponModel = gi.G2API_InitGhoul2Model(ent->ghoul2, weaponModel, G_ModelIndex(weaponModel), NULL_HANDLE, NULL_HANDLE, 0, 0);
+    ent->weaponModel = gi.G2API_InitGhoul2Model(ent->ghoul2, weaponModel, G_ModelIndex(weaponModel), NULL_HANDLE, 0, 0);
     if (ent->weaponModel != -1) {
         // attach it to the hand
         gi.G2API_AttachG2Model(ent->ghoul2, ent->weaponModel, ent->ghoul2, ent->handRBolt, ent->playerModel);
@@ -408,7 +408,7 @@ void WP_SaberInitBladeData(gentity_t* ent)
             */
             // FIXME: get saberModel from NPCs.cfg for NPCs?
             saberent->s.modelindex = WP_SetSaberModel(ent->client, ent->client->NPC_class);
-            gi.G2API_InitGhoul2Model(saberent->ghoul2, ent->client->ps.saberModel, saberent->s.modelindex, NULL_HANDLE, NULL_HANDLE, 0, 0);
+            gi.G2API_InitGhoul2Model(saberent->ghoul2, ent->client->ps.saberModel, saberent->s.modelindex, NULL_HANDLE, 0, 0);
             // set up a bolt on the end so we can get where the sabre muzzle is - we can assume this is always bolt 0
             gi.G2API_AddBolt(saberent->ghoul2, 0, "*flash");
 

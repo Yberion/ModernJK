@@ -24,8 +24,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // G2_skeleton.h -- a Ghoul2 skeleton's engine side, the same in the three games' renderers (G2_skeleton.cpp): the bones
 // evaluated when first asked in a pose (CBoneCache) by Ghoul2's library (src/shared/ghoul2/skeleton.h), a construction
 // with the last one's inputs kept, an override's angles' matrix computed again only when its inputs change. Each tree's
-// ghoul2/G2_skeleton.h includes this file after its own Ghoul2 types; what differs between the trees is a function of the
-// same name in each renderer (G2_Generate_Matrix, G2_Find_Bone_In_List, R_ModelGeneration)
+// ghoul2/G2_skeleton.h includes this file after its own Ghoul2 types
 #pragma once
 
 #include <shared/ghoul2/skeleton.h>
@@ -33,8 +32,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <cstring>
 #include <vector>
 
-// a render traversal (the client's drawing), each renderer's tr_ghoul2.cpp's
+// a render traversal (the client's drawing)
 extern bool HackadelicOnClient;
+
+// the models' cache generation: changed whenever a model may be freed, loaded again or its handle change, and at each
+// level's load, where the models in use are registered again (tr_model.cpp)
+int R_ModelGeneration(void);
 
 class CTransformBone {
 public:
@@ -209,19 +212,6 @@ public:
     {
         assert(mBones.size());
         return mBones[0];
-    }
-    // a bone a bolt is read on: in the drawing, smoothed at this drawing as its model's surfaces are drawn, so that a
-    // model bolted to it follows the drawn bone whichever of the two is evaluated first; else the exact bone
-    const mdxaBone_t& EvalUnsmooth(int index)
-    {
-        EvalLow(index);
-        if (mSmoothingActive) {
-            if (mSmoothBones[index].touch != mCurrentTouch) {
-                SmoothLow(index);
-            }
-            return mSmoothBones[index].boneMatrix;
-        }
-        return mFinalBones[index].boneMatrix;
     }
     const mdxaBone_t& Eval(int index)
     {

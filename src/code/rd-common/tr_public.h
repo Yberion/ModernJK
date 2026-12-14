@@ -35,7 +35,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 class CMiniHeap;
 
-inline constexpr int REF_API_VERSION = 26;
+inline constexpr int REF_API_VERSION = 27;
 
 typedef struct {
     // the renderer's messages and errors, formatted by the engine (q_fmt.h)
@@ -298,8 +298,7 @@ typedef struct {
     std::optional<g2SurfaceFlags_t> (*G2API_GetSurfaceRenderStatus)(CGhoul2Info_v& ghoul2, int modelIndex, const char* surfaceName);
     void (*G2API_GiveMeVectorFromMatrix)(mdxaBone_t& boltMatrix, orientations_t flags, vec3_t& vec);
     bool (*G2API_HaveWeGhoul2Models)(CGhoul2Info_v& ghoul2);
-    int (*G2API_InitGhoul2Model)(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin, qhandle_t customShader, int modelFlags,
-                                 int lodBias);
+    int (*G2API_InitGhoul2Model)(CGhoul2Info_v& ghoul2, const char* fileName, int modelIndex, qhandle_t customSkin, int modelFlags, int lodBias);
     void (*G2API_ListBones)(CGhoul2Info_v& ghoul2, int modelIndex, int frame);
     void (*G2API_ListSurfaces)(CGhoul2Info_v& ghoul2, int modelIndex);
     void (*G2API_LoadGhoul2Models)(CGhoul2Info_v& ghoul2, char* buffer);

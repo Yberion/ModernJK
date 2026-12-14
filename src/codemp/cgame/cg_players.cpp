@@ -361,7 +361,7 @@ retryModel:
         ci->torsoSkin = trap->R_RegisterSkin(Q_Format("models/players/{}/model_default.skin", modelName).c_str());
     }
     Q_FormatTo(afilename, "models/players/{}/model.glm", modelName);
-    handle = trap->G2API_InitGhoul2Model(&ci->ghoul2Model, afilename, 0, ci->torsoSkin, 0, 0, 0);
+    handle = trap->G2API_InitGhoul2Model(&ci->ghoul2Model, afilename, 0, ci->torsoSkin, 0, 0);
 
     if (handle < 0) {
         return false;
@@ -954,7 +954,7 @@ void CG_LoadClientInfo(clientInfo_t* ci)
 // Take care of initializing all the ghoul2 saber stuff based on clientinfo data. -rww
 static void CG_InitG2SaberData(int saberNum, clientInfo_t* ci)
 {
-    trap->G2API_InitGhoul2Model(&ci->ghoul2Weapons[saberNum], ci->saber[saberNum].model, 0, ci->saber[saberNum].skin, 0, 0, 0);
+    trap->G2API_InitGhoul2Model(&ci->ghoul2Weapons[saberNum], ci->saber[saberNum].model, 0, ci->saber[saberNum].skin, 0, 0);
 
     if (ci->ghoul2Weapons[saberNum]) {
         int k = 0;
@@ -5991,7 +5991,7 @@ void CG_CacheG2AnimInfo(char* modelName)
         Q_strncpyz(useModel, Q_Format("models/players/{}/model.glm", useModel).c_str(), sizeof(useModel));
     }
 
-    trap->G2API_InitGhoul2Model(&g2, useModel, 0, 0, 0, 0, 0);
+    trap->G2API_InitGhoul2Model(&g2, useModel, 0, 0, 0, 0);
 
     if (g2) {
         char GLAName[MAX_QPATH];
@@ -6153,7 +6153,7 @@ void CG_G2AnimEntModelLoad(centity_t* cent)
             trap->G2API_CleanGhoul2Models(&cent->ghoul2);
         }
 
-        trap->G2API_InitGhoul2Model(&cent->ghoul2, modelName, 0, skinID, 0, 0, 0);
+        trap->G2API_InitGhoul2Model(&cent->ghoul2, modelName, 0, skinID, 0, 0);
 
         if (cent->ghoul2) {
             char GLAName[MAX_QPATH];
@@ -6585,7 +6585,7 @@ void CG_ForceFPLSPlayerModel(centity_t *cent, clientInfo_t *ci)
 		trap->G2API_CleanGhoul2Models(&(ci->ghoul2Model));
 
 		ci->torsoSkin = skinHandle;
-		trap->G2API_InitGhoul2Model(&ci->ghoul2Model, "models/players/kyle/model.glm", 0, ci->torsoSkin, 0, 0, 0);
+		trap->G2API_InitGhoul2Model(&ci->ghoul2Model, "models/players/kyle/model.glm", 0, ci->torsoSkin, 0, 0);
 
 		ci->bolt_rhand = trap->G2API_AddBolt(ci->ghoul2Model, 0, "*r_hand");
 
@@ -6859,7 +6859,7 @@ void CG_InitJetpackGhoul2(void)
         return;
     }
 
-    trap->G2API_InitGhoul2Model(&cg_g2JetpackInstance, JETPACK_MODEL, 0, 0, 0, 0, 0);
+    trap->G2API_InitGhoul2Model(&cg_g2JetpackInstance, JETPACK_MODEL, 0, 0, 0, 0);
 
     assert(cg_g2JetpackInstance);
 
@@ -8747,13 +8747,13 @@ stillDoSaber:
                     }
 
                     if (saberModel && saberModel[0]) {
-                        trap->G2API_InitGhoul2Model(&saberEnt->ghoul2, saberModel, 0, 0, 0, 0, 0);
+                        trap->G2API_InitGhoul2Model(&saberEnt->ghoul2, saberModel, 0, 0, 0, 0);
                     }
                     else if (ci->saber[0].model[0]) {
-                        trap->G2API_InitGhoul2Model(&saberEnt->ghoul2, ci->saber[0].model, 0, 0, 0, 0, 0);
+                        trap->G2API_InitGhoul2Model(&saberEnt->ghoul2, ci->saber[0].model, 0, 0, 0, 0);
                     }
                     else {
-                        trap->G2API_InitGhoul2Model(&saberEnt->ghoul2, DEFAULT_SABER_MODEL, 0, 0, 0, 0, 0);
+                        trap->G2API_InitGhoul2Model(&saberEnt->ghoul2, DEFAULT_SABER_MODEL, 0, 0, 0, 0);
                     }
                     // trap->G2API_DuplicateGhoul2Instance(cent->ghoul2, &saberEnt->ghoul2);
 

@@ -26,7 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // depths along the shot it is made between, the model of the instance it starts at, its time, its growth and its life
 #pragma once
 
-#include <shared/qcommon/q_math.h>
+#include "q_math.h"
 
 typedef struct SSkinGoreData_s {
     vec3_t angles;

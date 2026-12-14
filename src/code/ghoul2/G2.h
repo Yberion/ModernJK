@@ -44,7 +44,8 @@ struct model_s;
 
 // the ragdoll's tuning, the single player's (G2_bones.cpp): the passes a body spends in a wall before its joints move
 // freely, its iterations the same when it falls fast, a bone in a near vertical wall pushing the body off it (the game's
-// EffectorCollision)
+// EffectorCollision, which moves the body the traces hit: its ragdoll runs in the game). Raven's values for each game,
+// kept: the single player keeps its feel
 inline constexpr int G2_RAG_SOLID_PASSES = 16;
 inline constexpr bool G2_RAG_FALL_DOUBLES_ITERATIONS = false;
 inline constexpr bool G2_RAG_PUSHED_OFF_WALLS = true;
@@ -57,12 +58,8 @@ inline constexpr int G2_GAME_HUMANOID_BONES = 72;
 inline constexpr int G2_GAME_HUMANOID_BONES = 53;
 #endif
 
-// whether the drawing skins its models with their bones smoothed (r_Ghoul2AnimSmooth): Jedi Outcast's draws them exact
-#ifdef JK2_MODE
-inline constexpr bool G2_DRAWING_SMOOTHS = false;
-#else
-inline constexpr bool G2_DRAWING_SMOOTHS = true;
-#endif
+// the cgame's list of skins (cgs.skins) a model's custom skin indexes (G2API_SetGhoul2ModelIndexes)
+inline constexpr int G2_GAME_SKINS = MAX_CHARSKINS;
 
 // the saved games' models (G2_save.cpp), the game's calls
 void G2_SaveGhoul2Models(CGhoul2Info_v& ghoul2);
@@ -70,10 +67,5 @@ void G2_LoadGhoul2Model(CGhoul2Info_v& ghoul2, char* buffer);
 void G2API_SaveGhoul2Models(CGhoul2Info_v& ghoul2);
 void G2API_LoadGhoul2Models(CGhoul2Info_v& ghoul2, char* buffer);
 void G2API_LoadSaveCodeDestructGhoul2Info(CGhoul2Info_v& ghoul2);
-
-// From G2_skeleton.cpp
-void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool checkForNewOrigin, const vec3_t scale);
-void G2_GetBoltMatrixLow(CGhoul2Info& ghoul2, int boltNum, const vec3_t scale, mdxaBone_t& retMatrix);
-bool G2_TimingModel(boneInfo_t& bone, int time, int numFramesInFile, int& currentFrame, int& newFrame, float& lerp);
 
 #endif // G2_H_INC

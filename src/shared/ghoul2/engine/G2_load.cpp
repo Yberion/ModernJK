@@ -27,10 +27,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // surfaces looked up by the client's registration
 
 #include <ghoul2/G2_skeleton.h>
-#include "tr_local.h"
+#include <tr_local.h>
 
-#include <shared/ghoul2/engine/G2_file.h>
-#include <shared/ghoul2/engine/G2_trace.h>
+#include "G2_file.h"
+#include "G2_trace.h"
 
 #include <cstring>
 #include <string_view>
@@ -108,16 +108,25 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
     constexpr bool jediOutcastSkeleton = G2_GAME_HUMANOID_BONES == 72;
     const bool otherGameHumanoid = mdxm->numBones == (jediOutcastSkeleton ? 53 : 72) && strstr(mdxm->animName, "_humanoid");
 
+    // a mesh refused at its first registration leaves the cache: kept, it would be taken as it is when asked again
+    // (once its animation loads), without its processing below (its surfaces' names, shaders and trees)
+    const auto refused = [&] {
+        if (!bAlreadyFound) {
+            mod->mdxm = nullptr;
+            RE_RegisterModels_Forget(mod_name);
+        }
+        return false;
+    };
     if (!mdxm->animIndex) {
         Q_PrintlnWarning("R_LoadMDXM: missing animation file {} for mesh {}", mdxm->animName, mdxm->name);
-        return false;
+        return refused();
     }
 
     // the bones its surfaces name, its animation's (a humanoid of the other game's skeleton renamed into this game's),
     // checked at each registration: the animation may come from another pk3 than the mesh the cache keeps
     const int bonesNamed = !otherGameHumanoid ? mdxm->numBones : jediOutcastSkeleton ? G2_NEW_HUMANOID_BONES_NAMED : G2_OLD_HUMANOID_BONES_NAMED;
     if (!G2_CheckMeshBones("R_LoadMDXM", mod_name, bonesNamed, R_GetModelByHandle(mdxm->animIndex)->mdxa->numBones, mdxm->animName)) {
-        return false;
+        return refused();
     }
     if (otherGameHumanoid) { // let us mix JK2/JKA models and animations
         Q_PrintlnWarning("R_LoadMDXM: converting {} from the other game's humanoid skeleton", mod_name);

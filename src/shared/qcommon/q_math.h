@@ -246,7 +246,6 @@ static QINLINE float VectorLengthSquared(const vec3_t vec)
 void VectorNormalizeFast(vec3_t vec);
 float VectorNormalize(vec3_t vec);
 float VectorNormalize2(const vec3_t vec, vec3_t vecOut);
-void VectorAdvance(const vec3_t veca, const float scale, const vec3_t vecb, vec3_t vecc);
 static QINLINE void VectorInc(vec3_t vec)
 {
     vec[0] += 1.0f;

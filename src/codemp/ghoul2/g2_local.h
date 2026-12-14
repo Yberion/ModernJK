@@ -46,7 +46,7 @@ class IHeapAllocator;
 
 // the ragdoll's tuning, the multiplayer's (G2_bones.cpp): the passes a body spends in a wall before its joints move
 // freely, its iterations doubled when it falls more than 100 units, no push off a wall (the body drawn where the server's
-// is hit)
+// is hit). Raven's values for each game, kept: the single player keeps its feel
 inline constexpr int G2_RAG_SOLID_PASSES = 32;
 inline constexpr bool G2_RAG_FALL_DOUBLES_ITERATIONS = true;
 inline constexpr bool G2_RAG_PUSHED_OFF_WALLS = false;
@@ -55,12 +55,6 @@ inline constexpr bool G2_RAG_PUSHED_OFF_WALLS = false;
 // renamed into it when it loads (G2_load.cpp)
 inline constexpr int G2_GAME_HUMANOID_BONES = 53;
 
-// whether the drawing skins its models with their bones smoothed (r_Ghoul2AnimSmooth)
-inline constexpr bool G2_DRAWING_SMOOTHS = true;
-
-// The models' cache generation: changed whenever a model may be freed, loaded again or its handle change, and at each
-// level's load, where the models in use are registered again (tr_model.cpp)
-int R_ModelGeneration(void);
-
-// From G2_skeleton.cpp
-void G2_ConstructGhoulSkeleton(CGhoul2Info_v& ghoul2, const int frameNum, bool checkForNewOrigin, const vec3_t scale);
+// no list of skins indexed by a model's custom skin: the multiplayer's is a renderer's handle (no module calls
+// G2API_SetGhoul2ModelIndexes)
+inline constexpr int G2_GAME_SKINS = 0;

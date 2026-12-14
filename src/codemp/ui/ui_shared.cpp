@@ -270,7 +270,7 @@ bool UI_LoadModel(itemDef_t* item, const char* name)
         item->ghoul2 = nullptr;
     }
 
-    if (trap->G2API_InitGhoul2Model(&item->ghoul2, name, 0, item->typeData.model->g2skin, 0, 0, 0) < 0) {
+    if (trap->G2API_InitGhoul2Model(&item->ghoul2, name, 0, item->typeData.model->g2skin, 0, 0) < 0) {
         return false;
     }
     UI_InsertG2Pointer(item->ghoul2); // remember it so we can free it when the ui shuts down.
