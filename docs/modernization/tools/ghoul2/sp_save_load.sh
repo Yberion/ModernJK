@@ -3,13 +3,15 @@
 # on 10 bits, the records' saved games through ojk_saved_game_class_archivers.h): a level of Jedi Academy and one of
 # Jedi Outcast started as sp_sessions.sh starts them (a fixed frame time and seed, god mode and every weapon, NPCs
 # spawned in front of the player), saved by the saving build (every 3 seconds for 30 seconds, the game refusing a save
-# while its level's opening camera plays); each loading build loads it, plays about 3 seconds, then prints the count of
-# the Ghoul2 calls over them (r_ghoul2Digest, part 1 of step 34 onwards; a load is not replayed bit for bit, the game
-# resuming at the real time: two loads of one build give other digests) and the entities, which every loading build
-# gives the same when the load is the same (a hash of the list). Each client opens a visible window for 10 to 40
+# while its level's opening camera plays); each loading build loads it, plays about 3 seconds, then prints the digest
+# and the count of the Ghoul2 calls over them (r_ghoul2Digest, part 1 of step 34 onwards) and the entities (a hash of
+# the list). The loads replay bit for bit: a loader starts with helpUsObi 1, the server's cheat flag, which a loaded
+# game does not set; without it the client resets the cheat cvars when the game starts, fixedtime among them, and the
+# game after the load runs at the real time (plan step 38, part 0). Each client opens a visible window for 10 to 40
 # seconds, shown without taking the focus. A loading build refuses a saved game of another version (iSAVEGAME_VERSION,
-# src/code/server/server.h): 0 calls and 0 entities, its log naming both versions.
-# usage: sp_save_load.sh <out folder> <saving bin folder> <loading bin folder>...
+# src/code/server/server.h): 0 calls and 0 entities, its log naming both versions. ZONE=1 (plan step 38, part 0): each
+# load prints the zone's tags (zone_details) after the load and at its end, kept in its log.
+# usage: [ZONE=1] sp_save_load.sh <out folder> <saving bin folder> <loading bin folder>...
 # example: sp_save_load.sh /e/Git/jka/ModernJK/build/ghoul2/save /e/Git/jka/ModernJK/build/windows-clang-release/bin \
 #          /e/Git/jka/ModernJK/build/windows-clang-release/bin /e/Git/jka/ModernJK_ref34/build/windows-clang-release/bin
 set -e
@@ -22,6 +24,10 @@ COMMON='+set s_initsound 0 +set logfile 2 +set r_displayState 0 +set r_windowWid
 # the window shown without being activated (SDL reads its hints from the environment): the focus stays where it was
 export SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0 SDL_WINDOW_ACTIVATE_WHEN_RAISED=0
 mkdir -p "$OUT"
+ZONE_COMMAND=''
+if [ "${ZONE:-0}" = 1 ]; then
+	ZONE_COMMAND='zone_details\n'
+fi
 SAVES=""
 for i in 1 2 3 4 5 6 7 8 9 10; do SAVES="${SAVES}save part2\nwait 300\n"; done
 
@@ -59,10 +65,10 @@ level() {
 	for loader in "$@"; do
 		i=$((i + 1))
 		log="$OUT/${name}_load$i.log"
-		client "$loader" "$home" "$game" "$exe" "$module" "wait 50\nload $save\nwait 50\ng2digest\nwait 300\ng2digest\nentitylist\nquit\n" +set r_ghoul2Digest 1
+		client "$loader" "$home" "$game" "$exe" "$module" "wait 50\nload $save\nwait 50\n${ZONE_COMMAND}g2digest\nwait 300\ng2digest\n${ZONE_COMMAND}entitylist\nquit\n" +set r_ghoul2Digest 1 +set helpUsObi 1
 		cp "$home/base/qconsole.log" "$log"
 		entities=$(grep -a -E '^\S+ \S+ +[0-9]+:ET_' "$log" | cut -c21- | tr -d '\r')
-		echo "$name: loader $i: $(grep -a -o 'ghoul2 digest .*' "$log" | tail -1 | sed 's/.* calls/Ghoul2 calls/' | tr -d '\r'), $(printf '%s\n' "$entities" | grep -c .) entities, list $(printf '%s\n' "$entities" | md5sum | cut -c1-16), errors $(grep -a -v 'GL_\|in shader' "$log" | grep -a -c 'ERROR')"
+		echo "$name: loader $i: $(grep -a -o 'ghoul2 digest .*' "$log" | tail -1 | sed 's/ghoul2 digest/Ghoul2 digest/' | tr -d '\r'), $(printf '%s\n' "$entities" | grep -c .) entities, list $(printf '%s\n' "$entities" | md5sum | cut -c1-16), errors $(grep -a -v 'GL_\|in shader' "$log" | grep -a -c 'ERROR')"
 	done
 }
 

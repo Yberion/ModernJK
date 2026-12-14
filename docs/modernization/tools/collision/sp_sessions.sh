@@ -8,8 +8,11 @@
 # mouse turns nothing (sensitivity 0) even if the window is given the focus. DIGEST=1: the renderer's Ghoul2 digest
 # (src/shared/ghoul2/engine/G2_digest.h) over the session, printed with the session's name (plan step 34, decision 1).
 # ja_ragdoll, run only when named: the NPCs killed at once with broadsword 2, each body falling into the ragdoll (none of
-# the four sessions reaches it), then 6 seconds of their fall (plan step 34, part 4).
-# usage: [DIGEST=1] sp_sessions.sh <bin folder> <out folder> <tag> [session...]
+# the four sessions reaches it), then 6 seconds of their fall (plan step 34, part 4). ZONE=1 (plan step 38, part 0): the
+# zone's tags (zone_details) printed before the player's moves and after them, their totals' lines echoed with the
+# session's name, and the client's memory peaks written to <out>/<tag>_<session>_home/peak_memory.txt
+# (../memory/peak_memory.ps1).
+# usage: [DIGEST=1] [ZONE=1] sp_sessions.sh <bin folder> <out folder> <tag> [session...]
 # example: sp_sessions.sh /e/Git/jka/ModernJK_bsp/build/windows-clang-release/bin /e/Git/jka/ModernJK/build/collision/sp a
 #          sp_sessions.sh /e/Git/jka/ModernJK_bsp/build/windows-clang-release/bin /e/Git/jka/ModernJK/build/collision/sp b
 #          for f in /e/Git/jka/ModernJK/build/collision/sp/a_*.trc; do cmp "$f" "${f/a_/b_}"; done
@@ -27,6 +30,11 @@ if [ "${DIGEST:-0}" = 1 ]; then
 	COMMON="$COMMON +set r_ghoul2Digest 1"
 	DIGEST_COMMAND='g2digest\n'
 fi
+ZONE_COMMAND=''
+if [ "${ZONE:-0}" = 1 ]; then
+	ZONE_COMMAND='zone_details\n'
+fi
+HERE=$(cd "$(dirname "$0")" && pwd)
 # the window shown without being activated (SDL reads its hints from the environment): the focus stays where it was
 export SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0 SDL_WINDOW_ACTIVATE_WHEN_RAISED=0
 mkdir -p "$OUT"
@@ -44,7 +52,13 @@ session() {
 	rm -rf "$home"
 	mkdir -p "$home/base"
 	cp "$BIN/$module" "$home/base/"
-	printf '%b' "wait 50\ndevmap $map\nwait 200\ngod\ngive all\nnpc spawn reborn\nwait 50\nnpc spawn stormtrooper\nwait 50\nnpc spawn $ally\nwait 50\n${moves}${DIGEST_COMMAND}viewpos\nentitylist\nquit\n" > "$home/base/session.cfg"
+	printf '%b' "wait 50\ndevmap $map\nwait 200\ngod\ngive all\nnpc spawn reborn\nwait 50\nnpc spawn stormtrooper\nwait 50\nnpc spawn $ally\nwait 50\n${ZONE_COMMAND}${moves}${DIGEST_COMMAND}${ZONE_COMMAND}viewpos\nentitylist\nquit\n" > "$home/base/session.cfg"
+	local peak=''
+	if [ "${ZONE:-0}" = 1 ]; then
+		powershell -NoProfile -File "$(cygpath -w "$HERE/../memory/peak_memory.ps1")" -Bin "$(cygpath -w "$BIN")" -Names "${exe%.exe}" \
+			-Out "$(cygpath -w "$home/peak_memory.txt")" &
+		peak=$!
+	fi
 	local trc
 	trc=$(cygpath -m "$OUT/${TAG}_${name}.trc")
 	rm -f "$OUT/${TAG}_${name}.trc"*
@@ -53,6 +67,11 @@ session() {
 	echo "$name: $(ls -l "$OUT/${TAG}_${name}.trc"* 2>/dev/null | awk '{s += $5} END {print s + 0}') bytes recorded"
 	if [ "${DIGEST:-0}" = 1 ]; then
 		echo "$name: $(grep -a -o 'ghoul2 digest .*' "$home/base/qconsole.log" | tr -d '\r')"
+	fi
+	if [ -n "$peak" ]; then
+		wait "$peak"
+		grep -a -o 'ZONESTATS .*' "$home/base/qconsole.log" | tr -d '\r' | sed "s/^/$name: /"
+		echo "$name: $(cat "$home/peak_memory.txt")"
 	fi
 }
 

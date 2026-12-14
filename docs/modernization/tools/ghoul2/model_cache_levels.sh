@@ -6,7 +6,10 @@
 # load. The client is silent, its window shown without taking the focus.
 # usage: [POOL=<megabytes>] [SHOTS=1] model_cache_levels.sh <bin folder> <home folder> [map...]; POOL sets the client's
 # r_modelpoolmegs (20 by default), past which a level's end frees the models of the levels before; SHOTS=1 takes a
-# screenshot of the game once each map runs (in <home folder>/base/screenshots)
+# screenshot of the game once each map runs (in <home folder>/base/screenshots); ZONE=1 (plan step 38, part 0) prints the
+# zone's tags (zone_details) of the client, then of the server by rcon, at the half and at the end of each map's play,
+# each block after an "echo ZONE client" or "rcon echo ZONE server" line, then makes a vid_restart and prints the
+# client's again; the processes' memory peaks are written to <home folder>/peak_memory.txt (../memory/peak_memory.ps1)
 # then:  grep -a -o "CL_InitCGame: .* seconds\|[0-9]* bytes total.*\|[0-9]* Images. .* texels" <home folder>/base/qconsole.log
 set -u
 BIN=$1
@@ -17,6 +20,21 @@ GAME="E:/Jeux/Jedi Academy default - ModernJK"
 PORT=${PORT:-29171}
 FPS=125
 frames() { echo $(( $1 * FPS / 1000 )); }
+HERE=$(cd "$(dirname "$0")" && pwd)
+# a map played <milliseconds>; with ZONE=1 the client's and the server's zone printed at its half and at its end
+play() {
+	if [ "${ZONE:-0}" = 1 ]; then
+		for _ in 1 2; do
+			echo "wait $(frames $(( $1 / 2 )))"
+			echo "echo ZONE client"
+			echo "zone_details"
+			echo "rcon echo ZONE server"
+			echo "rcon zone_details"
+		done
+	else
+		echo "wait $(frames "$1")"
+	fi
+}
 
 rm -rf "$HOME_DIR"
 mkdir -p "$HOME_DIR/base" "$HOME_DIR/server/base"
@@ -32,17 +50,24 @@ read -ra maps <<< "$MAPS"
 	echo "connect 127.0.0.1:$PORT"
 	echo "wait $(frames 8000)"
 	for b in Reborn Jedi Desann Tavion Alora Cultist; do echo "rcon addbot $b 4"; done
-	echo "wait $(frames 6000)"
+	play 6000
 	echo "modelcacheinfo"
 	echo "imagecacheinfo"
 	[ "${SHOTS:-0}" = 1 ] && echo "screenshot"
 	for m in "${maps[@]:1}"; do
 		echo "rcon map $m"
-		echo "wait $(frames 12000)"
+		play 12000
 		echo "modelcacheinfo"
 		echo "imagecacheinfo"
 		[ "${SHOTS:-0}" = 1 ] && echo "screenshot"
 	done
+	if [ "${ZONE:-0}" = 1 ]; then
+		echo "vid_restart"
+		echo "wait $(frames 8000)"
+		echo "echo ZONE client after vid_restart"
+		echo "zone_details"
+		echo "modelcacheinfo"
+	fi
 	echo "rcon quit"
 	echo "wait $(frames 1000)"
 	echo "quit"
@@ -50,6 +75,11 @@ read -ra maps <<< "$MAPS"
 
 export SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0 SDL_WINDOW_ACTIVATE_WHEN_RAISED=0
 export PATH="/c/Logiciels/llvm-mingw-20261104-ucrt-x86_64/x86_64-w64-mingw32/bin:/c/Logiciels/llvm-mingw-20261104-ucrt-x86_64/bin:$PATH"
+if [ "${ZONE:-0}" = 1 ]; then
+	powershell -NoProfile -File "$(cygpath -w "$HERE/../memory/peak_memory.ps1")" -Bin "$(cygpath -w "$BIN")" -Names modernjk.x86_64,modernjkded.x86_64 \
+		-Out "$(cygpath -w "$HOME_DIR/peak_memory.txt")" &
+	PEAK=$!
+fi
 cd "$BIN" || exit 1
 # under lldb, as gamestats_windows.sh runs it: the clang dedicated server crashes without a console
 _NO_DEBUG_HEAP=1 lldb -b -o run -- ./modernjkded.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$(cygpath -m "$HOME_DIR/server")" \
@@ -60,3 +90,6 @@ timeout $(( ${#maps[@]} * 12 + 120 )) ./modernjk.x86_64.exe +set fs_basepath "$G
 echo "exit $?"
 # the server left by an rcon quit that did not come: stopped by its home folder
 powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='modernjkded.x86_64.exe'\" | Where-Object { \$_.CommandLine -like '*$(cygpath -m "$HOME_DIR/server")*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" > /dev/null 2>&1
+if [ "${ZONE:-0}" = 1 ]; then
+	wait "$PEAK"
+fi
