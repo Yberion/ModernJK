@@ -80,6 +80,11 @@ add_library(modernjk_safe_files INTERFACE)
 target_sources(modernjk_safe_files INTERFACE qcommon/safe/files.cpp)
 target_link_libraries(modernjk_safe_files INTERFACE vendored::gsl_lite)
 
+# The engines' memory, for the engines and its tests
+if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_MP_SERVER OR modernjk_BUILD_SP OR modernjk_BUILD_JK2 OR BUILD_TESTING)
+	add_subdirectory(memory)
+endif()
+
 # The collision of the three games: the library, the engines' part over it, and the tools that replay recorded traces
 if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_MP_SERVER OR BUILD_TESTING OR modernjk_BUILD_TOOLS OR modernjk_BUILD_FUZZ_TESTS)
 	add_subdirectory(collision)

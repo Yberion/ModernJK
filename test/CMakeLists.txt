@@ -27,6 +27,20 @@ if(MINGW)
 endif()
 add_test(NAME modernjk.safe COMMAND modernjk_test_safe)
 
+# The tests of src/shared/memory, the engines' memory; with AddressSanitizer, an allocation of a size no machine gives
+# returns a null pointer, as without it, rather than stopping the test
+if(TARGET modernjk_memory)
+	add_executable(modernjk_test_memory memory/main.cpp)
+	target_include_directories(modernjk_test_memory PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
+	target_link_libraries(modernjk_test_memory PRIVATE modernjk_memory modernjk_options modernjk_warnings modernjk_defines
+		vendored::fmt)
+	if(MINGW)
+		target_link_options(modernjk_test_memory PRIVATE -static)
+	endif()
+	add_test(NAME modernjk.memory COMMAND modernjk_test_memory)
+	set_tests_properties(modernjk.memory PROPERTIES ENVIRONMENT "ASAN_OPTIONS=allocator_may_return_null=1")
+endif()
+
 # The tests of src/shared/qcommon/q_fmt.h and q_fmt.cpp
 add_executable(modernjk_test_fmt qcommon/q_fmt.cpp "${PROJECT_SOURCE_DIR}/src/shared/qcommon/q_fmt.cpp")
 target_include_directories(modernjk_test_fmt PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
