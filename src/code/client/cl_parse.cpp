@@ -442,7 +442,7 @@ void CL_FreeServerCommands(void)
 
     for (i = 0; i < MAX_RELIABLE_COMMANDS; i++) {
         if (clc.serverCommands[i]) {
-            Z_Free(clc.serverCommands[i]);
+            Mem_Free(clc.serverCommands[i]);
             clc.serverCommands[i] = nullptr;
         }
     }
@@ -473,9 +473,9 @@ void CL_ParseCommandString(msg_t* msg)
 
     index = seq & (MAX_RELIABLE_COMMANDS - 1);
     if (clc.serverCommands[index]) {
-        Z_Free(clc.serverCommands[index]);
+        Mem_Free(clc.serverCommands[index]);
     }
-    clc.serverCommands[index] = CopyString(s);
+    clc.serverCommands[index] = Mem_CopyString(s);
 }
 
 /*

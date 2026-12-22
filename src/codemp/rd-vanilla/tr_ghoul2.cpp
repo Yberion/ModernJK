@@ -841,12 +841,7 @@ static bool G2_ShouldRegisterServer(void)
     vm_t* currentVM = ri.GetCurrentVM();
 
     if (currentVM && currentVM->slot == vmSlots_t::VM_GAME) {
-        if (ri.Cvar_VariableIntegerValue("cl_running") && ri.Com_TheHunkMarkHasBeenMade() &&
-            ShaderHashTableExists()) { // if the hunk has been marked then we are now loading client assets so don't load on server.
-            return false;
-        }
-
-        return true;
+        return !r_clientStarted; // if the client has started its renderer then we are now loading client assets so don't load on server.
     }
     return false;
 }

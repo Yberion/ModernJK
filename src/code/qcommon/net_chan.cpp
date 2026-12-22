@@ -81,7 +81,7 @@ Netchan_Init
 void Netchan_Init(int port)
 {
     if (!loopbacks) {
-        loopbacks = (EnumArray<loopback_t, netsrc_t, 2>*)Z_Malloc(sizeof(*loopbacks), memtag::TAG_NEWDEL, true);
+        loopbacks = (EnumArray<loopback_t, netsrc_t, 2>*)Mem_Allocate(sizeof(*loopbacks), memory::Tag::LOOPBACK, memory::Fill::ZERO);
     }
 
     port &= 0xffff;
@@ -93,7 +93,7 @@ void Netchan_Init(int port)
 void Netchan_Shutdown()
 {
     if (loopbacks) {
-        Z_Free(loopbacks);
+        Mem_Free(loopbacks);
         loopbacks = nullptr;
     }
 }

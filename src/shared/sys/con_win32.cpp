@@ -27,6 +27,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "con_local.h"
 #include <windows.h>
 
+#include <atomic>
+#include <cstdlib>
+
 constexpr int QCONSOLE_HISTORY = 32;
 
 static WORD qconsole_attrib;
@@ -90,11 +93,31 @@ handler routine.  Fortunately, the values for Ctrl signals don't seem to
 overlap with true signal codes that Windows provides, so calling
 Sys_SigHandler() with those numbers should be safe for generating unique
 shutdown messages.
+
+Windows calls it on a thread of its own, while the main thread runs the
+server: it only leaves the signal, which the main thread takes at its next
+read of the console (CON_Input).
 ==================
 */
+static std::atomic<DWORD> ctrlSignal = 0;
+static std::atomic<bool> ctrlReceived = false; // set once ctrlSignal is
+
 static BOOL WINAPI CON_CtrlHandler(DWORD sig)
 {
-    Sys_SigHandler(sig);
+    // a second one, the main thread not having taken the first: the program ended at once, nothing shut down
+    if (ctrlReceived) {
+        std::_Exit(2);
+    }
+
+    ctrlSignal = sig;
+    ctrlReceived = true;
+
+    // the window closed, the end of the session or of the system: Windows ends the program when this returns, or after
+    // some seconds, which the main thread has for its shutdown
+    if (sig != CTRL_C_EVENT && sig != CTRL_BREAK_EVENT) {
+        Sleep(INFINITE);
+    }
+
     return TRUE;
 }
 
@@ -314,6 +337,10 @@ char* CON_Input(void)
     WORD key = 0;
     DWORD i;
     int newlinepos = -1;
+
+    if (ctrlReceived) {
+        Sys_SigHandler(static_cast<int>(ctrlSignal.load()));
+    }
 
     if (!GetNumberOfConsoleInputEvents(qconsole_hin, &events))
         return nullptr;

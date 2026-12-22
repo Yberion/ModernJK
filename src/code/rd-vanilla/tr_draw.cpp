@@ -194,7 +194,7 @@ void RE_GetScreenShot(byte* buffer, int w, int h)
         }
     }
 
-    R_Free(source);
+    Mem_Free(source);
 }
 
 // this is just a chunk of code from RE_TempRawImage_ReadFromFile() below, subroutinised so I can call it
@@ -319,7 +319,7 @@ byte* RE_TempRawImage_ReadFromFile(const char* psLocalFilename, int* piWidth, in
 void RE_TempRawImage_CleanUp(void)
 {
     if (pbLoadedPic) {
-        R_Free(pbLoadedPic);
+        Mem_Free(pbLoadedPic);
         pbLoadedPic = nullptr;
     }
 }
@@ -732,7 +732,7 @@ bool RE_InitDissolve(bool bForceCircularExtroWipe)
         int iPow2VidHeight = PowerOf2(glConfig.vidHeight);
 
         int iBufferBytes = iPow2VidWidth * iPow2VidHeight * 4;
-        byte* pBuffer = (byte*)R_Malloc(iBufferBytes, memtag::TAG_TEMP_WORKSPACE, false);
+        byte* pBuffer = (byte*)Mem_Allocate(iBufferBytes, memory::Tag::TEMP_WORKSPACE);
         if (pBuffer) {
             // read current screen image...  (GL_RGBA should work even on 3DFX in that the RGB parts will be valid at least)
             //
@@ -771,7 +771,7 @@ bool RE_InitDissolve(bool bForceCircularExtroWipe)
             //	but of course the damn thing's upside down (thanks, GL), so invert it, but only within
             //	the picture pixels, NOT the upload texture as a whole...
             //
-            byte* pbSwapLineBuffer = (byte*)R_Malloc(iCopyBytes, memtag::TAG_TEMP_WORKSPACE, false);
+            byte* pbSwapLineBuffer = (byte*)Mem_Allocate(iCopyBytes, memory::Tag::TEMP_WORKSPACE);
             pbSrc = &pBuffer[0];
             pbDst = &pBuffer[(glConfig.vidHeight - 1) * iPow2VidWidth * 4];
             for (int y = 0; y < glConfig.vidHeight / 2; y++) {
@@ -781,7 +781,7 @@ bool RE_InitDissolve(bool bForceCircularExtroWipe)
                 pbDst -= iPow2VidWidth * 4;
                 pbSrc += iPow2VidWidth * 4;
             }
-            R_Free(pbSwapLineBuffer);
+            Mem_Free(pbSwapLineBuffer);
 
             //
             // Now, in case of busted drivers, 3DFX cards, etc etc we stomp the alphas to 255...
@@ -816,7 +816,7 @@ bool RE_InitDissolve(bool bForceCircularExtroWipe)
             //
             byte* pbReSampleBuffer = (iPow2VidWidth == Dissolve.iUploadWidth && iPow2VidHeight == Dissolve.iUploadHeight)
                                          ? nullptr
-                                         : (byte*)R_Malloc(iPow2VidWidth * iPow2VidHeight * 4, memtag::TAG_TEMP_WORKSPACE, false);
+                                         : (byte*)Mem_Allocate(iPow2VidWidth * iPow2VidHeight * 4, memory::Tag::TEMP_WORKSPACE);
 
             // re-sample screen...
             //
@@ -856,9 +856,9 @@ bool RE_InitDissolve(bool bForceCircularExtroWipe)
             );
 
             if (pbReSampleBuffer) {
-                R_Free(pbReSampleBuffer);
+                Mem_Free(pbReSampleBuffer);
             }
-            R_Free(pBuffer);
+            Mem_Free(pBuffer);
 
             // pick dissolve type...
             //

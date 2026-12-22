@@ -38,7 +38,7 @@ GoreTextureCoordinates::~GoreTextureCoordinates()
 {
     for (int i = 0; i < MAX_LODS; i++) {
         if (tex[i]) {
-            Z_Free(tex[i]);
+            Mem_Free(tex[i]);
             tex[i] = nullptr;
         }
     }

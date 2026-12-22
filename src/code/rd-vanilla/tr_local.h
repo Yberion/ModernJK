@@ -1168,6 +1168,11 @@ byte* RE_TempRawImage_ReadFromFile(const char* psLocalFilename, int* piWidth, in
 void RE_TempRawImage_CleanUp();
 
 void RE_BeginRegistration(glconfig_t* glconfig);
+// the .shader files' text forgotten, its arena emptied (tr_shader.cpp)
+void R_ShaderTextFreed(void);
+// whether the client has started the renderer since it last stopped: what is registered before is the server's, kept
+// for the level (tr_init.cpp)
+extern bool r_clientStarted;
 void RE_LoadWorldMap(const char* mapname);
 void RE_SetWorldVisData(const byte* vis);
 qhandle_t RE_RegisterSkin(const char* name);

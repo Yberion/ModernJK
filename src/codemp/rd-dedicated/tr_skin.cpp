@@ -139,7 +139,7 @@ qhandle_t RE_RegisterIndividualSkin(const char* name, qhandle_t hSkin)
             Q_PrintlnWarning("RE_RegisterSkin( '{}' ) more than {} surfaces!", name, (unsigned int)ARRAY_LEN(skin->surfaces));
             break;
         }
-        surf = (skinSurface_t*)Hunk_Alloc(sizeof(*skin->surfaces[0]), ha_pref::h_low);
+        surf = (skinSurface_t*)Mem_Allocate(R_RegistrationArena(), sizeof(*skin->surfaces[0]), memory::Tag::SKINS, memory::Fill::ZERO);
         skin->surfaces[skin->numSurfaces] = (_skinSurface_t*)surf;
 
         Q_strncpyz(surf->name, surfName, sizeof(surf->name));
@@ -193,7 +193,7 @@ qhandle_t RE_RegisterSkin(const char* name)
         return 0;
     }
     tr.numSkins++;
-    skin = (struct skin_s*)Hunk_Alloc(sizeof(skin_t), ha_pref::h_low);
+    skin = (struct skin_s*)Mem_Allocate(R_RegistrationArena(), sizeof(skin_t), memory::Tag::SKINS, memory::Fill::ZERO);
     tr.skins[hSkin] = skin;
     Q_strncpyz(skin->name, name, sizeof(skin->name));
     skin->numSurfaces = 0;
@@ -204,7 +204,7 @@ qhandle_t RE_RegisterSkin(const char* name)
     // If not a .skin file, load as a single shader
     if (strcmp(name + strlen(name) - 5, ".skin")) {
         /*		skin->numSurfaces = 1;
-                skin->surfaces[0] = (skinSurface_t *)Hunk_Alloc( sizeof(skin->surfaces[0]), ha_pref::h_low );
+                skin->surfaces[0] = (skinSurface_t *)Mem_Allocate(R_RegistrationArena(), sizeof(skin->surfaces[0]), memory::Tag::SKINS, memory::Fill::ZERO);
                 skin->surfaces[0]->shader = R_FindShader( name, lightmapsNone, stylesDefault, true );
                 return hSkin;
         */
@@ -330,11 +330,6 @@ qhandle_t RE_RegisterServerSkin(const char* name)
 {
     qhandle_t r;
 
-    if (ri.Cvar_VariableIntegerValue("cl_running") && ri.Com_TheHunkMarkHasBeenMade() &&
-        ShaderHashTableExists()) { // If the client is running then we can go straight into the normal registerskin func
-        return RE_RegisterSkin(name);
-    }
-
     gServerSkinHack = true;
     r = RE_RegisterSkin(name);
     gServerSkinHack = false;
@@ -354,10 +349,10 @@ void R_InitSkins(void)
     tr.numSkins = 1;
 
     // make the default skin have all default shaders
-    skin = tr.skins[0] = (struct skin_s*)ri.Hunk_Alloc(sizeof(skin_t), ha_pref::h_low);
+    skin = tr.skins[0] = (struct skin_s*)Mem_Allocate(R_RegistrationArena(), sizeof(skin_t), memory::Tag::SKINS, memory::Fill::ZERO);
     Q_strncpyz(skin->name, "<default skin>", sizeof(skin->name));
     skin->numSurfaces = 1;
-    skin->surfaces[0] = (_skinSurface_t*)ri.Hunk_Alloc(sizeof(skinSurface_t), ha_pref::h_low);
+    skin->surfaces[0] = (_skinSurface_t*)Mem_Allocate(R_RegistrationArena(), sizeof(skinSurface_t), memory::Tag::SKINS, memory::Fill::ZERO);
     skin->surfaces[0]->shader = tr.defaultShader;
 }
 

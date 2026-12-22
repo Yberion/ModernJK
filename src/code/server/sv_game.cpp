@@ -402,11 +402,16 @@ void SV_ShutdownGameProgs(bool shutdownCin)
     cgvm.entryPoint = nullptr;
 }
 
-// this is a compile-helper function since Z_Malloc can now become a macro with __LINE__ etc
-//
-static void* G_ZMalloc_Helper(int iSize, memtag_t eTag, bool bZeroit)
+// the game's allocations and frees, in the form its imports have (a zeroing bool, the bytes freed: none counted)
+static void* G_ZMalloc_Helper(int iSize, memory::Tag eTag, bool bZeroit)
 {
-    return Z_Malloc(iSize, eTag, bZeroit);
+    return Mem_Allocate(iSize, eTag, bZeroit ? memory::Fill::ZERO : memory::Fill::NONE);
+}
+
+static int G_ZFree_Helper(void* block)
+{
+    Mem_Free(block);
+    return 0;
 }
 
 static int SV_G2API_AddBolt(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName)
@@ -803,8 +808,8 @@ void SV_InitGameProgs(void)
     import.sound = &SND_Api();
 
     import.Malloc = G_ZMalloc_Helper;
-    import.Free = Z_Free;
-    import.bIsFromZone = Z_IsFromZone;
+    import.Free = G_ZFree_Helper;
+    import.bIsFromZone = Mem_Holds;
 
     import.G2API_AddBolt = SV_G2API_AddBolt;
     import.G2API_AttachEnt = SV_G2API_AttachEnt;
@@ -915,7 +920,7 @@ void SV_InitGameProgs(void)
     sv.entityParsePoint = CM_EntityString();
 
     // the game's random seed: com_debugSeed when it is set, so that a run replays the same game, else the current msec count
-    Z_TagFree(memtag::TAG_G_ALLOC);
+    Mem_FreeTag(memory::Tag::G_ALLOC);
     ge->Init(sv_mapname->string, sv_spawntarget->string, sv_mapChecksum->integer, CM_EntityString(), sv.time,
              com_debugSeed->integer != 0 ? com_debugSeed->integer : Com_Milliseconds(), com_frameTime, eSavedGameJustLoaded, qbLoadTransition);
 

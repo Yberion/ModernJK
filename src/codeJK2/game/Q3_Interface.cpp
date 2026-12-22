@@ -8496,7 +8496,7 @@ void Interface_Init(interface_export_t* pe)
 //
 void* ICARUS_Malloc(int iSize)
 {
-    // return gi.Malloc(iSize, memtag::TAG_ICARUS);
+    // return gi.Malloc(iSize, memory::Tag::ICARUS);
     return malloc(iSize);
 }
 

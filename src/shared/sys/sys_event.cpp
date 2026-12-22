@@ -72,7 +72,7 @@ sysEvent_t Sys_GetEvent(void)
         int len;
 
         len = strlen(s) + 1;
-        b = (char*)Z_Malloc(len, memtag::TAG_EVENT, false);
+        b = (char*)Mem_Allocate(len, memory::Tag::EVENT);
         strcpy(b, s);
         Sys_QueEvent(0, sysEventType_t::SE_CONSOLE, 0, 0, len, b);
     }
@@ -114,7 +114,7 @@ void Sys_QueEvent(int evTime, sysEventType_t evType, int value, int value2, int 
         Q_Println("Sys_QueEvent({},time={}): overflow", Sys_EventName(evType), evTime);
         // we are discarding an event, but don't leak memory
         if (ev->evPtr) {
-            Z_Free(ev->evPtr);
+            Mem_Free(ev->evPtr);
         }
         eventTail++;
     }

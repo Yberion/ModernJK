@@ -38,6 +38,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/q_shared.h>
 #include <shared/collision/geometry.h>
 #include <shared/collision/vector.h>
+#include <shared/memory/engine/mem_public.h>
+#include <shared/memory/tag.h>
 #include <shared/qcommon/files.h>
 #include <shared/qcommon/q_enum.h>
 #include <shared/qcommon/q_fmt.h>
@@ -77,7 +79,7 @@ constexpr int BOX_MODEL_HANDLE = collision::MAX_SUBMODELS;
 
 // the engine's zone memory, freed by its owner
 struct ZoneFree {
-    void operator()(void* memory) const noexcept { Z_Free(memory); }
+    void operator()(void* memory) const noexcept { Mem_Free(memory); }
 };
 using ZoneBuffer = std::unique_ptr<void, ZoneFree>;
 
@@ -253,7 +255,7 @@ void PrintMessages(const std::vector<collision::Message>& messages)
     const bool isWorld = kind == collision::MapKind::WORLD;
 
     if (gpvCachedMapDiskImage != nullptr && isWorld) { // left when the renderer did not load the last map
-        Z_Free(gpvCachedMapDiskImage);
+        Mem_Free(gpvCachedMapDiskImage);
         gpvCachedMapDiskImage = nullptr;
     }
 
@@ -264,7 +266,7 @@ void PrintMessages(const std::vector<collision::Message>& messages)
     if (h == 0) {
         Q_Error(errorParm_t::ERR_DROP, "Couldn't load {}", name);
     }
-    ZoneBuffer buffer(Z_Malloc(length, memtag::TAG_BSP_DISKIMAGE));
+    ZoneBuffer buffer(Mem_Allocate(length, memory::Tag::MAP_FILE));
     FS_Read(buffer.get(), length, h);
     FS_FCloseFile(h);
 
@@ -748,7 +750,7 @@ bool CM_DeleteCachedMap(bool bGuaranteedOkToDelete)
     if (bGuaranteedOkToDelete || !gbUsingCachedMapDataRightNow) {
         // dump cached disk image...
         if (gpvCachedMapDiskImage != nullptr) {
-            Z_Free(gpvCachedMapDiskImage);
+            Mem_Free(gpvCachedMapDiskImage);
             gpvCachedMapDiskImage = nullptr;
 
             bActuallyFreedSomething = true;

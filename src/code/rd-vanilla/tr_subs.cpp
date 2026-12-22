@@ -39,46 +39,23 @@ void Q_VError(errorParm_t code, fmt::string_view fmt, fmt::format_args args)
     ri.Error(code, fmt, args);
 }
 
-// HUNK
-
-// int Hunk_MemoryRemaining( void ) {
-//	return ri.Hunk_MemoryRemaining();
-// }
-
-// ZONE
-
-void* R_Malloc(int iSize, memtag_t eTag, bool bZeroit)
+// the engine's memory, through the imports
+void* Mem_Allocate(std::size_t size, memory::Tag tag, memory::Fill fill)
 {
-    return ri.Malloc(iSize, eTag, bZeroit, 4);
+    return ri.Mem_Allocate(size, tag, fill);
 }
 
-void R_Free(void* ptr)
+void* Mem_Allocate(memory::Arena arena, std::size_t size, memory::Tag tag, memory::Fill fill)
 {
-    ri.Z_Free(ptr);
+    return ri.Mem_AllocateInArena(arena, size, tag, fill);
 }
 
-// the zone under the engine's names, as the multiplayer's renderer has them, for the code both renderers compile
-void* Z_Malloc(int iSize, memtag_t eTag, bool bZeroit, int iAlign)
+void Mem_Free(void* block)
 {
-    return ri.Malloc(iSize, eTag, bZeroit, iAlign);
+    ri.Mem_Free(block);
 }
 
-int Z_Free(void* ptr)
+std::size_t Mem_TagBytes(memory::Tag tag)
 {
-    return ri.Z_Free(ptr);
-}
-
-int R_MemSize(memtag_t eTag)
-{
-    return ri.Z_MemSize(eTag);
-}
-
-void R_MorphMallocTag(void* pvBuffer, memtag_t eDesiredTag)
-{
-    ri.Z_MorphMallocTag(pvBuffer, eDesiredTag);
-}
-
-void* R_Hunk_Alloc(int iSize, bool bZeroit)
-{
-    return ri.Malloc(iSize, memtag::TAG_HUNKALLOC, bZeroit, 4);
+    return ri.Mem_TagBytes(tag);
 }

@@ -126,8 +126,8 @@ void SV_SetConfigstring(int index, const char* val)
     }
 
     // change the string in sv
-    Z_Free(sv.configstrings[index]);
-    sv.configstrings[index] = CopyString(val);
+    Mem_Free(sv.configstrings[index]);
+    sv.configstrings[index] = Mem_CopyString(val);
 
     // send it to all the clients if we aren't
     // spawning a new server
@@ -275,7 +275,7 @@ void SV_Startup(void)
     }
     SV_BoundMaxClients(1);
 
-    svs.clients = (struct client_s*)Z_Malloc(sizeof(client_t) * sv_maxclients->integer, memtag::TAG_CLIENTS, true);
+    svs.clients = (struct client_s*)Mem_Allocate(sizeof(client_t) * sv_maxclients->integer, memory::Tag::CLIENTS, memory::Fill::ZERO);
     svs.numSnapshotEntities = SV_SNAPSHOT_ENTITIES;
     if (com_dedicated->integer) {
         Cvar_Set("r_ghoul2animsmooth", "0");
@@ -336,8 +336,8 @@ void SV_ChangeMaxClients(void)
         return;
     }
 
-    oldClients = (struct client_s*)Hunk_AllocateTempMemory(count * sizeof(client_t));
-    // copy the clients to hunk memory
+    oldClients = (struct client_s*)Mem_Allocate(count * sizeof(client_t), memory::Tag::TEMP_WORKSPACE);
+    // copy the clients to temporary memory
     for (i = 0; i < count; i++) {
         if (svs.clients[i].state >= clientState_t::CS_CONNECTED) {
             oldClients[i] = svs.clients[i];
@@ -348,11 +348,10 @@ void SV_ChangeMaxClients(void)
     }
 
     // free old clients arrays
-    Z_Free(svs.clients);
+    Mem_Free(svs.clients);
 
     // allocate new clients
-    svs.clients = (struct client_s*)Z_Malloc(sv_maxclients->integer * sizeof(client_t), memtag::TAG_CLIENTS, true);
-    Com_Memset(svs.clients, 0, sv_maxclients->integer * sizeof(client_t));
+    svs.clients = (struct client_s*)Mem_Allocate(sv_maxclients->integer * sizeof(client_t), memory::Tag::CLIENTS, memory::Fill::ZERO);
 
     // copy the clients over
     for (i = 0; i < count; i++) {
@@ -361,8 +360,8 @@ void SV_ChangeMaxClients(void)
         }
     }
 
-    // free the old clients on the hunk
-    Hunk_FreeTempMemory(oldClients);
+    // free the copy
+    Mem_Free(oldClients);
 
     // allocate new snapshot entities
     svs.numSnapshotEntities = SV_SNAPSHOT_ENTITIES;
@@ -379,7 +378,7 @@ void SV_ClearServer(void)
 
     for (i = 0; i < MAX_CONFIGSTRINGS; i++) {
         if (sv.configstrings[i]) {
-            Z_Free(sv.configstrings[i]);
+            Mem_Free(sv.configstrings[i]);
         }
     }
 
@@ -489,8 +488,8 @@ void SV_SpawnServer(char* server, bool killBots, ForceReload_e eForceReload)
 
     CM_ClearMap();
 
-    // clear the whole hunk because we're (re)loading the server
-    Hunk_Clear();
+    // the level's memory emptied, as the renderer's, because we're (re)loading the server
+    Com_ClearLevel();
 
     re->InitSkins();
     re->InitShaders(true);
@@ -538,8 +537,9 @@ void SV_SpawnServer(char* server, bool killBots, ForceReload_e eForceReload)
     /*
     Ghoul2 Insert Start
     */
-    // allocate the snapshot entities on the hunk
-    //	svs.snapshotEntities = (struct entityState_s *)Hunk_Alloc( sizeof(entityState_t)*svs.numSnapshotEntities, ha_pref::h_high );
+    // allocate the snapshot entities in the level's arena
+    //	svs.snapshotEntities = (struct entityState_s *)Mem_Allocate(memory::Arena::LEVEL, sizeof(entityState_t)*svs.numSnapshotEntities, memory::Tag::CLIENTS,
+    // memory::Fill::ZERO);
 
     // allocate the snapshot entities, zeroed by the system: a place nothing was stored in yet is not memory in use
     // (cleared by hand, the whole array would be: 69.7 MB at a window of 128 messages)
@@ -571,7 +571,7 @@ void SV_SpawnServer(char* server, bool killBots, ForceReload_e eForceReload)
     // wipe the entire per-level structure
     SV_ClearServer();
     for (i = 0; i < MAX_CONFIGSTRINGS; i++) {
-        sv.configstrings[i] = CopyString("");
+        sv.configstrings[i] = Mem_CopyString("");
     }
 
     // make sure we are not paused
@@ -721,12 +721,9 @@ void SV_SpawnServer(char* server, bool killBots, ForceReload_e eForceReload)
     // send a heartbeat now so the master will get up to date info
     SV_Heartbeat_f();
 
-    Hunk_SetMark();
-
     /* MrE: 2000-09-13: now called in CL_DownloadsComplete
     // don't call when running dedicated
     if ( !com_dedicated->integer ) {
-        // note that this is called after setting the hunk mark with Hunk_SetMark
         CL_StartHunkUsers();
     }
     */
@@ -756,8 +753,6 @@ void SV_BotInitBotLib(void);
 constexpr int G2_VERT_SPACE_SERVER_SIZE = 256;
 IHeapAllocator* G2VertSpaceServer = nullptr;
 CMiniHeap IHeapAllocator_singleton(G2_VERT_SPACE_SERVER_SIZE * 1024);
-
-bool Com_TheHunkMarkHasBeenMade(void);
 
 // qcommon/vm.cpp
 extern vm_t* currentVM;
@@ -807,14 +802,10 @@ static void SV_InitRef(void)
     ri.Print = Q_VPrint;
     ri.Error = Q_VError;
     ri.Milliseconds = Sys_Milliseconds2; // FIXME: unix+mac need this
-    ri.Hunk_AllocateTempMemory = Hunk_AllocateTempMemory;
-    ri.Hunk_FreeTempMemory = Hunk_FreeTempMemory;
-    ri.Hunk_Alloc = Hunk_Alloc;
-    ri.Hunk_MemoryRemaining = Hunk_MemoryRemaining;
-    ri.Z_Malloc = Z_Malloc;
-    ri.Z_Free = Z_Free;
-    ri.Z_MemSize = Z_MemSize;
-    ri.Z_MorphMallocTag = Z_MorphMallocTag;
+    ri.Mem_Allocate = Mem_Allocate;
+    ri.Mem_AllocateInArena = Mem_Allocate;
+    ri.Mem_Free = Mem_Free;
+    ri.Mem_TagBytes = Mem_TagBytes;
     ri.Cmd_ExecuteString = Cmd_ExecuteString;
     ri.Cmd_Argc = Cmd_Argc;
     ri.Cmd_Argv = Cmd_Argv;
@@ -833,6 +824,7 @@ static void SV_InitRef(void)
     ri.FS_FreeFileList = FS_FreeFileList;
     ri.FS_Read = FS_Read;
     ri.FS_ReadFile = FS_ReadFile;
+    ri.FS_ReadFileWithTag = FS_ReadFile;
     ri.FS_FCloseFile = FS_FCloseFile;
     ri.FS_FOpenFileRead = FS_FOpenFileRead;
     ri.FS_FOpenFileWrite = FS_FOpenFileWrite;
@@ -853,7 +845,6 @@ static void SV_InitRef(void)
     ri.CM_LeafCluster = CM_LeafCluster;
     ri.CM_PointLeafnum = CM_PointLeafnum;
     ri.CM_PointContents = CM_PointContents;
-    ri.Com_TheHunkMarkHasBeenMade = Com_TheHunkMarkHasBeenMade;
     //	ri.CIN_RunCinematic = CIN_RunCinematic;
     //	ri.CIN_PlayCinematic = CIN_PlayCinematic;
     //	ri.CIN_UploadCinematic = CIN_UploadCinematic;
@@ -1059,7 +1050,7 @@ void SV_Shutdown(const char* finalmsg)
 
     // free server static data
     if (svs.clients) {
-        Z_Free(svs.clients);
+        Mem_Free(svs.clients);
     }
     Com_Memset(&svs, 0, sizeof(svs));
 

@@ -34,7 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/qcommon.h>
 #include <ghoul2/ghoul2_shared.h>
 
-inline constexpr int REF_API_VERSION = 23;
+inline constexpr int REF_API_VERSION = 24;
 
 //
 // these are the functions exported by the refresh module
@@ -148,7 +148,7 @@ typedef struct refexport_s {
     void (*InitSkins)(void);
     void (*InitShaders)(bool server);
     void (*SVModelInit)(void);
-    void (*HunkClearCrap)(void);
+    void (*ClearRegistrations)(void);
 
     // G2API
     int (*G2API_AddBolt)(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName);
@@ -212,7 +212,7 @@ typedef struct refexport_s {
     struct {
         float (*Font_StrLenPixels)(const char* text, const int iFontIndex, const float scale);
         // an image's pixels by its name, without or with its extension: width times height times four bytes (red,
-        // green, blue, alpha), rows from the top, for its caller to Z_Free; nullptr when there is no such image
+        // green, blue, alpha), rows from the top, for its caller to Mem_Free; nullptr when there is no such image
         void (*LoadImagePixels)(const char* name, byte** pic, int* width, int* height);
     } ext;
 
@@ -229,15 +229,11 @@ typedef struct refimport_s {
     // milliseconds should only be used for profiling, never for anything game related. Get time from the refdef
     int (*Milliseconds)(void);
 
-    // memory management (can use tr_subs)
-    void* (*Hunk_AllocateTempMemory)(int size);
-    void (*Hunk_FreeTempMemory)(void* buf);
-    void* (*Hunk_Alloc)(int size, ha_pref preference);
-    int (*Hunk_MemoryRemaining)(void);
-    void* (*Z_Malloc)(int iSize, memtag_t eTag, bool bZeroit /*= false*/, int iAlign /*= 4*/); // return memory NOT zero-filled by default
-    void (*Z_Free)(void* ptr);
-    int (*Z_MemSize)(memtag_t eTag);
-    void (*Z_MorphMallocTag)(void* pvBuffer, memtag_t eDesiredTag);
+    // the engine's memory (src/shared/memory/engine/mem_public.h), which the renderer's own Mem_* functions call
+    void* (*Mem_Allocate)(std::size_t size, memory::Tag tag, memory::Fill fill);
+    void* (*Mem_AllocateInArena)(memory::Arena arena, std::size_t size, memory::Tag tag, memory::Fill fill);
+    void (*Mem_Free)(void* block);
+    std::size_t (*Mem_TagBytes)(memory::Tag tag);
 
     void (*Cmd_ExecuteString)(const char* text);
     int (*Cmd_Argc)(void);
@@ -261,6 +257,8 @@ typedef struct refimport_s {
     void (*FS_FreeFileList)(char** fileList);
     int (*FS_Read)(void* buffer, int len, fileHandle_t f);
     long (*FS_ReadFile)(const char* qpath, void** buffer);
+    // the same in a block of the given tag
+    long (*FS_ReadFileWithTag)(const char* qpath, void** buffer, memory::Tag tag);
     void (*FS_FCloseFile)(fileHandle_t f);
     long (*FS_FOpenFileRead)(const char* qpath, fileHandle_t* file, bool uniqueFILE);
     fileHandle_t (*FS_FOpenFileWrite)(const char* qpath, bool safe);
@@ -279,7 +277,6 @@ typedef struct refimport_s {
     int (*CM_LeafCluster)(int leafnum);
     int (*CM_PointLeafnum)(const vec3_t p);
     contentsFlags_t (*CM_PointContents)(const vec3_t p, clipHandle_t model);
-    bool (*Com_TheHunkMarkHasBeenMade)(void);
     e_status (*CIN_RunCinematic)(int handle);
     int (*CIN_PlayCinematic)(const char* arg0, int xpos, int ypos, int width, int height, cinematicFlags_t bits);
     void (*CIN_UploadCinematic)(int handle);

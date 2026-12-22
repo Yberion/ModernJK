@@ -101,12 +101,12 @@ public:
 
     inline void* operator new(size_t size)
     { // Allocate the memory.
-        return Z_Malloc(size, memtag::TAG_ICARUS3, true);
+        return Mem_Allocate(size, memory::Tag::ICARUS, memory::Fill::ZERO);
     }
     // Overloaded delete operator.
     inline void operator delete(void* pRawData)
     { // Free the Memory.
-        Z_Free(pRawData);
+        Mem_Free(pRawData);
     }
 
 protected:

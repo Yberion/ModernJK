@@ -3,7 +3,7 @@
 # cpp-best-practices/cmake_template); every finding is an error. Disabled checks and why:
 #  - magic numbers: the constants (the sizes) are written where they matter;
 #  - pro-bounds-constant-array-index, pro-bounds-avoid-unchecked-container-access: they ask for .at() or gsl::at,
-#    which throw; this code throws no exception, std::array and std::span indices are checked in debug builds;
+#    which throw; this code throws no exception, its indices are enumerators and counts asserted or computed beside them;
 #  - braces around single statements, one declaration per line, upper-case literal suffixes, #pragma once:
 #    presentation only (every target compiler supports #pragma once);
 #  - enum size: Enum.7 of the C++ Core Guidelines asks for an enumeration's underlying type only when necessary, and

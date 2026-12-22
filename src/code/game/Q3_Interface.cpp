@@ -10328,7 +10328,7 @@ void CQuake3GameInterface::Free(void* data)
 
 void* CQuake3GameInterface::Malloc(int size)
 {
-    return gi.Malloc(size, memtag::TAG_ICARUS, true);
+    return gi.Malloc(size, memory::Tag::ICARUS, true);
 }
 
 float CQuake3GameInterface::MaxFloat(void)

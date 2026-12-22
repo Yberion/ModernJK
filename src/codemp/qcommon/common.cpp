@@ -757,7 +757,7 @@ void Com_PushEvent(sysEvent_t* event)
         }
 
         if (ev->evPtr) {
-            Z_Free(ev->evPtr);
+            Mem_Free(ev->evPtr);
         }
         com_pushedEventsTail++;
     }
@@ -867,7 +867,7 @@ int Com_EventLoop(void)
 
         // free any block data
         if (ev.evPtr) {
-            Z_Free(ev.evPtr);
+            Mem_Free(ev.evPtr);
         }
     }
 
@@ -1063,7 +1063,6 @@ void Com_Init(char* commandLine)
         // do this before anything else decides to push events
         Com_InitPushEvent();
 
-        Com_InitZoneMemory();
         Cvar_Init();
 
         navigator.Init();
@@ -1078,7 +1077,7 @@ void Com_Init(char* commandLine)
         // override anything from the config files with command line args
         Com_StartupVariable(nullptr);
 
-        Com_InitZoneMemoryVars();
+        Mem_Init();
         Cmd_Init();
 
         // get the developer cvar set as early as possible
@@ -1112,7 +1111,7 @@ void Com_Init(char* commandLine)
         // override anything from the config files with command line args
         Com_StartupVariable(nullptr);
 
-        // get dedicated here for proper hunk megs initialization
+        // get dedicated here, before what depends on it
 #ifdef DEDICATED
         com_dedicated = Cvar_Get("dedicated", "2", cvarFlags_t::CVAR_INIT);
         Cvar_CheckRange(com_dedicated, 1, 2, true);
@@ -1126,8 +1125,8 @@ void Com_Init(char* commandLine)
         com_dedicated = Cvar_Get("_dedicated", "0", cvarFlags_t::CVAR_ROM | cvarFlags_t::CVAR_INIT | cvarFlags_t::CVAR_PROTECTED);
 //	Cvar_CheckRange( com_dedicated, 0, 2, true );
 #endif
-        // allocate the stack based hunk allocator
-        Com_InitHunkMemory();
+        // the level's memory emptied, as at each map
+        Com_ClearLevel();
 
         // if any archived cvars are modified after this, we will trigger a writing
         // of the config file

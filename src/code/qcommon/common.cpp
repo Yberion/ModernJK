@@ -682,63 +682,6 @@ int Com_FilterPath(const char* filter, const char* name, int casesensitive)
 }
 
 /*
-=================
-Com_InitHunkMemory
-=================
-*/
-void Com_InitHunkMemory(void)
-{
-    Hunk_Clear();
-
-    //	Cmd_AddCommand( "meminfo", Z_Details_f );
-}
-
-// I'm leaving this in just in case we ever need to remember where's a good place to hook something like this in.
-//
-void Com_ShutdownHunkMemory(void) {}
-
-/*
-===================
-Hunk_SetMark
-
-The server calls this after the level and game VM have been loaded
-===================
-*/
-void Hunk_SetMark(void) {}
-
-/*
-=================
-Hunk_ClearToMark
-
-The client calls this before starting a vid_restart or snd_restart
-=================
-*/
-void Hunk_ClearToMark(void)
-{
-    Z_TagFree(memtag::TAG_HUNKALLOC);
-    Z_TagFree(memtag::TAG_HUNKMISCMODELS);
-}
-
-/*
-=================
-Hunk_Clear
-
-The server calls this before shutting down or loading a new map
-=================
-*/
-void Hunk_Clear(void)
-{
-    Z_TagFree(memtag::TAG_HUNKALLOC);
-    Z_TagFree(memtag::TAG_HUNKMISCMODELS);
-
-    extern void CIN_CloseAllVideos();
-    CIN_CloseAllVideos();
-
-    if (re.R_ClearStuffToStopGhoul2CrashingThings)
-        re.R_ClearStuffToStopGhoul2CrashingThings();
-}
-
-/*
 ===================================================================
 
 EVENTS
@@ -785,7 +728,7 @@ void Com_PushEvent(sysEvent_t* event)
         }
 
         if (ev->evPtr) {
-            Z_Free(ev->evPtr);
+            Mem_Free(ev->evPtr);
         }
         com_pushedEventsTail++;
     }
@@ -910,7 +853,7 @@ int Com_EventLoop(void)
 
         // free any block data
         if (ev.evPtr) {
-            Z_Free(ev.evPtr);
+            Mem_Free(ev.evPtr);
         }
     }
 }
@@ -1088,6 +1031,7 @@ static void Com_CatchError(errorParm_t code)
         SV_Shutdown("Server disconnected");
         CL_Disconnect();
         CL_FlushMemory();
+        Com_ClearLevel(); // no server left: the level's memory is not kept in the menu
         com_errorEntered = false;
     }
     else if (code == errorParm_t::ERR_DROP) {
@@ -1098,6 +1042,7 @@ static void Com_CatchError(errorParm_t code)
         SV_Shutdown(Q_Format("Server crashed: {}\n", com_errorMessage).c_str());
         CL_Disconnect();
         CL_FlushMemory();
+        Com_ClearLevel();
         com_errorEntered = false;
     }
 }
@@ -1116,7 +1061,6 @@ void Com_Init(char* commandLine)
         // initialize the weak pseudo-random number generator for use later.
         Sys_InitRand();
 
-        Com_InitZoneMemory();
         Cvar_Init();
 
         // prepare enough of the subsystems to handle
@@ -1129,7 +1073,7 @@ void Com_Init(char* commandLine)
         // override anything from the config files with command line args
         Com_StartupVariable(nullptr);
 
-        Com_InitZoneMemoryVars();
+        Mem_Init();
         Cmd_Init();
 
         // done early so bind command exists
@@ -1140,7 +1084,7 @@ void Com_Init(char* commandLine)
         // Init network before filesystem
         NET_Init();
 
-        FS_InitFilesystem(); // uses z_malloc
+        FS_InitFilesystem();
         // re.R_InitWorldEffects();   // this doesn't do much but I want to be sure certain variables are intialized.
 
         Com_ExecuteCfg();
@@ -1148,8 +1092,8 @@ void Com_Init(char* commandLine)
         // override anything from the config files with command line args
         Com_StartupVariable(nullptr);
 
-        // allocate the stack based hunk allocator
-        Com_InitHunkMemory();
+        // the level's memory emptied, as at each map
+        Com_ClearLevel();
 
         // if any archived cvars are modified after this, we will trigger a writing
         // of the config file
@@ -1566,8 +1510,8 @@ void Com_Shutdown(void)
     extern void Netchan_Shutdown();
     Netchan_Shutdown();
 
-    // the console's log closed last, after the lines the shutdown prints: what is printed after it (the zone's blocks
-    // freed at the exit) goes to the console alone, never into a file the file system no longer knows
+    // the console's log closed last, after the lines the shutdown prints: what is printed after it goes to the console
+    // alone, never into a file the file system no longer knows
     if (logfile) {
         FS_FCloseFile(logfile);
         logfile = 0;

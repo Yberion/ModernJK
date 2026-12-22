@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "cm_polylib.h"
 #include "cm_public.h"
 #include "qcommon.h"
+#include "zone.h"
 
 inline constexpr int MAX_SUBMODELS = 512;
 inline constexpr int BOX_MODEL_HANDLE = MAX_SUBMODELS - 1;

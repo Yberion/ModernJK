@@ -1938,7 +1938,7 @@ void CG_DrawInformation(void);
 // cg_spawn.cpp
 //
 bool CG_SpawnString(const char* key, const char* defaultString, char** out);
-// spawn string returns a temporary reference, you must CopyString() if you want to keep it
+// spawn string returns a temporary reference, you must Mem_CopyString() if you want to keep it
 bool CG_SpawnFloat(const char* key, const char* defaultString, float* out);
 bool CG_SpawnInt(const char* key, const char* defaultString, int* out);
 bool CG_SpawnBoolean(const char* key, const char* defaultString, bool* out);

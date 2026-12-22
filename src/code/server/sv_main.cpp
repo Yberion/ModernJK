@@ -109,9 +109,9 @@ void SV_AddServerCommand(client_t* client, const char* cmd)
     client->reliableSequence++;
     index = client->reliableSequence & (MAX_RELIABLE_COMMANDS - 1);
     if (client->reliableCommands[index]) {
-        Z_Free(client->reliableCommands[index]);
+        Mem_Free(client->reliableCommands[index]);
     }
-    client->reliableCommands[index] = CopyString(cmd);
+    client->reliableCommands[index] = Mem_CopyString(cmd);
 }
 
 /*

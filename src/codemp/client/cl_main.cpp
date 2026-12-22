@@ -430,6 +430,7 @@ void CL_PlayDemo_f(void)
     // make sure a local server is killed
     // 2 means don't force disconnect of local client
     Cvar_Set("sv_killserver", "2");
+    SV_Frame(0); // now, not at the next frame: its end clears the collision, the map the demo is about to load included
 
     // open the demo file
     arg = Cmd_Argv(1);
@@ -562,16 +563,16 @@ void CL_FlushMemory(void)
     // shutdown all the client stuff
     CL_ShutdownAll(false);
 
-    // if not running a server clear the whole hunk
+    // if not running a server empty the level's memory too
     if (!com_sv_running->integer) {
         // clear collision map data
         CM_ClearMap();
-        // clear the whole hunk
-        Hunk_Clear();
+        // the level's memory and the renderer's emptied
+        Com_ClearLevel();
     }
     else {
-        // clear all the client data on the hunk
-        Hunk_ClearToMark();
+        // the renderer's memory emptied
+        Mem_Reset(memory::Arena::RENDERING);
     }
 
     CL_StartHunkUsers();
@@ -582,8 +583,8 @@ void CL_FlushMemory(void)
 CL_MapLoading
 
 A local server is starting to load a map, so update the
-screen to let the user know about it, then dump all client
-memory on the hunk from cgame, ui, and renderer
+screen to let the user know about it, then stop the cgame,
+the ui and the renderer, whose memory the server empties
 =====================
 */
 void CL_MapLoading(void)
@@ -1127,15 +1128,15 @@ void CL_Vid_Restart_f(void)
     // unpause so the cgame definately gets a snapshot and renders a frame
     Cvar_Set("cl_paused", "0");
 
-    // if not running a server clear the whole hunk
+    // if not running a server empty the level's memory too
     if (!com_sv_running->integer) {
         CM_ClearMap();
-        // clear the whole hunk
-        Hunk_Clear();
+        // the level's memory and the renderer's emptied
+        Com_ClearLevel();
     }
     else {
-        // clear all the client data on the hunk
-        Hunk_ClearToMark();
+        // the renderer's memory emptied
+        Mem_Reset(memory::Arena::RENDERING);
     }
 
     // initialize the renderer interface
@@ -1275,8 +1276,8 @@ void CL_DownloadsComplete(void)
 
     // flush client memory and start loading stuff
     // this will also (re)load the UI
-    // if this is a local client then only the client part of the hunk
-    // will be cleared, note that this is done after the hunk mark has been set
+    // if this is a local client then only the renderer's memory is emptied:
+    // what the server registered while it loaded the map is kept
     CL_FlushMemory();
 
     // initialize the CGame
@@ -2182,7 +2183,7 @@ static void CL_SetPointerImage(void)
     if (!Platform_SetPointerImage(image, shown)) {
         Q_PrintlnWarning("the menus' pointer image could not be given to the system");
     }
-    Z_Free(pic);
+    Mem_Free(pic);
 }
 
 /*
@@ -2243,7 +2244,7 @@ void CL_InitRenderer(void)
 ============================
 CL_StartHunkUsers
 
-After the server has cleared the hunk, these will need to be restarted
+After the server has emptied the level's memory, these will need to be restarted
 This is the only place that any of these functions are called from
 ============================
 */
@@ -2283,8 +2284,6 @@ void CL_StartHunkUsers(void)
 CL_InitRef
 ============
 */
-bool Com_TheHunkMarkHasBeenMade(void);
-
 // qcommon/cm_load.cpp
 extern void* gpvCachedMapDiskImage;
 extern bool gbUsingCachedMapDataRightNow;
@@ -2359,14 +2358,10 @@ void CL_InitRef(void)
     ri.Print = Q_VPrint;
     ri.Error = Q_VError;
     ri.Milliseconds = Sys_Milliseconds2; // FIXME: unix+mac need this
-    ri.Hunk_AllocateTempMemory = Hunk_AllocateTempMemory;
-    ri.Hunk_FreeTempMemory = Hunk_FreeTempMemory;
-    ri.Hunk_Alloc = Hunk_Alloc;
-    ri.Hunk_MemoryRemaining = Hunk_MemoryRemaining;
-    ri.Z_Malloc = Z_Malloc;
-    ri.Z_Free = Z_Free;
-    ri.Z_MemSize = Z_MemSize;
-    ri.Z_MorphMallocTag = Z_MorphMallocTag;
+    ri.Mem_Allocate = Mem_Allocate;
+    ri.Mem_AllocateInArena = Mem_Allocate;
+    ri.Mem_Free = Mem_Free;
+    ri.Mem_TagBytes = Mem_TagBytes;
     ri.Cmd_ExecuteString = Cmd_ExecuteString;
     ri.Cmd_Argc = Cmd_Argc;
     ri.Cmd_Argv = Cmd_Argv;
@@ -2387,6 +2382,7 @@ void CL_InitRef(void)
     ri.FS_FreeFileList = FS_FreeFileList;
     ri.FS_Read = FS_Read;
     ri.FS_ReadFile = FS_ReadFile;
+    ri.FS_ReadFileWithTag = FS_ReadFile;
     ri.FS_FCloseFile = FS_FCloseFile;
     ri.FS_FOpenFileRead = FS_FOpenFileRead;
     ri.FS_FOpenFileWrite = FS_FOpenFileWrite;
@@ -2404,7 +2400,6 @@ void CL_InitRef(void)
     ri.CM_LeafCluster = CM_LeafCluster;
     ri.CM_PointLeafnum = CM_PointLeafnum;
     ri.CM_PointContents = CM_PointContents;
-    ri.Com_TheHunkMarkHasBeenMade = Com_TheHunkMarkHasBeenMade;
     ri.CIN_RunCinematic = CIN_RunCinematic;
     ri.CIN_PlayCinematic = CIN_PlayCinematic;
     ri.CIN_UploadCinematic = CIN_UploadCinematic;

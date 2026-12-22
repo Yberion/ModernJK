@@ -315,7 +315,7 @@ extern gentity_t* player;
 // g_spawn.cpp
 //
 bool G_SpawnString(const char* key, const char* defaultString, char** out);
-// spawn string returns a temporary reference, you must CopyString() if you want to keep it
+// spawn string returns a temporary reference, you must Mem_CopyString() if you want to keep it
 bool G_SpawnFloat(const char* key, const char* defaultString, float* out);
 bool G_SpawnInt(const char* key, const char* defaultString, int* out);
 bool G_SpawnVector(const char* key, const char* defaultString, float* out);

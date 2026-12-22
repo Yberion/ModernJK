@@ -39,7 +39,7 @@ qhandle_t RE_RegisterModel(const char* name); // the client's
 model_t* R_GetModelByHandle(qhandle_t hModel);
 model_t* R_AllocModel(void);
 void RE_InsertModelIntoHash(const char* name, model_t* mod);
-// the models' table set up empty but for the bad model 0; or emptied (the multiplayer's hunk cleared)
+// the models' table set up empty but for the bad model 0; or emptied (the multiplayer's arenas emptied)
 void R_ModelInit(void);
 void R_ClearModels(void);
 void R_Modellist_f(void);
@@ -47,10 +47,10 @@ void R_Modellist_f(void);
 int R_LerpTag(orientation_t* tag, qhandle_t handle, int startFrame, int endFrame, float frac, const char* tagName);
 void R_ModelBounds(qhandle_t handle, vec3_t mins, vec3_t maxs);
 
-// the models' files' cache: a file read once is kept, morphed to its model's tag, until a level's end frees the files
+// the models' files' cache: a file read once is kept, in the block it was read into, until a level's end frees the files
 // of the levels before while the cache is above r_modelpoolmegs (every file not of this level when an allocation fails)
 extern bool gbInsideRegisterModel;
-void* RE_RegisterModels_Malloc(int iSize, void* pvDiskBufferIfJustLoaded, const char* psModelFileName, bool* pqbAlreadyFound, memtag_t eTag,
+void* RE_RegisterModels_Malloc(int iSize, void* pvDiskBufferIfJustLoaded, const char* psModelFileName, bool* pqbAlreadyFound, memory::Tag eTag,
                                modelRegistration_t registration);
 void RE_RegisterModels_StoreShaderRequest(const char* psModelFileName, const char* psShaderName, const int* piShaderIndexPoke);
 void RE_RegisterModels_LevelLoadBegin(const char* psMapName); // the level counted when its map's name changes

@@ -1225,7 +1225,7 @@ void R_DeleteTextures(void);
 float R_SumOfUsedImages(bool bUseFormat);
 void R_InitSkins(void);
 skin_t* R_GetSkinByHandle(qhandle_t hSkin);
-void RE_HunkClearCrap(void);
+void RE_ClearRegistrations(void);
 
 //
 // tr_shader.c
@@ -1666,5 +1666,3 @@ typedef struct decalPoly_s {
     polyVert_t verts[MAX_VERTS_ON_DECAL_POLY];
 
 } decalPoly_t;
-
-bool ShaderHashTableExists(void);

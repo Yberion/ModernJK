@@ -51,6 +51,7 @@ session() {
 	local home="$OUT/${TAG}_${name}_home"
 	rm -rf "$home"
 	mkdir -p "$home/base"
+	: > "$home/base/${exe%%.*}.cfg" # the game's defaults, not the machine's settings
 	cp "$BIN/$module" "$home/base/"
 	printf '%b' "wait 50\ndevmap $map\nwait 200\ngod\ngive all\nnpc spawn reborn\nwait 50\nnpc spawn stormtrooper\nwait 50\nnpc spawn $ally\nwait 50\n${ZONE_COMMAND}${moves}${DIGEST_COMMAND}${ZONE_COMMAND}viewpos\nentitylist\nquit\n" > "$home/base/session.cfg"
 	local peak=''

@@ -722,8 +722,6 @@ typedef struct world_s {
     char name[MAX_QPATH];     // ie: maps/tim_dm2.bsp
     char baseName[MAX_QPATH]; // ie: tim_dm2
 
-    int dataSize;
-
     int numShaders;
     dshader_t* shaders;
 
@@ -1221,7 +1219,10 @@ void R_DeleteTextures(void);
 float R_SumOfUsedImages(bool bUseFormat);
 void R_InitSkins(void);
 skin_t* R_GetSkinByHandle(qhandle_t hSkin);
-void RE_HunkClearCrap(void);
+void RE_ClearRegistrations(void);
+// whether the client has started the renderer since it last stopped: what is registered before is the server's, kept
+// for the level (tr_init.cpp)
+extern bool r_clientStarted;
 
 //
 // tr_shader.c
@@ -1677,5 +1678,3 @@ void R_AddDecals(void);
 
 // tr_surfacesprites
 void RB_DrawSurfaceSprites(shaderStage_t* stage, shaderCommands_t* input);
-
-bool ShaderHashTableExists(void);

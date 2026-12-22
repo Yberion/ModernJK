@@ -643,7 +643,7 @@ void FS_CopyFile(char* fromOSPath, char* toOSPath)
         Q_Error(errorParm_t::ERR_FATAL, "Bad file length in FS_CopyFile()");
     }
 
-    // we are using direct malloc instead of Z_Malloc here, so it
+    // we are using direct malloc instead of Mem_Allocate here, so it
     // probably won't work on a mac... Its only for developers anyway...
     buf = (unsigned char*)malloc(len);
     if (fread(buf, 1, len, f) != (unsigned)len) {
@@ -1868,6 +1868,11 @@ a null buffer will just return the file length without loading
 */
 long FS_ReadFile(const char* qpath, void** buffer)
 {
+    return FS_ReadFile(qpath, buffer, memory::Tag::FILESYS);
+}
+
+long FS_ReadFile(const char* qpath, void** buffer, memory::Tag tag)
+{
     fileHandle_t h;
     byte* buf;
     long len;
@@ -1892,16 +1897,14 @@ long FS_ReadFile(const char* qpath, void** buffer)
         return len;
     }
 
-    buf = (byte*)Z_Malloc(len + 1, memtag::TAG_FILESYS, false);
-    buf[len] = '\0'; // because we're not calling Z_Malloc with optional trailing 'bZeroIt' bool
+    buf = (byte*)Mem_Allocate(len + 1, tag);
+    buf[len] = '\0'; // the block is not zeroed
     *buffer = buf;
-
-    FS_LabelFile(buf, qpath);
 
     if (FS_Read(buf, len, h) != len) {
         // a file that cannot be read whole (a damaged archive: the reader said why) is a file that is not there
         FS_FCloseFile(h);
-        Z_Free(buf);
+        Mem_Free(buf);
         *buffer = nullptr;
         return -1;
     }
@@ -1924,7 +1927,7 @@ void FS_FreeFile(void* buffer)
         Q_Error(errorParm_t::ERR_FATAL, "FS_FreeFile( NULL )");
     }
 
-    Z_Free(buffer);
+    Mem_Free(buffer);
 }
 
 /*
@@ -2000,9 +2003,9 @@ static pack_t* FS_LoadZipFile(const char* zipfile, const char* basename)
         len += strlen(filename_inzip) + 1;
     }
 
-    buildBuffer = (struct fileInPack_s*)Z_Malloc((numEntries * sizeof(fileInPack_t)) + len, memtag::TAG_FILESYS, true);
+    buildBuffer = (struct fileInPack_s*)Mem_Allocate((numEntries * sizeof(fileInPack_t)) + len, memory::Tag::FILESYS, memory::Fill::ZERO);
     namePtr = ((char*)buildBuffer) + numEntries * sizeof(fileInPack_t);
-    fs_headerLongs = (int*)Z_Malloc((numEntries + 1) * sizeof(int), memtag::TAG_FILESYS, true);
+    fs_headerLongs = (int*)Mem_Allocate((numEntries + 1) * sizeof(int), memory::Tag::FILESYS, memory::Fill::ZERO);
     fs_headerLongs[fs_numHeaderLongs++] = LittleLong(fs_checksumFeed);
 
     // get the hash table size from the number of files in the zip
@@ -2013,7 +2016,7 @@ static pack_t* FS_LoadZipFile(const char* zipfile, const char* basename)
         }
     }
 
-    pack = (pack_t*)Z_Malloc(sizeof(pack_t) + i * sizeof(fileInPack_t*), memtag::TAG_FILESYS, true);
+    pack = (pack_t*)Mem_Allocate(sizeof(pack_t) + i * sizeof(fileInPack_t*), memory::Tag::FILESYS, memory::Fill::ZERO);
     pack->hashSize = i;
     pack->hashTable = (fileInPack_t**)(((char*)pack) + sizeof(pack_t));
     for (int j = 0; j < pack->hashSize; j++) {
@@ -2054,7 +2057,7 @@ static pack_t* FS_LoadZipFile(const char* zipfile, const char* basename)
     pack->checksum = LittleLong(pack->checksum);
     pack->pure_checksum = LittleLong(pack->pure_checksum);
 
-    Z_Free(fs_headerLongs);
+    Mem_Free(fs_headerLongs);
 
     pack->buildBuffer = buildBuffer;
     return pack;
@@ -2071,8 +2074,8 @@ Frees a pak structure and releases all associated resources
 void FS_FreePak(pack_t* thepak)
 {
     PK3_Close(thepak->handle);
-    Z_Free(thepak->buildBuffer);
-    Z_Free(thepak);
+    Mem_Free(thepak->buildBuffer);
+    Mem_Free(thepak);
 }
 
 /*
@@ -2153,7 +2156,7 @@ static int FS_AddFileToList(char* name, char* list[MAX_FOUND_FILES], int nfiles)
             return nfiles; // allready in list
         }
     }
-    list[nfiles] = CopyString(name);
+    list[nfiles] = Mem_CopyString(name);
     nfiles++;
 
     return nfiles;
@@ -2289,7 +2292,7 @@ char** FS_ListFilteredFiles(const char* path, const char* extension, const char*
         return nullptr;
     }
 
-    listCopy = (char**)Z_Malloc((nfiles + 1) * sizeof(*listCopy), memtag::TAG_FILESYS);
+    listCopy = (char**)Mem_Allocate((nfiles + 1) * sizeof(*listCopy), memory::Tag::FILESYS);
     for (i = 0; i < nfiles; i++) {
         listCopy[i] = list[i];
     }
@@ -2327,10 +2330,10 @@ void FS_FreeFileList(char** fileList)
     }
 
     for (i = 0; fileList[i]; i++) {
-        Z_Free(fileList[i]);
+        Mem_Free(fileList[i]);
     }
 
-    Z_Free(fileList);
+    Mem_Free(fileList);
 }
 
 /*
@@ -2405,7 +2408,7 @@ static char** Sys_ConcatenateFileLists(char** list0, char** list1, char** list2)
     totalLength += Sys_CountFileList(list2);
 
     /* Create new list. */
-    dst = cat = (char**)Z_Malloc((totalLength + 1) * sizeof(char*), memtag::TAG_FILESYS, true);
+    dst = cat = (char**)Mem_Allocate((totalLength + 1) * sizeof(char*), memory::Tag::FILESYS, memory::Fill::ZERO);
 
     /* Copy over lists. */
     if (list0) {
@@ -2427,11 +2430,11 @@ static char** Sys_ConcatenateFileLists(char** list0, char** list1, char** list2)
     // Free our old lists.
     // NOTE: not freeing their content, it's been merged in dst and still being used
     if (list0)
-        Z_Free(list0);
+        Mem_Free(list0);
     if (list1)
-        Z_Free(list1);
+        Mem_Free(list1);
     if (list2)
-        Z_Free(list2);
+        Mem_Free(list2);
 
     return cat;
 }
@@ -2674,7 +2677,7 @@ void FS_SortFileList(char** filelist, int numfiles)
     int i, j, k, numsortedfiles;
     char** sortedlist;
 
-    sortedlist = (char**)Z_Malloc((numfiles + 1) * sizeof(*sortedlist), memtag::TAG_FILESYS, true);
+    sortedlist = (char**)Mem_Allocate((numfiles + 1) * sizeof(*sortedlist), memory::Tag::FILESYS, memory::Fill::ZERO);
     sortedlist[0] = nullptr;
     numsortedfiles = 0;
     for (i = 0; i < numfiles; i++) {
@@ -2690,7 +2693,7 @@ void FS_SortFileList(char** filelist, int numfiles)
         numsortedfiles++;
     }
     Com_Memcpy(filelist, sortedlist, numfiles * sizeof(*filelist));
-    Z_Free(sortedlist);
+    Mem_Free(sortedlist);
 }
 
 /*
@@ -2945,8 +2948,8 @@ static void FS_AddGameDirectory(const char* path, const char* dir)
     //
     // add the directory to the search path
     //
-    search = (struct searchpath_s*)Z_Malloc(sizeof(searchpath_t), memtag::TAG_FILESYS, true);
-    search->dir = (directory_t*)Z_Malloc(sizeof(*search->dir), memtag::TAG_FILESYS, true);
+    search = (struct searchpath_s*)Mem_Allocate(sizeof(searchpath_t), memory::Tag::FILESYS, memory::Fill::ZERO);
+    search->dir = (directory_t*)Mem_Allocate(sizeof(*search->dir), memory::Tag::FILESYS, memory::Fill::ZERO);
 
     Q_strncpyz(search->dir->path, path, sizeof(search->dir->path));
     Q_strncpyz(search->dir->fullpath, curpath, sizeof(search->dir->fullpath));
@@ -2985,8 +2988,8 @@ static void FS_AddGameDirectory(const char* path, const char* dir)
             if (!found) {
                 // server has no interest in the file
                 PK3_Close(pak->handle);
-                Z_Free(pak->buildBuffer);
-                Z_Free(pak);
+                Mem_Free(pak->buildBuffer);
+                Mem_Free(pak);
                 continue;
             }
         }
@@ -3002,7 +3005,7 @@ static void FS_AddGameDirectory(const char* path, const char* dir)
 
         fs_packFiles += pak->numfiles;
 
-        search = (searchpath_s*)Z_Malloc(sizeof(searchpath_t), memtag::TAG_FILESYS, true);
+        search = (searchpath_s*)Mem_Allocate(sizeof(searchpath_t), memory::Tag::FILESYS, memory::Fill::ZERO);
         search->pack = pak;
 
         if (fs_dirbeforepak && fs_dirbeforepak->integer && thedir) {
@@ -3237,9 +3240,9 @@ void FS_Shutdown(bool closemfp, bool keepModuleFiles)
             FS_FreePak(p->pack);
         }
         if (p->dir) {
-            Z_Free(p->dir);
+            Mem_Free(p->dir);
         }
-        Z_Free(p);
+        Mem_Free(p);
     }
 
     // any FS_ calls will now be an error until reinitialized
@@ -3368,7 +3371,7 @@ void FS_LoadReflists(void)
     if (f_w) {
         Q_Println("using whitelist for referenced files...");
 
-        mv_whitelist = (char*)Hunk_AllocateTempMemory(1 + f_wl + 1);
+        mv_whitelist = (char*)Mem_Allocate(1 + f_wl + 1, memory::Tag::TEMP_WORKSPACE);
         mv_whitelist[0] = '\n';
         s = FS_Read(mv_whitelist + 1, f_wl, f_w);
         mv_whitelist[s + 1] = 0;
@@ -3377,7 +3380,7 @@ void FS_LoadReflists(void)
     if (f_b) {
         Q_Println("using blacklist for referenced files...");
 
-        mv_blacklist = (char*)Hunk_AllocateTempMemory(1 + f_bl + 1);
+        mv_blacklist = (char*)Mem_Allocate(1 + f_bl + 1, memory::Tag::TEMP_WORKSPACE);
         mv_blacklist[0] = '\n';
         s = FS_Read(mv_blacklist + 1, f_bl, f_b);
         mv_blacklist[s + 1] = 0;
@@ -3386,7 +3389,7 @@ void FS_LoadReflists(void)
     if (f_f) {
         Q_Println("using forcelist for referenced files...");
 
-        mv_forcelist = (char*)Hunk_AllocateTempMemory(1 + f_fl + 1);
+        mv_forcelist = (char*)Mem_Allocate(1 + f_fl + 1, memory::Tag::TEMP_WORKSPACE);
         mv_forcelist[0] = '\n';
         s = FS_Read(mv_forcelist + 1, f_fl, f_f);
         mv_forcelist[s + 1] = 0;
@@ -3412,15 +3415,15 @@ void FS_LoadReflists(void)
 
     if (f_w) {
         FS_FCloseFile(f_w);
-        Hunk_FreeTempMemory(mv_whitelist);
+        Mem_Free(mv_whitelist);
     }
     if (f_b) {
         FS_FCloseFile(f_b);
-        Hunk_FreeTempMemory(mv_blacklist);
+        Mem_Free(mv_blacklist);
     }
     if (f_f) {
         FS_FCloseFile(f_f);
-        Hunk_FreeTempMemory(mv_forcelist);
+        Mem_Free(mv_forcelist);
     }
 }
 
@@ -3804,7 +3807,7 @@ void FS_PureServerSetLoadedPaks(const char* pakSums, const char* pakNames)
 
     for (i = 0; i < c; i++) {
         if (fs_serverPakNames[i]) {
-            Z_Free(fs_serverPakNames[i]);
+            Mem_Free(fs_serverPakNames[i]);
         }
         fs_serverPakNames[i] = nullptr;
     }
@@ -3817,7 +3820,7 @@ void FS_PureServerSetLoadedPaks(const char* pakSums, const char* pakNames)
         }
 
         for (i = 0; i < d; i++) {
-            fs_serverPakNames[i] = CopyString(Cmd_Argv(i));
+            fs_serverPakNames[i] = Mem_CopyString(Cmd_Argv(i));
         }
     }
 }
@@ -3848,7 +3851,7 @@ void FS_PureServerSetReferencedPaks(const char* pakSums, const char* pakNames)
 
     for (i = 0; i < (int)ARRAY_LEN(fs_serverReferencedPakNames); i++) {
         if (fs_serverReferencedPakNames[i])
-            Z_Free(fs_serverReferencedPakNames[i]);
+            Mem_Free(fs_serverReferencedPakNames[i]);
 
         fs_serverReferencedPakNames[i] = nullptr;
     }
@@ -3862,7 +3865,7 @@ void FS_PureServerSetReferencedPaks(const char* pakSums, const char* pakNames)
         }
 
         for (i = 0; i < d; i++) {
-            fs_serverReferencedPakNames[i] = CopyString(Cmd_Argv(i));
+            fs_serverReferencedPakNames[i] = Mem_CopyString(Cmd_Argv(i));
         }
     }
 
@@ -4185,7 +4188,7 @@ bool FS_LoadMachOBundle(const char* name)
 
     len = entry.size;
 
-    buf = (byte*)Z_Malloc(len + 1, memtag::TAG_FILESYS, false);
+    buf = (byte*)Mem_Allocate(len + 1, memory::Tag::FILESYS);
 
     if (PK3_Read(dllFile, buf, len) < len) {
         FS_FCloseFile(f);
@@ -4204,7 +4207,7 @@ bool FS_LoadMachOBundle(const char* name)
     FS_FCloseFile(f);
     PK3_CloseFile(dllFile);
     PK3_Close(dll);
-    Z_Free(buf);
+    Mem_Free(buf);
 
     // remove temporary zipped bundle
     remove(fn);
@@ -4260,7 +4263,7 @@ bool FS_WriteToTemporaryFile(const void* data, size_t dataLength, char** tempFil
 
                     if (tempFilePath) {
                         size_t fileNameLen = strlen(tempFileName);
-                        *tempFilePath = (char*)Z_Malloc(fileNameLen + 1, memtag::TAG_FILESYS);
+                        *tempFilePath = (char*)Mem_Allocate(fileNameLen + 1, memory::Tag::FILESYS);
                         Q_strncpyz(*tempFilePath, tempFileName, fileNameLen + 1);
                     }
 

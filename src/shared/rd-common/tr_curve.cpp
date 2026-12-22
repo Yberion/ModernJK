@@ -313,13 +313,13 @@ srfGridMesh_t* R_CreateSurfaceGridMesh(int width, int height, drawVert_t ctrl[MA
     // copy the results out to a grid
     size = (width * height - 1) * sizeof(drawVert_t) + sizeof(*grid);
 
-    grid = (struct srfGridMesh_s*)/*Hunk_Alloc*/ Z_Malloc(size, memtag::TAG_GRIDMESH, false);
+    grid = (struct srfGridMesh_s*)Mem_Allocate(size, memory::Tag::GRIDMESH);
     memset(grid, 0, size);
 
-    grid->widthLodError = (float*)/*Hunk_Alloc*/ Z_Malloc(width * 4, memtag::TAG_GRIDMESH, false);
+    grid->widthLodError = (float*)Mem_Allocate(width * 4, memory::Tag::GRIDMESH);
     memcpy(grid->widthLodError, errorTable[0], width * 4);
 
-    grid->heightLodError = (float*)/*Hunk_Alloc*/ Z_Malloc(height * 4, memtag::TAG_GRIDMESH, false);
+    grid->heightLodError = (float*)Mem_Allocate(height * 4, memory::Tag::GRIDMESH);
     memcpy(grid->heightLodError, errorTable[1], height * 4);
 
     grid->width = width;
@@ -353,9 +353,9 @@ R_FreeSurfaceGridMesh
 */
 void R_FreeSurfaceGridMesh(srfGridMesh_t* grid)
 {
-    Z_Free(grid->widthLodError);
-    Z_Free(grid->heightLodError);
-    Z_Free(grid);
+    Mem_Free(grid->widthLodError);
+    Mem_Free(grid->heightLodError);
+    Mem_Free(grid);
 }
 
 /*

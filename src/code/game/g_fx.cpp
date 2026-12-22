@@ -780,7 +780,8 @@ void fx_explosion_trail_use(gentity_t* self, gentity_t* other, gentity_t* activa
         missile->splashDamage = self->splashDamage;
         missile->splashRadius = self->splashRadius;
         missile->fxID = self->fxID;
-        missile->cameraGroup = self->cameraGroup; // fxfile2
+        // fxfile2: its own copy, freed when it dies, while the emitter goes on with its own
+        missile->cameraGroup = VALIDSTRING(self->cameraGroup) ? G_NewString(self->cameraGroup) : nullptr;
 
         missile->clipmask = MASK_SHOT;
 

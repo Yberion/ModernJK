@@ -335,7 +335,7 @@ void SP_misc_teleporter(gentity_t* ent)
     trig = G_Spawn();
     trig->e_TouchFunc = touchFunc_t::touchF_teleporter_touch;
     trig->contents = contentsFlags_t::CONTENTS_TRIGGER;
-    trig->target = ent->target;
+    trig->target = VALIDSTRING(ent->target) ? G_NewString(ent->target) : nullptr; // each frees its own
     trig->owner = ent;
     G_SetOrigin(trig, ent->s.origin);
     VectorSet(trig->mins, -8, -8, 8);

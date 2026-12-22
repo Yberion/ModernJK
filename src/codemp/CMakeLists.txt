@@ -143,7 +143,7 @@ target_sources(mp_engine_common INTERFACE
 	qcommon/stringed_ingame.cpp
 	qcommon/stringed_interface.cpp
 	qcommon/vm.cpp
-	qcommon/z_memman_pc.cpp
+	qcommon/mem_engine.cpp
 	server/NPCNav/navigator.cpp
 	server/sv_bot.cpp
 	server/sv_ccmds.cpp
@@ -162,7 +162,7 @@ target_include_directories(mp_engine_common INTERFACE "${CMAKE_CURRENT_SOURCE_DI
 # the network's receive thread (qcommon/net_ip.cpp)
 find_package(Threads REQUIRED)
 target_link_libraries(mp_engine_common INTERFACE botlib netcodec::netcodec modernjk_shared_common modernjk_filesystem
-	modernjk_collision_engine modernjk_version Threads::Threads)
+	modernjk_collision_engine modernjk_memory_engine modernjk_version Threads::Threads)
 if(WIN32)
 	target_link_libraries(mp_engine_common INTERFACE wsock32)
 endif()

@@ -683,7 +683,7 @@ void G_FreeEntity(gentity_t* ed)
     if (ed->NPC) {
         gi.Free(ed->NPC);
 
-        if (ed->client->clientInfo.customBasicSoundDir && gi.bIsFromZone(ed->client->clientInfo.customBasicSoundDir, memtag::TAG_G_ALLOC)) {
+        if (ed->client->clientInfo.customBasicSoundDir && gi.bIsFromZone(ed->client->clientInfo.customBasicSoundDir, memory::Tag::G_ALLOC)) {
             gi.Free(ed->client->clientInfo.customBasicSoundDir);
         }
         if (ed->client->clientInfo.customCombatSoundDir) {
@@ -695,52 +695,52 @@ void G_FreeEntity(gentity_t* ed)
         if (ed->client->clientInfo.customJediSoundDir) {
             gi.Free(ed->client->clientInfo.customJediSoundDir);
         }
-        if (ed->client->ps.saber[0].name && gi.bIsFromZone(ed->client->ps.saber[0].name, memtag::TAG_G_ALLOC)) {
+        if (ed->client->ps.saber[0].name && gi.bIsFromZone(ed->client->ps.saber[0].name, memory::Tag::G_ALLOC)) {
             gi.Free(ed->client->ps.saber[0].name);
         }
-        if (ed->client->ps.saber[0].model && gi.bIsFromZone(ed->client->ps.saber[0].model, memtag::TAG_G_ALLOC)) {
+        if (ed->client->ps.saber[0].model && gi.bIsFromZone(ed->client->ps.saber[0].model, memory::Tag::G_ALLOC)) {
             gi.Free((void*)ed->client->ps.saber[0].model);
         }
-        if (ed->client->ps.saber[1].name && gi.bIsFromZone(ed->client->ps.saber[1].name, memtag::TAG_G_ALLOC)) {
+        if (ed->client->ps.saber[1].name && gi.bIsFromZone(ed->client->ps.saber[1].name, memory::Tag::G_ALLOC)) {
             gi.Free(ed->client->ps.saber[1].name);
         }
-        if (ed->client->ps.saber[1].model && gi.bIsFromZone(ed->client->ps.saber[1].model, memtag::TAG_G_ALLOC)) {
+        if (ed->client->ps.saber[1].model && gi.bIsFromZone(ed->client->ps.saber[1].model, memory::Tag::G_ALLOC)) {
             gi.Free((void*)ed->client->ps.saber[1].model);
         }
 
         gi.Free(ed->client);
     }
 
-    if (ed->soundSet && gi.bIsFromZone(ed->soundSet, memtag::TAG_G_ALLOC)) {
+    if (ed->soundSet && gi.bIsFromZone(ed->soundSet, memory::Tag::G_ALLOC)) {
         gi.Free(ed->soundSet);
     }
-    if (ed->targetname && gi.bIsFromZone(ed->targetname, memtag::TAG_G_ALLOC)) {
+    if (ed->targetname && gi.bIsFromZone(ed->targetname, memory::Tag::G_ALLOC)) {
         gi.Free((void*)ed->targetname);
     }
-    if (ed->NPC_targetname && gi.bIsFromZone(ed->NPC_targetname, memtag::TAG_G_ALLOC)) {
+    if (ed->NPC_targetname && gi.bIsFromZone(ed->NPC_targetname, memory::Tag::G_ALLOC)) {
         gi.Free(ed->NPC_targetname);
     }
-    if (ed->NPC_type && gi.bIsFromZone(ed->NPC_type, memtag::TAG_G_ALLOC)) {
+    if (ed->NPC_type && gi.bIsFromZone(ed->NPC_type, memory::Tag::G_ALLOC)) {
         gi.Free((void*)ed->NPC_type);
     }
-    if (ed->classname && gi.bIsFromZone(ed->classname, memtag::TAG_G_ALLOC)) {
+    if (ed->classname && gi.bIsFromZone(ed->classname, memory::Tag::G_ALLOC)) {
         gi.Free((void*)ed->classname);
     }
-    if (ed->message && gi.bIsFromZone(ed->message, memtag::TAG_G_ALLOC)) {
+    if (ed->message && gi.bIsFromZone(ed->message, memory::Tag::G_ALLOC)) {
         gi.Free((void*)ed->message);
     }
-    if (ed->model && gi.bIsFromZone(ed->model, memtag::TAG_G_ALLOC)) {
+    if (ed->model && gi.bIsFromZone(ed->model, memory::Tag::G_ALLOC)) {
         gi.Free(ed->model);
     }
 
     // scripting
-    if (ed->script_targetname && gi.bIsFromZone(ed->script_targetname, memtag::TAG_G_ALLOC)) {
+    if (ed->script_targetname && gi.bIsFromZone(ed->script_targetname, memory::Tag::G_ALLOC)) {
         gi.Free((void*)ed->script_targetname);
     }
-    if (ed->cameraGroup && gi.bIsFromZone(ed->cameraGroup, memtag::TAG_G_ALLOC)) {
+    if (ed->cameraGroup && gi.bIsFromZone(ed->cameraGroup, memory::Tag::G_ALLOC)) {
         gi.Free(ed->cameraGroup);
     }
-    if (ed->paintarget && gi.bIsFromZone(ed->paintarget, memtag::TAG_G_ALLOC)) {
+    if (ed->paintarget && gi.bIsFromZone(ed->paintarget, memory::Tag::G_ALLOC)) {
         gi.Free(ed->paintarget);
     }
     if (ed->parms) {
@@ -748,16 +748,16 @@ void G_FreeEntity(gentity_t* ed)
     }
 
     // Limbs
-    if (ed->target && gi.bIsFromZone(ed->target, memtag::TAG_G_ALLOC)) {
+    if (ed->target && gi.bIsFromZone(ed->target, memory::Tag::G_ALLOC)) {
         gi.Free(ed->target);
     }
-    if (ed->target2 && gi.bIsFromZone(ed->target2, memtag::TAG_G_ALLOC)) {
+    if (ed->target2 && gi.bIsFromZone(ed->target2, memory::Tag::G_ALLOC)) {
         gi.Free(ed->target2);
     }
-    if (ed->target3 && gi.bIsFromZone(ed->target3, memtag::TAG_G_ALLOC)) {
+    if (ed->target3 && gi.bIsFromZone(ed->target3, memory::Tag::G_ALLOC)) {
         gi.Free(ed->target3);
     }
-    if (ed->target4 && gi.bIsFromZone(ed->target4, memtag::TAG_G_ALLOC)) {
+    if (ed->target4 && gi.bIsFromZone(ed->target4, memory::Tag::G_ALLOC)) {
         gi.Free(ed->target4);
     }
     if (ed->opentarget) {

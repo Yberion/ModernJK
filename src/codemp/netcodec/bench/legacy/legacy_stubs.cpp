@@ -69,9 +69,9 @@ int FS_Read(void*, int, fileHandle_t)
     return 0;
 }
 void FS_FCloseFile(fileHandle_t) {}
-void* Z_Malloc(int iSize, memtag_t, bool, int)
+void* Mem_Allocate(std::size_t size, memory::Tag, memory::Fill)
 {
-    return calloc(1, iSize);
+    return calloc(1, size);
 }
 sharedEntity_t* SV_GentityNum(int)
 {

@@ -79,19 +79,32 @@ void Q_VError(errorParm_t /*code*/, fmt::string_view /*format*/, fmt::format_arg
     throw Dropped{};
 }
 
-// the renderer's memory: the C library's
-void* R_Malloc(int iSize, memtag_t /*eTag*/, bool bZeroit)
+// the engine's memory: the C library's
+void* Mem_Allocate(std::size_t size, memory::Tag /*tag*/, memory::Fill fill)
 {
-    const std::size_t size = static_cast<std::size_t>(iSize > 0 ? iSize : 1);
-    void* p = std::malloc(size);
-    if (bZeroit) {
-        std::memset(p, 0, size);
+    void* p = std::malloc(size > 0 ? size : 1);
+    if (fill == memory::Fill::ZERO) {
+        std::memset(p, 0, size > 0 ? size : 1);
     }
     return p;
 }
-void R_Free(void* ptr)
+void* Mem_Allocate(memory::Arena /*arena*/, std::size_t size, memory::Tag tag, memory::Fill fill)
 {
-    std::free(ptr);
+    return Mem_Allocate(size, tag, fill);
+}
+void Mem_Free(void* block)
+{
+    std::free(block);
+}
+std::size_t Mem_TagBytes(memory::Tag /*tag*/)
+{
+    return 0;
+}
+// the renderer's start (tr_init.cpp), not in the fuzzer
+bool r_clientStarted = false;
+memory::Arena R_RegistrationArena(void)
+{
+    return r_clientStarted ? memory::Arena::RENDERING : memory::Arena::LEVEL;
 }
 
 namespace {
@@ -121,7 +134,7 @@ long ReadFile(const char* qpath, void** buffer)
     }
     const std::vector<char> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     if (buffer != nullptr) {
-        auto* out = static_cast<char*>(R_Malloc(static_cast<int>(data.size()) + 1, memtag::TAG_FILESYS, false));
+        auto* out = static_cast<char*>(Mem_Allocate(data.size() + 1, memory::Tag::FILESYS));
         std::memcpy(out, data.data(), data.size());
         out[data.size()] = 0;
         *buffer = out;
@@ -129,9 +142,14 @@ long ReadFile(const char* qpath, void** buffer)
     return static_cast<long>(data.size());
 }
 
+long ReadFileWithTag(const char* qpath, void** buffer, memory::Tag /*tag*/)
+{
+    return ReadFile(qpath, buffer);
+}
+
 void FreeFile(void* buffer)
 {
-    R_Free(buffer);
+    Mem_Free(buffer);
 }
 
 // the cvars the renderer asks for, each kept at one address
@@ -158,8 +176,6 @@ int Milliseconds()
 {
     return 0;
 }
-
-void HunkClearToMark() {}
 
 bool PdStore(const char* /*name*/, const void* /*data*/, size_t /*size*/)
 {
@@ -261,7 +277,7 @@ void RB_CheckOverflow(int /*verts*/, int /*indexes*/)
     }
 }
 
-// the rest of the renderer the models' cache and the drawing call: images, shaders, fog, the hunk and the zone (the C
+// the rest of the renderer the models' cache and the drawing call: images, shaders, fog, the memory (the C
 // library's memory), no lightmaps
 const int lightmapsNone[MAXLIGHTMAPS] = {LIGHTMAP_NONE, LIGHTMAP_NONE, LIGHTMAP_NONE, LIGHTMAP_NONE};
 const byte stylesDefault[MAXLIGHTMAPS] = {LS_NORMAL, LS_NONE, LS_NONE, LS_NONE};
@@ -286,24 +302,6 @@ qhandle_t RE_RegisterShader(const char* /*name*/)
 bool R_FogParmsMatch(int /*fog1*/, int /*fog2*/)
 {
     return true;
-}
-void* R_Hunk_Alloc(int iSize, bool bZeroit)
-{
-    return R_Malloc(iSize, memtag::TAG_HUNKALLOC, bZeroit);
-}
-int R_MemSize(memtag_t /*eTag*/)
-{
-    return 0;
-}
-void R_MorphMallocTag(void* /*pvBuffer*/, memtag_t /*eDesiredTag*/) {}
-void* Z_Malloc(int iSize, memtag_t eTag, bool bZeroit, int /*iAlign*/)
-{
-    return R_Malloc(iSize, eTag, bZeroit);
-}
-int Z_Free(void* ptr)
-{
-    R_Free(ptr);
-    return 0;
 }
 // the renderer's start, its scene, its commands and the maps' models (a name starting with '#'), which the game's
 // Ghoul2 calls never reach
@@ -344,7 +342,7 @@ void InitRenderer()
     ri.Cvar_Get = CvarGet;
     ri.FS_FreeFile = FreeFile;
     ri.FS_ReadFile = ReadFile;
-    ri.Hunk_ClearToMark = HunkClearToMark;
+    ri.FS_ReadFileWithTag = ReadFileWithTag;
     ri.GetG2VertSpaceServer = VertSpaceServer;
     ri.PD_Store = PdStore;
     ri.PD_Load = PdLoad;

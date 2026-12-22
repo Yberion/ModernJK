@@ -74,12 +74,12 @@ bool R_LoadMDXM(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
     mod->dataSize += size;
 
     bool bAlreadyFound = false;
-    mdxm = mod->mdxm = (mdxmHeader_t*)RE_RegisterModels_Malloc(size, buffer, mod_name, &bAlreadyFound, memtag::TAG_MODEL_GLM, registration);
+    mdxm = mod->mdxm = (mdxmHeader_t*)RE_RegisterModels_Malloc(size, buffer, mod_name, &bAlreadyFound, memory::Tag::MODEL_GLM, registration);
 
     assert(bAlreadyCached == bAlreadyFound);
 
     if (!bAlreadyFound) {
-        // horrible new hackery, if !bAlreadyFound then we've just done a tag-morph, so we need to set the
+        // horrible new hackery, if !bAlreadyFound then the cache has just taken the file's block, so we need to set the
         //	bool reference passed into this function to true, to tell the caller NOT to do an FS_Freefile since
         //	we've hijacked that memory block...
         //
@@ -257,12 +257,12 @@ bool R_LoadMDXA(model_t* mod, void* buffer, const char* mod_name, bool& bAlready
     mod->dataSize += size;
 
     bool bAlreadyFound = false;
-    mdxa = mod->mdxa = (mdxaHeader_t*)RE_RegisterModels_Malloc(size, buffer, mod_name, &bAlreadyFound, memtag::TAG_MODEL_GLA, registration);
+    mdxa = mod->mdxa = (mdxaHeader_t*)RE_RegisterModels_Malloc(size, buffer, mod_name, &bAlreadyFound, memory::Tag::MODEL_GLA, registration);
 
     assert(bAlreadyCached == bAlreadyFound);
 
     if (!bAlreadyFound) {
-        // horrible new hackery, if !bAlreadyFound then we've just done a tag-morph, so we need to set the
+        // horrible new hackery, if !bAlreadyFound then the cache has just taken the file's block, so we need to set the
         //	bool reference passed into this function to true, to tell the caller NOT to do an FS_Freefile since
         //	we've hijacked that memory block...
         //

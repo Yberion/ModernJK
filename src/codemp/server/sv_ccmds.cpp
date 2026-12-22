@@ -612,7 +612,7 @@ static void SV_RehashBans_f(void)
             return;
         }
 
-        curpos = textbuf = (char*)Z_Malloc(filelen, memtag::TAG_TEMP_WORKSPACE);
+        curpos = textbuf = (char*)Mem_Allocate(filelen, memory::Tag::TEMP_WORKSPACE);
 
         filelen = FS_Read(textbuf, filelen, readfrom);
         FS_FCloseFile(readfrom);
@@ -653,7 +653,7 @@ static void SV_RehashBans_f(void)
 
         serverBansCount = index;
 
-        Z_Free(textbuf);
+        Mem_Free(textbuf);
     }
 }
 
@@ -1643,7 +1643,7 @@ static int QDECL SV_DemoFolderTimeComparator(const void* arg1, const void* arg2)
 // returns number of folders found.  pass nullptr result pointer for just a count.
 static int SV_FindLeafFolders(const char* baseFolder, char* result, int maxResults, int maxFolderLength)
 {
-    char* fileList = (char*)Z_Malloc(MAX_OSPATH * maxResults, memtag::TAG_FILESYS); // too big for stack since this is recursive
+    char* fileList = (char*)Mem_Allocate(MAX_OSPATH * maxResults, memory::Tag::FILESYS); // too big for stack since this is recursive
     char fullFolder[MAX_OSPATH];
     int resultCount = 0;
     char* fileName;
@@ -1676,7 +1676,7 @@ static int SV_FindLeafFolders(const char* baseFolder, char* result, int maxResul
         fileName += strlen(fileName) + 1;
     }
 
-    Z_Free(fileList);
+    Mem_Free(fileList);
 
     return resultCount;
 }

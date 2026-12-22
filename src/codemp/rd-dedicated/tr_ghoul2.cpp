@@ -58,15 +58,8 @@ static bool G2_ShouldRegisterServer(void)
 
     vm_t* currentVM = ri.GetCurrentVM();
 
-    if (currentVM && currentVM->slot == vmSlots_t::VM_GAME) {
-        if (ri.Cvar_VariableIntegerValue("cl_running") && ri.Com_TheHunkMarkHasBeenMade() &&
-            ShaderHashTableExists()) { // if the hunk has been marked then we are now loading client assets so don't load on server.
-            return false;
-        }
-
-        return true;
-    }
-    return false;
+    // the dedicated server has no client: its game's registrations are all the server's
+    return currentVM && currentVM->slot == vmSlots_t::VM_GAME;
 }
 
 bool G2_RegistersOnServer()

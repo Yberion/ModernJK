@@ -532,10 +532,10 @@ static void G2_GorePolys(const mdxmSurface_t* surface, CTraceSurface& TS, const 
                             sizeof(float) * 2 * newNumVerts + // texture coordinates
                             sizeof(int) * newNumTris * 3;     // new indecies
 
-        int* data = (int*)Z_Malloc(sizeof(int) * size, memtag::TAG_GHOUL2, true);
+        int* data = (int*)Mem_Allocate(sizeof(int) * size, memory::Tag::GHOUL2, memory::Fill::ZERO);
 
         if (gore->tex[TS.lod]) {
-            Z_Free(gore->tex[TS.lod]);
+            Mem_Free(gore->tex[TS.lod]);
         }
 
         gore->tex[TS.lod] = (float*)data;

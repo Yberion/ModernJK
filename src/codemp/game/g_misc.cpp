@@ -3359,7 +3359,7 @@ void SP_misc_weapon_shooter(gentity_t* self)
     char* s;
 
     // alloc a client just for the weapon code to use
-    self->client = G_ClientForShooter(); //(gclient_s *)trap->Malloc(sizeof(gclient_s), TAG_G_ALLOC, true);
+    self->client = G_ClientForShooter(); //(gclient_s *)trap->Malloc(sizeof(gclient_s), memory::Tag::G_ALLOC, true);
 
     G_SpawnString("weapon", "", &s);
 

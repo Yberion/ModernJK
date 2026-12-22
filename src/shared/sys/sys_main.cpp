@@ -20,7 +20,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-#include <climits>
 #include <csignal>
 #include <cstdlib>
 #include <cstdio>
@@ -217,11 +216,11 @@ char* Sys_GetClipboardData(void)
 #else
     const std::string text = platform::ClipboardText();
 
-    if (text.empty() || text.size() >= static_cast<size_t>(INT_MAX)) { // Z_Malloc takes an int: a text that long is not pasted
+    if (text.empty()) {
         return nullptr;
     }
 
-    char* buf = (char*)Z_Malloc(static_cast<int>(text.size() + 1), memtag::TAG_CLIPBOARD);
+    char* buf = (char*)Mem_Allocate(text.size() + 1, memory::Tag::CLIPBOARD);
     memcpy(buf, text.c_str(), text.size() + 1); // the text and its terminating zero
     return buf;
 #endif
@@ -340,8 +339,7 @@ static void NORETURN Sys_Exit(int ex)
 
     Sys_PlatformExit();
 
-    Com_ShutdownHunkMemory();
-    Com_ShutdownZoneMemory();
+    Mem_Shutdown();
 
     CON_Shutdown();
 
@@ -605,7 +603,7 @@ static void* Sys_LoadDllFromPaths(const char* filename, const char* gamedir, con
 static void FreeUnpackDLLResult(UnpackDLLResult* result)
 {
     if (result->tempDLLPath)
-        Z_Free((void*)result->tempDLLPath);
+        Mem_Free((void*)result->tempDLLPath);
 }
 
 void* Sys_LoadSPGameDll(const char* name, GetGameAPIProc** GetGameAPI)

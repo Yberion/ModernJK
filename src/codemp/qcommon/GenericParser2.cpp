@@ -150,13 +150,13 @@ static char* GetToken(char** text, bool allowLineBreaks, bool readUntilEOL = fal
 
 CTextPool::CTextPool(int initSize) : mNext(nullptr), mSize(initSize), mUsed(0)
 {
-    //	mPool = (char *)Z_Malloc(mSize, TAG_GP2);
-    mPool = (char*)Z_Malloc(mSize, memtag::TAG_TEXTPOOL, true);
+    //	mPool = (char *)Mem_Allocate(mSize, memory::Tag::PARSER);
+    mPool = (char*)Mem_Allocate(mSize, memory::Tag::PARSER, memory::Fill::ZERO);
 }
 
 CTextPool::~CTextPool(void)
 {
-    Z_Free(mPool);
+    Mem_Free(mPool);
 }
 
 char* CTextPool::AllocText(const char* text, bool addNULL, CTextPool** poolPtr)

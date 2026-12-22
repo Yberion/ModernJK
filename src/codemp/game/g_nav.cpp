@@ -1565,7 +1565,7 @@ void NAV_StoreWaypoint(gentity_t* ent)
     /*
     if ( !tempWaypointList )
     {
-        //tempWaypointList = (waypointData_t *) trap->Malloc(sizeof(waypointData_t)*MAX_STORED_WAYPOINTS, memtag::TAG_TEMP_WORKSPACE, true);
+        //tempWaypointList = (waypointData_t *) trap->Malloc(sizeof(waypointData_t)*MAX_STORED_WAYPOINTS, memory::Tag::TEMP_WORKSPACE, true);
 
         int size = sizeof(waypointData_t)*MAX_STORED_WAYPOINTS;
         trap->TrueMalloc((void **)&tempWaypointList, size);

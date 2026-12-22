@@ -2349,14 +2349,8 @@ enum class e_status {
     FMV_ID_WAIT
 };
 
-// define the new memory tags for the zone, used by all modules now
-//
-#define TAGDEF(blah) TAG_##blah
-enum class memtag {
-#include "tags.h"
-};
-template <> inline constexpr bool enableEnumArithmetic<memtag> = true;
-typedef memtag memtag_t;
+// the memory's tags, the fill and the arenas, used by all modules
+#include <shared/memory/tag.h>
 
 // stuff to help out during development process, force reloading/uncacheing of certain filetypes...
 //

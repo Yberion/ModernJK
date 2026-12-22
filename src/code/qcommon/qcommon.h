@@ -35,17 +35,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "cm_public.h"
 #include <shared/sys/sys_public.h>
 
-// some zone mem debugging stuff
-#ifndef FINAL_BUILD
-#ifdef _DEBUG
-//
-// both of these should be REM'd unless you specifically need them...
-//
-// #define DEBUG_ZONE_ALLOCS			// adds __FILE__ and __LINE__ info to zone blocks, to see who's leaking
-// #define DETAILED_ZONE_DEBUG_CODE	// this slows things down a LOT, and is only for tracking nasty double-freeing Z_Malloc bugs
-#endif
-#endif
-
 //============================================================================
 
 //
@@ -448,7 +437,6 @@ MISC
 #define RoundUp(N, M) ((N) + ((unsigned int)(M)) - (((unsigned int)(N)) % ((unsigned int)(M))))
 #define RoundDown(N, M) ((N) - (((unsigned int)(N)) % ((unsigned int)(M))))
 
-char* CopyString(const char* in);
 void Info_Print(const char* s);
 
 void Com_BeginRedirect(char* buffer, int buffersize, void (*flush)(char*));
@@ -506,68 +494,17 @@ extern int com_frameTime;
 
 extern bool com_errorEntered;
 
-/*
+// the engine's memory: the blocks, the arenas, the commands (src/shared/memory/engine/mem_public.h)
+#include <shared/memory/engine/mem_public.h>
 
---- low memory ----
-server vm
-server clipmap
----mark---
-renderer initialization (shaders, etc)
-UI vm
-cgame vm
-renderer map
-renderer models
-
----free---
-
-temp file loading
---- high memory ---
-
-*/
-int Z_Validate(void); // also used to insure all of these are paged in
-int Z_MemSize(memtag_t eTag);
-void Z_TagFree(memtag_t eTag);
-int Z_Free(void* ptr); // returns bytes freed
-int Z_Size(void* pvAddress);
-void Z_MorphMallocTag(void* pvAddress, memtag_t eDesiredTag);
-bool Z_IsFromZone(const void* pvAddress, memtag_t eTag); // returns size if true
-
-#ifdef DEBUG_ZONE_ALLOCS
-
-void* _D_Z_Malloc(int iSize, memtag_t eTag, bool bZeroit, const char* psFile, int iLine);
-void* _D_S_Malloc(int iSize, const char* psFile, int iLine);
-void Z_Label(const void* pvAddress, const char* pslabel);
-
-#define Z_Malloc(iSize, eTag, bZeroit) _D_Z_Malloc((iSize), (eTag), (bZeroit), __FILE__, __LINE__)
-#define S_Malloc(iSize) _D_S_Malloc((iSize), __FILE__, __LINE__) // NOT 0 filled memory only for small allocations
-
-#else
-
-void* Z_Malloc(int iSize, memtag_t eTag, bool bZeroit = false, int iAlign = 4); // return memory NOT zero-filled by default
-void* S_Malloc(int iSize);                                                      // NOT 0 filled memory only for small allocations
-#define Z_Label(_ptr, _label)
-
-#endif
-
-void Com_InitZoneMemory(void);
-void Com_InitZoneMemoryVars(void);
-
-void Hunk_Clear(void);
-void Hunk_ClearToMark(void);
-void Hunk_SetMark(void);
-// note the opposite default for 'bZeroIt' in Hunk_Alloc to Z_Malloc, since Hunk_Alloc always used to memset(0)...
-//
-inline void* Hunk_Alloc(int size, bool bZeroIt = true);
-
-void Com_TouchMemory(void);
+// the level's end: both arenas emptied (qcommon/mem_engine.cpp)
+void Com_ClearLevel(void);
 
 // commandLine should not include the executable name (argv[0])
 void Com_SetOrgAngles(vec3_t org, vec3_t angles);
 void Com_Init(char* commandLine);
 void Com_Frame(void);
 void Com_Shutdown(void);
-void Com_ShutdownZoneMemory(void);
-void Com_ShutdownHunkMemory(void);
 
 /*
 ==============================================================
@@ -615,9 +552,9 @@ void CL_ConsolePrint(const char* text);
 
 void CL_MapLoading(void);
 // do a screen update before starting to load a map
-// when the server is going to load a new map, the entire hunk
-// will be cleared, so the client must shutdown cgame, ui, and
-// the renderer
+// when the server is going to load a new map, the level's memory
+// and the renderer's will be emptied, so the client must shutdown
+// cgame, ui, and the renderer
 
 void CL_ForwardCommandToServer(void);
 // adds the current command line as a clc_clientCommand to the client message.

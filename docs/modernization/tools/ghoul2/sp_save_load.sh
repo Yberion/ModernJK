@@ -49,6 +49,7 @@ level() {
 	local home="$OUT/${name}_home"
 	rm -rf "$home"
 	mkdir -p "$home/base"
+	: > "$home/base/${exe%%.*}.cfg" # the game's defaults, not the machine's settings
 	client "$SAVER" "$home" "$game" "$exe" "$module" \
 		"wait 50\ndevmap $map\nwait 200\ngod\ngive all\nnpc spawn reborn\nwait 50\nnpc spawn stormtrooper\nwait 50\nnpc spawn $ally\nwait 100\n${SAVES}quit\n"
 	# the level's autosave when the game refused every save (written at the level's start, its opening camera allowed)

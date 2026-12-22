@@ -1336,7 +1336,7 @@ void BG_VehWeaponLoadParms(void)
 #ifdef _JK2MP
     tempReadBuffer = (char*)BG_TempAlloc(MAX_VEH_WEAPON_DATA_SIZE);
 #else
-    tempReadBuffer = (char*)gi.Malloc(MAX_VEH_WEAPON_DATA_SIZE, memtag::TAG_G_ALLOC, true);
+    tempReadBuffer = (char*)gi.Malloc(MAX_VEH_WEAPON_DATA_SIZE, memory::Tag::TEMP_WORKSPACE, true);
 #endif
 
     // NOTE: Not use TempAlloc anymore...
@@ -1425,7 +1425,7 @@ void BG_VehicleLoadParms(void)
 #ifdef _JK2MP
     tempReadBuffer = (char*)BG_TempAlloc(MAX_VEHICLE_DATA_SIZE);
 #else
-    tempReadBuffer = (char*)gi.Malloc(MAX_VEHICLE_DATA_SIZE, memtag::TAG_G_ALLOC, true);
+    tempReadBuffer = (char*)gi.Malloc(MAX_VEHICLE_DATA_SIZE, memory::Tag::TEMP_WORKSPACE, true);
 #endif
 
     // NOTE: Not use TempAlloc anymore...

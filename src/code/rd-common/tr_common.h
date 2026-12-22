@@ -64,8 +64,9 @@ bool R_ImageLoader_Add(const char* extension, ImageLoaderFn imageLoader);
 // Load an image from file.
 void R_LoadImage(const char* shortname, byte** pic, int* width, int* height);
 
-// Decode an image file held in memory (JPEG, PNG or TGA, told from its content) to RGBA from R_ImageMalloc; nullptr after
-// a warning when it cannot. shared/rd-common/tr_image_codec.cpp, the only file that knows the image libraries.
+// Decode an image file held in memory (JPEG, PNG or TGA, told from its content) to RGBA in a block of Mem_Allocate
+// (TEMP_WORKSPACE), freed by Mem_Free; nullptr after a warning when it cannot. shared/rd-common/tr_image_codec.cpp, the only file that knows the image
+// libraries.
 byte* R_DecodeImage(const char* name, const byte* file, int length, int* width, int* height);
 
 #ifdef JK2_MODE
@@ -91,18 +92,6 @@ int RE_SavePNG(const char* filename, byte* buf, size_t width, size_t height, int
 // second each get a name of their own.
 void R_ScreenshotFilename(char* buf, int bufSize, const char* ext);
 
-void* R_Malloc(int iSize, memtag_t eTag, bool bZeroit = false);
-void R_Free(void* ptr);
-
-// The memory of the images the shared image files allocate (shared/rd-common), in this renderer's allocator.
-inline byte* R_ImageMalloc(int size, bool zero)
-{
-    return (byte*)R_Malloc(size, memtag::TAG_TEMP_WORKSPACE, zero);
-}
-inline void R_ImageFree(void* ptr)
-{
-    R_Free(ptr);
-}
-int R_MemSize(memtag_t eTag);
-void R_MorphMallocTag(void* pvBuffer, memtag_t eDesiredTag);
-void* R_Hunk_Alloc(int iSize, bool bZeroit = true);
+// The arena of what the renderer registers now: the level's (the server's registrations) until the client has started
+// the renderer, the renderer's own after that (each renderer's tr_init.cpp)
+memory::Arena R_RegistrationArena(void);

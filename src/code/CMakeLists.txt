@@ -50,7 +50,7 @@ target_sources(sp_engine_common INTERFACE
 	qcommon/stringed_ingame.cpp
 	qcommon/stringed_interface.cpp
 	qcommon/strip.cpp
-	qcommon/z_memman_pc.cpp
+	qcommon/mem_engine.cpp
 	server/exe_headers.cpp
 	server/sv_ccmds.cpp
 	server/sv_client.cpp
@@ -71,7 +71,7 @@ target_include_directories(sp_engine_common INTERFACE "${CMAKE_CURRENT_SOURCE_DI
 target_compile_definitions(sp_engine_common INTERFACE _JK2EXE)
 target_link_libraries(sp_engine_common INTERFACE modernjk_version vendored::gsl_lite modernjk_shared_common
 	modernjk_filesystem modernjk_safe_string modernjk_safe_files modernjk_sys_platform modernjk_client_engine modernjk_sound_engine
-	modernjk_ui_menus modernjk_collision_engine)
+	modernjk_ui_menus modernjk_collision_engine modernjk_memory_engine)
 
 if(modernjk_BUILD_SP)
 	add_executable(modernjk_sp WIN32)

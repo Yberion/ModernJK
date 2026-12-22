@@ -48,7 +48,7 @@ public:
     // initialise the heap
     CMiniHeap(int size)
     {
-        mHeap = (char*)Z_Malloc(size, memtag::TAG_GHOUL2, true);
+        mHeap = (char*)Mem_Allocate(size, memory::Tag::GHOUL2, memory::Fill::ZERO);
         mSize = size;
 #if _DEBUG
         mMaxAlloc = 0;
@@ -62,7 +62,7 @@ public:
     ~CMiniHeap()
     {
         if (mHeap) {
-            // the quake heap will be long gone, no need to free it Z_Free(mHeap);
+            // the program ends, its memory with it: no need for Mem_Free(mHeap);
         }
     }
 

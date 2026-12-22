@@ -418,7 +418,7 @@ public:
         mCacheInit = false;
         SWeatherZone::mMarkedOutside = false;
         for (int wz = 0; wz < mWeatherZones.size(); wz++) {
-            Z_Free(mWeatherZones[wz].mPointCache);
+            Mem_Free(mWeatherZones[wz].mPointCache);
             mWeatherZones[wz].mPointCache = nullptr;
         }
         mWeatherZones.clear();
@@ -452,7 +452,7 @@ public:
             Wz.mDepth = ((int)(Wz.mSize.mMaxs[2] - Wz.mSize.mMins[2]) + 31) >> 5;
 
             int arraySize = (Wz.mWidth * Wz.mHeight * Wz.mDepth);
-            Wz.mPointCache = (uint32_t*)Z_Malloc(arraySize * sizeof(uint32_t), memtag::TAG_POINTCACHE, true);
+            Wz.mPointCache = (uint32_t*)Mem_Allocate(arraySize * sizeof(uint32_t), memory::Tag::WEATHER, memory::Fill::ZERO);
         }
     }
 

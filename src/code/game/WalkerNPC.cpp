@@ -521,7 +521,7 @@ void G_CreateWalkerNPC(Vehicle_t** pVeh, const char* strAnimalType)
     memset(*pVeh, 0, sizeof(Vehicle_t));
     (*pVeh)->m_pVehicleInfo = &g_vehicleInfo[BG_VehicleGetIndex(strAnimalType)];
 #else
-    (*pVeh) = (Vehicle_t*)gi.Malloc(sizeof(Vehicle_t), memtag::TAG_G_ALLOC, true);
+    (*pVeh) = (Vehicle_t*)gi.Malloc(sizeof(Vehicle_t), memory::Tag::G_ALLOC, true);
     (*pVeh)->m_pVehicleInfo = &g_vehicleInfo[BG_VehicleGetIndex(strAnimalType)];
 #endif
 }

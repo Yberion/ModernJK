@@ -444,7 +444,7 @@ void CG_ScrollText(const char* str, int iPixelWidth)
     //
     // malloc space to hold it...
     //
-    char* psText = (char*)cgi_Z_Malloc(i + 1, memtag::TAG_TEMP_WORKSPACE);
+    char* psText = (char*)cgi_Z_Malloc(i + 1, memory::Tag::TEMP_WORKSPACE);
     //
     // now get the string...
     //

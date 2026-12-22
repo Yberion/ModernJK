@@ -36,44 +36,23 @@ void Q_VError(errorParm_t code, fmt::string_view fmt, fmt::format_args args)
     ri.Error(code, fmt, args);
 }
 
-// HUNK
-void* Hunk_AllocateTempMemory(int size)
+// the engine's memory, through the imports
+void* Mem_Allocate(std::size_t size, memory::Tag tag, memory::Fill fill)
 {
-    return ri.Hunk_AllocateTempMemory(size);
+    return ri.Mem_Allocate(size, tag, fill);
 }
 
-void Hunk_FreeTempMemory(void* buf)
+void* Mem_Allocate(memory::Arena arena, std::size_t size, memory::Tag tag, memory::Fill fill)
 {
-    ri.Hunk_FreeTempMemory(buf);
+    return ri.Mem_AllocateInArena(arena, size, tag, fill);
 }
 
-void* Hunk_Alloc(int size, ha_pref preference)
+void Mem_Free(void* block)
 {
-    return ri.Hunk_Alloc(size, preference);
+    ri.Mem_Free(block);
 }
 
-int Hunk_MemoryRemaining(void)
+std::size_t Mem_TagBytes(memory::Tag tag)
 {
-    return ri.Hunk_MemoryRemaining();
-}
-
-// ZONE
-void* Z_Malloc(int iSize, memtag_t eTag, bool bZeroit, int iAlign)
-{
-    return ri.Z_Malloc(iSize, eTag, bZeroit, iAlign);
-}
-
-void Z_Free(void* ptr)
-{
-    ri.Z_Free(ptr);
-}
-
-int Z_MemSize(memtag_t eTag)
-{
-    return ri.Z_MemSize(eTag);
-}
-
-void Z_MorphMallocTag(void* pvBuffer, memtag_t eDesiredTag)
-{
-    ri.Z_MorphMallocTag(pvBuffer, eDesiredTag);
+    return ri.Mem_TagBytes(tag);
 }

@@ -60,6 +60,7 @@ void RE_RegisterMedia_LevelLoadEnd(void)
 */
 void RE_BeginRegistration(glconfig_t* glconfigOut)
 {
+    r_clientStarted = true;
 
     R_Init();
 

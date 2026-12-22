@@ -88,7 +88,7 @@ static void GetClipboardData(char* buf, int buflen)
         buf[i] = ConvertUTF32ToExpectedCharset(utf32);
     }
 
-    Z_Free(cbd);
+    Mem_Free(cbd);
 }
 
 /*

@@ -1,6 +1,7 @@
 """Reads the zone's blocks a session printed (plan step 38, part 0) and sums them up.
 
-The log holds blocks of "ZONETAG <tag> bytes=<n> blocks=<n> calls=<n>" lines ended by "ZONESTATS bytes=<n> blocks=<n>
+The log holds blocks of "ZONETAG <tag> bytes=<n> blocks=<n> calls=<n>" lines, then (since plan step 38's part 2, the
+game's own zone_details) "ZONEARENA <arena> reserved=<n>" lines, ended by "ZONESTATS bytes=<n> blocks=<n>
 peak=<n> calls=<n> msec=<n>", each after a marker line ("ZONE client", "ZONE server", "ZONE client after vid_restart")
 or, without markers, in the order printed (the single player's sessions). The blocks come in pairs, the first at the
 half of a map's play (or before the single player's moves) and the second at its end: the allocations between the two
@@ -13,15 +14,18 @@ import sys
 from collections import defaultdict
 
 TAG = re.compile(r"ZONETAG (\S+) bytes=(-?\d+) blocks=(-?\d+) calls=(\d+)")
+ARENA = re.compile(r"ZONEARENA (\S+) reserved=(\d+)")
 STATS = re.compile(r"ZONESTATS bytes=(-?\d+) blocks=(-?\d+) peak=(-?\d+) calls=(\d+) msec=(-?\d+)")
 MARK = re.compile(r"ZONE (client after vid_restart|client|server)\s*$")
 
 
 def read_blocks(path):
-    """Returns the blocks per source: {source: [ {tags: {tag: (bytes, blocks, calls)}, stats: (...)} ]}."""
+    """Returns the blocks per source: {source: [ {tags: {tag: (bytes, blocks, calls)}, arenas: {arena: reserved},
+    stats: (...)} ]}."""
     blocks = defaultdict(list)
     source = "client"
     tags = {}
+    arenas = {}
     with open(path, encoding="latin-1") as log:
         for line in log:
             line = line.rstrip("\r\n")
@@ -33,10 +37,15 @@ def read_blocks(path):
             if tag:
                 tags[tag.group(1)] = tuple(int(v) for v in tag.groups()[1:])
                 continue
+            arena = ARENA.search(line)
+            if arena:
+                arenas[arena.group(1)] = int(arena.group(2))
+                continue
             stats = STATS.search(line)
             if stats:
-                blocks[source].append({"tags": tags, "stats": tuple(int(v) for v in stats.groups())})
+                blocks[source].append({"tags": tags, "arenas": arenas, "stats": tuple(int(v) for v in stats.groups())})
                 tags = {}
+                arenas = {}
     return blocks
 
 
@@ -68,6 +77,8 @@ def report(source, blocks, labels):
     for tag, (size, count, calls) in sorted(last["tags"].items(), key=lambda kv: -kv[1][0]):
         rate = sum(rates[tag]) / len(rates[tag]) if rates[tag] else 0
         print(f"| {tag} | {mb(size)} | {count} | {calls} | {rate:.1f} |")
+    if last["arenas"]:
+        print("\nThe arenas' blocks at the last block: " + ", ".join(f"{name} {mb(size)} MB" for name, size in last["arenas"].items()))
 
 
 def main():

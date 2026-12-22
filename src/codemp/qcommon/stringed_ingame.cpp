@@ -441,8 +441,8 @@ void CStringEdPackage::AddFlagReference(const char* psLocalReference, const char
 //
 static char* CopeWithDumbStringData(const char* psSentence, const char* psThisLanguage)
 {
-    const int iBufferSize = strlen(psSentence) * 3; // *3 to allow for expansion of anything even stupid string consisting entirely of elipsis chars
-    char* psNewString = (char*)Z_Malloc(iBufferSize, memtag::TAG_TEMP_WORKSPACE, false);
+    const int iBufferSize = strlen(psSentence) * 3 + 1; // *3 to allow for expansion of anything even stupid string consisting entirely of elipsis chars
+    char* psNewString = (char*)Mem_Allocate(iBufferSize, memory::Tag::TEMP_WORKSPACE);
     Q_strncpyz(psNewString, psSentence, iBufferSize);
 
     // this is annoying, I have to just guess at which languages to do it for (ie NOT ASIAN/MBCS!!!) since the
@@ -632,7 +632,7 @@ const char* CStringEdPackage::ParseLine(const char* psLine)
                     }
                 }
 
-                Z_Free(psSentence);
+                Mem_Free(psSentence);
             }
             else {
                 psErrorMessage = "Error parsing file: Unexpected \"" sSE_KEYWORD_LANG "\"\n";

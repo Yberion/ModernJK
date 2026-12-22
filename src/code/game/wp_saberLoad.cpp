@@ -151,27 +151,27 @@ saber_styles_t TranslateSaberStyle(const char* name)
 
 void WP_SaberFreeStrings(saberInfo_t& saber)
 {
-    if (saber.name && gi.bIsFromZone(saber.name, memtag::TAG_G_ALLOC)) {
+    if (saber.name && gi.bIsFromZone(saber.name, memory::Tag::G_ALLOC)) {
         gi.Free(saber.name);
         saber.name = nullptr;
     }
-    if (saber.fullName && gi.bIsFromZone(saber.fullName, memtag::TAG_G_ALLOC)) {
+    if (saber.fullName && gi.bIsFromZone(saber.fullName, memory::Tag::G_ALLOC)) {
         gi.Free(saber.fullName);
         saber.fullName = nullptr;
     }
-    if (saber.model && gi.bIsFromZone(saber.model, memtag::TAG_G_ALLOC)) {
+    if (saber.model && gi.bIsFromZone(saber.model, memory::Tag::G_ALLOC)) {
         gi.Free((void*)saber.model);
         saber.model = nullptr;
     }
-    if (saber.skin && gi.bIsFromZone(saber.skin, memtag::TAG_G_ALLOC)) {
+    if (saber.skin && gi.bIsFromZone(saber.skin, memory::Tag::G_ALLOC)) {
         gi.Free(saber.skin);
         saber.skin = nullptr;
     }
-    if (saber.brokenSaber1 && gi.bIsFromZone(saber.brokenSaber1, memtag::TAG_G_ALLOC)) {
+    if (saber.brokenSaber1 && gi.bIsFromZone(saber.brokenSaber1, memory::Tag::G_ALLOC)) {
         gi.Free(saber.brokenSaber1);
         saber.brokenSaber1 = nullptr;
     }
-    if (saber.brokenSaber2 && gi.bIsFromZone(saber.brokenSaber2, memtag::TAG_G_ALLOC)) {
+    if (saber.brokenSaber2 && gi.bIsFromZone(saber.brokenSaber2, memory::Tag::G_ALLOC)) {
         gi.Free(saber.brokenSaber2);
         saber.brokenSaber2 = nullptr;
     }

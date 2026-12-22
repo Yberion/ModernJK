@@ -25,7 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // (src/shared/ghoul2/engine/G2_API.h, src/shared/rd-common/tr_model.h), the same in its two renderers (the client's,
 // rd-vanilla, and the dedicated server's, rd-dedicated), each compiling it with its own tr_local.h: a model's
 // registration, the instances' memory over a renderer's restart, the gore marks on every model, the models' files a pure
-// server allows, the hunk cleared. Each renderer's own: whether a model goes through the server's registration
+// server allows, the arenas emptied. Each renderer's own: whether a model goes through the server's registration
 // (G2_RegistersOnServer, its tr_ghoul2.cpp)
 
 #include <tr_local.h>
@@ -43,12 +43,12 @@ void G2_RegisterLevelAnimations(const char* /*animName*/) {}
 
 void* G2_PersistentMalloc(size_t size)
 {
-    return Z_Malloc(size, memtag::TAG_GHOUL2);
+    return Mem_Allocate(size, memory::Tag::GHOUL2);
 }
 
 void G2_PersistentFree(const void* data)
 {
-    Z_Free(const_cast<void*>(data));
+    Mem_Free(const_cast<void*>(data));
 }
 
 // whether a gore mark is made on every model of an instance
@@ -77,8 +77,9 @@ bool R_ModelFileStillPure(const char* name, int pakChecksum)
 }
 
 extern void KillTheShaderHashTable(void);
-void RE_HunkClearCrap(void)
-{ // get your dirty sticky assets off me, you damn dirty hunk!
+// the arenas emptied: the shaders, the models and the skins they held forgotten
+void RE_ClearRegistrations(void)
+{
     KillTheShaderHashTable();
     R_ClearModels();
     tr.numShaders = 0;

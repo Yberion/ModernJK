@@ -1092,7 +1092,7 @@ void G_CreateSpeederNPC(Vehicle_t** pVeh, const char* strType)
     (*pVeh)->m_pVehicleInfo = &g_vehicleInfo[BG_VehicleGetIndex(strType)];
 #else
     // Allocate the Vehicle.
-    (*pVeh) = (Vehicle_t*)gi.Malloc(sizeof(Vehicle_t), memtag::TAG_G_ALLOC, true);
+    (*pVeh) = (Vehicle_t*)gi.Malloc(sizeof(Vehicle_t), memory::Tag::G_ALLOC, true);
     (*pVeh)->m_pVehicleInfo = &g_vehicleInfo[BG_VehicleGetIndex(strType)];
 #endif
 }

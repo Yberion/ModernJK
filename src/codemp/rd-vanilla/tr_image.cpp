@@ -333,7 +333,7 @@ static void R_MipMap2(unsigned* in, int inWidth, int inHeight)
 
     outWidth = inWidth >> 1;
     outHeight = inHeight >> 1;
-    temp = (unsigned int*)Hunk_AllocateTempMemory(outWidth * outHeight * 4);
+    temp = (unsigned int*)Mem_Allocate(outWidth * outHeight * 4, memory::Tag::TEMP_WORKSPACE);
 
     inWidthMask = inWidth - 1;
     inHeightMask = inHeight - 1;
@@ -367,7 +367,7 @@ static void R_MipMap2(unsigned* in, int inWidth, int inHeight)
     }
 
     memcpy(in, temp, outWidth * outHeight * 4);
-    Hunk_FreeTempMemory(temp);
+    Mem_Free(temp);
 }
 
 /*
@@ -485,7 +485,7 @@ static void R_Images_DeleteImageContents(image_t* pImage)
     assert(pImage); // should never be called with nullptr
     if (pImage) {
         qglDeleteTextures(1, &pImage->texnum);
-        Z_Free(pImage);
+        Mem_Free(pImage);
     }
 }
 
@@ -878,7 +878,7 @@ image_t* R_CreateImage(const char* name, const byte* pic, int width, int height,
         return image;
     }
 
-    image = (image_t*)Z_Malloc(sizeof(image_t), memtag::TAG_IMAGE_T, true);
+    image = (image_t*)Mem_Allocate(sizeof(image_t), memory::Tag::IMAGES, memory::Fill::ZERO);
     //	memset(image,0,sizeof(*image));	// true above does this
 
     // a name the driver gives, so that no other texture of the context has it (the output stage asks the driver too)
@@ -980,7 +980,7 @@ image_t* R_FindImageFile(const char* name, bool mipmap, bool allowPicmip, bool a
     }
 
     image = R_CreateImage((char*)name, pic, width, height, GL_RGBA, mipmap, allowPicmip, allowTC, glWrapClampMode);
-    Z_Free(pic);
+    Mem_Free(pic);
     return image;
 }
 
@@ -998,7 +998,7 @@ static void R_CreateDlightImage(void)
     R_LoadImage("gfx/2d/dlight", &pic, &width, &height);
     if (pic) {
         tr.dlightImage = R_CreateImage("*dlight", pic, width, height, GL_RGBA, false, false, false, GL_CLAMP);
-        Z_Free(pic);
+        Mem_Free(pic);
     }
     else { // if we dont get a successful load
         int x, y;
@@ -1096,7 +1096,7 @@ static void R_CreateFogImage(void)
     float d;
     float borderColor[4];
 
-    data = (unsigned char*)Hunk_AllocateTempMemory(FOG_S * FOG_T * 4);
+    data = (unsigned char*)Mem_Allocate(FOG_S * FOG_T * 4, memory::Tag::TEMP_WORKSPACE);
 
     // S is distance, T is depth
     for (x = 0; x < FOG_S; x++) {
@@ -1111,7 +1111,7 @@ static void R_CreateFogImage(void)
     // the border color at the edges.  OpenGL 1.2 has clamp-to-edge, which does
     // what we want.
     tr.fogImage = R_CreateImage("*fog", (byte*)data, FOG_S, FOG_T, GL_RGBA, false, false, false, GL_CLAMP);
-    Hunk_FreeTempMemory(data);
+    Mem_Free(data);
 
     borderColor[0] = 1.0;
     borderColor[1] = 1.0;

@@ -47,7 +47,7 @@ static int memPoolSize;
 static void Cvar_FreeString(char* string)
 {
     if (!lastMemPool || string < lastMemPool || string >= lastMemPool + memPoolSize) {
-        Z_Free(string);
+        Mem_Free(string);
     }
 }
 
@@ -372,7 +372,7 @@ cvar_t* Cvar_Get(const char* var_name, const char* var_value, cvarFlags_t flags,
         if (Any(var->flags & cvarFlags_t::CVAR_USER_CREATED)) {
             var->flags &= ~cvarFlags_t::CVAR_USER_CREATED;
             Cvar_FreeString(var->resetString);
-            var->resetString = CopyString(var_value);
+            var->resetString = Mem_CopyString(var_value);
 
             if (Any(flags & cvarFlags_t::CVAR_ROM)) {
                 // this variable was set by the user,
@@ -381,7 +381,7 @@ cvar_t* Cvar_Get(const char* var_name, const char* var_value, cvarFlags_t flags,
                 if (var->latchedString)
                     Cvar_FreeString(var->latchedString);
 
-                var->latchedString = CopyString(var_value);
+                var->latchedString = Mem_CopyString(var_value);
             }
         }
 
@@ -401,7 +401,7 @@ cvar_t* Cvar_Get(const char* var_name, const char* var_value, cvarFlags_t flags,
         if (!var->resetString[0]) {
             // we don't have a reset string yet
             Cvar_FreeString(var->resetString);
-            var->resetString = CopyString(var_value);
+            var->resetString = Mem_CopyString(var_value);
         }
         else if (var_value[0] && strcmp(var->resetString, var_value)) {
             Q_DPrintln(S_COLOR_YELLOW "Warning: cvar \"{}\" given initial values: \"{}\" and \"{}\"", var_name, var->resetString, var_value);
@@ -419,7 +419,7 @@ cvar_t* Cvar_Get(const char* var_name, const char* var_value, cvarFlags_t flags,
         if (var_desc && var_desc[0] != '\0') {
             if (var->description)
                 Cvar_FreeString(var->description);
-            var->description = CopyString(var_desc);
+            var->description = Mem_CopyString(var_desc);
         }
 
         // ZOID--needs to be set so that cvars the game sets as
@@ -451,17 +451,17 @@ cvar_t* Cvar_Get(const char* var_name, const char* var_value, cvarFlags_t flags,
     if (index >= cvar_numIndexes)
         cvar_numIndexes = index + 1;
 
-    var->name = CopyString(var_name);
-    var->string = CopyString(var_value);
+    var->name = Mem_CopyString(var_name);
+    var->string = Mem_CopyString(var_value);
     if (var_desc && var_desc[0] != '\0')
-        var->description = CopyString(var_desc);
+        var->description = Mem_CopyString(var_desc);
     else
         var->description = nullptr;
     var->modified = true;
     var->modificationCount = 1;
     var->value = Q_atof(var->string);
     var->integer = atoi(var->string);
-    var->resetString = CopyString(var_value);
+    var->resetString = Mem_CopyString(var_value);
     var->validate = false;
 
     // link the variable in
@@ -666,7 +666,7 @@ cvar_t* Cvar_Set2(const char* var_name, const char* value, cvarFlags_t defaultFl
             }
 
             Q_Println("{} will be changed upon restarting.", var_name);
-            var->latchedString = CopyString(value);
+            var->latchedString = Mem_CopyString(value);
             var->modified = true;
             var->modificationCount++;
             return var;
@@ -692,7 +692,7 @@ cvar_t* Cvar_Set2(const char* var_name, const char* value, cvarFlags_t defaultFl
 
     Cvar_FreeString(var->string); // free the old value string
 
-    var->string = CopyString(value);
+    var->string = Mem_CopyString(value);
     var->value = Q_atof(var->string);
     var->integer = atoi(var->string);
 
@@ -1636,7 +1636,7 @@ void Cvar_Defrag(void)
         }
     }
 
-    char* mem = (char*)Z_Malloc(totalMem, memtag::TAG_SMALL, false);
+    char* mem = (char*)Mem_Allocate(totalMem, memory::Tag::SMALL);
     nextMemPoolSize = totalMem;
     totalMem = 0;
 
@@ -1649,7 +1649,7 @@ void Cvar_Defrag(void)
     }
 
     if (lastMemPool) {
-        Z_Free(lastMemPool);
+        Mem_Free(lastMemPool);
     }
     lastMemPool = mem;
     memPoolSize = nextMemPoolSize;

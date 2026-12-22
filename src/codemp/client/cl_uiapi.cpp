@@ -165,7 +165,7 @@ static void GetClipboardData(char* buf, int buflen)
         buf[i] = ConvertUTF32ToExpectedCharset(utf32);
     }
 
-    Z_Free(cbd);
+    Mem_Free(cbd);
 }
 
 static int GetConfigString(int index, char* buf, int size)
@@ -574,7 +574,7 @@ void CL_BindUI(void)
         uii.Error = Q_VError;
         uii.Milliseconds = CL_Milliseconds;
         uii.RealTime = Com_RealTime;
-        uii.MemoryRemaining = Hunk_MemoryRemaining;
+        uii.MemoryRemaining = [] { return 64 * 1024 * 1024; }; // no module calls it: removed with their memory imports
 
         uii.Cvar_Create = CL_Cvar_Get;
         uii.Cvar_InfoStringBuffer = Cvar_InfoStringBuffer;

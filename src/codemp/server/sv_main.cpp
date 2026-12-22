@@ -638,7 +638,7 @@ void SVC_LoadWhitelist(void)
         return;
     }
 
-    data = (int32_t*)Z_Malloc(len, memtag::TAG_TEMP_WORKSPACE);
+    data = (int32_t*)Mem_Allocate(len, memory::Tag::TEMP_WORKSPACE);
 
     FS_Read(data, len, f);
     FS_FCloseFile(f);
@@ -649,7 +649,7 @@ void SVC_LoadWhitelist(void)
         svc_whitelist.insert(data[i]);
     }
 
-    Z_Free(data);
+    Mem_Free(data);
     data = nullptr;
 }
 

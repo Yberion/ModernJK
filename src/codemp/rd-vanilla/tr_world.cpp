@@ -678,7 +678,7 @@ static inline wireframeMapSurf_t* R_GetNewWireframeMapSurf(void)
     }
 
     // allocate memory for it and pass it back
-    (*next) = (wireframeMapSurf_t*)Z_Malloc(sizeof(wireframeMapSurf_t), memtag::TAG_ALL, true);
+    (*next) = (wireframeMapSurf_t*)Mem_Allocate(sizeof(wireframeMapSurf_t), memory::Tag::AUTOMAP, memory::Fill::ZERO);
     g_autoMapNextFree = &(*next)->next;
     return (*next);
 }
@@ -723,7 +723,7 @@ static inline void R_EvaluateWireframeSurf(msurface_t* surf)
 #endif
 
             // now go through the indices and add a point for each
-            nextSurf->points = (wireframeSurfPoint_t*)Z_Malloc(sizeof(wireframeSurfPoint_t) * face->numIndices, memtag::TAG_ALL, true);
+            nextSurf->points = (wireframeSurfPoint_t*)Mem_Allocate(sizeof(wireframeSurfPoint_t) * face->numIndices, memory::Tag::AUTOMAP, memory::Fill::ZERO);
             nextSurf->numPoints = face->numIndices;
             while (i < face->numIndices) {
                 points = &face->points[indices[i]][0];
@@ -872,14 +872,14 @@ void R_DestroyWireframeMap(void)
     next = g_autoMapFrame.surfs;
     while (next) {
         // free memory allocated for points on this surface
-        Z_Free(next->points);
+        Mem_Free(next->points);
 
         // get the next surface
         last = next;
         next = next->next;
 
         // free memory for this surface
-        Z_Free(last);
+        Mem_Free(last);
     }
 
     // invalidate everything
@@ -918,7 +918,7 @@ bool R_WriteWireframeMapToFile(void)
     }
 
     // allocate the memory we will need
-    out = (byte*)Z_Malloc(requiredSize, memtag::TAG_ALL, true);
+    out = (byte*)Mem_Allocate(requiredSize, memory::Tag::AUTOMAP, memory::Fill::ZERO);
     rOut = out;
 
     // now go through and put the data into the memory
@@ -937,7 +937,7 @@ bool R_WriteWireframeMapToFile(void)
 
     // now write the buffer, and close
     ri.FS_Write(rOut, requiredSize, f);
-    Z_Free(rOut);
+    Mem_Free(rOut);
     ri.FS_FCloseFile(f);
 
     return true;
@@ -958,13 +958,13 @@ bool R_GetWireframeMapFromFile(void)
         return false;
     }
 
-    surfs = (wireframeMapSurf_t*)Z_Malloc(len, memtag::TAG_ALL, true);
+    surfs = (wireframeMapSurf_t*)Mem_Allocate(len, memory::Tag::AUTOMAP, memory::Fill::ZERO);
     rSurfs = surfs;
     ri.FS_Read(surfs, len, f);
 
     while (i < len) {
         newSurf = R_GetNewWireframeMapSurf();
-        newSurf->points = (wireframeSurfPoint_t*)Z_Malloc(sizeof(wireframeSurfPoint_t) * surfs->numPoints, memtag::TAG_ALL, true);
+        newSurf->points = (wireframeSurfPoint_t*)Mem_Allocate(sizeof(wireframeSurfPoint_t) * surfs->numPoints, memory::Tag::AUTOMAP, memory::Fill::ZERO);
 
         // copy the surf data into the new surf
         // note - the surfs->points pointer is NOT pointing to valid memory, a pointer to that
@@ -984,7 +984,7 @@ bool R_GetWireframeMapFromFile(void)
     assert(i == len);
 
     ri.FS_FCloseFile(f);
-    Z_Free(rSurfs);
+    Mem_Free(rSurfs);
     return true;
 }
 

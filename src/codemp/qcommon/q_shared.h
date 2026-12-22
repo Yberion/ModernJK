@@ -242,14 +242,6 @@ enum class textStyleFlags_t {
 };
 template <> inline constexpr bool enableEnumFlags<textStyleFlags_t> = true;
 
-#if defined(_DEBUG) && !defined(BSPC)
-#define HUNK_DEBUG
-#endif
-
-enum class ha_pref { h_high, h_low, h_dontcare };
-
-void* Hunk_Alloc(int size, ha_pref preference);
-
 #define Com_Memset memset
 #define Com_Memcpy memcpy
 
@@ -1698,14 +1690,8 @@ inline constexpr int MAX_SERVERSTATUSREQUESTS = 16;
 // the mode of a chat message
 enum class sayMode_t { SAY_ALL, SAY_TEAM, SAY_TELL };
 
-// define the new memory tags for the zone, used by all modules now
-//
-#define TAGDEF(blah) TAG_##blah
-enum class memtag {
-#include "tags.h"
-};
-template <> inline constexpr bool enableEnumArithmetic<memtag> = true;
-typedef memtag memtag_t;
+// the memory's tags, the fill and the arenas, used by all modules
+#include <shared/memory/tag.h>
 
 // a gore mark a game asks of Ghoul2, one definition for the three games
 #include <shared/qcommon/q_ghoul2gore.h>

@@ -28,10 +28,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 namespace Zone {
 namespace detail {
-inline void* Malloc(int iSize, memtag_t eTag, bool bZeroit = false)
+inline void* Malloc(int iSize, memory::Tag eTag, bool bZeroit = false)
 {
 #ifdef _JK2EXE
-    return Z_Malloc(iSize, eTag, bZeroit);
+    return Mem_Allocate(iSize, eTag, bZeroit ? memory::Fill::ZERO : memory::Fill::NONE);
 #else
     return gi.Malloc(iSize, eTag, bZeroit);
 #endif
@@ -39,7 +39,8 @@ inline void* Malloc(int iSize, memtag_t eTag, bool bZeroit = false)
 inline int Free(void* pvAddress)
 {
 #ifdef _JK2EXE
-    return Z_Free(pvAddress);
+    Mem_Free(pvAddress);
+    return 0;
 #else
     return gi.Free(pvAddress);
 #endif
@@ -55,7 +56,7 @@ struct Deleter {
 /**
 Zone Allocator - for use with the STL
 */
-template <typename T, memtag_t tag> struct Allocator {
+template <typename T, memory::Tag tag> struct Allocator {
     Allocator() = default;
     template <typename U> Allocator(const Allocator<U, tag>&) {};
     using value_type = T;
@@ -66,11 +67,11 @@ template <typename T, memtag_t tag> struct Allocator {
         return static_cast<T*>(mem);
     }
     void deallocate(T* mem, std::size_t n) const NOEXCEPT { Deleter{}(mem); }
-    template <typename T2, memtag_t tag2> bool operator==(const Allocator<T2, tag2>&) const NOEXCEPT
+    template <typename T2, memory::Tag tag2> bool operator==(const Allocator<T2, tag2>&) const NOEXCEPT
     {
         return true; // free works regardless of size and tag
     }
-    template <typename T2, memtag_t tag2> bool operator!=(const Allocator<T2, tag2>&) const NOEXCEPT { return false; }
+    template <typename T2, memory::Tag tag2> bool operator!=(const Allocator<T2, tag2>&) const NOEXCEPT { return false; }
     // I think the standard guarantees automatic generation of this, but MSVC can't handle it.
     template <typename U> struct rebind {
         using other = Allocator<U, tag>;
@@ -82,7 +83,7 @@ template <typename T> using UniquePtr = std::unique_ptr<T, Deleter>;
 /**
 make_unique using Zone Allocations (with appropriate deleter)
 */
-template <typename T, memtag_t tag, typename... Args> inline UniquePtr<T> make_unique(Args&&... args)
+template <typename T, memory::Tag tag, typename... Args> inline UniquePtr<T> make_unique(Args&&... args)
 {
     UniquePtr<void> memory(Allocator<T, tag>{}.allocate(1));
     // placement new. may throw, in which case the unique_ptr will take care of freeing the memory.

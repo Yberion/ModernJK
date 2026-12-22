@@ -388,7 +388,7 @@ void* Bot_GetMemoryGame(int size)
 {
     void* ptr;
 
-    ptr = Z_Malloc(size, memtag::TAG_BOTGAME, true);
+    ptr = Mem_Allocate(size, memory::Tag::BOTS, memory::Fill::ZERO);
 
     return ptr;
 }
@@ -400,7 +400,7 @@ BotImport_FreeMemoryGame
 */
 void Bot_FreeMemoryGame(void* ptr)
 {
-    Z_Free(ptr);
+    Mem_Free(ptr);
 }
 
 /*
@@ -412,7 +412,7 @@ void* BotImport_GetMemory(int size)
 {
     void* ptr;
 
-    ptr = Z_Malloc(size, memtag::TAG_BOTLIB, true);
+    ptr = Mem_Allocate(size, memory::Tag::BOTS, memory::Fill::ZERO);
     return ptr;
 }
 
@@ -423,7 +423,7 @@ BotImport_FreeMemory
 */
 void BotImport_FreeMemory(void* ptr)
 {
-    Z_Free(ptr);
+    Mem_Free(ptr);
 }
 
 /*
@@ -433,10 +433,8 @@ BotImport_HunkAlloc
 */
 void* BotImport_HunkAlloc(int size)
 {
-    if (Hunk_CheckMark()) {
-        Q_Error(errorParm_t::ERR_DROP, "SV_Bot_HunkAlloc: Alloc with marks already set");
-    }
-    return Hunk_Alloc(size, ha_pref::h_high);
+    // the bots' map and chat files, kept for the level, outside the bots' budget (BOTS)
+    return Mem_Allocate(memory::Arena::LEVEL, size, memory::Tag::BOTS_LEVEL, memory::Fill::ZERO);
 }
 
 /*
@@ -627,7 +625,7 @@ extern botlib_export_t* GetBotLibAPI(int apiVersion, botlib_import_t* import);
 static int bot_Z_AvailableMemory(void)
 {
     const int iMaxBOTLIBMem = 8 * 1024 * 1024; // adjust accordingly.
-    return iMaxBOTLIBMem - Z_MemSize(memtag::TAG_BOTLIB);
+    return iMaxBOTLIBMem - static_cast<int>(Mem_TagBytes(memory::Tag::BOTS));
 }
 
 /*
@@ -640,9 +638,9 @@ void SV_BotInitBotLib(void)
     botlib_import_t botlib_import;
 
     if (debugpolygons)
-        Z_Free(debugpolygons);
+        Mem_Free(debugpolygons);
     bot_maxdebugpolys = Cvar_VariableIntegerValue("bot_maxdebugpolys");
-    debugpolygons = (struct bot_debugpoly_s*)Z_Malloc(sizeof(bot_debugpoly_t) * bot_maxdebugpolys, memtag::TAG_BOTLIB, true);
+    debugpolygons = (struct bot_debugpoly_s*)Mem_Allocate(sizeof(bot_debugpoly_t) * bot_maxdebugpolys, memory::Tag::BOTS, memory::Fill::ZERO);
 
     botlib_import.Trace = BotImport_Trace;
     botlib_import.EntityTrace = BotImport_EntityTrace;

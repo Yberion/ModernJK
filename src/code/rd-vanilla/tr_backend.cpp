@@ -1452,7 +1452,7 @@ const void* RB_SwapBuffers(const void* data)
         long sum = 0;
         unsigned char* stencilReadback;
 
-        stencilReadback = (unsigned char*)R_Malloc(glConfig.vidWidth * glConfig.vidHeight, memtag::TAG_TEMP_WORKSPACE, false);
+        stencilReadback = (unsigned char*)Mem_Allocate(glConfig.vidWidth * glConfig.vidHeight, memory::Tag::TEMP_WORKSPACE);
         Output_MakeReadable(render_output::Buffers::DepthStencil, 0, 0, glConfig.vidWidth, glConfig.vidHeight);
         qglReadPixels(0, 0, glConfig.vidWidth, glConfig.vidHeight, GL_STENCIL_INDEX, GL_UNSIGNED_BYTE, stencilReadback);
         Output_DrawScene();
@@ -1462,7 +1462,7 @@ const void* RB_SwapBuffers(const void* data)
         }
 
         backEnd.pc.c_overDraw += sum;
-        R_Free(stencilReadback);
+        Mem_Free(stencilReadback);
     }
 
     // the scene into the window, with the player's brightness

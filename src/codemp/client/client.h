@@ -334,7 +334,7 @@ typedef struct clientStatic_s {
 
     char servername[MAX_OSPATH]; // name of server from original connect (used by reconnect)
 
-    // when the server clears the hunk, all of these must be restarted
+    // when the server empties the level's memory, all of these must be restarted
     bool rendererStarted;
     bool soundStarted;
     bool soundRegistered;

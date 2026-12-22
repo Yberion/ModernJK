@@ -586,7 +586,7 @@ static void SV_CloseDownload(client_t* cl)
     // Free the temporary buffer space
     for (i = 0; i < MAX_DOWNLOAD_WINDOW; i++) {
         if (cl->downloadBlocks[i]) {
-            Z_Free(cl->downloadBlocks[i]);
+            Mem_Free(cl->downloadBlocks[i]);
             cl->downloadBlocks[i] = nullptr;
         }
     }
@@ -759,7 +759,7 @@ void SV_NextDownloadBlock(client_t* cl, svDownloadBlock_t* out)
         curindex = (cl->downloadCurrentBlock % MAX_DOWNLOAD_WINDOW);
 
         if (!cl->downloadBlocks[curindex])
-            cl->downloadBlocks[curindex] = (unsigned char*)Z_Malloc(MAX_DOWNLOAD_BLKSIZE, memtag::TAG_DOWNLOAD, true);
+            cl->downloadBlocks[curindex] = (unsigned char*)Mem_Allocate(MAX_DOWNLOAD_BLKSIZE, memory::Tag::DOWNLOAD, memory::Fill::ZERO);
 
         cl->downloadBlockSize[curindex] = FS_Read(cl->downloadBlocks[curindex], MAX_DOWNLOAD_BLKSIZE, cl->download);
 

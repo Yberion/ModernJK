@@ -32,23 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define Q3CONFIG_CFG Q3CONFIG_NAME                  // the name the file system knows this engine's configuration file by
 inline constexpr bool FS_MODULES_FROM_PAKS = false; // the modules are loaded from folders only
 
-// the memory of a file read whole carries the file's name (in the builds that label memory)
-static inline void FS_LabelFile(const void* buffer, const char* name)
-{
-    Z_Label(buffer, name);
-}
-
 // What the multiplayer engine has and this one has not, as the file system uses it:
-
-// no temporary memory on the hunk
-static inline void* Hunk_AllocateTempMemory(int size)
-{
-    return Z_Malloc(size, memtag::TAG_TEMP_WORKSPACE, false);
-}
-static inline void Hunk_FreeTempMemory(void* buffer)
-{
-    Z_Free(buffer);
-}
 
 // no description of a cvar
 static inline cvar_t* Cvar_Get(const char* name, const char* value, cvarFlags_t flags, const char*)

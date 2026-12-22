@@ -480,7 +480,7 @@ void trap_CIN_SetExtents(int handle, int x, int y, int w, int h)
     Q_syscall(cgameImport_t::CG_CIN_SETEXTENTS, handle, x, y, w, h);
 }
 
-void* cgi_Z_Malloc(int size, memtag_t tag)
+void* cgi_Z_Malloc(int size, memory::Tag tag)
 {
     return (void*)Q_syscall(cgameImport_t::CG_Z_MALLOC, size, tag);
 }

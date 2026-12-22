@@ -1051,11 +1051,19 @@ intptr_t CL_CgameSystemCalls(intptr_t* args)
         CIN_SetExtents(args[1], args[2], args[3], args[4], args[5]);
         return 0;
 
-    case cgameImport_t::CG_Z_MALLOC:
-        return (intptr_t)Z_Malloc(args[1], (memtag_t)args[2], false);
+    case cgameImport_t::CG_Z_MALLOC: {
+        // the module passes two ints: only their 32 bits count, what a call through variable arguments leaves above them
+        // is not told
+        const int size = static_cast<int>(args[1]);
+        const int tag = static_cast<int>(args[2]);
+        if (size < 0 || tag < 0 || tag >= static_cast<int>(memory::TAG_COUNT)) {
+            Q_Error(errorParm_t::ERR_DROP, "CG_Z_MALLOC: bad size {} or tag {}", size, tag);
+        }
+        return (intptr_t)Mem_Allocate(size, static_cast<memory::Tag>(tag));
+    }
 
     case cgameImport_t::CG_Z_FREE:
-        Z_Free((void*)VMA(1));
+        Mem_Free((void*)VMA(1));
         return 0;
 
     case cgameImport_t::CG_UI_SETACTIVE_MENU:
@@ -1333,12 +1341,6 @@ void CL_InitCGame(void)
     //  have the renderer touch all its images, so they are present
     //  on the card even if the driver does deferred loading
     re.EndRegistration();
-
-    // make sure everything is paged in
-    //	if (!Sys_LowPhysicalMemory())
-    {
-        Com_TouchMemory();
-    }
 
     // clear anything that got printed
     Con_ClearNotify();

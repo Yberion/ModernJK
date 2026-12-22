@@ -565,9 +565,9 @@ void SG_ReadServerConfigStrings(void)
     for (int i = 0; i < MAX_CONFIGSTRINGS; i++) {
         if (i != CS_SYSTEMINFO) {
             if (sv.configstrings[i]) {
-                Z_Free(sv.configstrings[i]);
+                Mem_Free(sv.configstrings[i]);
             }
-            sv.configstrings[i] = CopyString("");
+            sv.configstrings[i] = Mem_CopyString("");
         }
     }
 
@@ -752,7 +752,7 @@ static bool SG_ReadScreenshot(bool set_as_loading_screen, void* screenshot_ptr)
     byte* jpeg_data = nullptr;
 
     if (is_succeed) {
-        jpeg_data = static_cast<byte*>(::Z_Malloc(static_cast<int>(screenshot_length + 4096), memtag::TAG_TEMP_WORKSPACE, false));
+        jpeg_data = static_cast<byte*>(::Mem_Allocate(screenshot_length + 4096, memory::Tag::TEMP_WORKSPACE));
     }
 
     //
@@ -790,11 +790,11 @@ static bool SG_ReadScreenshot(bool set_as_loading_screen, void* screenshot_ptr)
     }
 
     if (jpeg_data) {
-        ::Z_Free(jpeg_data);
+        ::Mem_Free(jpeg_data);
     }
 
     if (image) {
-        ::Z_Free(image);
+        ::Mem_Free(image);
     }
 
     return is_succeed;
@@ -893,7 +893,7 @@ static void SG_WriteScreenshot(bool qbAutosave, const char* psMapName)
 
     size_t iJPGDataSize = 0;
     size_t bufSize = SG_SCR_WIDTH * SG_SCR_HEIGHT * 3;
-    byte* pJPGData = (byte*)Z_Malloc(static_cast<int>(bufSize), memtag::TAG_TEMP_WORKSPACE, false, 4);
+    byte* pJPGData = (byte*)Mem_Allocate(bufSize, memory::Tag::TEMP_WORKSPACE);
 
     // both pictures have their rows from the top: the screen's copy (RE_GetScreenShot) and the level's picture as read
     iJPGDataSize = re.SaveJPGToBuffer(pJPGData, bufSize, JPEG_IMAGE_QUALITY, SG_SCR_WIDTH, SG_SCR_HEIGHT, pbRawScreenShot, 0, true);
@@ -903,7 +903,7 @@ static void SG_WriteScreenshot(bool qbAutosave, const char* psMapName)
 
     saved_game.write_chunk(INT_ID('S', 'H', 'O', 'T'), pJPGData, static_cast<int>(iJPGDataSize));
 
-    Z_Free(pJPGData);
+    Mem_Free(pJPGData);
     SCR_TempRawImage_CleanUp();
 }
 #endif

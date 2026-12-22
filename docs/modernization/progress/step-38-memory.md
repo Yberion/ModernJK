@@ -8,12 +8,12 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 |---|---|---|
 | 0 | the inventory of the two managers and of their callers (section 3), the survey, the memory measured over several maps, the decisions | ✅ done (14 December 2026): the inventory (section 3), the survey ([../surveys/memory-allocators.md](../surveys/memory-allocators.md)), the memory measured (section 4), decisions 1 to 16 (section 2), the saved game's check made to replay (section 4.3) |
 | 1 | the library: the blocks, the tags freed together, the arenas, its tests (decisions 3, 11, 12, 15, 17) | ✅ done (14 December 2026, section 5): `src/shared/memory`, `test/memory`; VM validations ALL OK |
-| 2 | both engines and the renderers on it, the hunk's one meaning, the new names, each call reviewed (decisions 4, 13, 16) | ⏳ |
-| 3 | the defects, in the new code (decision 6) | ⏳ |
-| 4 | the modules' imports one set (decision 5) | ⏳ |
+| 2 | both engines and the renderers on it, the hunk's one meaning, the new names, each call reviewed (decisions 4, 13, 16) | ✅ done (14 December 2026, section 6: decisions 18 to 27; the engines' part of the library, `src/shared/memory/engine`; the single player's `.shader` files read once a map) and audited (22 December 2026, section 7: decisions 28 to 35); VM validations ALL OK |
+| 3 | the defects left, in the new code (decision 6; section 7.4 tells which), the string pool of the single player's game that a release build overflows (section 3.8) with them | ⏳ |
+| 4 | the modules' imports one set (decisions 5 and 29) | ⏳ |
 | 5 | the review of what allocates outside the zone (decision 16) | ⏳ |
 | 6 | the whole program on mimalloc, measured (decision 17) | ⏳ |
-| 7 | the end: the load's time and the tick against the code before the step, in the same session (decision 2) | ⏳ |
+| 7 | the end: the load's time, the tick and the processes' memory against the code before the step, in the same session (decision 2) | ⏳ |
 
 ## 2. The decisions
 
@@ -31,9 +31,27 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 12. **A 16-byte header for the blocks freed one by one** (14 December 2026): their tag and size, in place of today's 36 bytes, so that `zone_details` keeps its figures per tag (and decision 7's count) and the blocks keep 16 bytes' alignment; the arenas count per tag without a header.
 13. **New names everywhere** (14 December 2026): the engines', the renderers' and the modules' calls take the new system's names (about 900 calls), each call read again when it changes.
 14. **The parts** (14 December 2026): 1, the library (the blocks, the tags freed together, the arenas, its tests); 2, both engines and the renderers on it, the hunk's one meaning; 3, the defects, in the new code; 4, the modules' imports; 5, the review of every place that allocates, outside the zone too (the right lifetime, the right moment: the allocations at each frame, the single player cgame's random draws); 6, the whole program on mimalloc (decision 17), measured; 7, the end: the load's time and the tick, the code before the step and the result in the same session.
-15. **No magic numbers** (14 December 2026): the blocks carry no magic number in their header and no tail; the builds with AddressSanitizer of the tests and the fuzzers find the overflows, the blocks freed twice and the pointers the system did not give (mimalloc's debug mode was to check the debug builds too, until decision 17), the release builds check nothing, as Doom 3 BFG's, O3DE's and Unreal Engine's keep such checks to their debug builds (the survey's section 3). Today's tail only sees a write into the 4 bytes after a block, when the block is freed: Jedi Outcast's skin (defect 7) writes 64 bytes past its block and is not seen.
+15. **No magic numbers** (14 December 2026; changed by decision 29, which puts a mark back in the header): the blocks carry no magic number in their header and no tail; the builds with AddressSanitizer of the tests and the fuzzers find the overflows, the blocks freed twice and the pointers the system did not give (mimalloc's debug mode was to check the debug builds too, until decision 17), the release builds check nothing, as Doom 3 BFG's, O3DE's and Unreal Engine's keep such checks to their debug builds (the survey's section 3). Today's tail only sees a write into the 4 bytes after a block, when the block is freed: Jedi Outcast's skin (defect 7) writes 64 bytes past its block and is not seen.
 16. **Each call reviewed when it is renamed** (14 December 2026): part 2 renames the calls of the zone and the hunk and reviews each one (its tag, its lifetime, its moment), read once; part 5 reviews what allocates outside the zone (the `new` at each frame, the standard containers, the single player cgame's random draws).
-17. **mimalloc taken out** (14 December 2026, after part 1 was first written on it): the library on the C++ allocation functions (`::operator new` without exceptions), the C library's allocator under them. The measure of part 0 (section 4.2) gives the zone at most 97 allocations a second in play, none in the multiplayer, and about 7,000 per map at the loads: the allocator's speed, which mimalloc was for, does not matter there. What it still gave: a heap destroyed whole, for one tag (`G_ALLOC`, 2,093 to 5,413 blocks a level), which a list of the tag's blocks gives as well (16 bytes more per block of that tag only); its debug checks, which AddressSanitizer gives in its builds, and better without it, since it then sees every block itself with the three compilers (mimalloc's tracking of AddressSanitizer was for GCC and clang only); against 1.9 MB of code to keep up to date and its settings to watch (its arm64 default beyond the Raspberry Pi 4, its AddressSanitizer flag that MSVC's link refuses). The one place it may make a difference is the whole program's `new`, made at each frame (the Ghoul2 surfaces, the effects): part 6 keeps that trial, mimalloc vendored again then if the measure asks for it. Decisions 9 and 10 replaced, 11 and 15 without mimalloc.
+17. **mimalloc taken out** (14 December 2026, after part 1 was first written on it; the C++ allocation functions replaced by the C library's, decision 31): the library on the C++ allocation functions (`::operator new` without exceptions), the C library's allocator under them. The measure of part 0 (section 4.2) gives the zone at most 97 allocations a second in play, none in the multiplayer, and about 7,000 per map at the loads: the allocator's speed, which mimalloc was for, does not matter there. What it still gave: a heap destroyed whole, for one tag (`G_ALLOC`, 2,093 to 5,413 blocks a level), which a list of the tag's blocks gives as well (16 bytes more per block of that tag only); its debug checks, which AddressSanitizer gives in its builds, and better without it, since it then sees every block itself with the three compilers (mimalloc's tracking of AddressSanitizer was for GCC and clang only); against 1.9 MB of code to keep up to date and its settings to watch (its arm64 default beyond the Raspberry Pi 4, its AddressSanitizer flag that MSVC's link refuses). The one place it may make a difference is the whole program's `new`, made at each frame (the Ghoul2 surfaces, the effects): part 6 keeps that trial, mimalloc vendored again then if the measure asks for it. Decisions 9 and 10 replaced, 11 and 15 without mimalloc.
+18. **The engines' side of the library** (14 December 2026, part 2's question 1): an engine part, `src/shared/memory/engine`, which each engine compiles as it does the collision's: one `memory::System` per program, reached by free functions in the engine's style: `Mem_Allocate(size, tag, fill)` for `Z_Malloc` and `S_Malloc`, `Mem_Free` for `Z_Free`, `Mem_FreeTag` for `Z_TagFree`, `Mem_Allocate(arena, size, tag, fill)` for `Hunk_Alloc`, `Mem_TagBytes` for `Z_MemSize`, `Mem_CopyString` for `CopyString`; `Hunk_Clear` named `Com_ClearLevel` (it still shuts the modules and the videos down). The renderers define the same names over `ri`, which the code they share with the engines calls. The zeroing `bool` becomes `memory::Fill`; `memory::Tag` has a header of its own (`src/shared/memory/tag.h`), which `q_shared.h` includes, so that the modules do not include the rest of the library's headers.
+19. **The arena of each allocation** (14 December 2026, question 2): one rule for both engines, the renderer choosing: what is registered before the client's renderer has started (the server's registrations, the bots' data) goes into `Arena::LEVEL`, reset when the server loads a map; what the started renderer registers goes into `Arena::RENDERER` (`Arena::RENDERING` in the code, decision 28), reset by the engine at each stop of the renderer (each map, `vid_restart`). The dedicated server puts everything into `LEVEL`. `Hunk_SetMark`, `Hunk_CheckMark`, `Com_TheHunkMarkHasBeenMade`, the single player's import `Hunk_ClearToMark` and the bots' check of the mark are removed. The single player's first start of its renderer after a map's load keeps what its server registered (decision 4); a `vid_restart` empties both arenas in the single player and in the multiplayer without a local server, as today.
+20. **The tags sorted** (14 December 2026, question 3): `HUNK` replaced by what the arenas hold: `WORLD` (the renderer's map, the curves' grids, the single player's triangle soups), `SHADERS`, `SKINS`, `MODELS` (the models' records), `RENDERER` (the back end's buffers, the extensions' list) and `BOTLIB_LEVEL` (the bots' map and chat files), named `RENDER_BUFFERS` and `BOTS_LEVEL` in the code, and `BOTLIB` `BOTS` (decision 28); the latter outside the bots' budget of 8 MB of `BOTLIB` (`src/codemp/server/sv_bot.cpp:627-631`), by which the bots free their routes' caches when less than 1 MB is left (`src/codemp/botlib/be_aas_route.cpp:1594`): counted in `BOTLIB`, the arena's bytes would change the bots' play. `TEXTPOOL` and `GP2` are one `PARSER` (the same GenericParser2); `BSP_DISKIMAGE` is named `MAP_FILE`, `IMAGE_T` `IMAGES`, `POINTCACHE` `WEATHER`, `NEWDEL` `LOOPBACK`.
+21. **The modules' tags** (14 December 2026, question 4): `memtag` replaced by `memory::Tag` everywhere in part 2, the game modules included (59 uses), both trees' `tags.h` removed; the single player cgame's tag, a number across its system call (`src/code/client/cl_cgame.cpp:1055`), converted there. The modules' imports keep their form until part 4.
+22. **No static blocks** (14 December 2026, question 5; replaced by decision 32, its estimate having missed the configuration strings): `Mem_CopyString` always allocates, and a request of 0 bytes gets a block, in place of today's static blocks for `""`, `"0"` to `"9"` and `Z_Malloc(0)` (`TAG_STATIC`, which `Z_Free` recognised by their header and did not free; the library has no such block, and freeing one would be undefined). Over 400 of the multiplayer's cvars have an empty or one-digit value (counted in its `Cvar_Get` calls), each kept with its default: about 1,000 blocks, 35 to 70 KB by estimate, allocated at the program's start.
+23. **The models' files read with their tag** (14 December 2026, question 6): `FS_ReadFile` takes a tag (`FILESYS` when none is given), and the models' cache passes the tag of the file's extension (`.md3`, `.glm`, `.gla`); `Z_MorphMallocTag` and its two `ri` imports are removed. A file's type is known from its header only once it is read: a file whose header does not match its extension is counted under its extension's tag.
+24. **The temporary memory** (14 December 2026, question 7): blocks freed one by one, `Mem_Allocate(size, memory::Tag::TEMP_WORKSPACE)` and `Mem_Free`; `Hunk_AllocateTempMemory`, `Hunk_FreeTempMemory`, `Hunk_ClearTempMemory` and their two `ri` imports removed.
+25. **The purge** (14 December 2026, question 8): today's order (the map's file, the images not of this level, the models not of this level), without a pause, each step only when its owner is loaded (defect 5 fixed in that code, shown in part 3); then `zone_details` and a fatal error naming the size and the tag, as today. `zone_memrecovertest` (5 MB blocks allocated until a purge happens: today, the machine's whole memory first), `com_validateZone` and `Com_TouchMemory` removed (the cvar's default, 0, checked nothing).
+26. **The commands** (14 December 2026, question 9): `zone_stats` and `zone_details` keep their names, which the tools and the documents use; `zone_details` prints the lines the tools read (`ZONETAG <tag> bytes=<n> blocks=<n> calls=<n>`, `ZONESTATS bytes=<n> blocks=<n> peak=<n> calls=<n> msec=<n>`) and a line per arena with its reserved bytes, which `docs/modernization/tools/memory/zone_report.py` reads too.
+27. **Part 2 in one commit** (14 December 2026, question 10): the code the engines share needs the new names in both at once; no time measured in it (part 7 measures the load's time and the tick).
+28. **The names the macros forced kept** (22 December 2026): `Arena::RENDERING`, `Tag::RENDER_BUFFERS`, `Tag::BOTS` and `Tag::BOTS_LEVEL`; `RENDERER` and `BOTLIB` are compile definitions of the project, which would have had to be renamed (17 and 25 uses).
+29. **The mark back in the header, the game's blocks in an arena of their own** (22 December 2026; decision 15 changed): the 4 bytes the 16-byte header left unused hold a mark, so that `Mem_Free` refuses in every build, with a message, what is not a block in use (memory of an arena, another allocator's, most blocks freed twice), at no memory and one comparison. The blocks of a tag freed together (`G_ALLOC`) lie in an arena of their own, rounded up to a power of two, one given back the next given for its size (after the pool of `soal_core`, the core library of a port of Skies of Arcadia Legends): the list and its 16 bytes a block, and the table of addresses part 2 had added, are gone. Whether a text is the game's own block (`gi.bIsFromZone`, 32 calls) is answered by the address first, within the few blocks of that arena, then by the mark in front of it: no byte is read in front of a literal, as the old zone did, nor of the number a saved game's load can leave in a saber's model. Part 4 keeps the question as the single player's third import: having the game copy each literal instead touches about 250 places, where one forgotten corrupts the heap.
+30. **The `.shader` files' text kept, the shaders made again** (22 December 2026; decision 4's extent): the client's start of the renderer makes its own shaders and models' records again (about 0.4 MB beside the server's); keeping the server's tables too would need `R_Init` to clear all of `tr` but them, for no gain a player sees.
+31. **The C library's allocation functions** (22 December 2026; decision 17's changed): `std::calloc` for a zeroed block, `std::malloc` for the others. `::operator new` then a fill wrote every page of a large zeroed block: a dedicated server's working set 57.2 MB in place of 46.6 (0.87 MB for each client's slot nobody uses). An exception to R.10 of the C++ Core Guidelines, in [GUIDELINES.md](../../../GUIDELINES.md) section 5.
+32. **The short texts shared again** (22 December 2026; decision 22 replaced): `Mem_CopyString` gives one shared text for `""` and for each digit, which `Mem_Free` knows by their addresses, without a header. Decision 22 counted the cvars only: every configuration string is set to `""` at each map's load, 1,700 in the multiplayer, 1,300 in Jedi Academy, 1,024 in Jedi Outcast; without the shared texts a listen server had 3,277 blocks more.
+33. **The arenas keep a block, a large request apart** (22 December 2026; decision 11 made precise): at its reset an arena keeps one block of 2 MiB, so that one emptied often takes nothing from the system (300 small records of a frame: 0.7 µs, where it was 14 and `new` and `delete` take 6; what part 3 or 5 needs for the surfaces of each frame, defect 9); a request over 256 KB that the block being filled has no room for takes a block of its own, that block going on being filled (the renderer's arena on Jedi Outcast's `yavin_swamp` 20.4 million bytes in place of 22.0; on `t2_rancor` 20.1 in place of 19.9, its last block being hardly used). In the builds with AddressSanitizer what an arena has not given is marked, with a gap behind each allocation: a write past one is reported, as past an ordinary block.
+34. **The memory outlives the program's end, its purge raises nothing, the console's signals on the main thread** (22 December 2026): the engine's `System` is never destroyed (a renderer's library still loaded after an error inside an error frees its gore marks later); the purge is `noexcept`, as an allocation is in progress; on Windows Ctrl+C or the console's closing, which Windows tells on a thread of its own, is taken by the main thread at its next read of the console, where the handler shut the server down while the main thread ran (section 3.5).
+35. **Defect 2 fixed in part 2** (22 December 2026; decision 6's order changed for it): the OpenGL extensions' list freed at each map lay in a small block of the heap, whose page stayed readable; in an arena's block of 2 MiB, its read by the menu "Driver info" would likely crash. The multiplayer keeps the driver's own text, as the single player does.
 
 ## 3. Part 0: the inventory (14 December 2026)
 
@@ -41,6 +59,8 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 
 - Four readers in parallel, read only: the two managers function by function; the multiplayer engine's callers (with the code of `src/shared` it compiles); the single-player engine's callers (its menus are part of the engine, not a module); the game modules of the three games. Each difference classed as in step 34: form (the same result for every input), type (it follows a difference of types or interfaces), behaviour, a check one copy has, one tree only.
 - The points this section's decisions rest on were verified at the code at the step's start (the files and lines cited); the defects found by reading only, not yet reproduced in a game, are marked "read"; those a reader reported and that were not verified again are in section 3.11's second table.
+
+The lines this section cites are those of the code before the step (the worktree `E:/Git/jka/ModernJK_pre38`), several files being gone since.
 
 ### 3.2 The two managers, function by function
 
@@ -221,3 +241,133 @@ The game itself is unchanged: a player's load of a saved game turns the cheats o
 - `test/memory` (`modernjk.memory`): the blocks and their figures, the zero fill and the alignment, an empty block, a tag freed together with blocks of its list freed alone before (its head, its middle, its tail) and a block of another tag kept, an empty list freed, 100,000 arena allocations over three blocks, a request of 5,000,000 bytes in a block of its own, the other arena apart, the reset, the peak, the purge called twice for a size no machine gives, the sizes a header would overflow refused without a purge, every tag named: passed with clang's release, debug and AddressSanitizer builds (the test runs with `allocator_may_return_null=1`, so that the size no machine gives returns a null pointer under AddressSanitizer as without it).
 - clang-tidy (`windows-clang-tidy`) at zero on the library and its test; clang-format 23 without a change; the whole of clang's release build, its 24 tests passed.
 - VM validations ALL OK: `modernjk.memory` passed with GCC 15 and clang on Linux (release, debug, AddressSanitizer) and MSVC on Windows (release, debug, AddressSanitizer); no warning.
+
+## 6. Part 2: both engines and the renderers on the library (14 December 2026)
+
+### 6.1 What changed
+
+- **The engines' part of the library** (decision 18): `src/shared/memory/engine` (`mem_public.h`, `mem_engine.cpp`), compiled by each engine, after the C++ Core Guidelines (clang-tidy at zero with the library's checks): one `memory::System` for the program, made at its first use by the main thread; an allocation that fails once the purge has freed what it could prints `zone_details` and stops the program with a fatal error naming the size and the tag, as before; the commands `zone_stats` and `zone_details`. Each tree's own part, `qcommon/mem_engine.cpp`: the purge (`Mem_Purge`) and the level's end (`Com_ClearLevel`). Both `z_memman_pc.cpp` and both `tags.h` are removed; the tags, the fill and the arenas are in `src/shared/memory/tag.h`, which both trees' `q_shared.h` include.
+- **The names** (decision 13), what replaces what:
+
+| before | now |
+|---|---|
+| `Z_Malloc`, `S_Malloc` (tag `SMALL`), the renderers' `R_Malloc`, the single player's `CL_Malloc` | `Mem_Allocate(size, tag, fill)` |
+| `Z_Free`, `R_Free`, `R_ImageFree`, `Hunk_FreeTempMemory` | `Mem_Free` |
+| `Z_TagFree` | `Mem_FreeTag` (`G_ALLOC` only, the one tag freed together) |
+| `Z_MemSize`, `R_MemSize` | `Mem_TagBytes` |
+| `CopyString` | `Mem_CopyString` (the short texts shared, decision 32) |
+| `Hunk_Alloc`, `R_Hunk_Alloc` | `Mem_Allocate(R_RegistrationArena(), size, tag, fill)`, the tag the content (decision 20), the arena the renderer's (decision 19); the bots' `Mem_Allocate(memory::Arena::LEVEL, size, memory::Tag::BOTS_LEVEL, memory::Fill::ZERO)` |
+| `Hunk_AllocateTempMemory`, `R_ImageMalloc` | `Mem_Allocate(size, memory::Tag::TEMP_WORKSPACE)` (decision 24) |
+| `Hunk_Clear` | `Com_ClearLevel` (the multiplayer's still shuts the modules and the videos down) |
+| `Hunk_ClearToMark` | `Mem_Reset(memory::Arena::RENDERING)` |
+| `Z_IsFromZone` (the single player game's `gi.bIsFromZone`) | `Mem_Holds`: the address, then the mark in front of it (decision 29) |
+| `Z_MorphMallocTag` | the models' file read with its tag (decision 23): `FS_ReadFile(name, buffer, tag)`, the renderers' `ri.FS_ReadFileWithTag`; the default `.gla` in `MODEL_GLA` |
+| `re->HunkClearCrap` | `re->ClearRegistrations` |
+| `Hunk_SetMark`, `Hunk_CheckMark`, `Com_TheHunkMarkHasBeenMade`, `Hunk_ClearTempMemory`, the renderer's `Hunk_MemoryRemaining`, `Z_Size`, `Z_Validate`, `Com_TouchMemory`, `com_validateZone`, `zone_memrecovertest`, the static block of `Z_Malloc(0)` | removed |
+
+- **The interfaces**: the renderers' imports `Mem_Allocate`, `Mem_AllocateInArena`, `Mem_Free`, `Mem_TagBytes`, `FS_ReadFileWithTag` in place of the eight of the multiplayer and the five of the single player; `REF_API_VERSION` 24 in the multiplayer, 28 in the single player; the single players' `GAME_API_VERSION` 21, as the tags' numbers their games pass changed (section 7). The modules' imports keep their form until part 4 (decision 21): their 59 tags are `memory::Tag`'s; the single player cgame's tag, a number across its system call, is checked against the tags' count there, and its size (`CG_Z_MALLOC`); the multiplayer's `MemoryRemaining`, which no module calls, gives 64 MB.
+- **The names the macros take**: `RENDERER` and `BOTLIB` are compile definitions (`-DRENDERER` of the renderers and the Ghoul2 fuzzers, `-DBOTLIB` of the bots' library), which no enumerator can take: the arena of decision 19 is `Arena::RENDERING`, the tags of decision 20 `RENDER_BUFFERS`, `BOTS` (the bots' budget) and `BOTS_LEVEL` (the bots' map and chat files).
+- **The arenas** (decision 19): each renderer has a flag, `r_clientStarted`, set at the start of `RE_BeginRegistration` and cleared by `RE_Shutdown`; `R_RegistrationArena()` gives `LEVEL` before it, `RENDERING` after it; the dedicated server's renderer always `LEVEL`. The multiplayer's listen server tells its server's registrations from its client's by that flag in place of the mark (`G2_ShouldRegisterServer`, `RE_RegisterServerSkin`); the dedicated server's renderer, which has no client, always registers for the server. The engine resets the arenas where it freed the hunk's parts before: `Com_ClearLevel` (both: a map's load by the server, the program's start, the client joining a remote server or a demo, the multiplayer's `vid_restart` without a local server, the single player's return to the menu after a disconnection or an error, which part 2 had first missed, section 7), the multiplayer's client with a local server (`RENDERING`: its renderer's restart in `CL_FlushMemory` and `vid_restart`), the single player's `vid_restart` (both).
+- **The single player's `.shader` files read once a map** (decision 4): the text of every `.shader` file, which its server's registration (`RE_SVModelInit`) reads into the level's arena, is kept by the client's start of the renderer (`R_InitShaders` reads the files only while it holds no text) and forgotten when the arenas are emptied (`R_ShaderTextFreed`, through `R_ClearStuffToStopGhoul2CrashingThings`) or the renderer's window closed (`RE_Shutdown`: glibc may keep its library loaded); a `vid_restart` reads them again into the renderer's own arena. The shaders themselves are made again by the client, as before.
+- **The calls reviewed** (decision 16): 310 calls of the zone and the temporary memory converted by a script that reads each call's arguments (the tags mapped, the zeroing argument a `memory::Fill`), the hunk's 90 by the file they are in (`tr_bsp.cpp` and `tr_curve.cpp` `WORLD`, `tr_shader.cpp` `SHADERS`, `tr_skin.cpp` `SKINS`, `tr_model.cpp` `MODELS`, `tr_init.cpp` `RENDER_BUFFERS`), the rest by hand; then each call read again in the diff. The multiplayer renderer's hunk blocks are all zeroed, as `Hunk_Alloc` did; the single player's as each call asks, as `R_Hunk_Alloc` did. Found on the way: the multiplayer world's size (`worldData.dataSize`, for listing only) measured as the difference of two `Hunk_Alloc(0)`, which the zone always gave the same static block (0 bytes): read by nothing, removed; the casts to `int` that `Z_Malloc`'s size asked for removed (the clipboard's text no longer refused past 2 GB). The defects of section 3.11 are left as they were, but defects 2, 5 and 6 (section 7.4).
+- **The tools**: `zone_details` prints the lines the measuring tools read and a line per arena (`ZONEARENA <arena> reserved=<n>`, decision 26); the collision's replay tool's copies of the code before the library keep their old names, declared beside them (`docs/modernization/tools/collision/replay/reference/zone.h`, `reference_sp/qcommon.h`); the Ghoul2 fuzzers' and netcodec's legacy bench's stubs on the new names.
+
+### 6.2 The checks
+
+| check | result |
+|---|---|
+| clang's release build | no error, no warning; its 24 tests passed (`modernjk.memory` included) |
+| clang's debug build | no error, no warning; its 24 tests passed |
+| clang's AddressSanitizer build | no error, no warning; its 24 tests passed; the game under it stops at its start in the C library's `_setmaxstdio` (`src/shared/sys/sys_win32.cpp`), before the engine allocates (the game under the sanitizers is plan step 28) |
+| clang-tidy (`windows-clang-tidy`) | zero on the library, its test, the engines' part (`mem_engine.cpp`) and the collision's (`cm_engine.cpp`) |
+| clang-format 23 | no change |
+| the scenarios | `golden: SAME`, `ghoul2: SAME` |
+| the demo `build/ghoul2/digest/mp.dm_26` | `broadsword 1` bd34cf76efcbe988 (647,341 calls), `broadsword 2` f21cb299273e82f8 (689,568): the same |
+| the single player's sessions (references of the settings of that day, replaced in section 7.3) | `ja_t2_rancor` 2402352d9d9bf885, `ja_kor1` 26992bf38c0ce45d, `jo_artus_detention` e994d52ce86da954, `jo_yavin_swamp` a834fde8f6b44036, `ja_ragdoll` a9991c69289cdd77: the same |
+| the saved game (`sp_save_load.sh`; the same) | Jedi Academy 97623c2b8176361f, 54,291 calls, 498 entities, list a8bb6171b34dd156; Jedi Outcast c527ef2404fedc92, 48,910 calls, 292 entities, list 57abb5bfdef7429c: the same |
+| the Ghoul2 calls' fuzzers against part 1's (`digest_fuzz.sh`) | SAME: 16,255, 6,057, 11,997 and 13,621 inputs |
+| a listen server (`devmap mp/ffa3` with 4 bots, `vid_restart`, `map mp/ffa1`) and the single player's `vid_restart` (`t2_rancor`), by a script | no error; the multiplayer's level's arena (2 MiB, its bots' and its server's registrations) kept across the `vid_restart`, its renderer's made again; the single player's both emptied, the `.shader` files read again once |
+
+The references of part 1 were played again on part 1's code at the part's start, all the same.
+
+### 6.3 The memory
+
+Measured at the audit's end, on the audited code: section 7.3.
+
+## 7. Part 2's audit (22 December 2026)
+
+### 7.1 The method
+
+Seven readers in parallel over part 2's code before its commit (the library, the arenas' lives in the multiplayer and in the single player, the calls converted in the engines and in the renderers, the decisions and the documents, how a block is told), each point verified in the code, then by a run where one could show it, before its fix; the library measured beside the one it replaced and beside another project's (`soal_core`, the arena and the pool of a port of Skies of Arcadia Legends, 22 December 2026).
+
+### 7.2 What it found and changed
+
+| found | before the audit | now |
+|---|---|---|
+| the single player's return to the menu (part 2's regression, reproduced) | the level's memory kept until the next map: 72,063,350 bytes in the menu after `t2_rancor`, where the code before the step had 53,886,677 | emptied (`Com_CatchError`): 53,886,650 |
+| a large zeroed block (part 2's, measured) | every page written: a dedicated server's peak working set 57.2 MB in place of 46.6 | as the system gives it: 46.3 MB (decision 31) |
+| the `.shader` files' text at a single player's `vid_restart` on Linux (part 2's, read) | with the libraries glibc keeps loaded (GCC's debug and AddressSanitizer builds), read after its arena was emptied | forgotten when the renderer closes its window |
+| the single players' `GAME_API_VERSION` (part 2's) | not raised, though the tags' numbers changed: a game of before loaded, its blocks under another tag | 21 |
+| the empty and one-digit texts (decision 22) | a block each, 1,700 more at each multiplayer map | shared (decision 32) |
+| the game's own strings told by a table of addresses | an entry a block, 352 µs for 5,400 blocks where the list alone took 134 | by address and mark (decision 29): 21 µs |
+| the arenas (decision 33) | every block given back at a reset; a large request's predecessor's end lost; a write past an allocation unseen by AddressSanitizer; a first request of 0 bytes a fatal error | a block kept, the end used, the write reported, an address |
+| the extensions' list (defect 2) | a likely crash of the menu "Driver info" after a map | the driver's text (decision 35) |
+| Ctrl+C on a Windows dedicated server | the server shut down by another thread; an assertion of the debug builds | by the main thread, tried on both builds: ended in 0.09 s |
+| `CG_Z_MALLOC` | the size and the tag read with bits the call does not define | their 32 bits |
+| the vehicles' files' buffers in the single player (256 KB and 1 MB) | in `G_ALLOC` | in `TEMP_WORKSPACE`, their lifetime |
+| a second zero fill of the clients when `sv_maxclients` changes | every slot's pages written | none |
+
+Older defects met on the way, fixed too:
+
+| defect | before | now |
+|---|---|---|
+| a demo played while hosting (reproduced) | "CM_ClipHandleToModel: bad handle 0", the demo dropped: the server ended a frame later and took the demo's collision with it | the server ended first (`CL_PlayDemo_f`) |
+| a `vid_restart` in the frame of a map's load (reproduced in the single player) | "Ghoul2 model was reloaded and has changed, map must be restarted": the game dropped, the server's Ghoul2 instances not kept | kept, the map plays |
+| a skin's line without a shader, on a server (a mod's; read) | a null shader read: a dedicated server stopped by a player's model | a default shader |
+| `fx_explosion_trail` with `fxfile2`, `misc_teleporter` (custom maps; read) | a string two entities shared, freed by the first | a copy each |
+| an empty text of the translated strings (a mod's; read) | a buffer of 0 bytes read and written past | room for its end |
+
+Checked and right: 447 converted calls read again beside their old lines (about 265 of the engines, 182 of the renderers), none wrong but those above; every path of the multiplayer between two starts of its renderer; the models' cache; the import tables. The comments that still told of the hunk, the zone and the tags' old files are corrected, and five lines of commented-out code that would not have compiled.
+
+### 7.3 The checks and the memory
+
+The single player's sessions and saved games read the machine's own `modernjk_sp.cfg`: a setting changed on 16 December 2026 changed `ja_t2_rancor`'s digest with every build, the code before the step's too. `sp_sessions.sh` and `sp_save_load.sh` now start from the game's defaults, as the multiplayer's scripts do; the references are new, the same with the code before the step and the audited code:
+
+| | digest | calls |
+|---|---|---|
+| `ja_t2_rancor` | e3dacb8d847d7e3c | 255,599 |
+| `ja_kor1` | 5d2fe0ac81903b44 | 240,064 |
+| `jo_artus_detention` | 373aaa80ef2c810c | 306,210 |
+| `jo_yavin_swamp` | 8f4a9177288e0602 | 352,417 |
+| `ja_ragdoll` | 1578b03a6a3ba21c | 139,328 |
+| saved game, Jedi Academy | eb623a83948fd855 | 53,178 (496 entities, list 23527b07ada6a93e) |
+| saved game, Jedi Outcast | 4a202e80e8cfe3e1 | 42,610 (288 entities, list 45c0e6467a115560) |
+
+- The scenarios `golden: SAME` and `ghoul2: SAME`; the demo and the four Ghoul2 fuzzers (47,930 inputs) the same as part 1's code.
+- `docs/modernization/tools/memory/rare_paths.sh`: seven clients at once (12 s) through the paths no other check takes (a level left for the menu, a `vid_restart` in a level, while hosting and in the frame of a load, a demo while hosting): no error, the arenas emptied each time; `docs/modernization/tools/memory/console_signal.py`: Ctrl+C sent to a dedicated server in a console of its own, in the debug and the release builds.
+- `test/memory` extended (what is not a block refused, any address asked of `Holds`, memory given again zeroed, a purge that frees and allocates, a failed arena's request); a fuzzer of the library, `src/shared/memory/fuzz` (`memory_fuzz`): sequences of allocations and frees, each block's bytes and the figures checked at each step, under AddressSanitizer: 19,853 sequences in 61 s, no finding once its first (a freed block of fewer than 8 bytes written while marked, in the sanitizer's builds only) was fixed.
+- clang's release, debug and AddressSanitizer builds without a warning, their 24 tests passed; clang-tidy at zero on the library, its test, its fuzzer and the engines' part. VM validations ALL OK: GCC 15 (release, debug, AddressSanitizer) and clang (release, AddressSanitizer) on Linux, MSVC (release, debug, AddressSanitizer) on Windows, no compiler warning, the 24 tests passed in each.
+
+| | the code before the step | the audited code |
+|---|---|---|
+| dedicated server, `mp/ffa1`: zone, blocks, peak working set | 26,468,274 bytes, 1,125, 46.1 MB | 26,468,265 bytes, 1,049, 46.3 MB |
+| its client: zone, blocks | 26,741,101 bytes, 9,106 | 26,741,094 bytes, 3,194 |
+| listen server, `mp/ffa3`: zone, blocks | 57,955,786 bytes, 12,704 | 57,955,777 bytes, 3,968 |
+| Jedi Academy, `t2_rancor`: zone, blocks | 63,198,906 bytes, 10,617 | 63,238,811 bytes, 4,896 |
+| the menu after it | 53,886,677 bytes | 53,886,650 bytes |
+
+(The working sets in millions of bytes; the blocks counted now are those freed one by one, an arena's allocations having no header.) The 137 `.shader` files are read once a map in place of twice.
+
+The library beside what it replaced, microseconds, the least of many rounds (Ryzen 9 9950X3D, clang, one thread):
+
+| | the zone before | part 2 before the audit | now | `soal_core` |
+|---|---|---|---|---|
+| 7,642 requests of a level, zeroed then written, and their end | 1,000 | 1,220 | 1,120 | 106 (it keeps all its memory) |
+| the game's 5,400 blocks, half of them freed alone, then all | | 280 (without the table) | 21 | 15 |
+| 300 records of a frame, the arena then emptied | (`new` and `delete`: 6) | 14 | 0.7 | 0.2 |
+
+(`docs/modernization/tools/memory/library_bench.cpp`; the first column's game blocks and the second column by the audit's own program, on the code of that moment.) What is left of the first line is the first write to memory the system gives anew, about 1 ms a map: keeping a level's 10 to 20 MB in the menu to save it was not judged worth it.
+
+### 7.4 The defects of section 3.11 now
+
+Fixed: 2 (decision 35), 5 (the purge asks a loaded renderer only), 6 (no header read in front of a pointer the system did not give). Left to part 3: 1, 3, 4, 7, 8, 9 and the single player's map file kept. Defect 7 (Jedi Outcast's skin of 16 bytes written as 72) now writes over the next allocation of its arena where it wrote past its heap block. Of the section's second table, seven of the eight points still match the code; the eighth, a dropped game's temporary blocks, was not read again.

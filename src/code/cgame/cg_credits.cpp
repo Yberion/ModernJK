@@ -231,7 +231,7 @@ void CG_Credits_Init(const char* psStripReference, vec4_t* pv4Color)
     //
     // malloc space to hold it...
     //
-    char* psMallocText = (char*)cgi_Z_Malloc(iStrLen + 1, memtag::TAG_TEMP_WORKSPACE);
+    char* psMallocText = (char*)cgi_Z_Malloc(iStrLen + 1, memory::Tag::TEMP_WORKSPACE);
     //
     // now get the string...
     //

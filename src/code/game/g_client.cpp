@@ -709,12 +709,12 @@ static void Player_RestoreFromPrevLevel(gentity_t* ent, SavedGameJustLoaded_e eS
 
             ent->health = client->ps.stats[statIndex_t::STAT_HEALTH];
 
-            if (ent->client->ps.saber[0].name && gi.bIsFromZone(ent->client->ps.saber[0].name, memtag::TAG_G_ALLOC)) {
+            if (ent->client->ps.saber[0].name && gi.bIsFromZone(ent->client->ps.saber[0].name, memory::Tag::G_ALLOC)) {
                 gi.Free(ent->client->ps.saber[0].name);
             }
             ent->client->ps.saber[0].name = nullptr;
 
-            if (ent->client->ps.saber[1].name && gi.bIsFromZone(ent->client->ps.saber[1].name, memtag::TAG_G_ALLOC)) {
+            if (ent->client->ps.saber[1].name && gi.bIsFromZone(ent->client->ps.saber[1].name, memory::Tag::G_ALLOC)) {
                 gi.Free(ent->client->ps.saber[1].name);
             }
             ent->client->ps.saber[1].name = nullptr;
@@ -1766,7 +1766,7 @@ void G_InitPlayerFromCvars(gentity_t* ent)
             ent, Q_Format("{}|{}|{}|{}", g_char_model->string, g_char_skin_head->string, g_char_skin_torso->string, g_char_skin_legs->string).c_str());
 
     // FIXME: parse these 2 from some cvar or require playermodel to be in a *.npc?
-    if (ent->NPC_type && gi.bIsFromZone(ent->NPC_type, memtag::TAG_G_ALLOC)) {
+    if (ent->NPC_type && gi.bIsFromZone(ent->NPC_type, memory::Tag::G_ALLOC)) {
         gi.Free((void*)ent->NPC_type);
     }
 
@@ -1774,7 +1774,7 @@ void G_InitPlayerFromCvars(gentity_t* ent)
     // and you can't free a const-pointer later on. This seemed like the
     // better options.
     ent->NPC_type = (char*)"player"; // default for now
-    if (ent->client->clientInfo.customBasicSoundDir && gi.bIsFromZone(ent->client->clientInfo.customBasicSoundDir, memtag::TAG_G_ALLOC)) {
+    if (ent->client->clientInfo.customBasicSoundDir && gi.bIsFromZone(ent->client->clientInfo.customBasicSoundDir, memory::Tag::G_ALLOC)) {
         gi.Free(ent->client->clientInfo.customBasicSoundDir);
     }
 
@@ -1816,7 +1816,7 @@ void G_ChangePlayerModel(gentity_t* ent, const char* newModel)
     }
 
     // attempt to free the string (currently can't since it's always "player" )
-    if (ent->NPC_type && gi.bIsFromZone(ent->NPC_type, memtag::TAG_G_ALLOC)) {
+    if (ent->NPC_type && gi.bIsFromZone(ent->NPC_type, memory::Tag::G_ALLOC)) {
         gi.Free((void*)ent->NPC_type);
     }
     ent->NPC_type = G_NewString(newModel);

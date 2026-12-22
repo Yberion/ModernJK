@@ -80,8 +80,10 @@ add_library(modernjk_safe_files INTERFACE)
 target_sources(modernjk_safe_files INTERFACE qcommon/safe/files.cpp)
 target_link_libraries(modernjk_safe_files INTERFACE vendored::gsl_lite)
 
-# The engines' memory, for the engines and its tests
-if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_MP_SERVER OR modernjk_BUILD_SP OR modernjk_BUILD_JK2 OR BUILD_TESTING)
+# The engines' memory: the library, the engines' part over it; for the engines, the tools and the fuzzers that compile
+# engine code, and its tests
+if(modernjk_BUILD_MP_CLIENT OR modernjk_BUILD_MP_SERVER OR modernjk_BUILD_SP OR modernjk_BUILD_JK2 OR BUILD_TESTING OR modernjk_BUILD_TOOLS
+	OR modernjk_BUILD_FUZZ_TESTS)
 	add_subdirectory(memory)
 endif()
 

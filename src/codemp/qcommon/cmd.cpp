@@ -670,10 +670,10 @@ void Cmd_AddCommand(const char* cmd_name, xcommand_t function, const char* cmd_d
     }
 
     // use a small malloc to avoid zone fragmentation
-    cmd = (struct cmd_function_s*)S_Malloc(sizeof(cmd_function_t));
-    cmd->name = CopyString(cmd_name);
+    cmd = (struct cmd_function_s*)Mem_Allocate(sizeof(cmd_function_t), memory::Tag::SMALL);
+    cmd->name = Mem_CopyString(cmd_name);
     if (VALIDSTRING(cmd_desc))
-        cmd->description = CopyString(cmd_desc);
+        cmd->description = Mem_CopyString(cmd_desc);
     else
         cmd->description = nullptr;
     cmd->function = function;
@@ -729,9 +729,9 @@ void Cmd_RemoveCommand(const char* cmd_name)
         }
         if (!strcmp(cmd_name, cmd->name)) {
             *back = cmd->next;
-            Z_Free(cmd->name);
-            Z_Free(cmd->description);
-            Z_Free(cmd);
+            Mem_Free(cmd->name);
+            Mem_Free(cmd->description);
+            Mem_Free(cmd);
             return;
         }
         back = &cmd->next;

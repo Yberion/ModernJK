@@ -60,8 +60,8 @@ void SV_SetConfigstring(int index, const char* val)
     }
 
     // change the string in sv
-    Z_Free(sv.configstrings[index]);
-    sv.configstrings[index] = CopyString(val);
+    Mem_Free(sv.configstrings[index]);
+    sv.configstrings[index] = Mem_CopyString(val);
 
     // send it to all the clients if we aren't
     // spawning a new server
@@ -172,7 +172,7 @@ void SV_Startup(void)
         Q_Error(errorParm_t::ERR_FATAL, "SV_Startup: svs.initialized");
     }
 
-    svs.clients = (struct client_s*)Z_Malloc(sizeof(client_t) * 1, memtag::TAG_CLIENTS, true);
+    svs.clients = (struct client_s*)Mem_Allocate(sizeof(client_t) * 1, memory::Tag::CLIENTS, memory::Fill::ZERO);
     svs.numSnapshotEntities = 2 * 4 * 64;
     svs.initialized = true;
 
@@ -207,11 +207,11 @@ void SV_SpawnServer(const char* server, ForceReload_e eForceReload, bool bAllowS
 
     // Moved up from below to help reduce fragmentation
     if (svs.snapshotEntities) {
-        Z_Free(svs.snapshotEntities);
+        Mem_Free(svs.snapshotEntities);
         svs.snapshotEntities = nullptr;
     }
 
-    // don't let sound stutter and dump all stuff on the hunk
+    // don't let sound stutter, and stop what the client has in the memory about to be emptied
     CL_MapLoading();
 
     if (!CM_SameMap(server)) { // rww - only clear if not loading the same map
@@ -221,13 +221,13 @@ void SV_SpawnServer(const char* server, ForceReload_e eForceReload, bool bAllowS
     // Miniheap never changes sizes, so I just put it really early in mem.
     G2VertSpaceServer->ResetHeap();
 
-    Hunk_Clear();
+    Com_ClearLevel();
 
     // wipe the entire per-level structure
     // Also moved up, trying to do all freeing before new allocs
     for (i = 0; i < MAX_CONFIGSTRINGS; i++) {
         if (sv.configstrings[i]) {
-            Z_Free(sv.configstrings[i]);
+            Mem_Free(sv.configstrings[i]);
             sv.configstrings[i] = nullptr;
         }
     }
@@ -257,7 +257,7 @@ void SV_SpawnServer(const char* server, ForceReload_e eForceReload, bool bAllowS
     re.SVModelInit();
 
     // allocate the snapshot entities
-    svs.snapshotEntities = (entityState_t*)Z_Malloc(sizeof(entityState_t) * svs.numSnapshotEntities, memtag::TAG_CLIENTS, true);
+    svs.snapshotEntities = (entityState_t*)Mem_Allocate(sizeof(entityState_t) * svs.numSnapshotEntities, memory::Tag::CLIENTS, memory::Fill::ZERO);
 
     SND_SetMusicLevel(server);
 
@@ -272,7 +272,7 @@ void SV_SpawnServer(const char* server, ForceReload_e eForceReload, bool bAllowS
     memset(&sv, 0, sizeof(sv));
 
     for (i = 0; i < MAX_CONFIGSTRINGS; i++) {
-        sv.configstrings[i] = CopyString("");
+        sv.configstrings[i] = Mem_CopyString("");
     }
 
     sv.time = 1000;
@@ -353,11 +353,6 @@ void SV_SpawnServer(const char* server, ForceReload_e eForceReload, bool bAllowS
     // and any configstring changes should be reliably transmitted
     // to all clients
     sv.state = serverState_t::SS_GAME;
-
-    Hunk_SetMark();
-    Z_Validate();
-    Z_Validate();
-    Z_Validate();
 
     Q_Println("-----------------------------------");
 }
@@ -456,13 +451,13 @@ void SV_Shutdown(const char* finalmsg)
     SV_ShutdownGameProgs(false);
 
     if (svs.snapshotEntities) {
-        Z_Free(svs.snapshotEntities);
+        Mem_Free(svs.snapshotEntities);
         svs.snapshotEntities = nullptr;
     }
 
     for (i = 0; i < MAX_CONFIGSTRINGS; i++) {
         if (sv.configstrings[i]) {
-            Z_Free(sv.configstrings[i]);
+            Mem_Free(sv.configstrings[i]);
         }
     }
 
@@ -472,7 +467,7 @@ void SV_Shutdown(const char* finalmsg)
     // free server static data
     if (svs.clients) {
         SV_FreeClient(svs.clients);
-        Z_Free(svs.clients);
+        Mem_Free(svs.clients);
     }
     memset(&svs, 0, sizeof(svs));
 

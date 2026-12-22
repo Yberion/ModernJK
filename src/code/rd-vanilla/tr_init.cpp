@@ -731,7 +731,7 @@ alignment of packAlign to ensure efficient copying.
 
 Stores the length of padding after a line of pixels to address padlen
 
-Return value must be freed with Hunk_FreeTempMemory()
+Return value must be freed with Mem_Free()
 ==================
 */
 
@@ -747,7 +747,7 @@ byte* RB_ReadPixels(int x, int y, int width, int height, size_t* offset, int* pa
     padwidth = PAD(linelen, packAlign);
 
     // Allocate a few more bytes so that we can choose an alignment we like
-    buffer = (byte*)R_Malloc(padwidth * height + *offset + packAlign - 1, memtag::TAG_TEMP_WORKSPACE, false);
+    buffer = (byte*)Mem_Allocate(padwidth * height + *offset + packAlign - 1, memory::Tag::TEMP_WORKSPACE);
 
     bufstart = (byte*)PADP((intptr_t)buffer + *offset, packAlign);
     // the picture as the screen shows it: through the output stage's pass, read in the window's back buffer
@@ -813,7 +813,7 @@ void R_TakeScreenshot(int x, int y, int width, int height, char* fileName)
 
     ri.FS_WriteFile(fileName, buffer, memcount + 18);
 
-    R_Free(allbuf);
+    Mem_Free(allbuf);
 }
 
 /*
@@ -829,7 +829,7 @@ void R_TakeScreenshotPNG(int x, int y, int width, int height, char* fileName)
 
     buffer = RB_ReadPixels(x, y, width, height, &offset, &padlen);
     RE_SavePNG(fileName, buffer, width, height, 3);
-    R_Free(buffer);
+    Mem_Free(buffer);
 }
 
 /*
@@ -845,7 +845,7 @@ void R_TakeScreenshotJPEG(int x, int y, int width, int height, char* fileName)
 
     buffer = RB_ReadPixels(x, y, width, height, &offset, &padlen);
     RE_SaveJPG(fileName, r_screenshotJpegQuality->integer, width, height, buffer + offset, padlen);
-    R_Free(buffer);
+    Mem_Free(buffer);
 }
 
 /*
@@ -875,7 +875,7 @@ static void R_LevelShot(void)
     allsource = RB_ReadPixels(0, 0, glConfig.vidWidth, glConfig.vidHeight, &offset, &padlen);
     source = allsource + offset;
 
-    buffer = (byte*)R_Malloc(LEVELSHOTSIZE * LEVELSHOTSIZE * 3 + 18, memtag::TAG_TEMP_WORKSPACE, false);
+    buffer = (byte*)Mem_Allocate(LEVELSHOTSIZE * LEVELSHOTSIZE * 3 + 18, memory::Tag::TEMP_WORKSPACE);
     Com_Memset(buffer, 0, 18);
     buffer[2] = 2; // uncompressed type
     buffer[12] = LEVELSHOTSIZE & 255;
@@ -907,8 +907,8 @@ static void R_LevelShot(void)
 
     ri.FS_WriteFile(checkname, buffer, LEVELSHOTSIZE * LEVELSHOTSIZE * 3 + 18);
 
-    R_Free(buffer);
-    R_Free(allsource);
+    Mem_Free(buffer);
+    Mem_Free(allsource);
 
     Q_Println("Wrote {}", checkname);
 }
@@ -1546,6 +1546,7 @@ void R_Register(void)
 void R_ClearStuffToStopGhoul2CrashingThings(void)
 {
     memset(&tr, 0, sizeof(tr));
+    R_ShaderTextFreed(); // the engine calls it when it empties the arenas
 }
 
 /*
@@ -1560,8 +1561,6 @@ void R_Init(void)
     int i;
 
     // Q_Println("----- R_Init -----");
-
-    ShaderEntryPtrs_Clear();
 
     // clear all our internal state
     memset(&tr, 0, sizeof(tr));
@@ -1601,7 +1600,7 @@ void R_Init(void)
     R_NoiseInit();
     R_Register();
 
-    backEndData = (backEndData_t*)R_Hunk_Alloc(sizeof(backEndData_t), true);
+    backEndData = (backEndData_t*)Mem_Allocate(R_RegistrationArena(), sizeof(backEndData_t), memory::Tag::RENDER_BUFFERS, memory::Fill::ZERO);
     R_InitNextFrame();
 
     const color4ub_t color = {0xff, 0xff, 0xff, 0xff};
@@ -1635,6 +1634,14 @@ RE_Shutdown
 ===============
 */
 extern void R_ShutdownWorldEffects(void);
+// whether the client has started the renderer (RE_BeginRegistration) since it last stopped (RE_Shutdown)
+bool r_clientStarted = false;
+
+memory::Arena R_RegistrationArena(void)
+{
+    return r_clientStarted ? memory::Arena::RENDERING : memory::Arena::LEVEL;
+}
+
 void RE_Shutdown(bool destroyWindow, bool restarting)
 {
     for (size_t i = 0; i < numCommands; i++)
@@ -1675,24 +1682,30 @@ void RE_Shutdown(bool destroyWindow, bool restarting)
     R_ShutdownFonts();
     if (tr.registered) {
         R_IssuePendingRenderCommands();
-        if (destroyWindow) {
-            R_DeleteTextures(); // only do this for vid_restart now, not during things like map load
+    }
 
-            if (restarting) {
-                SaveGhoul2InfoArray();
-            }
+    // between a map's load by the server and the client's start of the renderer too, when nothing is registered yet: the
+    // server's Ghoul2 instances live on, and the images of the levels before are still there
+    if (destroyWindow) {
+        R_DeleteTextures(); // only do this for vid_restart now, not during things like map load
+
+        if (restarting) {
+            SaveGhoul2InfoArray();
         }
     }
 
     // a restart of the video asks the client again what the display is like (InitOpenGL asks when vidWidth is 0): the
     // library may stay loaded until the next start, keeping these, since glibc never unloads a library that holds GCC's
-    // unique symbols (a debug build's)
+    // unique symbols (a debug build's); the .shader files' text forgotten for the same reason, the engine emptying the
+    // arenas after such a stop
     if (destroyWindow) {
         Output_Shutdown();
         memset(&glConfig, 0, sizeof(glConfig));
+        R_ShaderTextFreed();
     }
 
     tr.registered = false;
+    r_clientStarted = false;
 }
 
 /*

@@ -556,7 +556,7 @@ void SCR_PrecacheScreenshot()
         // in-game...
         //
         //		SCR_UnprecacheScreenshot();
-        //		pbScreenData = (byte *)Z_Malloc(SG_SCR_WIDTH * SG_SCR_HEIGHT * 4);
+        //		pbScreenData = (byte *)Mem_Allocate(SG_SCR_WIDTH * SG_SCR_HEIGHT * 4, memory::Tag::TEMP_WORKSPACE);
         re.GetScreenShot((byte*)&bScreenData, SG_SCR_WIDTH, SG_SCR_HEIGHT);
         screenDataValid = true;
     }

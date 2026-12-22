@@ -125,9 +125,9 @@ void CL_AddReliableCommand(const char* cmd)
     clc.reliableSequence++;
     index = clc.reliableSequence & (MAX_RELIABLE_COMMANDS - 1);
     if (clc.reliableCommands[index]) {
-        Z_Free(clc.reliableCommands[index]);
+        Mem_Free(clc.reliableCommands[index]);
     }
-    clc.reliableCommands[index] = CopyString(cmd);
+    clc.reliableCommands[index] = Mem_CopyString(cmd);
 }
 
 //======================================================================
@@ -170,8 +170,8 @@ void CL_FlushMemory(void)
 CL_MapLoading
 
 A local server is starting to load a map, so update the
-screen to let the user know about it, then dump all client
-memory on the hunk from cgame, ui, and renderer
+screen to let the user know about it, then stop the cgame,
+the ui and the renderer, whose memory the server empties
 =====================
 */
 void CL_MapLoading(void)
@@ -238,7 +238,7 @@ void CL_FreeReliableCommands(void)
     // wipe the client connection
     for (int i = 0; i < MAX_RELIABLE_COMMANDS; i++) {
         if (clc.reliableCommands[i]) {
-            Z_Free(clc.reliableCommands[i]);
+            Mem_Free(clc.reliableCommands[i]);
             clc.reliableCommands[i] = nullptr;
         }
     }
@@ -388,6 +388,10 @@ void CL_Vid_Restart_f(void)
     CL_ShutdownRef(true);
     CL_ShutdownUI();
     CL_ShutdownCGame();
+
+    // the renderer's memory emptied, with what the server registered in it: the new renderer registers it all again
+    Mem_Reset(memory::Arena::LEVEL);
+    Mem_Reset(memory::Arena::RENDERING);
 
     // rww - sof2mp does this here, but it seems to cause problems in this codebase.
     //	CM_ClearMap();
@@ -969,7 +973,7 @@ static void CL_SetPointerImage(void)
     if (!Platform_SetPointerImage(image, shown)) {
         Q_PrintlnWarning("the menus' pointer image could not be given to the system");
     }
-    Z_Free(pic);
+    Mem_Free(pic);
 }
 
 /*
@@ -1027,7 +1031,7 @@ void CL_InitRenderer(void)
 ============================
 CL_StartHunkUsers
 
-After the server has cleared the hunk, these will need to be restarted
+After the server has emptied the level's memory, these will need to be restarted
 This is the only place that any of these functions are called from
 ============================
 */
@@ -1104,11 +1108,6 @@ bool* get_gbAlreadyDoingLoad(void)
 int get_com_frameTime(void)
 {
     return com_frameTime;
-}
-
-void* CL_Malloc(int iSize, memtag_t eTag, bool bZeroit, int iAlign)
-{
-    return Z_Malloc(iSize, eTag, bZeroit);
 }
 
 /*
@@ -1216,17 +1215,15 @@ void CL_InitRef(void)
     RIT(FS_ListFiles);
     RIT(FS_Read);
     RIT(FS_ReadFile);
+    rit.FS_ReadFileWithTag = FS_ReadFile;
     RIT(FS_Write);
     RIT(FS_WriteFile);
-    RIT(Hunk_ClearToMark);
     // RIT(SV_PointContents);
     RIT(SV_Trace);
-    RIT(Z_Free);
-    rit.Malloc = CL_Malloc;
-    RIT(Z_MemSize);
-    RIT(Z_MorphMallocTag);
-
-    RIT(Hunk_ClearToMark);
+    RIT(Mem_Allocate);
+    rit.Mem_AllocateInArena = Mem_Allocate;
+    RIT(Mem_Free);
+    RIT(Mem_TagBytes);
 
     rit.Platform_Display = Platform_Display;
     rit.Platform_Present = Platform_Present;

@@ -71,7 +71,7 @@ vm_t* VM_Create(vmSlots_t vmSlot)
         return vmTable[vmSlot];
 
     // find a free vm
-    vmTable[vmSlot] = (vm_t*)Z_Malloc(sizeof(*vm), memtag::TAG_VM, true);
+    vmTable[vmSlot] = (vm_t*)Mem_Allocate(sizeof(*vm), memory::Tag::VM, memory::Fill::ZERO);
     vm = vmTable[vmSlot];
 
     // initialise it
@@ -109,7 +109,7 @@ void VM_Free(vm_t* vm)
 
     memset(vm, 0, sizeof(*vm));
 
-    Z_Free(vm);
+    Mem_Free(vm);
 
     currentVM = nullptr;
 }
@@ -132,7 +132,7 @@ void VM_Shifted_Alloc(void** ptr, int size)
         return;
     }
 
-    mem = Z_Malloc(size + 1, memtag::TAG_VM_ALLOCATED, false);
+    mem = Mem_Allocate(size + 1, memory::Tag::VM);
     if (!mem) {
         assert(0);
         *ptr = nullptr;
@@ -159,7 +159,7 @@ void VM_Shifted_Free(void** ptr)
         return;
     }
 
-    Z_Free(mem);
+    Mem_Free(mem);
     *ptr = nullptr;
 }
 

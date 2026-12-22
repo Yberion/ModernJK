@@ -27,14 +27,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //
 void* ICARUS_Malloc(int iSize)
 {
-    // return gi.Malloc(iSize, memtag::TAG_ICARUS);
+    // return gi.Malloc(iSize, memory::Tag::ICARUS);
     // return malloc(iSize);
-    return Z_Malloc(iSize, memtag::TAG_ICARUS5, false);
+    return Mem_Allocate(iSize, memory::Tag::ICARUS);
 }
 
 void ICARUS_Free(void* pMem)
 {
     // gi.Free(pMem);
     // free(pMem);
-    Z_Free(pMem);
+    Mem_Free(pMem);
 }

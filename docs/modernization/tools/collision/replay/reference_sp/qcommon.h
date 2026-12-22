@@ -516,6 +516,10 @@ temp file loading
 --- high memory ---
 
 */
+// the tags the files beside this one use (the engines' are memory::Tag since)
+enum class memtag { TAG_BSP, TAG_BSP_DISKIMAGE, TAG_GRIDMESH, TAG_TEMP_WORKSPACE };
+typedef memtag memtag_t;
+
 int Z_Validate(void); // also used to insure all of these are paged in
 int Z_MemSize(memtag_t eTag);
 void Z_TagFree(memtag_t eTag);

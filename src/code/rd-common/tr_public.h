@@ -35,7 +35,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 class CMiniHeap;
 
-inline constexpr int REF_API_VERSION = 27;
+inline constexpr int REF_API_VERSION = 28;
 
 typedef struct {
     // the renderer's messages and errors, formatted by the engine (q_fmt.h)
@@ -45,11 +45,11 @@ typedef struct {
     // milliseconds should only be used for profiling, never for anything game related. Get time from the refdef
     int (*Milliseconds)(void);
 
-    void (*Hunk_ClearToMark)(void);
-    void* (*Malloc)(int iSize, memtag_t eTag, bool zeroIt, int iAlign);
-    int (*Z_Free)(void* memory);
-    int (*Z_MemSize)(memtag_t eTag);
-    void (*Z_MorphMallocTag)(void* pvBuffer, memtag_t eDesiredTag);
+    // the engine's memory (src/shared/memory/engine/mem_public.h), which the renderer's own Mem_* functions call
+    void* (*Mem_Allocate)(std::size_t size, memory::Tag tag, memory::Fill fill);
+    void* (*Mem_AllocateInArena)(memory::Arena arena, std::size_t size, memory::Tag tag, memory::Fill fill);
+    void (*Mem_Free)(void* block);
+    std::size_t (*Mem_TagBytes)(memory::Tag tag);
 
     void (*Cmd_ExecuteString)(const char* text);
     int (*Cmd_Argc)(void);
@@ -73,6 +73,8 @@ typedef struct {
     void (*FS_FreeFileList)(char** fileList);
     int (*FS_Read)(void* buffer, int len, fileHandle_t f);
     long (*FS_ReadFile)(const char* qpath, void** buffer);
+    // the same in a block of the given tag
+    long (*FS_ReadFileWithTag)(const char* qpath, void** buffer, memory::Tag tag);
     void (*FS_FCloseFile)(fileHandle_t f);
     long (*FS_FOpenFileRead)(const char* qpath, fileHandle_t* file, bool uniqueFILE);
     fileHandle_t (*FS_FOpenFileWrite)(const char* qpath, bool safe);

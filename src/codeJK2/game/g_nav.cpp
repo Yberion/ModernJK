@@ -1565,7 +1565,7 @@ static waypointData_t* tempWaypointList = nullptr;
 void NAV_StoreWaypoint(gentity_t* ent)
 {
     if (!tempWaypointList) {
-        tempWaypointList = (waypointData_t*)gi.Malloc(sizeof(waypointData_t) * MAX_STORED_WAYPOINTS, memtag::TAG_TEMP_WORKSPACE, true);
+        tempWaypointList = (waypointData_t*)gi.Malloc(sizeof(waypointData_t) * MAX_STORED_WAYPOINTS, memory::Tag::TEMP_WORKSPACE, true);
     }
 
     if (numStoredWaypoints >= MAX_STORED_WAYPOINTS) {

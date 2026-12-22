@@ -484,7 +484,7 @@ public:
         mFogColorTempActive = false;
 
         for (int wz = 0; wz < mWeatherZones.size(); wz++) {
-            R_Free(mWeatherZones[wz].mPointCache);
+            Mem_Free(mWeatherZones[wz].mPointCache);
             mWeatherZones[wz].mPointCache = nullptr;
             mWeatherZones[wz].miPointCacheByteSize = 0; // not really necessary because of .clear() below, but keeps things together in case stuff changes
         }
@@ -522,7 +522,7 @@ public:
             Wz.mDepth = ((int)(Wz.mSize.mMaxs[2] - Wz.mSize.mMins[2]) + 31) >> 5;
 
             Wz.miPointCacheByteSize = (Wz.mWidth * Wz.mHeight * Wz.mDepth) * sizeof(uint32_t);
-            Wz.mPointCache = (uint32_t*)R_Malloc(Wz.miPointCacheByteSize, memtag::TAG_POINTCACHE, true);
+            Wz.mPointCache = (uint32_t*)Mem_Allocate(Wz.miPointCacheByteSize, memory::Tag::WEATHER, memory::Fill::ZERO);
         }
         else {
             assert("MaxWeatherZones Hit!" == 0);

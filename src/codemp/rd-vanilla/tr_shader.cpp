@@ -53,14 +53,6 @@ void KillTheShaderHashTable(void)
     memset(shaderTextHashTable, 0, sizeof(shaderTextHashTable));
 }
 
-bool ShaderHashTableExists(void)
-{
-    if (shaderTextHashTable[0]) {
-        return true;
-    }
-    return false;
-}
-
 const int lightmapsNone[MAXLIGHTMAPS] = {LIGHTMAP_NONE, LIGHTMAP_NONE, LIGHTMAP_NONE, LIGHTMAP_NONE};
 
 const int lightmaps2d[MAXLIGHTMAPS] = {LIGHTMAP_2D, LIGHTMAP_2D, LIGHTMAP_2D, LIGHTMAP_2D};
@@ -689,7 +681,7 @@ static void ParseSurfaceSprites(const char* _text, shaderStage_t* stage)
     }
 
     if (!stage->ss) {
-        stage->ss = (surfaceSprite_t*)Hunk_Alloc(sizeof(surfaceSprite_t), ha_pref::h_low);
+        stage->ss = (surfaceSprite_t*)Mem_Allocate(R_RegistrationArena(), sizeof(surfaceSprite_t), memory::Tag::SHADERS, memory::Fill::ZERO);
     }
 
     // These are all set by the command lines.
@@ -749,7 +741,7 @@ static void ParseSurfaceSpritesOptional(const char* param, const char* _text, sh
     float value;
 
     if (!stage->ss) {
-        stage->ss = (surfaceSprite_t*)Hunk_Alloc(sizeof(surfaceSprite_t), ha_pref::h_low);
+        stage->ss = (surfaceSprite_t*)Mem_Allocate(R_RegistrationArena(), sizeof(surfaceSprite_t), memory::Tag::SHADERS, memory::Fill::ZERO);
     }
     //
     // fademax
@@ -1113,7 +1105,8 @@ static bool ParseStage(shaderStage_t* stage, const char** text)
                 }
             }
             // Copy image ptrs into an array of ptrs
-            stage->bundle[0].image = (image_t*)Hunk_Alloc(stage->bundle[0].numImageAnimations * sizeof(image_t*), ha_pref::h_low);
+            stage->bundle[0].image =
+                (image_t*)Mem_Allocate(R_RegistrationArena(), stage->bundle[0].numImageAnimations * sizeof(image_t*), memory::Tag::SHADERS, memory::Fill::ZERO);
             memcpy(stage->bundle[0].image, images, stage->bundle[0].numImageAnimations * sizeof(image_t*));
         }
         else if (!Q_stricmp(token, "videoMap")) {
@@ -1357,7 +1350,7 @@ static bool ParseStage(shaderStage_t* stage, const char** text)
                 stage->bundle[0].tcGen = texCoordGen_t::TCGEN_TEXTURE;
             }
             else if (!Q_stricmp(token, "vector")) {
-                stage->bundle[0].tcGenVectors = (vec3_t*)Hunk_Alloc(2 * sizeof(vec3_t), ha_pref::h_low);
+                stage->bundle[0].tcGenVectors = (vec3_t*)Mem_Allocate(R_RegistrationArena(), 2 * sizeof(vec3_t), memory::Tag::SHADERS, memory::Fill::ZERO);
                 ParseVector(text, 3, stage->bundle[0].tcGenVectors[0]);
                 ParseVector(text, 3, stage->bundle[0].tcGenVectors[1]);
 
@@ -1521,7 +1514,7 @@ static void ParseDeform(const char** text)
         return;
     }
 
-    shader.deforms[shader.numDeforms] = (deformStage_t*)Hunk_Alloc(sizeof(deformStage_t), ha_pref::h_low);
+    shader.deforms[shader.numDeforms] = (deformStage_t*)Mem_Allocate(R_RegistrationArena(), sizeof(deformStage_t), memory::Tag::SHADERS, memory::Fill::ZERO);
 
     ds = shader.deforms[shader.numDeforms];
     shader.numDeforms++;
@@ -1651,7 +1644,7 @@ static void ParseSkyParms(const char** text)
     char pathname[MAX_QPATH];
     int i;
 
-    shader.sky = (skyParms_t*)Hunk_Alloc(sizeof(skyParms_t), ha_pref::h_low);
+    shader.sky = (skyParms_t*)Mem_Allocate(R_RegistrationArena(), sizeof(skyParms_t), memory::Tag::SHADERS, memory::Fill::ZERO);
 
     // outerbox
     token = COM_ParseExt(text, false);
@@ -2025,7 +2018,7 @@ static bool ParseShader(const char** text)
         }
         // fogParms
         else if (!Q_stricmp(token, "fogParms")) {
-            shader.fogParms = (fogParms_t*)Hunk_Alloc(sizeof(fogParms_t), ha_pref::h_low);
+            shader.fogParms = (fogParms_t*)Mem_Allocate(R_RegistrationArena(), sizeof(fogParms_t), memory::Tag::SHADERS, memory::Fill::ZERO);
             if (!ParseVector(text, 3, shader.fogParms->color)) {
                 return false;
             }
@@ -2403,7 +2396,7 @@ static shader_t* GeneratePermanentShader(void)
         return tr.defaultShader;
     }
 
-    newShader = (struct shader_s*)ri.Hunk_Alloc(sizeof(shader_t), ha_pref::h_low);
+    newShader = (struct shader_s*)Mem_Allocate(R_RegistrationArena(), sizeof(shader_t), memory::Tag::SHADERS, memory::Fill::ZERO);
 
     *newShader = shader;
 
@@ -2423,7 +2416,7 @@ static shader_t* GeneratePermanentShader(void)
     tr.numShaders++;
 
     size = newShader->numUnfoggedPasses ? newShader->numUnfoggedPasses * sizeof(stages[0]) : sizeof(stages[0]);
-    newShader->stages = (shaderStage_t*)Hunk_Alloc(size, ha_pref::h_low);
+    newShader->stages = (shaderStage_t*)Mem_Allocate(R_RegistrationArena(), size, memory::Tag::SHADERS, memory::Fill::ZERO);
 
     for (i = 0; i < newShader->numUnfoggedPasses; i++) {
         if (!stages[i].active) {
@@ -2434,7 +2427,7 @@ static shader_t* GeneratePermanentShader(void)
         for (b = 0; b < NUM_TEXTURE_BUNDLES; b++) {
             if (newShader->stages[i].bundle[b].numTexMods) {
                 size = newShader->stages[i].bundle[b].numTexMods * sizeof(texModInfo_t);
-                newShader->stages[i].bundle[b].texMods = (texModInfo_t*)Hunk_Alloc(size, ha_pref::h_low);
+                newShader->stages[i].bundle[b].texMods = (texModInfo_t*)Mem_Allocate(R_RegistrationArena(), size, memory::Tag::SHADERS, memory::Fill::ZERO);
                 memcpy(newShader->stages[i].bundle[b].texMods, stages[i].bundle[b].texMods, size);
             }
             else {
@@ -3200,9 +3193,7 @@ shader_t* R_FindServerShader(const char* name, const int* lightmapIndex, const b
     int hash;
     shader_t* sh;
 
-    if (name[0] == 0) {
-        return tr.defaultShader;
-    }
+    // an empty name (a skin's line without a shader) goes on as another: the server has no default shader of the renderer's
 
     COM_StripExtension(name, strippedName, sizeof(strippedName));
 
@@ -3697,7 +3688,7 @@ static void ScanAndLoadShaderFiles(void)
     }
 
     // build single large buffer
-    s_shaderText = (char*)ri.Hunk_Alloc(sum + numShaderFiles * 2, ha_pref::h_low);
+    s_shaderText = (char*)Mem_Allocate(R_RegistrationArena(), sum + numShaderFiles * 2, memory::Tag::SHADERS, memory::Fill::ZERO);
     s_shaderText[0] = '\0';
     textEnd = s_shaderText;
 
@@ -3741,7 +3732,7 @@ static void ScanAndLoadShaderFiles(void)
 
     size += MAX_SHADERTEXT_HASH;
 
-    hashMem = (char*)ri.Hunk_Alloc(size * sizeof(char*), ha_pref::h_low);
+    hashMem = (char*)Mem_Allocate(R_RegistrationArena(), size * sizeof(char*), memory::Tag::SHADERS, memory::Fill::ZERO);
 
     for (i = 0; i < MAX_SHADERTEXT_HASH; i++) {
         shaderTextHashTable[i] = (char**)hashMem;

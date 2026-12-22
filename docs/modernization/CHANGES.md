@@ -1,6 +1,6 @@
 # What this branch changes compared with OpenJK
 
-Last update: 14 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 67), the blends from the pose they leave (section 70), your player and the bodies drawn and posed (sections 73 and 74), the animated models' code written once (sections 75 to 82).
+Last update: 22 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 67), the blends from the pose they leave (section 70), your player and the bodies drawn and posed (sections 73 and 74), the animated models' code written once (sections 75 to 82), the engines' memory (section 83).
 
 This page lists every change of the branch, with its reason and what it gives. The work follows the goals stated in the [README](README.md): no loss of precision, no compatibility constraint, as few network settings as possible, a netcode other JKA forks can reuse, Windows and Linux. The measurements in full, and the history of each change, are in the step documents of [progress/](progress/README.md).
 
@@ -65,7 +65,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 48. **Ghoul2's and models' code written once**: in the multiplayer a mod's two models naming the same missing animation no longer crash the game, a client on a server no longer keeps every map's images (197 MB of textures after six maps, now those of the map); in the single player a saber's or a weapon's point is taken where the body is, not where it was last drawn; the MD3 files checked before they are read; about 4,200 lines fewer (section [80](#80-ghoul2s-and-models-code-written-once-a-bolt-at-the-pose-asked)).
 49. **The multiplayer client's Ghoul2 calls fuzzed**: the calls only the cgame and the UI make (the gore, the attachments) and the drawing of the models are now tested with random inputs, as the server's are; the defects they led to are fixed: a bolt read through freed memory after a model was added to a body (no game reaches it in the tests), a mod's model attached to a bone drawn a frame behind the hand, and in the single player a bolt read just after a drawing taken from the drawing's smoothing, up to 24 units off a falling body's pose (section [81](#81-the-multiplayer-clients-ghoul2-calls-fuzzed-three-bolt-defects-fixed)).
 50. **Ghoul2's audit**: a dedicated server whose `sv_pure` is set starts its first map again, Jedi Outcast's player keeps its model's state at a saved game's load, a mod's malformed model is refused with why instead of crashing the game, a single player's body no longer takes another's gore marks after a load.
-51. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+51. **The engines' memory written once**: the three games' engines share one memory system; the single player reads its 137 `.shader` files once a map, no longer twice; a demo played while hosting no longer fails, a `vid_restart` during a level's load no longer drops the game, the multiplayer's menu "Driver info" no longer reads memory freed at the first map (section [83](#83-the-engines-memory-written-once)).
+52. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -217,6 +218,7 @@ Each line links to its section.
 | [79. Ghoul2's calls written once](#79-ghoul2s-calls-written-once-each-call-giving-its-model-and-its-time) | a copy of the Ghoul2 calls in each game, the single player's naming a model by its address, unchecked; the multiplayer's renderer posing on two clocks of its own, a model drawn after a listen server's map loads 365 ms in the past; a missing bolt ending the multiplayer's game; the bolts' axes on a global flag a failed call left set | one code; each call names its model by the instance and its index, checked, and gives its time; a missing bolt refused; each call asks its bolts' axes |
 | [80. Ghoul2's and models' code written once](#80-ghoul2s-and-models-code-written-once-a-bolt-at-the-pose-asked) | a copy of the models' code in each game, the multiplayer's server's own registration; a model that did not load given again as a bad model (a crash); a client on a remote server never counting a level, keeping every map's images and models; the single player's bolts at the bones last drawn smoothed; the MD3 files read unchecked | one code and one registration; a model that did not load refused again; each level counted, the images and models of the levels before freed; the bolts at the pose asked; the MD3 files checked |
 | [82. Ghoul2's audit](#82-ghoul2s-audit-a-dedicated-servers-first-map-a-players-surfaces-at-a-load-the-gore-marks-sets) | a dedicated server stopped at its first map with `sv_pure` set; Jedi Outcast's load cleared its player's surfaces' state; a single player's body kept its gore set's tag past its set; a mod's malformed model could crash the game | the map loads; the state kept; the tag dropped; the model refused with why |
+| [83. The engines' memory written once](#83-the-engines-memory-written-once) | a memory manager in each engine; the single player's shader files read twice a map; a demo played while hosting dropped; a `vid_restart` in a level's load dropped the single player's game; the menu "Driver info" read freed memory | one for the three games; read once; the demo plays; the level plays; the driver's own text |
 | [81. The multiplayer client's Ghoul2 calls fuzzed](#81-the-multiplayer-clients-ghoul2-calls-fuzzed-three-bolt-defects-fixed) | the cgame's and the UI's calls and the drawing fuzzed by none; a bolt read after a model was added evaluated through freed memory; a model attached to a bone drawn a frame behind it; a single player's bolt read after a drawing smoothed | `ghoul2_fuzz_calls_cl`; the skeleton set up again after a model is added; an attached model on the bone as drawn; every bolt outside the drawing exact |
 
 **The sound**
@@ -1182,6 +1184,7 @@ Removed cvars. A removed cvar keeps the behaviour of its default, except `cg_smo
 | `cg_smoothCamera` | the default's camera damping | 11 |
 | `g_randFix` | the default's correct range | 12 |
 | `g_debugSeed` | the engine's `com_debugSeed`, which seeds every stream of the three games | 37 |
+| `com_validateZone` | no walk of every block at each allocation; each block checked when it is freed | 83 |
 | `sv_padPackets` | nothing: it padded only OpenJK's format | 13 |
 | `cg_dynamicCrosshairPrecision` | the crosshair's ray traced against the players' models | 26 |
 | `s_khz`, `s_mixahead`, `s_mixPreStep`, `s_separation`, `s_testsound`, `s_soundpoolmegs`, `s_sdlBits`, `s_sdlChannels`, `s_sdlDevSamps`, `s_sdlMixSamps` (and the menus' `s_UseOpenAL`) | OpenAL Soft mixes at the device's rate and pans in 3D; every sound decoded when registered, outside the zone | 33 |
@@ -3418,5 +3421,38 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 10, d
 | the checks | | the calls' fuzzers the same as part 7's code patched with the part's changes of a result (an instance copied onto itself and the gore sets given back: the multiplayer's 1,086 inputs, the client's 528, Jedi Outcast's 63; a free entry's pause: 1); the scenarios (the golden SAME, the Ghoul2 digests SAME), the demo and the single player's five sessions the same as part 7's; a saved game of part 0 the same as part 7's until decision 88, then refused with its version's message; a saved game of part 8's build loaded without error, the same entities as one of the build without decision 88; the four calls' fuzzers and the files' fuzzer two minutes each, no error; the drawing's overflow counted in none of the games' checks; the tick not measured |
 
 The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 11, decisions 69 to 88.
+
+</details>
+
+### 83. The engines' memory written once
+
+**Before.** Each engine had its own memory manager, copied from Raven's two code bases: every allocation a block of the C library with 36 bytes around it, what lives as long as a map freed block by block (about 7,600 on a client). The single player's server read the 137 `.shader` files when it loaded a map, its client's renderer freed them and read them again. A demo played while hosting a game was dropped ("CM_ClipHandleToModel: bad handle 0"); a `vid_restart` in the frame of a single player's level load dropped the game ("Ghoul2 model was reloaded and has changed, map must be restarted"); the multiplayer's menu Setup, Video, "Driver info" read a text freed at the first map; Ctrl+C on a Windows dedicated server shut it down from another thread while it ran.
+
+**Now.** One memory system for the three games: what lives as long as a map or the renderer lies in blocks of 2 MiB given back at once; a block is refused with a message when it is not one in use. The `.shader` files are read once a map. The demo plays, the level plays, the menu shows the driver's own text, the server ends on its own thread.
+
+**Why.** Plan step 38: two copies of one manager, their defects in both.
+
+**Gain.** The memory in use the same as before with a third of the blocks (3,194 on a client on `mp/ffa1`, where it had 9,106), 137 files fewer read at each map of the single player.
+
+| fix | before | now |
+|---|---|---|
+| a demo played while hosting | dropped at its first trace | plays |
+| `vid_restart` in the frame of a map's load, single player | the game dropped | the level plays |
+| the multiplayer's menu "Driver info" after a map | a text already freed | the driver's own |
+| a mod's skin with a line without a shader | a dedicated server stopped by a player's model | a default shader |
+| a custom map's `fx_explosion_trail` with `fxfile2` or `misc_teleporter`, single player | a string freed while its other entity used it | a copy each |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the managers | `qcommon/z_memman_pc.cpp` of each engine | `src/shared/memory` (the library, its tests and its fuzzer), `src/shared/memory/engine` (`Mem_Allocate`, `Mem_Free`) |
+| an allocation that fails | caches freed, a second's pause before each new try, then a fatal error; a crash when no renderer was loaded | the same without the pause; no renderer asked when none is loaded |
+| `zone_details` | a table of each tag's bytes and blocks | a line per tag (bytes, blocks, allocations since the start), one per arena, the totals |
+| removed | `com_validateZone` (0 by default), `zone_memrecovertest` (debug builds) | |
+| the interfaces | | `REF_API_VERSION` 24 in the multiplayer, 28 in the single player; the single players' `GAME_API_VERSION` 21 |
+
+The work: [progress/step-38-memory.md](progress/step-38-memory.md) sections 5 to 7, decisions 1 to 35.
 
 </details>

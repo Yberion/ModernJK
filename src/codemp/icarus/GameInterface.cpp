@@ -376,7 +376,7 @@ bool ICARUS_RegisterScript(const char* name, bool bCalledDuringInterrogate /* = 
 
     pscript = new pscript_t;
 
-    pscript->buffer = (char*)ICARUS_Malloc(length); // gi.Malloc(length, memtag::TAG_ICARUS, false);
+    pscript->buffer = (char*)ICARUS_Malloc(length); // gi.Malloc(length, memory::Tag::ICARUS, false);
     memcpy(pscript->buffer, buffer, length);
     pscript->length = length;
 

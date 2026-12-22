@@ -82,7 +82,7 @@ private:
         if (count == 0 || count > MAX_IMAGE_PIXELS) {
             return AllocPixbufResult(std::string("the image has no pixel or too many"));
         }
-        pixels = static_cast<byte*>(R_ImageMalloc(static_cast<int>(count * 4), allowUninitialized ? false : true));
+        pixels = static_cast<byte*>(Mem_Allocate(count * 4, memory::Tag::TEMP_WORKSPACE, allowUninitialized ? memory::Fill::NONE : memory::Fill::ZERO));
 
         wuffs_base__pixel_buffer pixbuf;
         const wuffs_base__status status = pixbuf.set_from_slice(&config.pixcfg, wuffs_base__make_slice_u8(pixels, static_cast<size_t>(count * 4)));
@@ -100,7 +100,7 @@ private:
 R_DecodeImage
 
 Decodes an image file held in memory, of any format the game loads: the format is found from the file's content, not
-from its name. Returns width * height * 4 bytes of RGBA from R_ImageMalloc, rows from the top, or nullptr after a
+from its name. Returns width * height * 4 bytes of RGBA from Mem_Allocate (TEMP_WORKSPACE), rows from the top, or nullptr after a
 warning.
 =================
 */
@@ -112,7 +112,7 @@ byte* R_DecodeImage(const char* name, const byte* file, int length, int* width, 
 
     if (!result.error_message.empty()) {
         if (callbacks.pixels) {
-            R_ImageFree(callbacks.pixels);
+            Mem_Free(callbacks.pixels);
         }
         Q_PrintlnWarning("R_DecodeImage: {}: {}", name, result.error_message);
         return nullptr;
@@ -185,12 +185,12 @@ void RE_SaveJPG(const char* filename, int quality, int image_width, int image_he
     size_t bufSize;
 
     bufSize = image_width * image_height * 3;
-    out = R_ImageMalloc(static_cast<int>(bufSize), false);
+    out = static_cast<byte*>(Mem_Allocate(bufSize, memory::Tag::TEMP_WORKSPACE));
 
     bufSize = RE_SaveJPGToBuffer(out, bufSize, quality, image_width, image_height, image_buffer, padding, false);
     ri.FS_WriteFile(filename, out, bufSize);
 
-    R_ImageFree(out);
+    Mem_Free(out);
 }
 
 static void WriteImageFile(void* context, void* data, int size)

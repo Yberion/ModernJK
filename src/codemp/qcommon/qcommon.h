@@ -591,7 +591,6 @@ MISC
 #define RoundUp(N, M) ((N) + ((unsigned int)(M)) - (((unsigned int)(N)) % ((unsigned int)(M))))
 #define RoundDown(N, M) ((N) - (((unsigned int)(N)) % ((unsigned int)(M))))
 
-char* CopyString(const char* in);
 void Info_Print(const char* s);
 
 void Com_BeginRedirect(char* buffer, int buffersize, void (*flush)(char*));
@@ -647,92 +646,11 @@ extern bool com_errorEntered;
 
 extern fileHandle_t logfile;
 
-/*
-typedef enum {
-    TAG_FREE,
-    TAG_GENERAL,
-    TAG_BOTLIB,
-    TAG_RENDERER,
-    TAG_SMALL,
-    TAG_STATIC
-} memtag_t;
-*/
+// the engine's memory: the blocks, the arenas, the commands (src/shared/memory/engine/mem_public.h)
+#include <shared/memory/engine/mem_public.h>
 
-/*
-
---- low memory ----
-server vm
-server clipmap
----mark---
-renderer initialization (shaders, etc)
-UI vm
-cgame vm
-renderer map
-renderer models
-
----free---
-
-temp file loading
---- high memory ---
-
-*/
-
-#if defined(_DEBUG) && !defined(BSPC)
-#define DEBUG_ZONE_ALLOCS
-#endif
-
-/*
-#ifdef DEBUG_ZONE_ALLOCS
-    #define Z_TagMalloc(size, tag)			Z_TagMallocDebug(size, tag, #size, __FILE__, __LINE__)
-    #define Z_Malloc(size)					Z_MallocDebug(size, #size, __FILE__, __LINE__)
-    #define S_Malloc(size)					S_MallocDebug(size, #size, __FILE__, __LINE__)
-    void *Z_TagMallocDebug( int size, int tag, char *label, char *file, int line );	// NOT 0 filled memory
-    void *Z_MallocDebug( int size, char *label, char *file, int line );			// returns 0 filled memory
-    void *S_MallocDebug( int size, char *label, char *file, int line );			// returns 0 filled memory
-#else
-    void *Z_TagMalloc( int size, int tag );	// NOT 0 filled memory
-    void *Z_Malloc( int size );			// returns 0 filled memory
-    void *S_Malloc( int size );			// NOT 0 filled memory only for small allocations
-#endif
-void Z_Free( void *ptr );
-void Z_FreeTags( int tag );
-int Z_AvailableMemory( void );
-void Z_LogHeap( void );
-*/
-
-// later on I'll re-implement __FILE__, __LINE__ etc, but for now...
-//
-#ifdef DEBUG_ZONE_ALLOCS
-void* Z_Malloc(int iSize, memtag_t eTag, bool bZeroit = false, int iAlign = 4); // return memory NOT zero-filled by default
-void* S_Malloc(int iSize);                                                      // NOT 0 filled memory only for small allocations
-#else
-void* Z_Malloc(int iSize, memtag_t eTag, bool bZeroit = false, int iAlign = 4); // return memory NOT zero-filled by default
-void* S_Malloc(int iSize);                                                      // NOT 0 filled memory only for small allocations
-#endif
-void Z_MorphMallocTag(void* pvBuffer, memtag_t eDesiredTag);
-void Z_Validate(void);
-int Z_MemSize(memtag_t eTag);
-void Z_TagFree(memtag_t eTag);
-void Z_Free(void* ptr);
-int Z_Size(void* pvAddress);
-void Com_InitZoneMemory(void);
-void Com_InitZoneMemoryVars(void);
-void Com_InitHunkMemory(void);
-void Com_ShutdownZoneMemory(void);
-void Com_ShutdownHunkMemory(void);
-
-void Hunk_Clear(void);
-void Hunk_ClearToMark(void);
-void Hunk_SetMark(void);
-bool Hunk_CheckMark(void);
-void Hunk_ClearTempMemory(void);
-void* Hunk_AllocateTempMemory(int size);
-void Hunk_FreeTempMemory(void* buf);
-int Hunk_MemoryRemaining(void);
-void Hunk_Log(void);
-void Hunk_Trash(void);
-
-void Com_TouchMemory(void);
+// the level's end: the game modules shut down, both arenas emptied (qcommon/mem_engine.cpp)
+void Com_ClearLevel(void);
 
 // commandLine should not include the executable name (argv[0])
 void Com_Init(char* commandLine);
@@ -789,9 +707,9 @@ void CL_ConsolePrint(const char* text);
 
 void CL_MapLoading(void);
 // do a screen update before starting to load a map
-// when the server is going to load a new map, the entire hunk
-// will be cleared, so the client must shutdown cgame, ui, and
-// the renderer
+// when the server is going to load a new map, the level's memory
+// and the renderer's will be emptied, so the client must shutdown
+// cgame, ui, and the renderer
 
 void CL_ForwardCommandToServer(const char* string);
 // adds the current command line as a clc_clientCommand to the client message.
@@ -805,7 +723,7 @@ void CL_FlushMemory(void);
 // dump all memory on an error
 
 void CL_StartHunkUsers(void);
-// start all the client stuff using the hunk
+// start the renderer and the UI again, once their memory was emptied
 
 bool CL_ConnectedToRemoteServer(void);
 // returns true if connected to a server

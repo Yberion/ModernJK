@@ -25,7 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // tr_model.cpp -- the renderers' models, the same in the three games' renderers (tr_model.h): a model registered by its
 // name, its files kept in a cache across the levels, the MD3 meshes and their tags. Each renderer compiles it with its
-// own tr_local.h (its memory, R_Malloc and R_Hunk_Alloc, its engine's)
+// own tr_local.h (the arena of its registrations, R_RegistrationArena; the memory's functions, Mem_*, its engine's)
 
 #include <tr_local.h>
 #include <qcommon/sstring.h>
@@ -128,6 +128,19 @@ static const byte FakeGLAFile[] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3F, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0xFD, 0xBF, 0xFE, 0x7F, 0xFE, 0x7F, 0xFE, 0x7F, 0x00, 0x80, 0x00, 0x80, 0x00, 0x80};
 
+// The tag of a model's file, by its extension: the file is read into the block the cache keeps
+static memory::Tag ModelFileTag(const char* name)
+{
+    const char* const extension = COM_GetExtension(name);
+    if (!Q_stricmp(extension, "glm")) {
+        return memory::Tag::MODEL_GLM;
+    }
+    if (!Q_stricmp(extension, "gla")) {
+        return memory::Tag::MODEL_GLA;
+    }
+    return memory::Tag::MODEL_MD3;
+}
+
 // returns true if loaded, and sets the supplied qbool to true if it was from cache (instead of disk)
 //   (which we need to know to avoid LittleLong()ing everything again (well, the Mac needs to know anyway)...
 //
@@ -149,14 +162,14 @@ static bool RE_RegisterModels_GetDiskFile(const char* psModelFileName, void** pp
         if (!strcmp(sDEFAULT_GLA_NAME ".gla", psModelFileName)) {
             // return fake params as though it was found on disk...
             //
-            void* pvFakeGLAFile = R_Malloc(sizeof(FakeGLAFile), memtag::TAG_FILESYS, false);
+            void* pvFakeGLAFile = Mem_Allocate(sizeof(FakeGLAFile), memory::Tag::MODEL_GLA);
             memcpy(pvFakeGLAFile, &FakeGLAFile[0], sizeof(FakeGLAFile));
             *ppvBuffer = pvFakeGLAFile;
             *pqbAlreadyCached = false; // faking it like this should mean that it works fine on the Mac as well
             return true;
         }
 
-        const long length = ri.FS_ReadFile(sModelName, ppvBuffer);
+        const long length = ri.FS_ReadFileWithTag(sModelName, ppvBuffer, ModelFileTag(sModelName));
         *pqbAlreadyCached = false;
 
         // a model's file checked whole before its numbers are followed: a refused one never reaches the cache
@@ -179,7 +192,7 @@ static bool RE_RegisterModels_GetDiskFile(const char* psModelFileName, void** pp
 // a file already cached gives its shaders again to the client's registration (the shaders are registered anew at each
 // level); the server's looks none up
 //
-void* RE_RegisterModels_Malloc(int iSize, void* pvDiskBufferIfJustLoaded, const char* psModelFileName, bool* pqbAlreadyFound, memtag_t eTag,
+void* RE_RegisterModels_Malloc(int iSize, void* pvDiskBufferIfJustLoaded, const char* psModelFileName, bool* pqbAlreadyFound, memory::Tag eTag,
                                modelRegistration_t registration)
 {
     char sModelName[MAX_QPATH];
@@ -192,16 +205,12 @@ void* RE_RegisterModels_Malloc(int iSize, void* pvDiskBufferIfJustLoaded, const 
     if (ModelBin.pModelDiskImage == nullptr) {
         // ... then this entry has only just been created, ie we need to load it fully...
         //
-        // new, instead of doing a R_Malloc and assigning that we just morph the disk buffer alloc
-        //	then don't thrown it away on return - cuts down on mem overhead
+        // the disk's buffer kept, read with its model's tag (ModelFileTag), rather than copied
         //
         // ... groan, but not if doing a limb hierarchy creation (some VV stuff?), in which case it's nullptr
         //
-        if (pvDiskBufferIfJustLoaded) {
-            R_MorphMallocTag(pvDiskBufferIfJustLoaded, eTag);
-        }
-        else {
-            pvDiskBufferIfJustLoaded = R_Malloc(iSize, eTag, false);
+        if (!pvDiskBufferIfJustLoaded) {
+            pvDiskBufferIfJustLoaded = Mem_Allocate(iSize, eTag);
         }
 
         ModelBin.pModelDiskImage = pvDiskBufferIfJustLoaded;
@@ -244,11 +253,11 @@ void* RE_RegisterModels_Malloc(int iSize, void* pvDiskBufferIfJustLoaded, const 
 //
 static int GetModelDataAllocSize(void)
 {
-    return R_MemSize(memtag::TAG_MODEL_MD3) + R_MemSize(memtag::TAG_MODEL_GLM) + R_MemSize(memtag::TAG_MODEL_GLA);
+    return static_cast<int>(Mem_TagBytes(memory::Tag::MODEL_MD3) + Mem_TagBytes(memory::Tag::MODEL_GLM) + Mem_TagBytes(memory::Tag::MODEL_GLA));
 }
 extern cvar_t* r_modelpoolmegs;
 //
-// return true if at least one cached model was freed (which tells z_malloc()-fail recovery code to try again)
+// return true if at least one cached model was freed (which tells the purge after a failed allocation to try again)
 //
 bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel /* = false */)
 {
@@ -260,7 +269,7 @@ bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel /* = 
     bool bAtLeastoneModelFreed = false;
 
     if (gbInsideRegisterModel) {
-        Q_DPrintln("(Inside RE_RegisterModel (z_malloc recovery?), exiting...");
+        Q_DPrintln("(Inside RE_RegisterModel (a purge after a failed allocation?), exiting...");
     }
     else {
         int iLoadedModelBytes = GetModelDataAllocSize();
@@ -286,7 +295,7 @@ bool RE_RegisterModels_LevelLoadEnd(bool bDeleteEverythingNotUsedThisLevel /* = 
             if (bDeleteThis) {
                 if (CachedModel.pModelDiskImage) {
                     G2_ForgetTriangleTrees(CachedModel.pModelDiskImage);
-                    R_Free(CachedModel.pModelDiskImage);
+                    Mem_Free(CachedModel.pModelDiskImage);
                     // CachedModel.pModelDiskImage = nullptr;	// REM for reference, erase() call below negates the need for it.
                     bAtLeastoneModelFreed = true;
                 }
@@ -329,7 +338,7 @@ void RE_RegisterModels_DumpNonPure(void)
 
                 if (CachedModel.pModelDiskImage) {
                     G2_ForgetTriangleTrees(CachedModel.pModelDiskImage);
-                    R_Free(CachedModel.pModelDiskImage);
+                    Mem_Free(CachedModel.pModelDiskImage);
                     // CachedModel.pModelDiskImage = nullptr;	// REM for reference, erase() call below negates the need for it.
                 }
                 CachedModels->erase(itModel++);
@@ -378,7 +387,7 @@ void RE_RegisterModels_DeleteAll(void)
 
         if (CachedModel.pModelDiskImage) {
             G2_ForgetTriangleTrees(CachedModel.pModelDiskImage);
-            R_Free(CachedModel.pModelDiskImage);
+            Mem_Free(CachedModel.pModelDiskImage);
         }
 
         CachedModels->erase(itModel++);
@@ -399,7 +408,7 @@ void RE_RegisterModels_Forget(const char* psModelFileName)
     modelGeneration++; // a model's file freed (R_ModelGeneration)
     if (itModel->second.pModelDiskImage) {
         G2_ForgetTriangleTrees(itModel->second.pModelDiskImage);
-        R_Free(itModel->second.pModelDiskImage);
+        Mem_Free(itModel->second.pModelDiskImage);
     }
     CachedModels->erase(itModel);
 }
@@ -460,7 +469,7 @@ model_t* R_AllocModel(void)
         return nullptr;
     }
 
-    mod = (model_t*)R_Hunk_Alloc(sizeof(*tr.models[tr.numModels]), true);
+    mod = (model_t*)Mem_Allocate(R_RegistrationArena(), sizeof(*tr.models[tr.numModels]), memory::Tag::MODELS, memory::Fill::ZERO);
     mod->index = tr.numModels;
     tr.models[tr.numModels] = mod;
     tr.numModels++;
@@ -509,7 +518,7 @@ void RE_InsertModelIntoHash(const char* name, model_t* mod)
     hash = generateHashValue(name, FILE_HASH_SIZE);
 
     // insert this file into the hash table so we can look it up faster later
-    mh = (modelHash_t*)R_Hunk_Alloc(sizeof(modelHash_t), true);
+    mh = (modelHash_t*)Mem_Allocate(R_RegistrationArena(), sizeof(modelHash_t), memory::Tag::MODELS, memory::Fill::ZERO);
 
     mh->next = mhHashTable[hash];
     mh->handle = mod->index;
@@ -755,7 +764,7 @@ fail:
 }
 
 // wrapper function needed to avoid problems with mid-function returns so I can safely use this bool to tell the
-//	z_malloc-fail recovery code whether it's safe to ditch any model caches...
+//	purge after a failed allocation whether it's safe to ditch any model caches...
 //
 // set during a registration and those it makes (a mesh registers its animation), put back after as it was before, an
 // error that ends the registration (an exception) included
@@ -813,12 +822,12 @@ static bool R_LoadMD3(model_t* mod, int lod, void* buffer, const char* mod_name,
     mod->dataSize += size;
 
     bool bAlreadyFound = false;
-    mod->md3[lod] = (md3Header_t*)RE_RegisterModels_Malloc(size, buffer, mod_name, &bAlreadyFound, memtag::TAG_MODEL_MD3, modelRegistration_t::CLIENT);
+    mod->md3[lod] = (md3Header_t*)RE_RegisterModels_Malloc(size, buffer, mod_name, &bAlreadyFound, memory::Tag::MODEL_MD3, modelRegistration_t::CLIENT);
 
     assert(bAlreadyCached == bAlreadyFound);
 
     if (!bAlreadyFound) {
-        // horrible new hackery, if !bAlreadyFound then we've just done a tag-morph, so we need to set the
+        // horrible new hackery, if !bAlreadyFound then the cache has just taken the file's block, so we need to set the
         //	bool reference passed into this function to true, to tell the caller NOT to do an FS_Freefile since
         //	we've hijacked that memory block...
         //

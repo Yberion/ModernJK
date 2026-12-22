@@ -66,7 +66,7 @@ typedef struct memoryblock_s {
     struct memoryblock_s *prev, *next;
 } memoryblock_t;
 
-memoryblock_t* memory;
+memoryblock_t* memoryblocks;
 
 //===========================================================================
 //
@@ -77,10 +77,10 @@ memoryblock_t* memory;
 void LinkMemoryBlock(memoryblock_t* block)
 {
     block->prev = nullptr;
-    block->next = memory;
-    if (memory)
-        memory->prev = block;
-    memory = block;
+    block->next = memoryblocks;
+    if (memoryblocks)
+        memoryblocks->prev = block;
+    memoryblocks = block;
 } // end of the function LinkMemoryBlock
 //===========================================================================
 //
@@ -93,7 +93,7 @@ void UnlinkMemoryBlock(memoryblock_t* block)
     if (block->prev)
         block->prev->next = block->next;
     else
-        memory = block->next;
+        memoryblocks = block->next;
     if (block->next)
         block->next->prev = block->prev;
 } // end of the function UnlinkMemoryBlock
@@ -305,7 +305,7 @@ void PrintMemoryLabels(void)
     i = 0;
     Log_Write("============= Botlib memory log ==============\r\n");
     Log_Write("\r\n");
-    for (block = memory; block; block = block->next) {
+    for (block = memoryblocks; block; block = block->next) {
 #ifdef MEMDEBUG
         if (block->id == HUNK_ID) {
             Log_Write("{:6}, hunk {}, {:8}: {:>24} line {:6}: {}\r\n", i, block->ptr, block->size, block->file, block->line, block->label);
@@ -327,7 +327,7 @@ void DumpMemory(void)
 {
     memoryblock_t* block;
 
-    for (block = memory; block; block = memory) {
+    for (block = memoryblocks; block; block = memoryblocks) {
         FreeMemory(block->ptr);
     } // end for
     totalmemorysize = 0;

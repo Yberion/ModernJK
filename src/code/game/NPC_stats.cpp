@@ -3491,7 +3491,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         }
                         Q_strncpyz(customSkin, *skinarray[Q_irand(0, skinarray.size() - 1)], sizeof(customSkin));
                     }
-                    if (NPC->soundSet && gi.bIsFromZone(NPC->soundSet, memtag::TAG_G_ALLOC)) {
+                    if (NPC->soundSet && gi.bIsFromZone(NPC->soundSet, memory::Tag::G_ALLOC)) {
                         gi.Free(NPC->soundSet);
                     }
                     NPC->soundSet = nullptr; // clear the pointer

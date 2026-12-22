@@ -79,28 +79,35 @@ shaderCommands_t tess;
 glconfig_t glConfig;
 #endif
 
-// the engine's zone: the C library's memory
-void* Z_Malloc(int iSize, memtag_t /*eTag*/, bool bZeroit, int /*iAlign*/)
+// the engine's memory: the C library's
+void* Mem_Allocate(std::size_t size, memory::Tag /*tag*/, memory::Fill fill)
 {
-    void* p = std::malloc(static_cast<std::size_t>(iSize > 0 ? iSize : 1));
-    if (bZeroit) {
-        std::memset(p, 0, static_cast<std::size_t>(iSize > 0 ? iSize : 1));
+    void* p = std::malloc(size > 0 ? size : 1);
+    if (fill == memory::Fill::ZERO) {
+        std::memset(p, 0, size > 0 ? size : 1);
     }
     return p;
 }
-void Z_Free(void* ptr)
+void* Mem_Allocate(memory::Arena /*arena*/, std::size_t size, memory::Tag tag, memory::Fill fill)
 {
-    std::free(ptr);
+    return Mem_Allocate(size, tag, fill);
 }
-void Z_MorphMallocTag(void* /*pvBuffer*/, memtag_t /*eDesiredTag*/) {}
-int Z_MemSize(memtag_t /*eTag*/)
+void Mem_Free(void* block)
+{
+    std::free(block);
+}
+std::size_t Mem_TagBytes(memory::Tag /*tag*/)
 {
     return 0;
 }
-void* Hunk_Alloc(int size, ha_pref /*preference*/)
+#ifndef DEDICATED
+// the client's renderer, whose start (tr_init.cpp) is not in the fuzzer
+bool r_clientStarted = false;
+memory::Arena R_RegistrationArena(void)
 {
-    return std::calloc(1, static_cast<std::size_t>(size > 0 ? size : 1));
+    return r_clientStarted ? memory::Arena::RENDERING : memory::Arena::LEVEL;
 }
+#endif
 void R_IssuePendingRenderCommands() {}
 
 namespace {
@@ -136,7 +143,7 @@ long ReadFile(const char* qpath, void** buffer)
     }
     const std::vector<char> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     if (buffer != nullptr) {
-        auto* out = static_cast<char*>(Z_Malloc(static_cast<int>(data.size()) + 1, memtag::TAG_FILESYS, false, 4));
+        auto* out = static_cast<char*>(Mem_Allocate(data.size() + 1, memory::Tag::FILESYS));
         std::memcpy(out, data.data(), data.size());
         out[data.size()] = 0;
         *buffer = out;
@@ -144,9 +151,14 @@ long ReadFile(const char* qpath, void** buffer)
     return static_cast<long>(data.size());
 }
 
+long ReadFileWithTag(const char* qpath, void** buffer, memory::Tag /*tag*/)
+{
+    return ReadFile(qpath, buffer);
+}
+
 void FreeFile(void* buffer)
 {
-    Z_Free(buffer);
+    Mem_Free(buffer);
 }
 
 // the cvars the renderer asks for, each kept at one address
@@ -194,16 +206,6 @@ void CvarCheckRange(cvar_t* /*cvar*/, float /*low*/, float /*high*/, bool /*inte
 int Milliseconds()
 {
     return 0;
-}
-
-void* HunkAlloc(int size, ha_pref preference)
-{
-    return Hunk_Alloc(size, preference);
-}
-
-bool HunkMarkMade()
-{
-    return true;
 }
 
 bool LowMemory()
@@ -262,8 +264,10 @@ refimport_t Imports()
 {
     refimport_t imports{};
     imports.Milliseconds = Milliseconds;
-    imports.Hunk_Alloc = HunkAlloc;
-    imports.Z_Free = Z_Free;
+    imports.Mem_Allocate = Mem_Allocate;
+    imports.Mem_AllocateInArena = Mem_Allocate;
+    imports.Mem_Free = Mem_Free;
+    imports.Mem_TagBytes = Mem_TagBytes;
     imports.Cmd_AddCommand = AddCommand;
     imports.Cmd_RemoveCommand = RemoveCommand;
     imports.Cvar_Set = CvarSet;
@@ -273,9 +277,9 @@ refimport_t Imports()
     imports.Sys_LowPhysicalMemory = LowMemory;
     imports.FS_FreeFile = FreeFile;
     imports.FS_ReadFile = ReadFile;
+    imports.FS_ReadFileWithTag = ReadFileWithTag;
     imports.FS_FileIsInPAK = FileIsInPak;
     imports.CM_BoxTrace = BoxTrace;
-    imports.Com_TheHunkMarkHasBeenMade = HunkMarkMade;
     imports.GetCurrentVM = CurrentVM;
     imports.GetG2VertSpaceServer = VertSpaceServer;
     return imports;
@@ -925,10 +929,6 @@ shader_t* R_FindShader(const char* /*name*/, const int* /*lightmapIndex*/, const
 qhandle_t RE_RegisterShader(const char* /*name*/)
 {
     return 0;
-}
-bool ShaderHashTableExists()
-{
-    return true;
 }
 void KillTheShaderHashTable() {}
 skin_t* R_GetSkinByHandle(qhandle_t hSkin)

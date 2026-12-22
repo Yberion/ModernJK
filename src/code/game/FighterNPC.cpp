@@ -1496,7 +1496,7 @@ void G_CreateFighterNPC(Vehicle_t** pVeh, const char* strType)
 #endif
     memset(*pVeh, 0, sizeof(Vehicle_t));
 #else
-    (*pVeh) = (Vehicle_t*)gi.Malloc(sizeof(Vehicle_t), memtag::TAG_G_ALLOC, true);
+    (*pVeh) = (Vehicle_t*)gi.Malloc(sizeof(Vehicle_t), memory::Tag::G_ALLOC, true);
 #endif
     (*pVeh)->m_pVehicleInfo = &g_vehicleInfo[BG_VehicleGetIndex(strType)];
 }

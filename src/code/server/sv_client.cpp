@@ -570,7 +570,7 @@ void SV_FreeClient(client_t* client)
 
     for (i = 0; i < MAX_RELIABLE_COMMANDS; i++) {
         if (client->reliableCommands[i]) {
-            Z_Free(client->reliableCommands[i]);
+            Mem_Free(client->reliableCommands[i]);
             client->reliableCommands[i] = nullptr;
             client->reliableSequence = 0;
         }

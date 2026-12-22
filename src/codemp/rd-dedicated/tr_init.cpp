@@ -494,7 +494,8 @@ void R_Init(void)
     max_polys = Q_min(r_maxpolys->integer, DEFAULT_MAX_POLYS);
     max_polyverts = Q_min(r_maxpolyverts->integer, DEFAULT_MAX_POLYVERTS);
 
-    ptr = (byte*)Hunk_Alloc(sizeof(*backEndData) + sizeof(srfPoly_t) * max_polys + sizeof(polyVert_t) * max_polyverts, ha_pref::h_low);
+    ptr = (byte*)Mem_Allocate(R_RegistrationArena(), sizeof(*backEndData) + sizeof(srfPoly_t) * max_polys + sizeof(polyVert_t) * max_polyverts,
+                              memory::Tag::RENDER_BUFFERS, memory::Fill::ZERO);
     backEndData = (backEndData_t*)ptr;
     backEndData->polys = (srfPoly_t*)((char*)ptr + sizeof(*backEndData));
     backEndData->polyVerts = (polyVert_t*)((char*)ptr + sizeof(*backEndData) + sizeof(srfPoly_t) * max_polys);
@@ -521,6 +522,12 @@ void RE_Shutdown(bool destroyWindow, bool restarting)
 }
 
 extern void R_SVModelInit(void); // tr_model.cpp
+
+// the dedicated server has no client: everything it registers is kept for the level
+memory::Arena R_RegistrationArena(void)
+{
+    return memory::Arena::LEVEL;
+}
 extern qhandle_t RE_RegisterServerSkin(const char* name);
 
 /*
@@ -562,7 +569,7 @@ refexport_t* GetRefAPI(int apiVersion, refimport_t* rimp)
     re.InitSkins = R_InitSkins;
     re.InitShaders = R_InitShaders;
     re.SVModelInit = R_SVModelInit;
-    re.HunkClearCrap = RE_HunkClearCrap;
+    re.ClearRegistrations = RE_ClearRegistrations;
 
     // G2API
     re.G2API_AddBolt = G2Digested<decltype(re.G2API_AddBolt)>::Entry<G2API_AddBolt>();

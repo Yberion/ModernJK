@@ -37,7 +37,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define GENERICPARSER2_H
 
 namespace GP2 {
-template <typename T> using Vector = std::vector<T, Zone::Allocator<T, memtag::TAG_GP2>>;
+template <typename T> using Vector = std::vector<T, Zone::Allocator<T, memory::Tag::PARSER>>;
 }
 
 class CGPProperty {

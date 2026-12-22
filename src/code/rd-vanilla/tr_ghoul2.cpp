@@ -890,12 +890,12 @@ void G2_RegisterLevelAnimations(const char* animName)
 
 void* G2_PersistentMalloc(size_t size)
 {
-    return R_Malloc(size, memtag::TAG_GHOUL2, false);
+    return Mem_Allocate(size, memory::Tag::GHOUL2);
 }
 
 void G2_PersistentFree(const void* data)
 {
-    R_Free(const_cast<void*>(data));
+    Mem_Free(const_cast<void*>(data));
 }
 
 // the ragdoll's traces: the server's, where the game's ragdoll runs

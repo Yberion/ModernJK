@@ -274,7 +274,7 @@ static void R_LoadVisibility(lump_t* l, world_t& worldData)
     byte* buf;
 
     len = (worldData.numClusters + 63) & ~63;
-    worldData.novis = (unsigned char*)Hunk_Alloc(len, ha_pref::h_low);
+    worldData.novis = (unsigned char*)Mem_Allocate(R_RegistrationArena(), len, memory::Tag::WORLD, memory::Fill::ZERO);
     memset(worldData.novis, 0xff, len);
 
     len = l->filelen;
@@ -294,7 +294,7 @@ static void R_LoadVisibility(lump_t* l, world_t& worldData)
     else {
         byte* dest;
 
-        dest = (unsigned char*)Hunk_Alloc(len - 8, ha_pref::h_low);
+        dest = (unsigned char*)Mem_Allocate(R_RegistrationArena(), len - 8, memory::Tag::WORLD, memory::Fill::ZERO);
         memcpy(dest, buf + 8, len - 8);
         worldData.vis = dest;
     }
@@ -383,7 +383,7 @@ static void ParseFace(dsurface_t* ds, mapVert_t* verts, msurface_t* surf, int* i
     ofsIndexes = sfaceSize;
     sfaceSize += sizeof(int) * numIndexes;
 
-    cv = (srfSurfaceFace_t*)Hunk_Alloc(sfaceSize, ha_pref::h_low);
+    cv = (srfSurfaceFace_t*)Mem_Allocate(R_RegistrationArena(), sfaceSize, memory::Tag::WORLD, memory::Fill::ZERO);
     cv->surfaceType = surfaceType_t::SF_FACE;
     cv->numPoints = numPoints;
     cv->numIndices = numIndexes;
@@ -531,7 +531,8 @@ static void ParseTriSurf(dsurface_t* ds, mapVert_t* verts, msurface_t* surf, int
         Q_Error(errorParm_t::ERR_DROP, "ParseTriSurf: indices > MAX ({} > {}) on misc_model {}", numIndexes, SHADER_MAX_INDEXES, surf->shader->name);
     }
 
-    tri = (srfTriangles_t*)Hunk_Alloc(sizeof(*tri) + numVerts * sizeof(tri->verts[0]) + numIndexes * sizeof(tri->indexes[0]), ha_pref::h_low);
+    tri = (srfTriangles_t*)Mem_Allocate(R_RegistrationArena(), sizeof(*tri) + numVerts * sizeof(tri->verts[0]) + numIndexes * sizeof(tri->indexes[0]),
+                                        memory::Tag::WORLD, memory::Fill::ZERO);
     tri->surfaceType = surfaceType_t::SF_TRIANGLES;
     tri->numVerts = numVerts;
     tri->numIndexes = numIndexes;
@@ -594,7 +595,7 @@ static void ParseFlare(dsurface_t* ds, mapVert_t* verts, msurface_t* surf, int* 
         surf->shader = tr.defaultShader;
     }
 
-    flare = (struct srfFlare_s*)Hunk_Alloc(sizeof(*flare), ha_pref::h_low);
+    flare = (struct srfFlare_s*)Mem_Allocate(R_RegistrationArena(), sizeof(*flare), memory::Tag::WORLD, memory::Fill::ZERO);
     flare->surfaceType = surfaceType_t::SF_FLARE;
 
     surf->data = (surfaceType_t*)flare;
@@ -624,13 +625,13 @@ void R_MovePatchSurfacesToHunk(world_t& worldData)
             continue;
         //
         size = (grid->width * grid->height - 1) * sizeof(drawVert_t) + sizeof(*grid);
-        hunkgrid = (struct srfGridMesh_s*)Hunk_Alloc(size, ha_pref::h_low);
+        hunkgrid = (struct srfGridMesh_s*)Mem_Allocate(R_RegistrationArena(), size, memory::Tag::WORLD, memory::Fill::ZERO);
         memcpy(hunkgrid, grid, size);
 
-        hunkgrid->widthLodError = (float*)Hunk_Alloc(grid->width * 4, ha_pref::h_low);
+        hunkgrid->widthLodError = (float*)Mem_Allocate(R_RegistrationArena(), grid->width * 4, memory::Tag::WORLD, memory::Fill::ZERO);
         memcpy(hunkgrid->widthLodError, grid->widthLodError, grid->width * 4);
 
-        hunkgrid->heightLodError = (float*)Hunk_Alloc(grid->height * 4, ha_pref::h_low);
+        hunkgrid->heightLodError = (float*)Mem_Allocate(R_RegistrationArena(), grid->height * 4, memory::Tag::WORLD, memory::Fill::ZERO);
         memcpy(hunkgrid->heightLodError, grid->heightLodError, grid->height * 4);
 
         R_FreeSurfaceGridMesh(grid);
@@ -672,7 +673,7 @@ static void R_LoadSurfaces(lump_t* surfs, lump_t* verts, lump_t* indexLump, worl
     if (indexLump->filelen % sizeof(*indexes))
         Q_Error(errorParm_t::ERR_DROP, "LoadMap: funny lump size in {}", worldData.name);
 
-    out = (struct msurface_s*)Hunk_Alloc(count * sizeof(*out), ha_pref::h_low);
+    out = (struct msurface_s*)Mem_Allocate(R_RegistrationArena(), count * sizeof(*out), memory::Tag::WORLD, memory::Fill::ZERO);
 
     worldData.surfaces = out;
     worldData.numsurfaces = count;
@@ -729,7 +730,7 @@ static void R_LoadSubmodels(lump_t* l, world_t& worldData, int index)
         Q_Error(errorParm_t::ERR_DROP, "LoadMap: funny lump size in {}", worldData.name);
     count = l->filelen / sizeof(*in);
 
-    worldData.bmodels = out = (bmodel_t*)Hunk_Alloc(count * sizeof(*out), ha_pref::h_low);
+    worldData.bmodels = out = (bmodel_t*)Mem_Allocate(R_RegistrationArena(), count * sizeof(*out), memory::Tag::WORLD, memory::Fill::ZERO);
 
     for (i = 0; i < count; i++, in++, out++) {
         model_t* model;
@@ -804,7 +805,7 @@ static void R_LoadNodesAndLeafs(lump_t* nodeLump, lump_t* leafLump, world_t& wor
     numNodes = nodeLump->filelen / sizeof(dnode_t);
     numLeafs = leafLump->filelen / sizeof(dleaf_t);
 
-    out = (struct mnode_s*)Hunk_Alloc((numNodes + numLeafs) * sizeof(*out), ha_pref::h_low);
+    out = (struct mnode_s*)Mem_Allocate(R_RegistrationArena(), (numNodes + numLeafs) * sizeof(*out), memory::Tag::WORLD, memory::Fill::ZERO);
 
     worldData.nodes = out;
     worldData.numnodes = numNodes + numLeafs;
@@ -870,7 +871,7 @@ static void R_LoadShaders(lump_t* l, world_t& worldData)
     if (l->filelen % sizeof(*in))
         Q_Error(errorParm_t::ERR_DROP, "LoadMap: funny lump size in {}", worldData.name);
     count = l->filelen / sizeof(*in);
-    out = (dshader_t*)Hunk_Alloc(count * sizeof(*out), ha_pref::h_low);
+    out = (dshader_t*)Mem_Allocate(R_RegistrationArena(), count * sizeof(*out), memory::Tag::WORLD, memory::Fill::ZERO);
 
     worldData.shaders = out;
     worldData.numShaders = count;
@@ -898,7 +899,7 @@ static void R_LoadMarksurfaces(lump_t* l, world_t& worldData)
     if (l->filelen % sizeof(*in))
         Q_Error(errorParm_t::ERR_DROP, "LoadMap: funny lump size in {}", worldData.name);
     count = l->filelen / sizeof(*in);
-    out = (struct msurface_s**)Hunk_Alloc(count * sizeof(*out), ha_pref::h_low);
+    out = (struct msurface_s**)Mem_Allocate(R_RegistrationArena(), count * sizeof(*out), memory::Tag::WORLD, memory::Fill::ZERO);
 
     worldData.marksurfaces = out;
     worldData.nummarksurfaces = count;
@@ -926,7 +927,7 @@ static void R_LoadPlanes(lump_t* l, world_t& worldData)
     if (l->filelen % sizeof(*in))
         Q_Error(errorParm_t::ERR_DROP, "LoadMap: funny lump size in {}", worldData.name);
     count = l->filelen / sizeof(*in);
-    out = (struct cplane_s*)Hunk_Alloc(count * 2 * sizeof(*out), ha_pref::h_low);
+    out = (struct cplane_s*)Mem_Allocate(R_RegistrationArena(), count * 2 * sizeof(*out), memory::Tag::WORLD, memory::Fill::ZERO);
 
     worldData.planes = out;
     worldData.numplanes = count;
@@ -975,7 +976,7 @@ static void R_LoadFogs(lump_t* l, lump_t* brushesLump, lump_t* sidesLump, world_
 
     // create fog strucutres for them
     worldData.numfogs = count + 1;
-    worldData.fogs = (fog_t*)Hunk_Alloc(worldData.numfogs * sizeof(*out), ha_pref::h_low);
+    worldData.fogs = (fog_t*)Mem_Allocate(R_RegistrationArena(), worldData.numfogs * sizeof(*out), memory::Tag::WORLD, memory::Fill::ZERO);
     worldData.globalFog = -1;
     out = worldData.fogs + 1;
 
@@ -1119,7 +1120,7 @@ void R_LoadLightGrid(lump_t* l, world_t& worldData)
 
     int numGridDataElements = l->filelen / sizeof(*w->lightGridData);
 
-    w->lightGridData = (mgrid_t*)Hunk_Alloc(l->filelen, ha_pref::h_low);
+    w->lightGridData = (mgrid_t*)Mem_Allocate(R_RegistrationArena(), l->filelen, memory::Tag::WORLD, memory::Fill::ZERO);
     memcpy(w->lightGridData, (void*)(fileBase + l->fileofs), l->filelen);
 
     // deal with overbright bits
@@ -1154,7 +1155,7 @@ void R_LoadLightGridArray(lump_t* l, world_t& worldData)
         return;
     }
 
-    w->lightGridArray = (unsigned short*)Hunk_Alloc(l->filelen, ha_pref::h_low);
+    w->lightGridArray = (unsigned short*)Mem_Allocate(R_RegistrationArena(), l->filelen, memory::Tag::WORLD, memory::Fill::ZERO);
     memcpy(w->lightGridArray, (void*)(fileBase + l->fileofs), l->filelen);
 #ifdef Q3_BIG_ENDIAN
     for (i = 0; i < w->numGridArrayElements; i++) {
@@ -1188,7 +1189,7 @@ void R_LoadEntities(lump_t* l, world_t& worldData)
     p = (char*)(fileBase + l->fileofs);
 
     // store for reference by the cgame
-    w->entityString = (char*)Hunk_Alloc(l->filelen + 1, ha_pref::h_low);
+    w->entityString = (char*)Mem_Allocate(R_RegistrationArena(), l->filelen + 1, memory::Tag::WORLD, memory::Fill::ZERO);
     strcpy(w->entityString, p);
     w->entityParsePoint = w->entityString;
 
@@ -1299,7 +1300,6 @@ void RE_LoadWorldMap_Actual(const char* name, world_t& worldData, int index)
 {
     dheader_t* header;
     byte* buffer;
-    byte* startMarker;
 
     if (tr.worldMapLoaded && !index) {
         Q_Error(errorParm_t::ERR_DROP, "ERROR: attempted to redundantly load world map");
@@ -1345,7 +1345,6 @@ void RE_LoadWorldMap_Actual(const char* name, world_t& worldData, int index)
     COM_StripExtension(worldData.baseName, worldData.baseName, sizeof(worldData.baseName));
     COM_StripExtension(tr.worldDir, tr.worldDir, sizeof(tr.worldDir));
 
-    startMarker = (byte*)Hunk_Alloc(0, ha_pref::h_low);
     c_gridVerts = 0;
 
     header = (dheader_t*)buffer;
@@ -1373,8 +1372,6 @@ void RE_LoadWorldMap_Actual(const char* name, world_t& worldData, int index)
     R_LoadSubmodels(&header->lumps[bspLump_t::LUMP_MODELS], worldData, index);
     R_LoadVisibility(&header->lumps[bspLump_t::LUMP_VISIBILITY], worldData);
 
-    worldData.dataSize = (byte*)Hunk_Alloc(0, ha_pref::h_low) - startMarker;
-
     if (!index) {
         R_LoadEntities(&header->lumps[bspLump_t::LUMP_ENTITIES], worldData);
         R_LoadLightGrid(&header->lumps[bspLump_t::LUMP_LIGHTGRID], worldData);
@@ -1385,7 +1382,7 @@ void RE_LoadWorldMap_Actual(const char* name, world_t& worldData, int index)
     }
 
     if (ri.CM_GetCachedMapDiskImage()) {
-        Z_Free(ri.CM_GetCachedMapDiskImage());
+        Mem_Free(ri.CM_GetCachedMapDiskImage());
         ri.CM_SetCachedMapDiskImage(nullptr);
     }
     else {
@@ -1393,7 +1390,7 @@ void RE_LoadWorldMap_Actual(const char* name, world_t& worldData, int index)
     }
 }
 
-// new wrapper used for convenience to tell z_malloc()-fail recovery code whether it's safe to dump the cached-bsp or not.
+// new wrapper used for convenience to tell the purge after a failed allocation whether it's safe to dump the cached-bsp or not.
 //
 void RE_LoadWorldMap(const char* name)
 {

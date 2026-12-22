@@ -1111,7 +1111,7 @@ e_status trap_CIN_StopCinematic(int handle);
 e_status trap_CIN_RunCinematic(int handle);
 void trap_CIN_DrawCinematic(int handle);
 void trap_CIN_SetExtents(int handle, int x, int y, int w, int h);
-void* cgi_Z_Malloc(int size, memtag_t tag);
+void* cgi_Z_Malloc(int size, memory::Tag tag);
 void cgi_Z_Free(void* ptr);
 
 int cgi_SP_GetStringTextString(const char* text, char* buf, int bufferlength);

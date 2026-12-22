@@ -2022,7 +2022,7 @@ void MSG_CheckNETFPSFOverrides(bool psfOverrides)
 
         while (i < numFields) {
             // Alloc memory for this new ptr
-            *bitStorage = (bitStorage_t*)Z_Malloc(sizeof(bitStorage_t), memtag::TAG_GENERAL, true);
+            *bitStorage = (bitStorage_t*)Mem_Allocate(sizeof(bitStorage_t), memory::Tag::GENERAL, memory::Fill::ZERO);
 
             if (psfOverrides) {
                 (*bitStorage)->bits = playerStateFields[i].bits;

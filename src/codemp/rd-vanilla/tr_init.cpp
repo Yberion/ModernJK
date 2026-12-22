@@ -657,33 +657,6 @@ static void GLimp_InitExtensions(void)
 #endif
 }
 
-// Truncates the GL extensions string by only allowing up to 'maxExtensions' extensions in the string.
-static const char* TruncateGLExtensionsString(const char* extensionsString, int maxExtensions)
-{
-    const char* p = extensionsString;
-    const char* q;
-    int numExtensions = 0;
-    size_t extensionsLen = strlen(extensionsString);
-
-    char* truncatedExtensions;
-
-    while ((q = strchr(p, ' ')) != nullptr && numExtensions < maxExtensions) {
-        p = q + 1;
-        numExtensions++;
-    }
-
-    if (q != nullptr) {
-        // We still have more extensions. We'll call this the end
-
-        extensionsLen = p - extensionsString - 1;
-    }
-
-    truncatedExtensions = (char*)Hunk_Alloc(extensionsLen + 1, ha_pref::h_low);
-    Q_strncpyz(truncatedExtensions, extensionsString, extensionsLen + 1);
-
-    return truncatedExtensions;
-}
-
 /*
 ** InitOpenGL
 **
@@ -713,7 +686,6 @@ static void InitOpenGL(void)
         glConfig.extensions_string = (const char*)qglGetString(GL_EXTENSIONS);
 
         glConfigExt.originalExtensionString = glConfig.extensions_string;
-        glConfig.extensions_string = TruncateGLExtensionsString(glConfigExt.originalExtensionString, 128);
 
         // OpenGL driver constants
         qglGetIntegerv(GL_MAX_TEXTURE_SIZE, &glConfig.maxTextureSize);
@@ -804,7 +776,7 @@ alignment of packAlign to ensure efficient copying.
 
 Stores the length of padding after a line of pixels to address padlen
 
-Return value must be freed with Hunk_FreeTempMemory()
+Return value must be freed with Mem_Free()
 ==================
 */
 
@@ -820,7 +792,7 @@ byte* RB_ReadPixels(int x, int y, int width, int height, size_t* offset, int* pa
     padwidth = PAD(linelen, packAlign);
 
     // Allocate a few more bytes so that we can choose an alignment we like
-    buffer = (byte*)Hunk_AllocateTempMemory(padwidth * height + *offset + packAlign - 1);
+    buffer = (byte*)Mem_Allocate(padwidth * height + *offset + packAlign - 1, memory::Tag::TEMP_WORKSPACE);
 
     bufstart = (byte*)PADP((intptr_t)buffer + *offset, packAlign);
     // the picture as the screen shows it: through the output stage's pass, read in the window's back buffer
@@ -886,7 +858,7 @@ void R_TakeScreenshot(int x, int y, int width, int height, char* fileName)
 
     ri.FS_WriteFile(fileName, buffer, memcount + 18);
 
-    ri.Hunk_FreeTempMemory(allbuf);
+    Mem_Free(allbuf);
 }
 
 /*
@@ -902,7 +874,7 @@ void R_TakeScreenshotPNG(int x, int y, int width, int height, char* fileName)
 
     buffer = RB_ReadPixels(x, y, width, height, &offset, &padlen);
     RE_SavePNG(fileName, buffer, width, height, 3);
-    ri.Hunk_FreeTempMemory(buffer);
+    Mem_Free(buffer);
 }
 
 /*
@@ -918,7 +890,7 @@ void R_TakeScreenshotJPEG(int x, int y, int width, int height, char* fileName)
 
     buffer = RB_ReadPixels(x, y, width, height, &offset, &padlen);
     RE_SaveJPG(fileName, r_screenshotJpegQuality->integer, width, height, buffer + offset, padlen);
-    ri.Hunk_FreeTempMemory(buffer);
+    Mem_Free(buffer);
 }
 
 /*
@@ -948,7 +920,7 @@ static void R_LevelShot(void)
     allsource = RB_ReadPixels(0, 0, glConfig.vidWidth, glConfig.vidHeight, &offset, &padlen);
     source = allsource + offset;
 
-    buffer = (byte*)ri.Hunk_AllocateTempMemory(LEVELSHOTSIZE * LEVELSHOTSIZE * 3 + 18);
+    buffer = (byte*)Mem_Allocate(LEVELSHOTSIZE * LEVELSHOTSIZE * 3 + 18, memory::Tag::TEMP_WORKSPACE);
     Com_Memset(buffer, 0, 18);
     buffer[2] = 2; // uncompressed type
     buffer[12] = LEVELSHOTSIZE & 255;
@@ -980,8 +952,8 @@ static void R_LevelShot(void)
 
     ri.FS_WriteFile(checkname, buffer, LEVELSHOTSIZE * LEVELSHOTSIZE * 3 + 18);
 
-    ri.Hunk_FreeTempMemory(buffer);
-    ri.Hunk_FreeTempMemory(allsource);
+    Mem_Free(buffer);
+    Mem_Free(allsource);
 
     Q_Println("[skipnotify]Wrote {}", checkname);
 }
@@ -1540,7 +1512,8 @@ void R_Init(void)
     max_polys = Q_min(r_maxpolys->integer, DEFAULT_MAX_POLYS);
     max_polyverts = Q_min(r_maxpolyverts->integer, DEFAULT_MAX_POLYVERTS);
 
-    ptr = (byte*)Hunk_Alloc(sizeof(*backEndData) + sizeof(srfPoly_t) * max_polys + sizeof(polyVert_t) * max_polyverts, ha_pref::h_low);
+    ptr = (byte*)Mem_Allocate(R_RegistrationArena(), sizeof(*backEndData) + sizeof(srfPoly_t) * max_polys + sizeof(polyVert_t) * max_polyverts,
+                              memory::Tag::RENDER_BUFFERS, memory::Fill::ZERO);
     backEndData = (backEndData_t*)ptr;
     backEndData->polys = (srfPoly_t*)((char*)ptr + sizeof(*backEndData));
     backEndData->polyVerts = (polyVert_t*)((char*)ptr + sizeof(*backEndData) + sizeof(srfPoly_t) * max_polys);
@@ -1582,6 +1555,14 @@ void R_Init(void)
 RE_Shutdown
 ===============
 */
+// whether the client has started the renderer (RE_BeginRegistration) since it last stopped (RE_Shutdown)
+bool r_clientStarted = false;
+
+memory::Arena R_RegistrationArena(void)
+{
+    return r_clientStarted ? memory::Arena::RENDERING : memory::Arena::LEVEL;
+}
+
 void RE_Shutdown(bool destroyWindow, bool restarting)
 {
 
@@ -1625,12 +1606,15 @@ void RE_Shutdown(bool destroyWindow, bool restarting)
     R_ShutdownFonts();
     if (tr.registered) {
         R_IssuePendingRenderCommands();
-        if (destroyWindow) {
-            R_DeleteTextures(); // only do this for vid_restart now, not during things like map load
+    }
 
-            if (restarting) {
-                SaveGhoul2InfoArray();
-            }
+    // between a map's load by the server and the client's start of the renderer too, when nothing is registered yet: the
+    // server's Ghoul2 instances live on, and the images of the levels before are still there
+    if (destroyWindow) {
+        R_DeleteTextures(); // only do this for vid_restart now, not during things like map load
+
+        if (restarting) {
+            SaveGhoul2InfoArray();
         }
     }
 
@@ -1644,6 +1628,7 @@ void RE_Shutdown(bool destroyWindow, bool restarting)
     }
 
     tr.registered = false;
+    r_clientStarted = false;
 }
 
 /*
@@ -1841,7 +1826,7 @@ Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* rimp)
     re.InitSkins = R_InitSkins;
     re.InitShaders = R_InitShaders;
     re.SVModelInit = R_SVModelInit;
-    re.HunkClearCrap = RE_HunkClearCrap;
+    re.ClearRegistrations = RE_ClearRegistrations;
 
     // G2API
     re.G2API_AddBolt = G2Digested<decltype(re.G2API_AddBolt)>::Entry<G2API_AddBolt>();

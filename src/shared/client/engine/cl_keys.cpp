@@ -218,7 +218,7 @@ void Field_Paste(field_t* edit)
         }
     }
 
-    Z_Free(cbd);
+    Mem_Free(cbd);
 }
 
 /*
@@ -495,13 +495,13 @@ void Key_SetBinding(fakeAscii_t keynum, const char* binding)
 
     // free old bindings
     if (kg.keys[Key_Upper(keynum)].binding) {
-        Z_Free(kg.keys[Key_Upper(keynum)].binding);
+        Mem_Free(kg.keys[Key_Upper(keynum)].binding);
         kg.keys[Key_Upper(keynum)].binding = nullptr;
     }
 
     // allocate memory for new binding
     if (binding)
-        kg.keys[Key_Upper(keynum)].binding = CopyString(binding);
+        kg.keys[Key_Upper(keynum)].binding = Mem_CopyString(binding);
 
     // consider this like modifying an archived cvar, so the
     // file write will be triggered at the next oportunity

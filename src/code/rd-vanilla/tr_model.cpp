@@ -88,7 +88,7 @@ bool R_ModelFileStillPure(const char* /*name*/, int /*pakChecksum*/)
 */
 void RE_BeginRegistration(glconfig_t* glconfigOut)
 {
-    ri.Hunk_ClearToMark();
+    r_clientStarted = true;
 
     R_Init();
 

@@ -18,22 +18,34 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-// The engines' memory (memory.h), on the C++ allocation functions (::operator new without exceptions, aligned to 16
-// bytes on the three compilers' 64-bit targets): a block freed alone carries a 16-byte header, its size and its tag,
-// which Free reads to keep the tag's figures; a block of a tag freed together has two more links in front of its
-// header, the tag's blocks in a list that FreeTag walks; an arena takes blocks of ARENA_BLOCK bytes, each linked to the
-// one before by its first 16 bytes, hands out their bytes in order, and gives them all back at its reset.
+// The engines' memory (memory.h). In front of each block freed alone or with its tag lies a 16-byte header: its size, its
+// tag, and a mark that says it is in use, which Free and Holds read. An arena takes blocks of ARENA_BLOCK bytes, each
+// starting with a link to the one before, and hands out their bytes in order. The blocks of a tag freed together lie in
+// an arena of their own, their sizes rounded up to a power of two: one given back is the next given for its size, and the
+// address of any of them is within a few blocks of 2 MiB, so that Holds reads no memory but this system's.
+//
+// The blocks come from std::malloc and std::calloc, not from operator new: std::calloc takes a large zeroed block as the
+// system gives it, without writing it, so that its pages take no memory before their owner writes them (the server's
+// clients: 0.9 MB for each slot nobody uses).
+//
+// In a build with AddressSanitizer, what an arena has not given, or has taken back, is marked as such, with a gap behind
+// each allocation: a read or a write there is reported as one past an ordinary block.
 
 #include "memory.h"
+#include "tag.h"
+
+#include <sanitizer/asan_interface.h>
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
-#include <new>
 #include <span>
 #include <string_view>
 #include <thread>
@@ -43,43 +55,79 @@ namespace memory {
 
 namespace {
 
-// In front of each block freed alone, copied in and out with memcpy
+#ifdef __SANITIZE_ADDRESS__
+constexpr std::size_t GAP = ALIGNMENT;
+#elifdef __has_feature
+#if __has_feature(address_sanitizer)
+constexpr std::size_t GAP = ALIGNMENT;
+#else
+constexpr std::size_t GAP = 0;
+#endif
+#else
+constexpr std::size_t GAP = 0;
+#endif
+
+// More than any request: what is added to a size (a header, a link, a gap, its rounding to a power of two) cannot overflow
+constexpr std::size_t LARGEST = std::numeric_limits<std::size_t>::max() / 4;
+
+// What the last bytes of a header hold
+enum class Mark : std::uint32_t { IN_USE = 0x21436587, GIVEN_BACK = 0x45455246 };
+
+// In front of each block, copied in and out with memcpy
 struct alignas(ALIGNMENT) Header {
     std::size_t size = 0;
     Tag tag = Tag::SMALL;
+    Mark mark = Mark::IN_USE;
 };
 static_assert(sizeof(Header) == ALIGNMENT, "a block's header keeps the block aligned");
-static_assert(__STDCPP_DEFAULT_NEW_ALIGNMENT__ >= ALIGNMENT, "the allocation functions align to 16 bytes");
 
-// In front of the header of a block of a tag freed together: its neighbours in the tag's list
-struct Links {
+// At the start of an arena's block: the block taken before it, its own size and the bytes given from it once another is
+// filled in its place, this link included in both
+struct Link {
     std::byte* previous = nullptr;
-    std::byte* next = nullptr;
+    std::size_t size = 0;
+    std::size_t used = 0;
 };
-static_assert(sizeof(Links) == ALIGNMENT, "a block's links keep the block aligned");
+constexpr std::size_t LINK_SIZE = 2 * ALIGNMENT; // what follows it aligned
+static_assert(sizeof(Link) <= LINK_SIZE);
 
-Links ReadLinks(const std::byte* start) noexcept
+// In a block freed together and given back, behind its header: the next one of its size given back
+struct Next {
+    std::byte* start = nullptr;
+};
+
+template <typename T> T Read(const std::byte* from) noexcept
 {
-    Links links;
-    std::memcpy(&links, start, sizeof(links));
-    return links;
+    T value;
+    std::memcpy(&value, from, sizeof(value));
+    return value;
 }
 
-void WriteLinks(std::byte* start, const Links& links) noexcept
+template <typename T> void Write(std::byte* to, const T& value) noexcept
 {
-    std::memcpy(start, &links, sizeof(links));
+    std::memcpy(to, &value, sizeof(value));
 }
 
-// The bytes in front of a block of the tag
-constexpr std::size_t Front(Tag tag) noexcept
+// The header in front of a block
+std::byte* HeaderOf(std::byte* block) noexcept
 {
-    return FreedTogether(tag) ? sizeof(Links) + sizeof(Header) : sizeof(Header);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): the header lies in front of the block it describes
+    return block - sizeof(Header);
+}
+
+// The power of two a block freed together takes, its header included; the least has room behind the header for the address
+// of the next one given back
+constexpr std::size_t PowerOf(std::size_t total) noexcept
+{
+    constexpr std::size_t SMALLEST = sizeof(Header) + ALIGNMENT;
+    return static_cast<std::size_t>(std::bit_width(std::max(total, SMALLEST) - 1));
 }
 
 constexpr std::array<std::string_view, TAG_COUNT> NAMES = {
-    "SMALL",     "FILESYS",       "LISTFILES", "CLIPBOARD", "EVENT",      "CLIENTS",       "DOWNLOAD", "GENERAL",        "VM",
-    "BOTLIB",    "ICARUS",        "TEXTPOOL",  "GP2",       "G_ALLOC",    "BSP_DISKIMAGE", "IMAGE_T",  "MODEL_MD3",      "MODEL_GLM",
-    "MODEL_GLA", "ANIMATION_CFG", "GHOUL2",    "GRIDMESH",  "POINTCACHE", "AUTOMAP",       "NEWDEL",   "TEMP_WORKSPACE", "HUNK",
+    "SMALL",     "FILESYS",        "LISTFILES",  "CLIPBOARD",     "EVENT",  "CLIENTS",  "DOWNLOAD",       "GENERAL",
+    "VM",        "BOTS",           "BOTS_LEVEL", "ICARUS",        "PARSER", "G_ALLOC",  "MAP_FILE",       "IMAGES",
+    "MODEL_MD3", "MODEL_GLM",      "MODEL_GLA",  "ANIMATION_CFG", "GHOUL2", "GRIDMESH", "WEATHER",        "AUTOMAP",
+    "LOOPBACK",  "TEMP_WORKSPACE", "WORLD",      "SHADERS",       "SKINS",  "MODELS",   "RENDER_BUFFERS",
 };
 static_assert(std::ranges::none_of(NAMES, [](std::string_view name) { return name.empty(); }), "a name for every tag");
 
@@ -98,6 +146,12 @@ constexpr std::size_t RoundUp(std::size_t size) noexcept
     return (size + ALIGNMENT - 1) & ~(ALIGNMENT - 1);
 }
 
+// Given back to the C library, whose blocks they are
+void Give(std::byte* block) noexcept
+{
+    std::free(block); // NOLINT(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory): the allocator itself (above)
+}
+
 } // namespace
 
 std::string_view Name(Tag tag) noexcept
@@ -109,15 +163,15 @@ System::System() noexcept : owner_(std::this_thread::get_id()) {}
 
 System::~System()
 {
-    for (const Arena arena : {Arena::LEVEL, Arena::RENDERER}) {
-        Reset(arena);
+    for (LinearArena& arena : arenas_) {
+        Empty(arena);
+        ASAN_UNPOISON_MEMORY_REGION(arena.last, arena.reserved);
+        Give(arena.last);
     }
 
-    for (std::size_t tag = 0; tag < TAG_COUNT; ++tag) {
-        if (lists_[tag] != nullptr) {
-            FreeList(static_cast<Tag>(tag));
-        }
-    }
+    Empty(together_);
+    ASAN_UNPOISON_MEMORY_REGION(together_.last, together_.reserved);
+    Give(together_.last);
 }
 
 void* System::Allocate(std::size_t size, Tag tag, Fill fill) noexcept
@@ -125,61 +179,57 @@ void* System::Allocate(std::size_t size, Tag tag, Fill fill) noexcept
     assert(OnOwnerThread());
     assert(tag < Tag::COUNT);
 
-    const std::size_t front = Front(tag);
-    if (size > std::numeric_limits<std::size_t>::max() - front) {
+    if (size > LARGEST) {
         return nullptr;
     }
 
-    const std::size_t total = front + size;
-    auto* const start = static_cast<std::byte*>(Take(total, fill));
+    const std::size_t total = sizeof(Header) + size;
+    std::byte* const start = FreedTogether(tag) ? TakeTogether(total, fill) : Take(total, fill);
     if (start == nullptr) {
         return nullptr;
     }
 
-    const std::span<std::byte> block(start, total);
-    if (FreedTogether(tag)) { // at the head of the tag's list
-        std::byte*& last = lists_[Index(tag)];
-        WriteLinks(start, Links{.previous = nullptr, .next = last});
-        if (last != nullptr) {
-            Links links = ReadLinks(last);
-            links.previous = start;
-            WriteLinks(last, links);
-        }
-        last = start;
-    }
-
-    const Header header{.size = size, .tag = tag};
-    std::memcpy(block.subspan(front - sizeof(Header)).data(), &header, sizeof(header));
+    Write(start, Header{.size = size, .tag = tag, .mark = Mark::IN_USE});
     Add(tag, size);
     ++stats_[Index(tag)].blocks;
-    return block.subspan(front).data();
+    return std::span(start, total).subspan(sizeof(Header)).data();
 }
 
-void System::Free(void* block) noexcept
+bool System::Free(void* block) noexcept
 {
     assert(OnOwnerThread());
 
     if (block == nullptr) {
-        return;
+        return true;
     }
 
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): the header lies in front of the block it describes
-    std::byte* start = static_cast<std::byte*>(block) - sizeof(Header);
-    Header header;
-    std::memcpy(&header, start, sizeof(header));
+    std::byte* const start = HeaderOf(static_cast<std::byte*>(block));
+    auto header = Read<Header>(start);
+    if (header.mark != Mark::IN_USE) {
+        return false;
+    }
 
+    assert(header.tag < Tag::COUNT);
     TagStats& stats = stats_[Index(header.tag)];
     stats.bytes -= header.size;
     --stats.blocks;
     bytes_ -= header.size;
 
-    if (FreedTogether(header.tag)) {
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): the links lie in front of the header
-        start -= sizeof(Links);
-        Unlink(header.tag, start);
+    header.mark = Mark::GIVEN_BACK;
+    Write(start, header);
+
+    if (FreedTogether(header.tag)) { // at the head of the blocks of its size given back
+        const std::size_t power = PowerOf(sizeof(Header) + header.size);
+        ASAN_UNPOISON_MEMORY_REGION(block, sizeof(Next)); // a block may be smaller
+        Write(static_cast<std::byte*>(block), Next{.start = free_[power]});
+        free_[power] = start;
+        ASAN_POISON_MEMORY_REGION(block, (std::size_t{1} << power) - sizeof(Header));
+        return true;
     }
 
-    ::operator delete(start);
+    std::atomic_signal_fence(std::memory_order_seq_cst); // the mark written, though nothing of this block is read again
+    Give(start);
+    return true;
 }
 
 void System::FreeTag(Tag tag) noexcept
@@ -187,53 +237,48 @@ void System::FreeTag(Tag tag) noexcept
     assert(OnOwnerThread());
     assert(FreedTogether(tag));
 
-    FreeList(tag);
-
     TagStats& stats = stats_[Index(tag)];
     bytes_ -= stats.bytes;
     stats.bytes = 0;
     stats.blocks = 0;
+    free_.fill(nullptr);
+    Empty(together_);
+}
+
+bool System::Holds(const void* address, Tag tag) const noexcept
+{
+    const auto at = std::bit_cast<std::uintptr_t>(address);
+
+    for (std::byte* block = together_.last; block != nullptr;) {
+        const auto link = Read<Link>(block);
+        const auto start = std::bit_cast<std::uintptr_t>(block);
+        const std::size_t end = block == together_.current.data() ? together_.used : link.used;
+
+        if (at >= start + LINK_SIZE + sizeof(Header) && at < start + end && at % ALIGNMENT == 0) {
+            const auto header = Read<Header>(std::span<const std::byte>(block, end).subspan(at - start - sizeof(Header)).data());
+            return header.mark == Mark::IN_USE && header.tag == tag;
+        }
+
+        block = link.previous;
+    }
+
+    return false;
 }
 
 void* System::Allocate(Arena arena, std::size_t size, Tag tag, Fill fill) noexcept
 {
     assert(OnOwnerThread());
     assert(arena < Arena::COUNT && tag < Tag::COUNT);
-
-    if (size > std::numeric_limits<std::size_t>::max() - LINK_SIZE - ALIGNMENT) {
-        return nullptr;
-    }
+    assert(!FreedTogether(tag)); // FreeTag gives back every byte of such a tag, the arena would give its own again
 
     LinearArena& linear = arenas_[Index(arena)];
-    const std::size_t rounded = RoundUp(size);
-    std::span<std::byte> bytes;
-
-    if (rounded > ARENA_BLOCK - LINK_SIZE) { // a block of its own, the one being filled kept
-        bytes = NewBlock(linear, LINK_SIZE + rounded);
-        if (bytes.empty()) {
-            return nullptr;
-        }
-    }
-    else {
-        if (rounded > linear.current.size() - linear.used) { // the rest of the block left unused
-            linear.current = NewBlock(linear, ARENA_BLOCK);
-            linear.used = 0;
-            if (linear.current.empty()) {
-                return nullptr;
-            }
-        }
-
-        bytes = linear.current.subspan(linear.used, rounded);
-        linear.used += rounded;
+    std::byte* const bytes = size > LARGEST ? nullptr : Cut(linear, size, fill);
+    if (bytes != nullptr) {
+        linear.bytes[Index(tag)] += size;
+        Add(tag, size);
     }
 
-    if (fill == Fill::ZERO) {
-        std::ranges::fill(bytes.first(size), std::byte{0});
-    }
-
-    linear.bytes[Index(tag)] += size;
-    Add(tag, size);
-    return bytes.data();
+    return bytes;
 }
 
 void System::Reset(Arena arena) noexcept
@@ -241,19 +286,12 @@ void System::Reset(Arena arena) noexcept
     assert(OnOwnerThread());
 
     LinearArena& linear = arenas_[Index(arena)];
-    for (std::byte* block = linear.last; block != nullptr;) {
-        std::array<std::byte, sizeof(std::byte*)> link{};
-        std::ranges::copy(std::span<const std::byte>(block, link.size()), link.begin());
-        ::operator delete(block);
-        block = std::bit_cast<std::byte*>(link);
-    }
-
     for (std::size_t tag = 0; tag < TAG_COUNT; ++tag) {
         stats_[tag].bytes -= linear.bytes[tag];
         bytes_ -= linear.bytes[tag];
     }
 
-    linear = LinearArena{};
+    Empty(linear);
 }
 
 void System::SetPurge(Purge purge) noexcept
@@ -281,15 +319,13 @@ std::size_t System::Reserved(Arena arena) const noexcept
     return arenas_[Index(arena)].reserved;
 }
 
-void* System::Take(std::size_t size, Fill fill) noexcept
+std::byte* System::Take(std::size_t size, Fill fill) noexcept
 {
     while (true) {
-        void* const block = ::operator new(size, std::nothrow);
+        // NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory): the allocator itself (above)
+        auto* const block = static_cast<std::byte*>(fill == Fill::ZERO ? std::calloc(1, size) : std::malloc(size));
         if (block != nullptr) {
-            if (fill == Fill::ZERO) {
-                std::ranges::fill(std::span<std::byte>(static_cast<std::byte*>(block), size), std::byte{0});
-            }
-
+            assert(std::bit_cast<std::uintptr_t>(block) % ALIGNMENT == 0); // as each 64-bit C library aligns its blocks
             return block;
         }
 
@@ -299,49 +335,119 @@ void* System::Take(std::size_t size, Fill fill) noexcept
     }
 }
 
-void System::Unlink(Tag tag, std::byte* start) noexcept
+// A block of a tag freed together, header included: one given back of the same power of two, or the next bytes
+std::byte* System::TakeTogether(std::size_t size, Fill fill) noexcept
 {
-    const Links links = ReadLinks(start);
-    if (links.previous != nullptr) {
-        Links previous = ReadLinks(links.previous);
-        previous.next = links.next;
-        WriteLinks(links.previous, previous);
+    const std::size_t power = PowerOf(size);
+    const std::size_t rounded = std::size_t{1} << power;
+    std::byte* start = free_[power];
+
+    if (start != nullptr) {
+        const std::byte* const next = std::span(start, rounded).subspan(sizeof(Header)).data();
+        ASAN_UNPOISON_MEMORY_REGION(next, sizeof(Next));
+        free_[power] = Read<Next>(next).start;
     }
     else {
-        lists_[Index(tag)] = links.next;
+        start = Cut(together_, rounded, Fill::NONE);
+        if (start == nullptr) {
+            return nullptr;
+        }
     }
 
-    if (links.next != nullptr) {
-        Links next = ReadLinks(links.next);
-        next.previous = links.previous;
-        WriteLinks(links.next, next);
+    ASAN_POISON_MEMORY_REGION(start, rounded);
+    ASAN_UNPOISON_MEMORY_REGION(start, size);
+    if (fill == Fill::ZERO) {
+        std::ranges::fill(std::span(start, size), std::byte{0});
     }
+
+    return start;
 }
 
-void System::FreeList(Tag tag) noexcept
+// The next bytes of an arena, or a block of their own
+std::byte* System::Cut(LinearArena& arena, std::size_t size, Fill fill) noexcept
 {
-    std::byte*& last = lists_[Index(tag)];
-    for (std::byte* start = last; start != nullptr;) {
-        std::byte* const next = ReadLinks(start).next;
-        ::operator delete(start);
-        start = next;
+    const std::size_t rounded = RoundUp(std::max(size, std::size_t{1})) + GAP; // 0 bytes have an address of their own too
+
+    if (rounded > arena.current.size() - arena.used) {
+        if (rounded > LARGE_REQUEST) {
+            const std::span<std::byte> own = NewBlock(arena, LINK_SIZE + rounded, fill);
+            if (own.empty()) {
+                return nullptr;
+            }
+
+            std::byte* const bytes = own.subspan(LINK_SIZE).data();
+            ASAN_UNPOISON_MEMORY_REGION(bytes, size);
+            return bytes;
+        }
+
+        const std::span<std::byte> block = NewBlock(arena, ARENA_BLOCK, Fill::NONE);
+        if (block.empty()) {
+            return nullptr;
+        }
+
+        if (!arena.current.empty()) { // left behind, its last bytes never given
+            auto link = Read<Link>(arena.current.data());
+            link.used = arena.used;
+            Write(arena.current.data(), link);
+        }
+
+        arena.current = block;
+        arena.used = LINK_SIZE;
     }
 
-    last = nullptr;
+    const std::span<std::byte> bytes = arena.current.subspan(arena.used, rounded).first(size);
+    arena.used += rounded;
+    ASAN_UNPOISON_MEMORY_REGION(bytes.data(), bytes.size());
+    if (fill == Fill::ZERO) {
+        std::ranges::fill(bytes, std::byte{0});
+    }
+
+    return bytes.data();
 }
 
-std::span<std::byte> System::NewBlock(LinearArena& arena, std::size_t size) noexcept
+// A block more for an arena, its link written
+std::span<std::byte> System::NewBlock(LinearArena& arena, std::size_t size, Fill fill) noexcept
 {
-    auto* const start = static_cast<std::byte*>(Take(size, Fill::NONE));
+    std::byte* const start = Take(size, fill);
     if (start == nullptr) {
         return {};
     }
 
-    const std::span<std::byte> block(start, size);
-    std::ranges::copy(std::bit_cast<std::array<std::byte, sizeof(std::byte*)>>(arena.last), block.begin());
+    Write(start, Link{.previous = arena.last, .size = size, .used = size});
     arena.last = start;
     arena.reserved += size;
-    return block.subspan(LINK_SIZE);
+    const std::span<std::byte> block(start, size);
+    ASAN_POISON_MEMORY_REGION(block.subspan(LINK_SIZE).data(), size - LINK_SIZE);
+    return block;
+}
+
+// An arena's blocks given back but one of ARENA_BLOCK bytes, the next to be filled
+void System::Empty(LinearArena& arena) noexcept
+{
+    std::byte* kept = nullptr;
+
+    for (std::byte* block = arena.last; block != nullptr;) {
+        const auto link = Read<Link>(block);
+        if (kept == nullptr && link.size == ARENA_BLOCK) {
+            kept = block;
+        }
+        else {
+            ASAN_UNPOISON_MEMORY_REGION(block, link.size);
+            Give(block);
+        }
+
+        block = link.previous;
+    }
+
+    arena = LinearArena{};
+    if (kept != nullptr) {
+        Write(kept, Link{.previous = nullptr, .size = ARENA_BLOCK, .used = ARENA_BLOCK});
+        arena.last = kept;
+        arena.reserved = ARENA_BLOCK;
+        arena.current = std::span(kept, ARENA_BLOCK);
+        arena.used = LINK_SIZE;
+        ASAN_POISON_MEMORY_REGION(arena.current.subspan(LINK_SIZE).data(), ARENA_BLOCK - LINK_SIZE);
+    }
 }
 
 void System::Add(Tag tag, std::size_t bytes) noexcept

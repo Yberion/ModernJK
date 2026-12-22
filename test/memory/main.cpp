@@ -18,8 +18,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-// The tests of src/shared/memory: the blocks freed one by one and their figures, a tag's blocks freed together, the
-// arenas' blocks (filled in order, a large request apart, the reset), the zero fill and the alignment, the purge
+// The tests of src/shared/memory: the blocks freed one by one and their figures, what is not a block refused, the
+// blocks of a tag freed together (given again, told from any other address, freed whole), the arenas (filled in order,
+// a large request apart, one block kept at the reset), the zero fill over memory used before, the alignment, the purge
 // called after a failed allocation, the sizes refused at once.
 
 #include <check.h>
@@ -28,6 +29,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <fmt/base.h>
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -40,6 +43,14 @@ using memory::Arena;
 using memory::Fill;
 using memory::Tag;
 
+// The address kept where the optimizer must write it: it removes an allocation whose result is only compared to null
+void* Kept(void* pointer)
+{
+    static void* volatile kept;
+    kept = pointer;
+    return kept;
+}
+
 bool Aligned(const void* pointer)
 {
     return reinterpret_cast<std::uintptr_t>(pointer) % memory::ALIGNMENT == 0;
@@ -48,13 +59,7 @@ bool Aligned(const void* pointer)
 bool Zero(const void* pointer, std::size_t size)
 {
     const std::span<const unsigned char> bytes(static_cast<const unsigned char*>(pointer), size);
-    for (const unsigned char byte : bytes) {
-        if (byte != 0) {
-            return false;
-        }
-    }
-
-    return true;
+    return std::ranges::all_of(bytes, [](unsigned char byte) { return byte == 0; });
 }
 
 void CheckBlocks()
@@ -73,14 +78,14 @@ void CheckBlocks()
     CHECK_EQUAL(system.Bytes(), 128U);
 
     std::memset(a, 0xAB, 100);
-    system.Free(a);
+    CHECK(system.Free(a));
     CHECK_EQUAL(stats.bytes, 28U);
     CHECK_EQUAL(stats.blocks, 1U);
     CHECK_EQUAL(stats.allocations, 2U);
     CHECK_EQUAL(system.Peak(), 128U);
 
-    system.Free(b);
-    system.Free(nullptr);
+    CHECK(system.Free(b));
+    CHECK(system.Free(nullptr));
     CHECK_EQUAL(system.Bytes(), 0U);
     CHECK_EQUAL(stats.blocks, 0U);
 
@@ -88,110 +93,177 @@ void CheckBlocks()
     void* const empty = system.Allocate(0, Tag::SMALL);
     CHECK(empty != nullptr);
     CHECK_EQUAL(system.Stats(Tag::SMALL).blocks, 1U);
-    system.Free(empty);
+    CHECK(system.Free(empty));
     CHECK_EQUAL(system.Stats(Tag::SMALL).blocks, 0U);
+
+    // what the system did not give: refused, nothing counted
+    alignas(memory::ALIGNMENT) std::array<unsigned char, 64> foreign{};
+    CHECK(!system.Free(&foreign[32]));
+    CHECK_EQUAL(system.Bytes(), 0U);
 }
 
 void CheckFreedTogether()
 {
     memory::System system;
     std::vector<void*> blocks;
-    bool aligned = true;
+    bool right = true;
     for (int i = 0; i < 1000; ++i) {
         blocks.push_back(system.Allocate(64, Tag::G_ALLOC));
-        aligned = aligned && blocks.back() != nullptr && Aligned(blocks.back());
+        right = right && blocks.back() != nullptr && Aligned(blocks.back());
+        std::memset(blocks.back(), 0xCD, 64);
     }
 
-    CHECK(aligned);
-    // blocks of the tag freed alone before the rest: the list's tail (the first made), its head (the last), its middle
-    system.Free(blocks.front());
-    system.Free(blocks.back());
-    system.Free(blocks[500]);
+    CHECK(right);
+    CHECK(std::ranges::all_of(blocks, [&system](const void* block) { return system.Holds(block, Tag::G_ALLOC); }));
+
+    // any other address is none of them: a text of the program, a number, the inside of a block, another tag's block
+    static constexpr std::array<char, 8> TEXT = {"classn"};
     void* const other = system.Allocate(10, Tag::SMALL);
+    CHECK(!system.Holds(TEXT.data(), Tag::G_ALLOC));
+    CHECK(!system.Holds(nullptr, Tag::G_ALLOC));
+    CHECK(!system.Holds(reinterpret_cast<const void*>(std::uintptr_t{0x12345678}), Tag::G_ALLOC));
+    CHECK(!system.Holds(static_cast<const char*>(blocks[3]) + 1, Tag::G_ALLOC));
+    CHECK(!system.Holds(static_cast<const char*>(blocks[3]) + 32, Tag::G_ALLOC));
+    CHECK(!system.Holds(other, Tag::G_ALLOC));
+
+    // blocks given back alone: no longer held, refused a second time, given again for their size, the last first
+    CHECK(system.Free(blocks[1]));
+    CHECK(system.Free(blocks[500]));
+    CHECK(!system.Holds(blocks[500], Tag::G_ALLOC));
+    CHECK(!system.Free(blocks[500]));
 
     const memory::TagStats& stats = system.Stats(Tag::G_ALLOC);
-    CHECK_EQUAL(stats.blocks, 997U);
-    CHECK_EQUAL(stats.bytes, 63808U);
+    CHECK_EQUAL(stats.blocks, 998U);
+    CHECK_EQUAL(stats.bytes, 63872U);
+
+    void* const again = system.Allocate(100, Tag::G_ALLOC, Fill::ZERO); // the same power of two with its header
+    CHECK(again == blocks[500]);
+    CHECK(Zero(again, 100));
+    CHECK(system.Holds(again, Tag::G_ALLOC));
+    CHECK(system.Allocate(48, Tag::G_ALLOC) != blocks[1]); // a smaller power of two
+    CHECK(system.Allocate(64, Tag::G_ALLOC) == blocks[1]);
+    void* const large = system.Allocate(3'000'000, Tag::G_ALLOC, Fill::ZERO);
+    CHECK(large != nullptr && Aligned(large) && Zero(large, 3'000'000) && system.Holds(large, Tag::G_ALLOC));
 
     system.FreeTag(Tag::G_ALLOC);
     CHECK_EQUAL(stats.blocks, 0U);
     CHECK_EQUAL(stats.bytes, 0U);
-    CHECK_EQUAL(stats.allocations, 1000U);
+    CHECK_EQUAL(stats.allocations, 1004U);
     CHECK_EQUAL(system.Bytes(), 10U); // the other tag's block stays
+    CHECK(!system.Holds(blocks[0], Tag::G_ALLOC));
+    CHECK(!system.Holds(large, Tag::G_ALLOC));
 
-    void* const again = system.Allocate(16, Tag::G_ALLOC, Fill::ZERO); // a new list
-    CHECK(again != nullptr && Aligned(again) && Zero(again, 16));
+    void* const next = system.Allocate(16, Tag::G_ALLOC, Fill::ZERO); // the first of a new life, over what was written
+    CHECK(next != nullptr && Aligned(next) && Zero(next, 16));
     CHECK_EQUAL(stats.blocks, 1U);
-    system.Free(again);
+    CHECK(system.Free(next));
     CHECK_EQUAL(stats.blocks, 0U);
-    system.FreeTag(Tag::G_ALLOC); // an empty list
-    system.Free(other);
+    system.FreeTag(Tag::G_ALLOC); // no block left
+    CHECK(system.Free(other));
 }
 
 void CheckArenas()
 {
     memory::System system;
+    CHECK(system.Allocate(Arena::LEVEL, 0, Tag::WORLD) != nullptr); // 0 bytes, before anything else
+
     bool aligned = true;
     for (int i = 0; i < 100000; ++i) {
-        void* const bytes = system.Allocate(Arena::LEVEL, 40, Tag::HUNK);
+        void* const bytes = system.Allocate(Arena::LEVEL, 40, Tag::WORLD);
         aligned = aligned && bytes != nullptr && Aligned(bytes);
+        std::memset(bytes, 0xEF, 40);
     }
 
     CHECK(aligned);
-    // 48 bytes each once aligned, 43,690 in a block of 2 MiB less its link: three blocks
-    CHECK_EQUAL(system.Reserved(Arena::LEVEL), 3 * memory::ARENA_BLOCK);
-    CHECK_EQUAL(system.Stats(Tag::HUNK).bytes, 4'000'000U);
-    CHECK_EQUAL(system.Stats(Tag::HUNK).allocations, 100000U);
-    CHECK_EQUAL(system.Stats(Tag::HUNK).blocks, 0U);
+    // 48 bytes each once aligned: three blocks of 2 MiB, one more with the gaps of AddressSanitizer's builds
+    const std::size_t filled = system.Reserved(Arena::LEVEL);
+    CHECK(filled == 3 * memory::ARENA_BLOCK || filled == 4 * memory::ARENA_BLOCK);
+    CHECK_EQUAL(system.Stats(Tag::WORLD).bytes, 4'000'000U);
+    CHECK_EQUAL(system.Stats(Tag::WORLD).allocations, 100001U);
+    CHECK_EQUAL(system.Stats(Tag::WORLD).blocks, 0U);
 
-    // larger than a block: a block of its own, the one being filled kept
-    void* const large = system.Allocate(Arena::LEVEL, 5'000'000, Tag::HUNK, Fill::ZERO);
+    // larger than a block: one of its own, the one being filled kept
+    void* const large = system.Allocate(Arena::LEVEL, 5'000'000, Tag::WORLD, Fill::ZERO);
     CHECK(large != nullptr && Aligned(large) && Zero(large, 5'000'000));
-    CHECK_EQUAL(system.Reserved(Arena::LEVEL), 3 * memory::ARENA_BLOCK + memory::ALIGNMENT + 5'000'000);
-    void* const small = system.Allocate(Arena::LEVEL, 16, Tag::HUNK);
-    CHECK(small != nullptr);
-    CHECK_EQUAL(system.Reserved(Arena::LEVEL), 3 * memory::ARENA_BLOCK + memory::ALIGNMENT + 5'000'000);
+    const std::size_t apart = system.Reserved(Arena::LEVEL);
+    CHECK(apart >= filled + 5'000'000 && apart < filled + 5'000'100);
+    CHECK(system.Allocate(Arena::LEVEL, 16, Tag::WORLD) != nullptr);
+    CHECK_EQUAL(system.Reserved(Arena::LEVEL), apart);
 
-    // the other arena apart
-    CHECK(system.Allocate(Arena::RENDERER, 100, Tag::HUNK) != nullptr);
-    CHECK_EQUAL(system.Reserved(Arena::RENDERER), memory::ARENA_BLOCK);
+    // the other arena apart: a large request that the block being filled has no room for takes its own block, a small one
+    // the next block
+    CHECK(system.Allocate(Arena::RENDERING, 1'900'000, Tag::WORLD) != nullptr); // no block yet: its own
+    CHECK(system.Allocate(Arena::RENDERING, 1'900'000 - memory::LARGE_REQUEST, Tag::WORLD) != nullptr);
+    CHECK(system.Allocate(Arena::RENDERING, 100, Tag::WORLD) != nullptr);
+    CHECK(system.Reserved(Arena::RENDERING) < 3'800'000 + memory::ARENA_BLOCK);
 
+    system.Reset(Arena::RENDERING);
     system.Reset(Arena::LEVEL);
-    CHECK_EQUAL(system.Reserved(Arena::LEVEL), 0U);
-    CHECK_EQUAL(system.Stats(Tag::HUNK).bytes, 100U);
-    CHECK_EQUAL(system.Bytes(), 100U);
-    CHECK_EQUAL(system.Peak(), 9'000'116U); // 4,000,000 + 5,000,000 + 16 in the level's arena, 100 in the renderer's
+    CHECK_EQUAL(system.Reserved(Arena::LEVEL), memory::ARENA_BLOCK); // one kept for what comes next
+    CHECK_EQUAL(system.Stats(Tag::WORLD).bytes, 0U);
+    CHECK_EQUAL(system.Bytes(), 0U);
 
-    void* const next = system.Allocate(Arena::LEVEL, 8, Tag::HUNK, Fill::ZERO);
-    CHECK(next != nullptr && Zero(next, 8));
+    void* const next = system.Allocate(Arena::LEVEL, 1000, Tag::WORLD, Fill::ZERO); // over what was written
+    CHECK(next != nullptr && Zero(next, 1000));
     CHECK_EQUAL(system.Reserved(Arena::LEVEL), memory::ARENA_BLOCK);
 }
 
 int purges = 0;
 
-bool PurgeOnce()
+bool PurgeOnce() noexcept
 {
     ++purges;
     return purges == 1; // something freed the first time, nothing after
 }
 
+memory::System* purged = nullptr;
+void* cached = nullptr;
+
+// a purge that frees a block and takes another, while an allocation is in progress
+bool PurgeCache() noexcept
+{
+    if (cached == nullptr) {
+        return false;
+    }
+
+    const bool freed = purged->Free(cached) && purged->Allocate(Arena::LEVEL, 100, Tag::WORLD) != nullptr;
+    cached = nullptr;
+    return freed;
+}
+
 void CheckPurge()
 {
-    constexpr std::size_t largest = std::numeric_limits<std::size_t>::max();
+    constexpr std::size_t LARGEST = std::numeric_limits<std::size_t>::max();
+    constexpr std::size_t TOO_LARGE = LARGEST / 8; // no machine gives it
     memory::System system;
     system.SetPurge(&PurgeOnce);
 
-    // a size no machine gives: mimalloc refuses it, the purge is called until it frees nothing
-    CHECK(system.Allocate(largest / 2, Tag::TEMP_WORKSPACE) == nullptr);
+    CHECK(Kept(system.Allocate(TOO_LARGE, Tag::TEMP_WORKSPACE)) == nullptr);
     CHECK_EQUAL(purges, 2);
     CHECK_EQUAL(system.Stats(Tag::TEMP_WORKSPACE).allocations, 0U);
 
-    // a size the header would overflow: refused at once
+    // a size its header or its rounding would overflow: refused at once
     purges = 0;
-    CHECK(system.Allocate(largest, Tag::TEMP_WORKSPACE) == nullptr);
-    CHECK(system.Allocate(Arena::LEVEL, largest, Tag::HUNK) == nullptr);
+    CHECK(system.Allocate(LARGEST, Tag::TEMP_WORKSPACE) == nullptr);
+    CHECK(system.Allocate(LARGEST / 2, Tag::G_ALLOC) == nullptr);
+    CHECK(system.Allocate(Arena::LEVEL, LARGEST, Tag::WORLD) == nullptr);
     CHECK_EQUAL(purges, 0);
     CHECK_EQUAL(system.Reserved(Arena::LEVEL), 0U);
+
+    // an arena's request that fails keeps the block being filled
+    CHECK(system.Allocate(Arena::LEVEL, 16, Tag::WORLD) != nullptr);
+    CHECK(Kept(system.Allocate(Arena::LEVEL, TOO_LARGE, Tag::WORLD)) == nullptr);
+    CHECK(system.Allocate(Arena::LEVEL, 16, Tag::WORLD) != nullptr);
+    CHECK_EQUAL(system.Reserved(Arena::LEVEL), memory::ARENA_BLOCK);
+    CHECK_EQUAL(system.Stats(Tag::WORLD).bytes, 32U);
+
+    purged = &system;
+    cached = Kept(system.Allocate(1000, Tag::IMAGES));
+    system.SetPurge(&PurgeCache);
+    CHECK(Kept(system.Allocate(TOO_LARGE, Tag::G_ALLOC)) == nullptr);
+    CHECK_EQUAL(system.Stats(Tag::IMAGES).bytes, 0U);
+    CHECK_EQUAL(system.Stats(Tag::WORLD).bytes, 132U);
+    CHECK_EQUAL(system.Bytes(), 132U);
 }
 
 void CheckNames()
@@ -202,8 +274,10 @@ void CheckNames()
     }
 
     CHECK(named);
+    CHECK(memory::Name(Tag::SMALL) == "SMALL");
     CHECK(memory::Name(Tag::G_ALLOC) == "G_ALLOC");
-    CHECK(memory::Name(Tag::HUNK) == "HUNK");
+    CHECK(memory::Name(Tag::WORLD) == "WORLD");
+    CHECK(memory::Name(Tag::RENDER_BUFFERS) == "RENDER_BUFFERS");
 }
 
 } // namespace

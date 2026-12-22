@@ -29,6 +29,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <span>
 #include <vector>
 
+#include "zone.h"
+
 namespace reference {
 
 struct RendererGrid {

@@ -278,7 +278,7 @@ void Sys_ListFilteredFiles(const char* basedir, const char* subdirs, const char*
         Q_FormatTo(filename, "{}/{}", subdirs, d->d_name);
         if (!Com_FilterPath(filter, filename, false))
             continue;
-        list[*numfiles] = CopyString(filename);
+        list[*numfiles] = Mem_CopyString(filename);
         (*numfiles)++;
     }
 
@@ -308,7 +308,7 @@ char** Sys_ListFiles(const char* directory, const char* extension, const char* f
         if (!nfiles)
             return nullptr;
 
-        listCopy = (char**)Z_Malloc((nfiles + 1) * sizeof(*listCopy), memtag::TAG_LISTFILES, false);
+        listCopy = (char**)Mem_Allocate((nfiles + 1) * sizeof(*listCopy), memory::Tag::LISTFILES);
         for (i = 0; i < nfiles; i++) {
             listCopy[i] = list[i];
         }
@@ -350,7 +350,7 @@ char** Sys_ListFiles(const char* directory, const char* extension, const char* f
 
         if (nfiles == MAX_FOUND_FILES - 1)
             break;
-        list[nfiles] = CopyString(d->d_name);
+        list[nfiles] = Mem_CopyString(d->d_name);
         nfiles++;
     }
 
@@ -365,7 +365,7 @@ char** Sys_ListFiles(const char* directory, const char* extension, const char* f
         return nullptr;
     }
 
-    listCopy = (char**)Z_Malloc((nfiles + 1) * sizeof(*listCopy), memtag::TAG_LISTFILES, false);
+    listCopy = (char**)Mem_Allocate((nfiles + 1) * sizeof(*listCopy), memory::Tag::LISTFILES);
     for (i = 0; i < nfiles; i++) {
         listCopy[i] = list[i];
     }
@@ -383,10 +383,10 @@ void Sys_FreeFileList(char** fileList)
     }
 
     for (i = 0; fileList[i]; i++) {
-        Z_Free(fileList[i]);
+        Mem_Free(fileList[i]);
     }
 
-    Z_Free(fileList);
+    Mem_Free(fileList);
 }
 
 /*

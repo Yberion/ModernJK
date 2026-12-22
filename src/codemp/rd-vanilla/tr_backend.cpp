@@ -957,7 +957,7 @@ void RB_RenderDrawSurfList(drawSurf_t* drawSurfs, int numDrawSurfs)
                     static byte *tmp = nullptr;
                     if (!tmp)
                     {
-                        tmp = (byte *)Z_Malloc((sizeof(byte)*4)*(glConfig.vidWidth*glConfig.vidHeight), memtag::TAG_ICARUS, true);
+                        tmp = (byte *)Mem_Allocate((sizeof(byte)*4)*(glConfig.vidWidth*glConfig.vidHeight), memory::Tag::TEMP_WORKSPACE, memory::Fill::ZERO);
                     }
                     qglReadPixels(0, 0, glConfig.vidWidth, glConfig.vidHeight, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
                     qglTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 512, 512, 0, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
@@ -1782,7 +1782,7 @@ const void* RB_SwapBuffers(const void* data)
         long sum = 0;
         unsigned char* stencilReadback;
 
-        stencilReadback = (unsigned char*)Hunk_AllocateTempMemory(glConfig.vidWidth * glConfig.vidHeight);
+        stencilReadback = (unsigned char*)Mem_Allocate(glConfig.vidWidth * glConfig.vidHeight, memory::Tag::TEMP_WORKSPACE);
         Output_MakeReadable(render_output::Buffers::DepthStencil, 0, 0, glConfig.vidWidth, glConfig.vidHeight);
         qglReadPixels(0, 0, glConfig.vidWidth, glConfig.vidHeight, GL_STENCIL_INDEX, GL_UNSIGNED_BYTE, stencilReadback);
         Output_DrawScene();
@@ -1792,7 +1792,7 @@ const void* RB_SwapBuffers(const void* data)
         }
 
         backEnd.pc.c_overDraw += sum;
-        Hunk_FreeTempMemory(stencilReadback);
+        Mem_Free(stencilReadback);
     }
 
     // the scene into the window, with the player's brightness

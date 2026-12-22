@@ -182,7 +182,7 @@ static const char* PK3_FindDirectory(pk3Archive_t* archive, uint64_t* at, uint64
     if (tailLen < ZIP_END_SIZE) {
         return why;
     }
-    tail = (byte*)Z_Malloc((int)tailLen, memtag::TAG_FILESYS, false);
+    tail = (byte*)Mem_Allocate(tailLen, memory::Tag::FILESYS);
     if (!PK3_ReadAt(archive, archive->length - tailLen, tail, tailLen)) {
         why = "it cannot be read";
     }
@@ -209,7 +209,7 @@ static const char* PK3_FindDirectory(pk3Archive_t* archive, uint64_t* at, uint64
             break;
         }
     }
-    Z_Free(tail);
+    Mem_Free(tail);
     return why;
 }
 
@@ -317,7 +317,7 @@ static pk3Archive_t* PK3_Load(pk3Archive_t* opened, const char** why)
         return nullptr;
     }
     if (size) {
-        cd = (byte*)Z_Malloc((int)size, memtag::TAG_FILESYS, false);
+        cd = (byte*)Mem_Allocate(size, memory::Tag::FILESYS);
         if (!PK3_ReadAt(opened, at, cd, (size_t)size)) {
             namesLen = -1;
         }
@@ -330,20 +330,20 @@ static pk3Archive_t* PK3_Load(pk3Archive_t* opened, const char** why)
     }
     if (namesLen < 0 || bytes > PK3_MAX_SIZE) {
         if (cd) {
-            Z_Free(cd);
+            Mem_Free(cd);
         }
         *why = namesLen < 0 ? "its directory is damaged" : "its directory is too large";
         return nullptr;
     }
 
-    archive = (pk3Archive_t*)Z_Malloc((int)bytes, memtag::TAG_FILESYS, true);
+    archive = (pk3Archive_t*)Mem_Allocate(bytes, memory::Tag::FILESYS, memory::Fill::ZERO);
     *archive = *opened;
     archive->count = (int)count;
     archive->users = 1;
     archive->entries = (pk3Slot_t*)(archive + 1);
     PK3_ParseDirectory(cd, (uint32_t)size, (int)count, archive->entries, (char*)(archive->entries + count));
     if (cd) {
-        Z_Free(cd);
+        Mem_Free(cd);
     }
     return archive;
 }
@@ -378,7 +378,7 @@ void PK3_Close(pk3Archive_t* archive)
         return; // a file is still open on it
     }
     fclose(archive->file);
-    Z_Free(archive);
+    Mem_Free(archive);
 }
 
 int PK3_NumEntries(const pk3Archive_t* archive)
@@ -436,7 +436,7 @@ pk3File_t* PK3_OpenFile(pk3Archive_t* archive, int index)
         return nullptr;
     }
 
-    file = (pk3File_t*)Z_Malloc(sizeof(*file), memtag::TAG_FILESYS, false);
+    file = (pk3File_t*)Mem_Allocate(sizeof(*file), memory::Tag::FILESYS);
     memset(file, 0, offsetof(pk3File_t, in));
     file->archive = archive;
     file->entry = e;
@@ -444,7 +444,7 @@ pk3File_t* PK3_OpenFile(pk3Archive_t* archive, int index)
     file->inLeft = e->csize;
     file->whole = true;
     if (e->method == ZIP_DEFLATED && zng_inflateInit2(&file->z, -15) != Z_OK) { // -15: deflate with no header
-        Z_Free(file);
+        Mem_Free(file);
         return nullptr;
     }
     archive->users++;
@@ -457,7 +457,7 @@ void PK3_CloseFile(pk3File_t* file)
         zng_inflateEnd(&file->z);
     }
     PK3_Close(file->archive);
-    Z_Free(file);
+    Mem_Free(file);
 }
 
 // inflates into buffer until it holds want bytes, reading the archive as the decoder runs out of input
