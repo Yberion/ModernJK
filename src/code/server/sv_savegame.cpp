@@ -766,8 +766,8 @@ static bool SG_ReadScreenshot(bool set_as_loading_screen, void* screenshot_ptr)
     // decompress JPG data...
     //
     byte* image = nullptr;
-    int width;
-    int height;
+    int width = 0; // left so by an image that does not decode
+    int height = 0;
 
     if (is_succeed) {
         ::re.LoadJPGFromBuffer(jpeg_data, screenshot_length, &image, &width, &height);

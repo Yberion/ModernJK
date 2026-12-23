@@ -51,7 +51,6 @@ void RE_RegisterMedia_LevelLoadBegin(const char* psMapName, ForceReload_e eForce
     }
     if (eForceReload == ForceReload_e::eForceReload_MODELS || eForceReload == ForceReload_e::eForceReload_ALL) {
         RE_RegisterModels_DeleteAll();
-        extern void RE_AnimationCFGs_DeleteAll(void);
         RE_AnimationCFGs_DeleteAll();
     }
 

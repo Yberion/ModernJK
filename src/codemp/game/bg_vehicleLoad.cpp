@@ -765,9 +765,9 @@ static bool BG_ParseVehicleParm(vehicleInfo_t* vehicle, const char* parmName, ch
     case vehFieldType_t::VF_FLOAT:
         *(float*)(b + vehField->ofs) = Q_atof(value);
         break;
-    case vehFieldType_t::VF_STRING:                              // string on disk, pointer in memory
-        if (!*(char**)(b + vehField->ofs)) {                     // just use 128 bytes in case we want to write over the string
-            *(char**)(b + vehField->ofs) = (char*)BG_Alloc(128); //(char *)BG_Alloc(strlen(value));
+    case vehFieldType_t::VF_STRING: // string on disk, pointer in memory
+        if (!*(char**)(b + vehField->ofs)) {
+            *(char**)(b + vehField->ofs) = (char*)BG_Alloc(static_cast<int>(strlen(value)) + 1);
             strcpy(*(char**)(b + vehField->ofs), value);
         }
 

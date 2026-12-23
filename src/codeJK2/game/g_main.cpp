@@ -681,6 +681,7 @@ void ShutdownGame(void)
     Ghoul2 Insert End
     */
     G_ASPreCacheFree();
+    G_FreeRoffs();
 }
 
 //===================================================================

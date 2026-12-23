@@ -69,7 +69,7 @@ CROFFSystem::CROFF::~CROFF()
     }
 
     if (mNoteTrackIndexes) {
-        delete mNoteTrackIndexes[0];
+        delete[] mNoteTrackIndexes[0];
         delete[] mNoteTrackIndexes;
     }
 }

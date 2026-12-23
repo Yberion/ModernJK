@@ -933,9 +933,10 @@ bool G2_NeedsRecalc(CGhoul2Info* ghlInfo, int frameNum)
 {
     G2_SetupModelPointers(ghlInfo);
     // a cache whose bone list is not the model's own was set up before the model's record moved (a model added to the
-    // instance grows its vector): its bones, evaluated on demand, would read the list of before, freed
+    // instance grows its vector): its bones, evaluated on demand, would read the list of before, freed; so would they
+    // the animation's file of before a restart of the renderer whose library stayed loaded
     if (ghlInfo->mSkelFrameNum != frameNum || !ghlInfo->mBoneCache || ghlInfo->mBoneCache->mod != ghlInfo->currentModel ||
-        ghlInfo->mBoneCache->rootBoneList != &ghlInfo->mBlist) {
+        ghlInfo->mBoneCache->header != ghlInfo->aHeader || ghlInfo->mBoneCache->rootBoneList != &ghlInfo->mBlist) {
         ghlInfo->mSkelFrameNum = frameNum;
         return true;
     }

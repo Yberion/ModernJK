@@ -701,15 +701,9 @@ static void R_LoadSurfaces(lump_t* surfs, lump_t* verts, lump_t* indexLump, worl
         }
     }
 
-    if (r_patchStitching->integer) {
-        R_StitchAllPatches(worldData);
-    }
-
+    R_StitchAllPatches(worldData);
     R_FixSharedVertexLodError(worldData);
-
-    if (r_patchStitching->integer) {
-        R_MovePatchSurfacesToHunk(worldData);
-    }
+    R_MovePatchSurfacesToHunk(worldData);
 
     Q_Println("...loaded {} faces, {} meshes, {} trisurfs, {} flares", numFaces, numMeshes, numTriSurfs, numFlares);
 }

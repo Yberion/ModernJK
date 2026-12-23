@@ -405,7 +405,7 @@ void cStrings::Clear(void)
     Flags = spStringFlags_t::SP_FLAG_NONE;
 
     if (Reference) {
-        delete Reference;
+        delete[] Reference;
         Reference = nullptr;
     }
 }
@@ -426,7 +426,7 @@ void cStrings::SetFlags(spStringFlags_t newFlags)
 void cStrings::SetReference(char* newReference)
 {
     if (Reference) {
-        delete Reference;
+        delete[] Reference;
         Reference = nullptr;
     }
 
@@ -524,7 +524,7 @@ void cStringsSingle::Clear(void)
     cStrings::Clear();
 
     if (Text) {
-        delete Text;
+        delete[] Text;
         Text = nullptr;
     }
 }
@@ -535,7 +535,7 @@ void cStringsSingle::SetText(const char* newText)
     char* Dest;
 
     if (Text) {
-        delete Text;
+        delete[] Text;
         Text = nullptr;
     }
 
@@ -683,7 +683,7 @@ cStringPackage::cStringPackage(const char* in, unsigned char initID, char* initD
 cStringPackage::~cStringPackage(void)
 {
     if (Reference) {
-        delete Reference;
+        delete[] Reference;
         Reference = nullptr;
     }
 }
@@ -691,7 +691,7 @@ cStringPackage::~cStringPackage(void)
 void cStringPackage::SetReference(char* newReference)
 {
     if (Reference) {
-        delete Reference;
+        delete[] Reference;
         Reference = nullptr;
     }
 

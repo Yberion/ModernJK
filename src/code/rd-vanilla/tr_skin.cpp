@@ -181,7 +181,7 @@ int RE_GetAnimationCFG(const char* psCFGFilename, char* psDest, int iDestSize)
     return 0;
 }
 
-// only called from devmapbsp, devmapall, or ...
+// called for a reload (devmapmdl, devmapall) and when the renderer stops
 //
 void RE_AnimationCFGs_DeleteAll(void)
 {
@@ -374,12 +374,12 @@ qhandle_t RE_RegisterSkin(const char* name)
     if (strcmp(name + strlen(name) - 5, ".skin")) {
 #ifdef JK2_MODE
         skin->numSurfaces = 1;
-        skin->surfaces[0] = (skinSurface_t*)Mem_Allocate(R_RegistrationArena(), sizeof(skin->surfaces[0]), memory::Tag::SKINS, memory::Fill::ZERO);
+        skin->surfaces[0] = (skinSurface_t*)Mem_Allocate(R_RegistrationArena(), sizeof(*skin->surfaces[0]), memory::Tag::SKINS, memory::Fill::ZERO);
         skin->surfaces[0]->shader = R_FindShader(name, lightmapsNone, stylesDefault, true);
         return hSkin;
 #endif
         /*		skin->numSurfaces = 1;
-                skin->surfaces[0] = (skinSurface_t *) Mem_Allocate(R_RegistrationArena(), sizeof(skin->surfaces[0]), memory::Tag::SKINS, memory::Fill::ZERO);
+                skin->surfaces[0] = (skinSurface_t *) Mem_Allocate(R_RegistrationArena(), sizeof(*skin->surfaces[0]), memory::Tag::SKINS, memory::Fill::ZERO);
                 skin->surfaces[0]->shader = R_FindShader( name, lightmapsNone, stylesDefault, true );
                 return hSkin;
         */

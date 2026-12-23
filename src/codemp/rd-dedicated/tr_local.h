@@ -1140,8 +1140,6 @@ extern cvar_t* r_noServerGhoul2;
 Ghoul2 Insert End
 */
 
-extern cvar_t* r_patchStitching;
-
 //====================================================================
 
 float R_NoiseGet4f(float x, float y, float z, float t);

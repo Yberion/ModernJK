@@ -64,6 +64,7 @@ refimport_t ri;
 trGlobals_t tr;
 backEndState_t backEnd;
 shaderCommands_t tess;
+backEndData_t* backEndData;
 
 namespace {
 
@@ -241,6 +242,7 @@ void DrawAddedSurfaces()
         }
     }
     AddedSurfaces().clear();
+    backEndData->numGhoul2Surfs = 0;
 }
 
 } // namespace
@@ -337,6 +339,8 @@ void InitRenderer()
         return;
     }
     done = true;
+    static backEndData_t frame;
+    backEndData = &frame;
     g2Digest.on = G2Digest_FuzzFile() != nullptr;
     ri.Milliseconds = Milliseconds;
     ri.Cvar_Get = CvarGet;

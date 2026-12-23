@@ -1177,6 +1177,7 @@ void RE_LoadWorldMap(const char* mapname);
 void RE_SetWorldVisData(const byte* vis);
 qhandle_t RE_RegisterSkin(const char* name);
 int RE_GetAnimationCFG(const char* psCFGFilename, char* psDest, int iDestSize);
+void RE_AnimationCFGs_DeleteAll(void);
 void RE_Shutdown(bool destroyWindow);
 
 void RE_RegisterMedia_LevelLoadBegin(const char* psMapName, ForceReload_e eForceReload, bool bAllowScreenDissolve);
@@ -1622,6 +1623,10 @@ typedef struct {
     srfPoly_t polys[MAX_POLYS];
     polyVert_t polyVerts[MAX_POLYVERTS];
     renderCommandList_t commands;
+    // the frame's Ghoul2 surfaces, one for each of its draw surfaces at most; past that number the first are taken
+    // again, as the draw surfaces are (R_AddDrawSurf)
+    CRenderableSurface ghoul2Surfs[MAX_DRAWSURFS];
+    int numGhoul2Surfs;
 } backEndData_t;
 
 extern backEndData_t* backEndData;
@@ -1643,6 +1648,7 @@ void RE_LAGoggles(void);
 void RE_Scissor(float x, float y, float w, float h);
 void RE_BeginFrame(stereoFrame_t stereoFrame);
 void RE_EndFrame(int* frontEndMsec, int* backEndMsec);
+void RE_KillDissolve(void);
 bool RE_ProcessDissolve(void);
 bool RE_InitDissolve(bool bForceCircularExtroWipe);
 

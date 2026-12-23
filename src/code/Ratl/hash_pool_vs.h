@@ -81,7 +81,7 @@ template <int SIZE, int SIZE_HANDLES> class hash_pool {
 
         while (mHandles[handle]) // So long as a handle exists there
         {
-            if (mem::eql((void*)(&mData[mHandles[handle]]), data, datasize)) {
+            if (mHandles[handle] + datasize <= mDataAlloc && mem::eql((void*)(&mData[mHandles[handle]]), data, datasize)) {
                 return true; // found
             }
             handle = (handle + 1) & (SIZE_HANDLES - 1); // incriment the handle
@@ -121,7 +121,7 @@ public:
     ////////////////////////////////////////////////////////////////////////////////////
     // Check To See If This Memory Pool Is Empty
     ////////////////////////////////////////////////////////////////////////////////////
-    bool empty() const { return (mDataAlloc == 1); }
+    bool empty() const { return (mDataAlloc == 2); }
 
     ////////////////////////////////////////////////////////////////////////////////////
     // Check To See If This Memory Pool Has Enough Space Left For (minimum) Bytes
@@ -134,10 +134,12 @@ public:
     void clear()
     {
         mData[0] = 0;
-        mDataAlloc = 1;
+        mData[1] = 0;
+        mDataAlloc = 2;
         for (int i = 0; i < SIZE_HANDLES; i++) {
             mHandles[i] = 0;
         }
+        mHandles[0] = 1; // the empty string's: a string whose hash is 0 takes the next handle, 0 being "no string"
 
 #ifdef _DEBUG
         mFinds = 0;
@@ -158,7 +160,9 @@ public:
     {
         int handle = hash(data, datasize); // Initialize Our Handle By Hash Fcn
         if (!find_existing(handle, data, datasize)) {
-            assert(mDataAlloc + datasize < SIZE); // Is There Enough Memory?
+            if (full(datasize)) { // nothing is ever removed from the pool
+                Q_Error(errorParm_t::ERR_DROP, "The pool of the game's names is full ({} bytes)", SIZE);
+            }
 
 #ifdef _DEBUG
             mTotalAllocs++;

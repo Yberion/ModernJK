@@ -76,6 +76,7 @@ void RB_SurfaceGhoul(CRenderableSurface* surf);
 refimport_t ri;
 trGlobals_t tr;
 shaderCommands_t tess;
+backEndData_t* backEndData;
 glconfig_t glConfig;
 #endif
 
@@ -346,6 +347,7 @@ void DrawAddedSurfaces()
         }
     }
     AddedSurfaces().clear();
+    backEndData->numGhoul2Surfs = 0;
 }
 
 void InitRenderer()
@@ -355,6 +357,8 @@ void InitRenderer()
         return;
     }
     done = true;
+    static backEndData_t frame;
+    backEndData = &frame;
     ri = Imports();
     ri.CGVMLoaded = CGVMLoaded;
     ri.CGVM_RagTrace = RagTrace;

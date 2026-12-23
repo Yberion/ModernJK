@@ -9,7 +9,7 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 | 0 | the inventory of the two managers and of their callers (section 3), the survey, the memory measured over several maps, the decisions | ✅ done (14 December 2026): the inventory (section 3), the survey ([../surveys/memory-allocators.md](../surveys/memory-allocators.md)), the memory measured (section 4), decisions 1 to 16 (section 2), the saved game's check made to replay (section 4.3) |
 | 1 | the library: the blocks, the tags freed together, the arenas, its tests (decisions 3, 11, 12, 15, 17) | ✅ done (14 December 2026, section 5): `src/shared/memory`, `test/memory`; VM validations ALL OK |
 | 2 | both engines and the renderers on it, the hunk's one meaning, the new names, each call reviewed (decisions 4, 13, 16) | ✅ done (14 December 2026, section 6: decisions 18 to 27; the engines' part of the library, `src/shared/memory/engine`; the single player's `.shader` files read once a map) and audited (22 December 2026, section 7: decisions 28 to 35); VM validations ALL OK |
-| 3 | the defects left, in the new code (decision 6; section 7.4 tells which), the string pool of the single player's game that a release build overflows (section 3.8) with them | ⏳ |
+| 3 | the defects left, in the new code (decision 6; section 7.4 tells which), the string pool of the single player's game that a release build overflows (section 3.8) with them | ✅ done (23 December 2026, section 8: decisions 36 to 44) and audited the same day (section 8.4: decisions 45 and 46); VM validations ALL OK |
 | 4 | the modules' imports one set (decisions 5 and 29) | ⏳ |
 | 5 | the review of what allocates outside the zone (decision 16) | ⏳ |
 | 6 | the whole program on mimalloc, measured (decision 17) | ⏳ |
@@ -52,6 +52,17 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 33. **The arenas keep a block, a large request apart** (22 December 2026; decision 11 made precise): at its reset an arena keeps one block of 2 MiB, so that one emptied often takes nothing from the system (300 small records of a frame: 0.7 µs, where it was 14 and `new` and `delete` take 6; what part 3 or 5 needs for the surfaces of each frame, defect 9); a request over 256 KB that the block being filled has no room for takes a block of its own, that block going on being filled (the renderer's arena on Jedi Outcast's `yavin_swamp` 20.4 million bytes in place of 22.0; on `t2_rancor` 20.1 in place of 19.9, its last block being hardly used). In the builds with AddressSanitizer what an arena has not given is marked, with a gap behind each allocation: a write past one is reported, as past an ordinary block.
 34. **The memory outlives the program's end, its purge raises nothing, the console's signals on the main thread** (22 December 2026): the engine's `System` is never destroyed (a renderer's library still loaded after an error inside an error frees its gore marks later); the purge is `noexcept`, as an allocation is in progress; on Windows Ctrl+C or the console's closing, which Windows tells on a thread of its own, is taken by the main thread at its next read of the console, where the handler shut the server down while the main thread ran (section 3.5).
 35. **Defect 2 fixed in part 2** (22 December 2026; decision 6's order changed for it): the OpenGL extensions' list freed at each map lay in a small block of the heap, whose page stayed readable; in an arena's block of 2 MiB, its read by the menu "Driver info" would likely crash. The multiplayer keeps the driver's own text, as the single player does.
+36. **The models' files freed when the renderer stops** (23 December 2026): by `RE_Shutdown`, with the images, and the single player's `animation.cfg` files with them; a `vid_restart` already read them again. Keeping them in the engine would save an estimated 10 to 15 ms of each `vid_restart` for a cache handed from one library to the next.
+37. **A gore mark's matrices removed** (23 December 2026): with the size made right, the two matrices written after it would have run past the block; nothing reads them.
+38. **`r_patchStitching` removed** (23 December 2026): the patches stitched, as its default did; the leak went with the setting.
+39. **The single player's map file kept** (23 December 2026; decision 6 changed for it): the 8.5 to 20 MB stay during the level, so that a death or a saved game of the same level does not read them again (7 to 18 ms).
+40. **The Ghoul2 surfaces among the frame's data, in this part** (23 December 2026; decision 6 left defect 9 to the step's end): it was a leak too. The single player's ring of 2,048 in both renderers was shorter, and wrong with many players.
+41. **A full string pool is an error** (23 December 2026): it ends the game with a message; a pool that grows was not judged worth it at 8 % of use.
+42. **Defects 7 and 8 fixed** (23 December 2026), though no data of the games reaches the first.
+43. **Six points of section 3.11's second table fixed** (23 December 2026): the empty files, the ROFF files' notes, Jedi Outcast's screenshot, `com_unpackLibraries`, the vehicles' texts, `testG2Model`.
+44. **Two points left as they are** (23 December 2026): the interface that Jedi Academy's `ShutdownGame` makes again to free ICARUS, then frees (nothing lost; the other order would close ICARUS over an interface still full, for no gain); the temporary blocks of a load that fails (about 1 MB of grids at most on `mp/ffa3`, a sub-BSP's file; the map's own file is freed at the next load), since freeing all temporary memory at a drop would free blocks still in use, and each of the fifty or so places that take some would have to be reviewed.
+45. **The audit's four points fixed** (23 December 2026, section 8.4): a skeleton's animation file compared before it is kept, the ROFF notes' `delete[]` in the multiplayer and their free in Jedi Outcast, the commands of an interrupted frame not executed when the renderer stops.
+46. **The single player's screen dissolve ended when the renderer stops** (23 December 2026, section 8.4): an older defect, met by the audit's measure.
 
 ## 3. Part 0: the inventory (14 December 2026)
 
@@ -371,3 +382,72 @@ The library beside what it replaced, microseconds, the least of many rounds (Ryz
 ### 7.4 The defects of section 3.11 now
 
 Fixed: 2 (decision 35), 5 (the purge asks a loaded renderer only), 6 (no header read in front of a pointer the system did not give). Left to part 3: 1, 3, 4, 7, 8, 9 and the single player's map file kept. Defect 7 (Jedi Outcast's skin of 16 bytes written as 72) now writes over the next allocation of its arena where it wrote past its heap block. Of the section's second table, seven of the eight points still match the code; the eighth, a dropped game's temporary blocks, was not read again.
+
+## 8. Part 3: the defects left (23 December 2026)
+
+### 8.1 What the reading and the games showed
+
+Each defect of section 3.11 read again at the code of part 2, then shown in a game where one could show it (`docs/modernization/tools/memory/leaks.sh`; the surfaces, the names and the map's read counted by lines added for the measure and taken out):
+
+| defect | shown |
+|---|---|
+| 1, the models' files at a `vid_restart` | 14.8 MB more at each in the multiplayer (`mp/ffa3`), 23 MB in the single player (`t2_rancor`) |
+| 3, a gore mark's size | 5.2 MB for 642 marks of a demo. The size was not only four times too large: after what it counts, each mark wrote two matrices of 48 bytes, which the excess hid and which nothing reads |
+| 4, the curves' grids with `r_patchStitching 0` | 1.57 MB after five maps |
+| the single player's map file | 8.5 to 20 MB kept during the level (thirteen levels); 7 to 18 ms to read it again, the disk's cache warm |
+| 7, Jedi Outcast's skin | every skin the game registers ends in `.skin`: only a mod's name of 64 characters or more, cut, reaches it |
+| 9, the Ghoul2 surfaces | not only a matter of time: a scene without a world has no glow's pass, by which a surface with a glowing shader was freed. In the sabers' menu with `r_DynamicGlow 1` and the hilt `single_5`: 4,518 surfaces allocated in 1,000 frames, none freed; 4,518 freed with the glow off |
+| the string pool | at most 5,232 of its 65,536 bytes used over thirteen levels, each played for a few seconds. A second defect: a name whose hash is 0 got the handle 0, "no string", and was read as empty (none of the 18,703 names of the two games' maps, models and timers) |
+
+Of the second table, seven points were right; of the vehicles' files, only the vehicles' own texts (128 bytes) overflowed, the weapons' being cut to their 1,024 bytes. The interface that Jedi Academy's `ShutdownGame` makes again is freed by the second `IGameInterface::Destroy()` that follows: nothing is lost.
+
+### 8.2 What changed
+
+| | before | now |
+|---|---|---|
+| the models' files and the `animation.cfg` files (decision 36) | lost with the renderer's library | freed by `RE_Shutdown` when the renderer closes its window |
+| a gore mark (decision 37) | four times its size, two matrices nobody reads computed and written past what was counted | its size, no matrix |
+| the curves' grids (decision 38) | kept with `r_patchStitching 0` | the setting removed, the patches always stitched, as in the single player and in the collision |
+| the Ghoul2 surfaces of a frame (decision 40) | `new` for each in the multiplayer; a ring of 2,048 in the single player, which past that number a frame overwrote surfaces not drawn yet (read) | in both, an array of the frame's data (`backEndData`), one per draw surface at most (65,536 of 56 bytes), begun again at each frame |
+| the string pool (decision 41) | written past its end in a release build | an error that names it; the handle 0 the empty text's only |
+| defects 7 and 8 (decision 42) | 8 bytes for a structure of 72; `delete` on `new[]` | the structure's size; `delete[]` |
+| an empty file read (decision 43) | a block that most callers did not free | one shared empty text, which `FS_FreeFile` knows |
+| the ROFF files' notes (decision 43) | never freed | freed when the game stops (`G_FreeRoffs`) |
+| Jedi Outcast's saved game's screenshot (decision 43) | its size read uninitialised when the image does not decode | 0: no image |
+| `com_unpackLibraries 1` and a module the file system does not find (decision 43) | a fatal error, "FS_FreeFile( NULL )" | the search goes on |
+| a vehicle's text of more than 127 characters, multiplayer (decision 43) | written past its block | a block of its length |
+| `testG2Model` (decision 43) | an instance lost at each call | the last one's freed |
+
+Left as they are: the single player's map file (decision 39), the interface made again by `ShutdownGame` and a dropped game's temporary blocks (decision 44).
+
+### 8.3 The checks
+
+| check | result |
+|---|---|
+| clang's release, debug and AddressSanitizer builds | no error, no warning; their 25 tests passed, `modernjk.ratl` (`test/Ratl`, the string pool) new: on the pool of before, AddressSanitizer stops it at a write past the pool |
+| clang-tidy | zero |
+| `leaks.sh` | after five `vid_restart`: 39,761,596 then 39,759,213 bytes in the multiplayer, the same after each (before: 36,091,638 then 110,212,105), 66,951,141 then 66,862,010 in the single player (63,281,116 then 178,108,259); no grid left; 1,421,008 bytes for 703 gore marks |
+| the scenarios | `golden: SAME`, `ghoul2: SAME` |
+| the demo, the single player's five sessions, the two saved games | the digests of section 7.3 and of section 6.2's demo |
+| the Ghoul2 calls' fuzzers | 47,930 inputs, the same as part 2's |
+| `rare_paths.sh`, on the release and the debug builds | no error, no assertion |
+| by a script | the sabers' menu with the glow, an empty `.cfg` executed, a vehicle named by 200 characters spawned, `testG2Model` four times in both single players |
+| the VM validations, before the audit and after it | ALL OK: GCC 15 (release, debug, AddressSanitizer) and clang (release, AddressSanitizer) on Linux, MSVC (release, debug, AddressSanitizer) on Windows, no compiler warning, the 25 tests passed in each |
+
+The totals hold 3.7 MB more on a client: the array of the frame's surfaces, which the system gives zeroed and of which only the pages a frame uses are written. `com_unpackLibraries`, defects 7 and 8, the notes and the screenshot were verified by reading only. In the single player about 180 short texts of the game's (1.7 KB) stay at each `vid_restart`, as before: they are freed with the level.
+
+### 8.4 The audit (23 December 2026)
+
+One reader over the part's change before its commit, given the code and six questions (who still reaches a model's file once the renderer has stopped, the life of the frame's surfaces, the shared empty text at every reader of a file, the size of a gore mark, the string pool, the small ones and the same defects elsewhere), each point it raised verified in the code. No memory error of the change for a player, on Windows or in a release build on Linux. Four points, fixed (decision 45), and a fifth that their measure met (decision 46):
+
+| found | before | now |
+|---|---|---|
+| a skeleton kept across a `vid_restart` whose library stays loaded (GCC's Debug and AddressSanitizer builds on Linux, whose unique symbols glibc never unloads); this part's, since the models' files are freed | its bones could read the animation's file freed, when a bolt is asked at the time of before and the model's record lies at the address of before | the file compared, the skeleton made again |
+| the ROFF files' notes in the multiplayer (`src/codemp/qcommon/RoffSystem.cpp`) | `delete` on `new[]` | `delete[]` |
+| the ROFF files' notes in Jedi Outcast | never freed; the list of the level before read after its names were freed, where the module stays loaded | freed when the game stops, the list emptied (`G_FreeRoffs`); none of the game's 68 files has notes, 3 of Jedi Academy's 92 do |
+| an error raised by the cgame once its view is given to the renderer (older) | the renderer, stopping, drew the interrupted frame, whose skeletons the cgame had freed: an assertion of the debug build, a crash possible | the frame's commands are not executed |
+| a `vid_restart` during the second of a single player's level's opening dissolve, where the renderer's library stays loaded (older) | the screen dissolved freed with the images, then read at the next level's start | the dissolve ended before the images are freed (`RE_KillDissolve`) |
+
+Shown by lines added for the measure and taken out, on clang's debug build under a debugger, whose heap fills what is freed: the error after the scene stopped the game at `G2_skeleton.h`'s bound before, and gives the menu then another map now; the renderer kept loaded over four `vid_restart` in each engine never met the first point's two conditions, but stopped at the second in the single player on the dissolve's freed image; with the fix the four pass.
+
+The checks of section 8.3 run again on the result: clang's three builds and their 25 tests, clang-tidy at zero, the scenarios, the demo, the sessions, the saved games and the 47,930 inputs of the fuzzers the same, `leaks.sh` and `rare_paths.sh` without an error.

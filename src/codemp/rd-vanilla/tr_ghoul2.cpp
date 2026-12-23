@@ -67,16 +67,11 @@ public:
     }
 };
 
-constexpr int MAX_RENDER_SURFACES = 2048;
-static CRenderableSurface RSStorage[MAX_RENDER_SURFACES];
-static unsigned int NextRS = 0;
-
+// a surface that lasts until the frame is drawn
 CRenderableSurface* AllocRS()
 {
-    CRenderableSurface* ret = &RSStorage[NextRS];
+    CRenderableSurface* ret = &backEndData->ghoul2Surfs[backEndData->numGhoul2Surfs++ & DRAWSURF_MASK];
     ret->Init();
-    NextRS++;
-    NextRS %= MAX_RENDER_SURFACES;
     return ret;
 }
 
@@ -290,7 +285,7 @@ void RenderSurfaces(CRenderSurface& RS) // also ended up just ripping right from
             && Any(RS.renderfx & renderFxFlags_t::RF_SHADOW_PLANE) && !Any(RS.renderfx & (renderFxFlags_t::RF_NOSHADOW | renderFxFlags_t::RF_DEPTHHACK)) &&
             shader->sort == (float)shaderSort_t::SS_OPAQUE) { // set the surface info to point at the where the transformed bone list is going to be for when
                                                               // the surface gets rendered out
-            CRenderableSurface* newSurf = new CRenderableSurface;
+            CRenderableSurface* newSurf = AllocRS();
             if (surface->numVerts >=
                 SHADER_MAX_VERTEXES /
                     2) { // we need numVerts*2 xyz slots free in tess to do shadow, if this surf is going to exceed that then let's try the lowest lod -rww
@@ -310,7 +305,7 @@ void RenderSurfaces(CRenderSurface& RS) // also ended up just ripping right from
             && Any(RS.renderfx & renderFxFlags_t::RF_SHADOW_PLANE) &&
             shader->sort == (float)shaderSort_t::SS_OPAQUE) { // set the surface info to point at the where the transformed bone list is going to be for when
                                                               // the surface gets rendered out
-            CRenderableSurface* newSurf = new CRenderableSurface;
+            CRenderableSurface* newSurf = AllocRS();
             newSurf->surfaceData = surface;
             newSurf->boneCache = RS.boneCache;
             R_AddDrawSurf((surfaceType_t*)newSurf, tr.projectionShadowShader, 0, false);
@@ -318,7 +313,7 @@ void RenderSurfaces(CRenderSurface& RS) // also ended up just ripping right from
 
         // don't add third_person objects if not viewing through a portal
         if (!RS.personalModel) { // set the surface info to point at the where the transformed bone list is going to be for when the surface gets rendered out
-            CRenderableSurface* newSurf = new CRenderableSurface;
+            CRenderableSurface* newSurf = AllocRS();
             newSurf->surfaceData = surface;
             newSurf->boneCache = RS.boneCache;
             R_AddDrawSurf((surfaceType_t*)newSurf, (shader_t*)shader, RS.fogNum, false);
@@ -769,8 +764,6 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
         tess.texCoords[baseVertex][0][1] = pTexCoords[j].texCoords[1];
     }
 
-    CRenderableSurface* storeSurf = surf;
-
     while (surf->goreChain) {
         surf = (CRenderableSurface*)surf->goreChain;
         if (surf->alternateTex) {
@@ -806,15 +799,6 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
         else {
             assert(0);
         }
-    }
-
-    // NOTE: This is required because a ghoul model might need to be rendered twice a frame (don't cringe,
-    // it's not THAT bad), so we only delete it when doing the glow pass. Warning though, this assumes that
-    // the glow is rendered _second_!!! If that changes, change this!
-    extern bool g_bRenderGlowingObjects;
-    extern bool g_bDynamicGlowSupported;
-    if (!tess.shader->hasGlow || g_bRenderGlowingObjects || !g_bDynamicGlowSupported || !r_DynamicGlow->integer) {
-        delete storeSurf;
     }
 
     G2Digest_Vertices(&tess.xyz[tess.numVertexes], surface->numVerts);

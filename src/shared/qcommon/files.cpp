@@ -1858,6 +1858,9 @@ int FS_FileIsInPAK(const char* filename, int* pChecksum)
     return -1;
 }
 
+// what an empty file is read into, without a block: a caller that takes a length of 0 for no file does not free it
+static byte fs_emptyFile[1];
+
 /*
 ============
 FS_ReadFile
@@ -1897,6 +1900,12 @@ long FS_ReadFile(const char* qpath, void** buffer, memory::Tag tag)
         return len;
     }
 
+    if (len == 0) {
+        FS_FCloseFile(h);
+        *buffer = fs_emptyFile;
+        return 0;
+    }
+
     buf = (byte*)Mem_Allocate(len + 1, tag);
     buf[len] = '\0'; // the block is not zeroed
     *buffer = buf;
@@ -1927,7 +1936,9 @@ void FS_FreeFile(void* buffer)
         Q_Error(errorParm_t::ERR_FATAL, "FS_FreeFile( NULL )");
     }
 
-    Mem_Free(buffer);
+    if (buffer != fs_emptyFile) {
+        Mem_Free(buffer);
+    }
 }
 
 /*

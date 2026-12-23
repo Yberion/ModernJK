@@ -54,6 +54,7 @@ R_InitNextFrame
 void R_InitNextFrame(void)
 {
     backEndData->commands.used = 0;
+    backEndData->numGhoul2Surfs = 0;
 
     r_firstSceneDrawSurf = 0;
 

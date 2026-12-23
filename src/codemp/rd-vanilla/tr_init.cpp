@@ -205,8 +205,6 @@ cvar_t* se_language;
 
 cvar_t* r_screenshotJpegQuality;
 
-cvar_t* r_patchStitching;
-
 #if !defined(__APPLE__)
 PFNGLSTENCILOPSEPARATEPROC qglStencilOpSeparate;
 #endif
@@ -1452,8 +1450,6 @@ Ghoul2 Insert Start
 
     ri.Cvar_CheckRange(r_screenshotJpegQuality, 10, 100, true);
 
-    r_patchStitching = ri.Cvar_Get("r_patchStitching", "1", cvarFlags_t::CVAR_ARCHIVE, "Enable stitching of neighbouring patch surfaces");
-
     for (size_t i = 0; i < numCommands; i++)
         ri.Cmd_AddCommand(commands[i].cmd, commands[i].func, "");
 }
@@ -1604,14 +1600,15 @@ void RE_Shutdown(bool destroyWindow, bool restarting)
 
     R_ShutdownWorldEffects();
     R_ShutdownFonts();
-    if (tr.registered) {
-        R_IssuePendingRenderCommands();
-    }
+    // the commands of a frame an error interrupted are not executed: the skeletons they draw were freed with the cgame's
+    // models, and the frame will not be shown (R_Init empties the list)
 
     // between a map's load by the server and the client's start of the renderer too, when nothing is registered yet: the
     // server's Ghoul2 instances live on, and the images of the levels before are still there
     if (destroyWindow) {
         R_DeleteTextures(); // only do this for vid_restart now, not during things like map load
+        // the models' files too: their cache goes with this library, and the next one reads them again
+        RE_RegisterModels_DeleteAll();
 
         if (restarting) {
             SaveGhoul2InfoArray();

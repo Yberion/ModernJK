@@ -267,6 +267,8 @@ bool G_InitRoff(char* file, unsigned char* data)
 
         roffs[num_roffs].mFrameTime = 100; // old school ones have a hard-coded frame time
         roffs[num_roffs].mLerp = 10;
+        roffs[num_roffs].mNumNoteTracks = 0;
+        roffs[num_roffs].mNoteTrackIndexes = nullptr;
 
         if (mem) {
             // The allocation worked, so stash this stuff off so we can reference the data later if needed
@@ -423,6 +425,18 @@ int G_LoadRoff(const char* fileName)
     gi.FS_FreeFile(data);
 
     return roff_id;
+}
+
+// the note tracks freed, the list emptied: the rest of it goes with the game's memory
+void G_FreeRoffs(void)
+{
+    while (num_roffs) {
+        num_roffs--;
+        if (roffs[num_roffs].mNumNoteTracks) {
+            delete[] roffs[num_roffs].mNoteTrackIndexes[0];
+            delete[] roffs[num_roffs].mNoteTrackIndexes;
+        }
+    }
 }
 
 //-------------------------------------------------------

@@ -84,16 +84,11 @@ public:
     }
 };
 
-constexpr int MAX_RENDER_SURFACES = 2048;
-static CRenderableSurface RSStorage[MAX_RENDER_SURFACES];
-static unsigned int NextRS = 0;
-
+// a surface that lasts until the frame is drawn
 CRenderableSurface* AllocRS()
 {
-    CRenderableSurface* ret = &RSStorage[NextRS];
+    CRenderableSurface* ret = &backEndData->ghoul2Surfs[backEndData->numGhoul2Surfs++ & DRAWSURF_MASK];
     ret->Init();
-    NextRS++;
-    NextRS %= MAX_RENDER_SURFACES;
     return ret;
 }
 
@@ -846,9 +841,6 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
         }
     }
 
-    // NOTE: This is required because a ghoul model might need to be rendered twice a frame (don't cringe,
-    // it's not THAT bad), so we only delete it when doing the glow pass. Warning though, this assumes that
-    // the glow is rendered _second_!!! If that changes, change this!
     G2Digest_Vertices(&tess.xyz[tess.numVertexes], surface->numVerts);
     tess.numVertexes += surface->numVerts;
 }

@@ -532,7 +532,7 @@ static void G2_GorePolys(const mdxmSurface_t* surface, CTraceSurface& TS, const 
                             sizeof(float) * 2 * newNumVerts + // texture coordinates
                             sizeof(int) * newNumTris * 3;     // new indecies
 
-        int* data = (int*)Mem_Allocate(sizeof(int) * size, memory::Tag::GHOUL2, memory::Fill::ZERO);
+        int* data = (int*)Mem_Allocate(size, memory::Tag::GHOUL2, memory::Fill::ZERO);
 
         if (gore->tex[TS.lod]) {
             Mem_Free(gore->tex[TS.lod]);
@@ -554,27 +554,6 @@ static void G2_GorePolys(const mdxmSurface_t* surface, CTraceSurface& TS, const 
         memcpy(data, GoreIndecies, sizeof(int) * newNumTris * 3);
         data += newNumTris * 3;
         assert((data - (int*)gore->tex[TS.lod]) * sizeof(int) == size);
-        fdata = (float*)data;
-        // build the entity to gore matrix
-        VectorCopy(saxis, fdata + 0);
-        VectorCopy(taxis, fdata + 4);
-        VectorCopy(TS.rayEnd, fdata + 8);
-        VectorNormalize(fdata + 0);
-        VectorNormalize(fdata + 4);
-        VectorNormalize(fdata + 8);
-        fdata[3] = -0.5f; // subtract texture center
-        fdata[7] = -0.5f;
-        fdata[11] = 0.0f;
-        vec3_t shotOriginInCurrentSpace;                                           // unknown space
-        TransformPoint(TS.rayStart, shotOriginInCurrentSpace, (mdxaBone_t*)fdata); // dest middle arg
-        // this will insure the shot origin in our unknown space is now the shot origin, making it a known space
-        fdata[3] -= shotOriginInCurrentSpace[0];
-        fdata[7] -= shotOriginInCurrentSpace[1];
-        fdata[11] -= shotOriginInCurrentSpace[2];
-        Inverse_Matrix((mdxaBone_t*)fdata, (mdxaBone_t*)(fdata + 12)); // dest 2nd arg
-        data += 24;
-
-        //		assert((data - (int *)gore->tex[TS.lod]) * sizeof(int) == size);
     }
 }
 

@@ -422,7 +422,8 @@ static void RE_Blit(float fX0, float fY0, float fX1, float fY1, float fX2, float
     qglEnd();
 }
 
-static void RE_KillDissolve(void)
+// the dissolve ended, its screen freed: at the next one, and when the renderer stops, before the images are freed
+void RE_KillDissolve(void)
 {
     Dissolve.iStartTime = 0;
 

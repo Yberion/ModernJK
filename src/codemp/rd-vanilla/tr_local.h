@@ -1137,8 +1137,6 @@ extern cvar_t* r_noServerGhoul2;
 Ghoul2 Insert End
 */
 
-extern cvar_t* r_patchStitching;
-
 //====================================================================
 
 void R_SwapBuffers(int);
@@ -1639,6 +1637,10 @@ typedef struct backEndData_s {
     srfPoly_t* polys;      //[MAX_POLYS];
     polyVert_t* polyVerts; //[MAX_POLYVERTS];
     renderCommandList_t commands;
+    // the frame's Ghoul2 surfaces, one for each of its draw surfaces at most; past that number the first are taken
+    // again, as the draw surfaces are (R_AddDrawSurf)
+    CRenderableSurface ghoul2Surfs[MAX_DRAWSURFS];
+    int numGhoul2Surfs;
 } backEndData_t;
 
 extern int max_polys;

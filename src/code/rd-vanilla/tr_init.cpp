@@ -1680,14 +1680,18 @@ void RE_Shutdown(bool destroyWindow, bool restarting)
 
     R_ShutdownWorldEffects();
     R_ShutdownFonts();
-    if (tr.registered) {
-        R_IssuePendingRenderCommands();
-    }
+    // the commands of a frame an error interrupted are not executed: the skeletons they draw were freed with the cgame's
+    // models, and the frame will not be shown (R_Init empties the list)
 
     // between a map's load by the server and the client's start of the renderer too, when nothing is registered yet: the
     // server's Ghoul2 instances live on, and the images of the levels before are still there
     if (destroyWindow) {
+        RE_KillDissolve();
         R_DeleteTextures(); // only do this for vid_restart now, not during things like map load
+        // the models' files and the animations' configurations too: their caches go with this library, and the next one
+        // reads them again
+        RE_RegisterModels_DeleteAll();
+        RE_AnimationCFGs_DeleteAll();
 
         if (restarting) {
             SaveGhoul2InfoArray();

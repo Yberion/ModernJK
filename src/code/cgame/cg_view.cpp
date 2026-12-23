@@ -98,6 +98,7 @@ void CG_TestG2Model_f(void)
     vec3_t angles;
     CGhoul2Info_v* ghoul2;
 
+    delete cg.testModelEntity.ghoul2; // the last testG2Model's
     memset(&cg.testModelEntity, 0, sizeof(cg.testModelEntity));
     ghoul2 = new CGhoul2Info_v;
     cg.testModelEntity.ghoul2 = ghoul2;
@@ -217,6 +218,7 @@ void CG_TestModel_f(void)
 {
     vec3_t angles;
 
+    delete cg.testModelEntity.ghoul2; // the last testG2Model's
     memset(&cg.testModelEntity, 0, sizeof(cg.testModelEntity));
     if (cgi_Argc() < 2) {
         return;
