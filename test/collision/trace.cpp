@@ -21,12 +21,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // trace.cpp -- the traces on the test map: a player's box falling on the floor stops 0.125 units above it, with the
 // floor's plane, surface and contents; a box that starts inside the floor is all solid; a point that does not move
 // tests whether it is inside; the door's model traced where it is and turned half round; turned 45 degrees, a box meets
-// its corner exactly, through its copy turned to the world's axes, and its copies are kept by angles; the temporary box; the flat
-// patch stops a point from one side only, and a point starting on one of its borders by the side it moves to. On the
-// rules' map: a box on the seam of two floor brushes takes the one under its centre, the lower number on the seam
-// itself; a box that starts in a brush and hits another at fraction 0
-// starts in solid; a patch hit nearer than a brush is kept though its surface is crossed after the brush's hit, with
-// its plane's own type and sign bits; the hierarchy gives the bytes of every primitive tested.
+// its corner exactly, through its copy turned to the world's axes, and its copies are kept by angles, and a sweep far from it gives what they give; the
+// temporary box; the flat patch stops a point from one side only, and a point starting on one of its borders by the side it moves to. On the rules' map: a box
+// on the seam of two floor brushes takes the one under its centre, the lower number on the seam itself; a box that starts in a brush and hits another at
+// fraction 0 starts in solid; a patch hit nearer than a brush is kept though its surface is crossed after the brush's hit, with its plane's own type and sign
+// bits; the hierarchy gives the bytes of every primitive tested.
 
 #include "collision.h"
 
@@ -36,6 +35,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/collision/oracle.h>
 
 #include <cstring>
+#include <limits>
 #include <optional>
 
 namespace {
@@ -185,6 +185,45 @@ void TestTheTurnedDoor(const collision::ClipMap& map)
     CHECK(&copies.Get(map, 1, {0, 45, 0}) == &copy);
     CHECK(&copies.Get(map, 1, {-0.0f, 45, 0}) != &copy);
     CHECK(copy.Messages().empty());
+}
+
+// a sweep far from a turned model gives what its copy gives, to the bit, without asking for one: boxes and points swept
+// around the door at several angles, some of which only graze the cube it turns in
+void TestFarFromATurnedModel(const collision::ClipMap& map)
+{
+    collision::TurnedModels copies;
+    int far = 0;
+    int near = 0;
+    for (const collision::Vec3& angles : {collision::Vec3{0, 45, 0}, collision::Vec3{30, 200, 0}, collision::Vec3{-75, 10, 60}}) {
+        for (int i = 0; i < 4096; i++) {
+            const auto at = [&](int digit) { return static_cast<float>(((i >> (2 * digit)) & 3) - 1) * 110.0f; }; // -110, 0, 110, 220
+            const float half = static_cast<float>(i % 3) * 8.0f;
+            const collision::Sweep sweep{.start = {500 + at(0), at(1), at(2)},
+                                         .end = {500 + at(3), at(4), at(5)},
+                                         .mins = {-half, -half, -half},
+                                         .maxs = {half, half, half},
+                                         .mask = contentsFlags_t::CONTENTS_SOLID};
+            const collision::Placement placement{.origin = {500, 0, 0}, .angles = angles};
+            traceResult_t trace;
+            traceResult_t copied;
+            traceDetails_t details;
+            traceDetails_t copiedDetails;
+            map.TransformedTrace(trace, 1, sweep, placement, copies, &details);
+            copies.Get(map, 1, angles).Trace(copied, sweep, placement.origin, &copiedDetails);
+            CHECK(std::memcmp(&trace, &copied, sizeof(trace)) == 0);
+            CHECK(details.startContents == copiedDetails.startContents && details.faceHolds == copiedDetails.faceHolds &&
+                  details.startDepth == copiedDetails.startDepth);
+            CHECK(map.TransformedPointContents(sweep.end, 1, placement, copies) == copies.Get(map, 1, angles).PointContents(sweep.end, placement.origin));
+            (copies.MayReach(map, 1, sweep, placement) ? near : far)++;
+        }
+    }
+    CHECK(far > 0 && near > 0);
+
+    // a place or an angle that is no number is not told far: the copy decides
+    const collision::Vec3 nowhere{std::numeric_limits<float>::quiet_NaN(), 5000, 5000};
+    CHECK(copies.MayReach(map, 1, {.start = nowhere, .end = {5000, 5000, 5000}}, {}));
+    CHECK(copies.MayReach(map, 1, {.start = {5000, 5000, 5000}, .end = nowhere}, {}));
+    CHECK(copies.MayReach(map, 1, {.start = {5000, 5000, 5000}, .end = {5000, 5000, 5000}}, {.origin = {}, .angles = nowhere}));
 }
 
 void TestTheTemporaryBox()
@@ -453,6 +492,7 @@ void RunTraceTests()
     TestABoxStandingInThePatch(map);
     TestTheDoor(map);
     TestTheTurnedDoor(map);
+    TestFarFromATurnedModel(map);
     TestTheTemporaryBox();
     TestTheTraceDetails(map);
     TestThePatchIsOneSided(map);

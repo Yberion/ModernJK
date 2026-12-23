@@ -88,18 +88,16 @@ CChidInfo_t save_info;
 
 static const char* GetString_FailedToOpenSaveGame(const char* psFilename, bool bOpen)
 {
-    static char sTemp[256];
-
-    strcpy(sTemp, S_COLOR_RED);
-
 #ifdef JK2_MODE
     const char* psReference = bOpen ? "MENUS3_FAILED_TO_OPEN_SAVEGAME" : "MENUS3_FAILED_TO_CREATE_SAVEGAME";
+    char format[256];
+    Q_FormatFromPrintf(format, SE_GetString(psReference), psReference); // Jedi Academy's texts are rewritten when they are read
 #else
-    const char* psReference = bOpen ? "MENUS_FAILED_TO_OPEN_SAVEGAME" : "MENUS3_FAILED_TO_CREATE_SAVEGAME";
+    const char* format = SE_GetString(bOpen ? "MENUS_FAILED_TO_OPEN_SAVEGAME" : "MENUS_FAILED_TO_CREATE_SAVEGAME");
 #endif
-    Q_strncpyz(sTemp + strlen(sTemp), Q_Format(fmt::runtime(SE_GetString(psReference)), psFilename).c_str(), sizeof(sTemp));
-    strcat(sTemp, "\n");
-    return sTemp;
+    static formatText_t text;
+    text = Q_Format(S_COLOR_RED "{}\n", Q_Format(fmt::runtime(format), psFilename));
+    return text.c_str();
 }
 
 void SG_WipeSavegame(const char* psPathlessBaseName)
@@ -355,7 +353,7 @@ void SV_SaveGame_f(void)
 #ifdef JK2_MODE
         Q_Println(S_COLOR_RED "Failed.");
 #else
-        Q_Println(S_COLOR_RED "{}.", SE_GetString("MENUS_FAILED_TO_OPEN_SAVEGAME"));
+        Q_Print("{}", GetString_FailedToOpenSaveGame(filename, false));
 #endif
     }
 }

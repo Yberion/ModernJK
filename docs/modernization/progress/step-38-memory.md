@@ -10,8 +10,8 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 | 1 | the library: the blocks, the tags freed together, the arenas, its tests (decisions 3, 11, 12, 15, 17) | ✅ done (14 December 2026, section 5): `src/shared/memory`, `test/memory`; VM validations ALL OK |
 | 2 | both engines and the renderers on it, the hunk's one meaning, the new names, each call reviewed (decisions 4, 13, 16) | ✅ done (14 December 2026, section 6: decisions 18 to 27; the engines' part of the library, `src/shared/memory/engine`; the single player's `.shader` files read once a map) and audited (22 December 2026, section 7: decisions 28 to 35); VM validations ALL OK |
 | 3 | the defects left, in the new code (decision 6; section 7.4 tells which), the string pool of the single player's game that a release build overflows (section 3.8) with them | ✅ done (23 December 2026, section 8: decisions 36 to 44) and audited the same day (section 8.4: decisions 45 and 46); VM validations ALL OK |
-| 4 | the modules' imports one set (decisions 5 and 29) | ✅ done (23 December 2026, section 9: decisions 47 to 54); VM validations ALL OK; audited the same day (section 9.4: decision 55), the audit's fixes validated on the VMs with part 5 |
-| 5 | the review of what allocates outside the zone (decision 16) | ⏳ |
+| 4 | the modules' imports one set (decisions 5 and 29) | ✅ done (23 December 2026, section 9: decisions 47 to 54); VM validations ALL OK; audited the same day (section 9.4: decision 55), the audit's fixes validated on the VMs with part 5, ALL OK |
+| 5 | the review of what allocates outside the zone (decision 16) | ✅ done (23 December 2026, section 10: the allocations in play counted, what is never given back looked for; decisions 56 to 62) and audited the same day (section 10.6); VM validations ALL OK |
 | 6 | the whole program on mimalloc, measured (decision 17) | ⏳ |
 | 7 | the end: the load's time, the tick and the processes' memory against the code before the step, in the same session (decision 2) | ⏳ |
 
@@ -72,6 +72,13 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 53. **The sabers' texts freed** (23 December 2026, section 9.2), found when the calls were read: they stayed until the level's end.
 54. **The player's sound folder's name and a map's shooter's client freed** (23 December 2026, section 9.2): the two remainders of the same kind met with decision 53's; the other texts replaced without a free stay the level's.
 55. **The audit's points fixed, in a commit of their own** (23 December 2026, section 9.4), before part 5, whose VM validations cover them.
+56. **A turned model's copy asked for only by a trace that may reach it** (23 December 2026, section 10.2): the collision built the shape of a moving model at each new angle for every trace that named it, far ones included.
+57. **The Ghoul2 instances' array freed when the renderer stops** (23 December 2026, section 10.3), once it is stored for the next one.
+58. **The message of a saved game that cannot be opened** (23 December 2026, section 10.4): made without a fixed buffer; Jedi Outcast's text read as printf's.
+59. **A team vote's text copied to its own size** (23 December 2026, section 10.4).
+60. **The effects' primitives left on `new`** (23 December 2026): about 2,250 a second in the multiplayer at most, all given back; a pool in the three games for a time no player sees was not judged worth it.
+61. **The single player's cgame keeps drawing from the game's stream** (23 December 2026), as decided on 25 November 2026 ([step-30-random-seed.md](step-30-random-seed.md)): about 360 calls to change for nothing a player sees.
+62. **The audit's points fixed** (23 December 2026, section 10.6), before the VM validations.
 
 ## 3. Part 0: the inventory (14 December 2026)
 
@@ -536,4 +543,62 @@ The shared text was shown on `t2_rancor` by lines added for the check and taken 
 
 Left: a saved game's load forgets the sabers' texts and the clients of the NPCs that appeared in the few frames before it; it cannot add up, each load starting with the game's memory emptied.
 
-The checks of section 9.3 run again on the result: clang's three builds and their 25 tests, the scenarios, the demo, the sessions, the saved games and the fuzzers' 47,930 inputs the same, `rare_paths.sh` on the release and the debug builds without an error; `leaks.sh`: 66,852,105 bytes in 4,738 blocks after each `vid_restart` of the single player from the second on, 39,759,220 in the multiplayer. The VM validations are run with part 5.
+The checks of section 9.3 run again on the result: clang's three builds and their 25 tests, the scenarios, the demo, the sessions, the saved games and the fuzzers' 47,930 inputs the same, `rare_paths.sh` on the release and the debug builds without an error; `leaks.sh`: 66,852,105 bytes in 4,738 blocks after each `vid_restart` of the single player from the second on, 39,759,220 in the multiplayer. The VM validations were run with part 5: ALL OK (section 10.6).
+
+## 10. Part 5: what allocates outside the zone (started on 23 December 2026)
+
+### 10.1 The allocations in play, counted
+
+`docs/modernization/tools/memory/alloc_sites.sh` makes a build of its own whose modules count every `new`, `malloc`, `calloc` and `realloc` by the calls that led to it (`alloc_sites.cpp`, linked in without a change of the sources), and plays one client per game, 10 seconds counted at 125 frames a second once the level is loaded. The figures are those of the part's code, decision 56 included.
+
+| | allocations a second | the most of them |
+|---|---|---|
+| multiplayer, `mp/ffa3`, 8 bots | about 2,700 | the effects' primitives (2,270: particles, cylinders, oriented particles), the bots' navigation (270), models loaded in play (100) |
+| Jedi Academy, `t2_rancor` | about 890 | the collision's turned models (780), the sounds' names (70), the scripts' tasks (20) |
+| Jedi Outcast, `artus_detention` | about 3,900 | the collision's turned models (1,680; about 4,500 before decision 56), the sounds' names looked up at each frame (820), the effects (770), the navigation (300), the sabers' trails (190) |
+
+The multiplayer's game, cgame and UI allocate nothing in play.
+
+### 10.2 The turned models (decision 56)
+
+A model placed with angles is traced through a copy turned to the world's axes ([step-24-collision.md](step-24-collision.md) decisions 53 and 67), built again for each new angle: 4 to 10 microseconds for a model of a few brushes, 68 for the fan of `t2_rancor` (56 brushes), 478 for the one of `artus_detention` (8 patches). The models built in the counts: that fan of `t2_rancor`, at each of the server's ticks (20 a second); in `artus_detention`, three pieces of track that swing in the level's opening beside the player (150 a second, most of them by the cgame, whose traces test every solid entity of the snapshot, however far).
+
+`TurnedModels::MayReach` tells first whether the sweep comes into the cube the model turns in; when it does not, the trace is written as the miss its copy would give. In `artus_detention` 70 builds a second are left of 150, those of the traces that pass beside the pieces. The gain is under a thousandth of the time, and beside the 478 microsecond fan the game keeps its 1,000 frames a second before and after: no player sees it.
+
+The results are the same to the bit: 12,288 sweeps around a turned door in `test/collision`, the replay's 100,000 calls drawn at random on each of four maps (`t2_rancor`, `artus_detention`, `cairn_reactor`, `mp/ffa3_turned`), `artus_detention`'s session. The traces' fuzzer, which compares the kept copy with one built for the angles, first stopped on places and angles that are no number and on boxes of 10^20 units and more, where the copy answered "in solid": these are left to the copy as before; then 129,000 inputs on three maps without a difference. It now prints the trace that differs. The contents of a point (`TransformedPointContents`), which the multiplayer's cgame asks of every solid entity for its view, pass the same test.
+
+### 10.3 What is never given back
+
+`alloc_sites.sh live` keeps every block in use in a table the modules share, with the step of the session it was asked for in: two maps loaded in turn (five loads in the single players, with their automatic saved game loaded three times; six in the multiplayer), then three `vid_restart`. The blocks still in use at the end, by step, are what each step left. Its first version named false leaks (the music's names, the effects' parser, Jedi Outcast's scripts): a block given back by a library's call the tool does not see stayed in the table, and hid the free of the block that took its address; found by comparing it with `zone_details`, which held none of them.
+
+- **From a map to the next, none of the three games loses memory.** The Ghoul2 instances' lists keep their capacity from one use to the next, at most one per instance; the last reliable commands and the capacity of the engine's tables are kept too.
+- **At a `vid_restart`, the renderer stored its Ghoul2 instances for the next one and forgot its own array** (`SaveGhoul2InfoArray`), whose memory went with its library: the lists, the bones, the surfaces and the skeletons of every instance, the menus' characters first.
+
+| left by a `vid_restart` in a level | before | now |
+|---|---|---|
+| Jedi Academy, `t2_rancor` | 1,428,996 bytes, 1,181 blocks | 0 |
+| Jedi Outcast, `artus_mine` | 354,884 bytes, 1,168 blocks | 4,608 bytes, 1 block (the capacity of a table) |
+| multiplayer, `mp/ffa1`, 4 bots | 72,505 bytes, 1,075 blocks | 2,978 bytes, 6 blocks (the same) |
+
+The array is freed once it is stored (decision 57). Where the library stays loaded (glibc keeps one that holds GCC's unique symbols), the next start reads the array back from what is stored too, where it went on with the old one and left what was stored. The instances' wounds (the gore sets), which the array names, are freed with it: read in the code, the sessions played having made none.
+
+### 10.4 Three writes past their place, found on the way
+
+| found | before | now |
+|---|---|---|
+| a saved game that does not open or cannot be written, single players (`GetString_FailedToOpenSaveGame`, `src/code/server/sv_savegame.cpp`) | a copy given the whole size of its buffer two bytes after its start: `strncpy` fills with zeros to the end, so the two bytes of the variable that follows were zeroed. In the measuring build it was the address of the entities' sectors: `load nosuchgame` crashed the game; in the release build another variable, nothing seen | the text made by `Q_Format` |
+| the same message | Jedi Outcast printed `Failed to open savegame '%s'`; Jedi Academy asked for the text of a write that fails in a package it does not have (`MENUS3`), then printed the one of an opening that fails with `'{}'` in place of the name | the name; the text of `MENUS` |
+| a blue team's vote for its leader, multiplayer (`CG_ConfigStringModified`) | the text copied with the size of both teams' texts: 1,024 bytes after them zeroed on every client (the level's start, the scores, the flags' state, 241 of the models' handles). On `mp/ctf2` with bots, the scores 1 to 0 became 0 to 0 and the map's model was lost | its own size |
+| an `@` in a bot's file, multiplayer (`PC_ReadToken`, `src/codemp/botlib/l_precomp.cpp`), found by the audit | a token's text moved by one place with its whole size: the first byte of its type, after it, overwritten | one byte less |
+
+The third was missed by a search for the copies whose destination is written as a place in the array, its start being kept in a pointer; the audit's search, of every size that names something other than its destination, finds no other in the three trees.
+
+### 10.5 The checks
+
+clang's release, debug and AddressSanitizer builds without an error or a warning, their 25 tests passed; clang-tidy at zero on the collision; the scenarios `golden: SAME` and `ghoul2: SAME`; the demo, the single player's five sessions, the two saved games and the Ghoul2 fuzzers' 47,930 inputs the same; `rare_paths.sh` on the release and the debug builds without an error; `leaks.sh` as in section 9.4.
+
+### 10.6 The audit (23 December 2026)
+
+One reader over the part's change before its commit, given the code and seven questions; each point verified in the code, then fixed (decision 62). In the game's code: the wounds the array's delete forgot, the bot library's copy, the message of a write that fails (section 10.4), the contents of a point without the test of decision 56, and that test's limit, which two huge places close to each other passed. In the tool: the first function of each stack was missing, since the compiler had turned the last call of the allocation functions into a jump, and a session could end inside the seconds counted; the figures of section 10.1 were taken again. Two statements of this section were wrong and are corrected (the closing said left out of the figures, no other write past its place).
+
+Run again on the result, what these fixes touch: the three builds and their 25 tests (the points' contents added to the turned door's sweeps), clang-tidy on the collision, its fuzzer (57,000 inputs on three maps), the replay on the four maps, the scenarios, the Ghoul2 fuzzers, a demo and `artus_detention`'s session, all the same. The VM validations, on the result and on part 4's audit: ALL OK, GCC 15 (release, debug, AddressSanitizer) and clang (release, AddressSanitizer) on Linux, MSVC (release, debug, AddressSanitizer) on Windows, no compiler warning, the 25 tests passed in each.

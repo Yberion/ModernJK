@@ -301,6 +301,9 @@ public:
     TurnedModels& operator=(const TurnedModels&) = delete;
 
     [[nodiscard]] const TurnedModel& Get(const ClipMap& map, int model, const Vec3& angles);
+    // whether a sweep, or a point (its start and its end), comes near the model placed there, whatever its angles: one that does not misses it, and asks for no
+    // copy (a fan turns at every frame, and most traces are far from it)
+    [[nodiscard]] bool MayReach(const ClipMap& map, int model, const Sweep& sweep, const Placement& placement);
     void Clear() noexcept;
     // what the copies built since the last call said
     [[nodiscard]] std::vector<Message> TakeMessages() noexcept { return std::exchange(messages_, {}); }
@@ -315,9 +318,12 @@ private:
     struct Copies {
         const ClipMap* map = nullptr;
         int model = 0;
-        std::unique_ptr<const detail::ModelShape> shape; // built with its first copy
+        std::unique_ptr<const detail::ModelShape> shape;
         std::array<Copy, COPIES> copies;
     };
+
+    // a model's copies, its shape built the first time it is asked for
+    [[nodiscard]] Copies& Of(const ClipMap& map, int model);
 
     std::vector<Copies> models_;
     std::uint64_t clock_ = 0;

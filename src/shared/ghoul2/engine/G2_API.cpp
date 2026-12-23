@@ -185,6 +185,17 @@ public:
         }
     }
 
+    ~Ghoul2InfoArray()
+    {
+        for (int i = 0; i < MAX_G2_MODELS; i++) {
+            for (const CGhoul2Info& model : mInfos[i]) {
+                DeleteGoreSet(model.mGoreSetTag);
+                RemoveBoneCache(model.mBoneCache);
+            }
+            G2_ForgetSkinnedModels(mIds[i]);
+        }
+    }
+
     size_t GetSerializedSize() const
     {
         size_t size = 0;
@@ -365,7 +376,13 @@ void SaveGhoul2InfoArray()
 #endif
     if (!ri.PD_Store(PERSISTENT_G2DATA, data, size)) {
         Q_PrintlnError("Failed to store persistent renderer data.");
+        return;
     }
+
+    // the renderer started next makes its own array from what is stored: this library goes with its memory, which nothing
+    // else would free
+    delete singleton;
+    singleton = nullptr;
 }
 
 //=====================================================================================================================

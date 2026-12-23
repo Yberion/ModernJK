@@ -280,7 +280,12 @@ void ClipMap::TransformedTrace(traceResult_t& trace, int model, const Sweep& swe
 {
     assert(model >= 0 && model < NumModels());
     if (detail::IsTurned(placement.angles)) {
-        turned.Get(*this, model, placement.angles).Trace(trace, sweep, placement.origin, details);
+        if (turned.MayReach(*this, model, sweep, placement)) {
+            turned.Get(*this, model, placement.angles).Trace(trace, sweep, placement.origin, details);
+        }
+        else { // a miss, as its copy would give
+            detail::PlacedTrace<double>(trace, sweep, placement.origin, [](const detail::SweepT<double>&) { return detail::TraceResult<double>{}; }, details);
+        }
         return;
     }
     const detail::Model& m = geometry_.models[static_cast<std::size_t>(model)];

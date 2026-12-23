@@ -3454,6 +3454,9 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 11, d
 | the player's sabers or settings changed, a Jedi's body or a map's shooter removed, Jedi Academy | their texts (130 bytes for each change of a pair of sabers) and the shooter's 7 KB kept until the level's end | freed at once |
 | a saved game loaded, whose NPC had changed its script while its spawner was still to make others, Jedi Academy | the spawner given its NPC's script | its own |
 | a `vid_restart` in a level, single players | 180 to 330 short texts (1.7 KB) kept each time until the level's end | freed |
+| a `vid_restart` in a level | the animated models' array lost each time: 1.4 MB in Jedi Academy, 350 KB in Jedi Outcast, 70 KB in the multiplayer | freed |
+| a saved game that does not exist loaded, single players | two bytes of another variable zeroed: a crash possible, by chance not seen; Jedi Outcast's message without the name (`'%s'`) | the message, with the name |
+| a blue team's vote for its leader (`callteamvote leader`), multiplayer | on every client, the scores shown at 0, the flags' state and the map's models lost | the vote alone |
 
 <details>
 <summary>Technical details</summary>
@@ -3467,6 +3470,6 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 11, d
 | the game modules' memory | the single players' `gi.Malloc`, `gi.Free`, `gi.bIsFromZone` and their cgames' system calls `CG_Z_MALLOC`, `CG_Z_FREE`; the multiplayer's `TrueMalloc`, `TrueFree`, `MemoryRemaining`, which no module called | `gi.Mem_Allocate`, `gi.Mem_Free`, `gi.Mem_Holds` in the single players, their cgames included; none in the multiplayer |
 | the interfaces | | `REF_API_VERSION` 24 in the multiplayer, 28 in the single player; the single players' `GAME_API_VERSION` 22; the multiplayer's `GAME_API_VERSION` 14, `CGAME_API_VERSION` 22, `UI_API_VERSION` 16 |
 
-The work: [progress/step-38-memory.md](progress/step-38-memory.md) sections 5 to 9, decisions 1 to 55.
+The work: [progress/step-38-memory.md](progress/step-38-memory.md) sections 5 to 10, decisions 1 to 62.
 
 </details>

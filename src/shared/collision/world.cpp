@@ -302,6 +302,9 @@ contentsFlags_t ClipMap::TransformedPointContents(const Vec3& point, int model, 
 {
     assert(model >= 0 && model < NumModels());
     if (detail::IsTurned(placement.angles)) {
+        if (!turned.MayReach(*this, model, {.start = point, .end = point}, placement)) {
+            return contentsFlags_t::CONTENTS_NONE;
+        }
         return turned.Get(*this, model, placement.angles).PointContents(point, placement.origin);
     }
     return detail::PointContents(geometry_, geometry_.models[static_cast<std::size_t>(model)], detail::ToPlacedFrame<double>(point, placement.origin));

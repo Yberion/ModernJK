@@ -207,7 +207,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
                 collision::TurnedModel(*world, model, placement.angles).Trace(fresh, sweep, placement.origin);
                 // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison): the same trace to the bit, -0 and the NaNs' payloads included
                 if (std::memcmp(&trace, &fresh, sizeof(traceResult_t)) != 0) {
-                    fmt::println(stderr, "a turned model's kept copy differs from the one its angles build");
+                    fmt::println(stderr,
+                                 "a turned model's kept copy differs from the one its angles build: model {} at ({} {} {}) turned ({} {} {}), from ({} {} {}) "
+                                 "to ({} {} {}), box ({} {} {}) ({} {} {}), mask {:#x}",
+                                 model, placement.origin[0], placement.origin[1], placement.origin[2], placement.angles[0], placement.angles[1],
+                                 placement.angles[2], sweep.start[0], sweep.start[1], sweep.start[2], sweep.end[0], sweep.end[1], sweep.end[2], sweep.mins[0],
+                                 sweep.mins[1], sweep.mins[2], sweep.maxs[0], sweep.maxs[1], sweep.maxs[2], std::to_underlying(sweep.mask));
                     Print("kept ", trace);
                     Print("fresh", fresh);
                     std::abort();

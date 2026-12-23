@@ -154,6 +154,7 @@ struct BrushShape {
 struct ModelShape {
     std::vector<BrushShape> brushes;
     std::vector<int> patches;
+    double reach = 0;              // no corner of it is farther from its origin, about which it turns
     std::vector<Message> messages; // what its build said
 };
 
@@ -488,6 +489,18 @@ void ModelPrimitives(const Geometry& g, const Model& model, std::vector<int>& br
     std::ranges::sort(patches);
 }
 
+// how far from the origin a box's farthest corner is
+[[nodiscard]] double FarthestCorner(const Bounds& bounds) noexcept
+{
+    double squared = 0;
+    for (std::size_t i = 0; i < 3; i++) {
+        const double farthest =
+            std::max(RealMath<double>::Abs(static_cast<double>(bounds.mins[i])), RealMath<double>::Abs(static_cast<double>(bounds.maxs[i])));
+        squared += farthest * farthest;
+    }
+    return RealMath<double>::Sqrt(squared);
+}
+
 // a model's shape, the part of its copies that does not depend on their angles
 [[nodiscard]] ModelShape ShapeOfModel(const Geometry& g, int model)
 {
@@ -497,11 +510,15 @@ void ModelPrimitives(const Geometry& g, const Model& model, std::vector<int>& br
     for (const int b : brushes) {
         if (std::optional<BrushShape> brush = ShapeOf(g, g.brushes[static_cast<std::size_t>(b)], b)) {
             shape.brushes.push_back(std::move(*brush));
+            shape.reach = std::max(shape.reach, FarthestCorner(g.brushes[static_cast<std::size_t>(b)].bounds));
         }
         else {
             shape.messages.push_back(
                 {.level = MessageLevel::DEVELOPER, .text = fmt::format("model {}: brush {} encloses no volume, left out of its turned copies", model, b)});
         }
+    }
+    for (const int p : shape.patches) {
+        shape.reach = std::max(shape.reach, FarthestCorner(g.patchCollides[static_cast<std::size_t>(p)].bounds));
     }
     return shape;
 }
@@ -610,18 +627,49 @@ void TurnedModels::Clear() noexcept
     models_.clear();
 }
 
+TurnedModels::Copies& TurnedModels::Of(const ClipMap& map, int model)
+{
+    const auto copies = std::ranges::find_if(models_, [&](const Copies& c) { return c.map == &map && c.model == model; });
+    if (copies != models_.end()) {
+        return *copies;
+    }
+    auto shape = std::make_unique<const detail::ModelShape>(TurnedModel::ShapeOf(map, model));
+    messages_.insert(messages_.end(), shape->messages.begin(), shape->messages.end());
+    return models_.emplace_back(Copies{.map = &map, .model = model, .shape = std::move(shape), .copies = {}});
+}
+
+bool TurnedModels::MayReach(const ClipMap& map, int model, const Sweep& sweep, const Placement& placement)
+{
+    // a cube about the origin holds the model at any angles; a contact is at most the trace's epsilon out of it, under a unit
+    const double reach = Of(map, model).shape->reach + 1;
+    constexpr double LARGEST = 1U << 31U;
+    using Math = detail::RealMath<double>;
+    bool apart = false;
+    for (std::size_t i = 0; i < 3; i++) {
+        const auto origin = static_cast<double>(placement.origin[i]);
+        const auto start = static_cast<double>(sweep.start[i]);
+        const auto end = static_cast<double>(sweep.end[i]);
+        const auto mins = static_cast<double>(sweep.mins[i]);
+        const auto maxs = static_cast<double>(sweep.maxs[i]);
+        const auto angle = static_cast<double>(placement.angles[i]);
+        const double size = Math::Abs(origin) + Math::Abs(start) + Math::Abs(end) + Math::Abs(mins) + Math::Abs(maxs) + Math::Abs(angle);
+        // a NaN, a box turned inside out or a size no map has, whose roundings pass a unit, is left to the copy
+        if (!(size <= LARGEST) || mins > maxs) {
+            return true;
+        }
+        apart = apart || std::min(start, end) - origin + mins > reach || std::max(start, end) - origin + maxs < -reach;
+    }
+    return !apart;
+}
+
 const TurnedModel& TurnedModels::Get(const ClipMap& map, int model, const Vec3& angles)
 {
     clock_++;
-    auto copies = std::ranges::find_if(models_, [&](const Copies& c) { return c.map == &map && c.model == model; });
-    if (copies == models_.end()) {
-        models_.push_back({.map = &map, .model = model, .shape = nullptr, .copies = {}});
-        copies = std::prev(models_.end());
-    }
+    Copies& copies = Of(map, model);
 
     // the same angles to the bit: -0 and 0 turn the planes' zeros to other signs
     const auto bits = std::bit_cast<std::array<std::uint32_t, 3>>(angles);
-    for (Copy& copy : copies->copies) {
+    for (Copy& copy : copies.copies) {
         if (copy.model && std::bit_cast<std::array<std::uint32_t, 3>>(copy.model->Angles()) == bits) {
             copy.used = clock_;
             return *copy.model;
@@ -629,8 +677,8 @@ const TurnedModel& TurnedModels::Get(const ClipMap& map, int model, const Vec3& 
     }
 
     // an empty place, or the least recently used
-    Copy* replaced = copies->copies.data();
-    for (Copy& copy : copies->copies) {
+    Copy* replaced = copies.copies.data();
+    for (Copy& copy : copies.copies) {
         if (!copy.model) {
             replaced = &copy;
             break;
@@ -639,12 +687,7 @@ const TurnedModel& TurnedModels::Get(const ClipMap& map, int model, const Vec3& 
             replaced = &copy;
         }
     }
-    // the model's shape built once, for all its copies
-    if (!copies->shape) {
-        copies->shape = std::make_unique<const detail::ModelShape>(TurnedModel::ShapeOf(map, model));
-        messages_.insert(messages_.end(), copies->shape->messages.begin(), copies->shape->messages.end());
-    }
-    replaced->model = std::make_unique<TurnedModel>(TurnedModel::Key{}, map, model, angles, *copies->shape);
+    replaced->model = std::make_unique<TurnedModel>(TurnedModel::Key{}, map, model, angles, *copies.shape);
     replaced->used = clock_;
     const std::vector<Message>& said = replaced->model->Messages();
     messages_.insert(messages_.end(), said.begin(), said.end());
