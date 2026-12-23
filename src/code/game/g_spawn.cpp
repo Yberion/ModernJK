@@ -936,6 +936,20 @@ char* G_NewString(const char* string)
 }
 
 /*
+=============
+G_FreeString
+
+Frees a text of G_NewString; one the game does not own (a literal, null) is left
+=============
+*/
+void G_FreeString(const char* string)
+{
+    if (gi.Mem_Holds(string, memory::Tag::G_ALLOC)) {
+        gi.Mem_Free(const_cast<char*>(string));
+    }
+}
+
+/*
 ===============
 G_ParseField
 

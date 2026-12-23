@@ -43,7 +43,7 @@ void* G_Alloc(int size)
 
     allocPoint += size;
 
-    return gi.Malloc(size, memory::Tag::G_ALLOC, false);
+    return gi.Mem_Allocate(size, memory::Tag::G_ALLOC, memory::Fill::NONE);
 }
 
 void G_InitMemory(void)

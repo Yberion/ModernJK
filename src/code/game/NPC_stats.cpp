@@ -1599,8 +1599,9 @@ void CG_NPC_Precache(gentity_t* spawner)
                 continue;
             }
             char* saberName = G_NewString(value);
-            saberInfo_t saber;
+            saberInfo_t saber{};
             WP_SaberParseParms(saberName, &saber);
+            G_FreeString(saberName);
             if (saber.model && saber.model[0]) {
                 G_ModelIndex(saber.model);
             }
@@ -1620,6 +1621,7 @@ void CG_NPC_Precache(gentity_t* spawner)
             if (saber.g2WeaponMarkShader2[0]) {
                 cgi_R_RegisterShader(saber.g2WeaponMarkShader2);
             }
+            WP_SaberFreeStrings(saber);
             continue;
         }
 
@@ -1629,8 +1631,9 @@ void CG_NPC_Precache(gentity_t* spawner)
                 continue;
             }
             char* saberName = G_NewString(value);
-            saberInfo_t saber;
+            saberInfo_t saber{};
             WP_SaberParseParms(saberName, &saber);
+            G_FreeString(saberName);
             if (saber.model && saber.model[0]) {
                 G_ModelIndex(saber.model);
             }
@@ -1638,6 +1641,7 @@ void CG_NPC_Precache(gentity_t* spawner)
                 gi.RE_RegisterSkin(saber.skin);
                 G_SkinIndex(saber.skin);
             }
+            WP_SaberFreeStrings(saber);
             continue;
         }
     }
@@ -3153,6 +3157,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                 }
                 char* saberName = G_NewString(value);
                 WP_SaberParseParms(saberName, &NPC->client->ps.saber[0]);
+                G_FreeString(saberName);
                 // if it requires a specific style, make sure we know how to use it
                 if (NPC->client->ps.saber[0].stylesLearned) {
                     NPC->client->ps.saberStylesKnown |= NPC->client->ps.saber[0].stylesLearned;
@@ -3173,6 +3178,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                          saberFlags_t::SFL_TWO_HANDED)) { // can't use a second saber if first one is a two-handed saber...?
                     char* saberName = G_NewString(value);
                     WP_SaberParseParms(saberName, &NPC->client->ps.saber[1]);
+                    G_FreeString(saberName);
                     if (NPC->client->ps.saber[1].stylesLearned) {
                         NPC->client->ps.saberStylesKnown |= NPC->client->ps.saber[1].stylesLearned;
                     }
@@ -3491,9 +3497,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         }
                         Q_strncpyz(customSkin, *skinarray[Q_irand(0, skinarray.size() - 1)], sizeof(customSkin));
                     }
-                    if (NPC->soundSet && gi.bIsFromZone(NPC->soundSet, memory::Tag::G_ALLOC)) {
-                        gi.Free(NPC->soundSet);
-                    }
+                    G_FreeString(NPC->soundSet);
                     NPC->soundSet = nullptr; // clear the pointer
                 }
             }

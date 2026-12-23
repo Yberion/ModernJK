@@ -402,18 +402,6 @@ void SV_ShutdownGameProgs(bool shutdownCin)
     cgvm.entryPoint = nullptr;
 }
 
-// the game's allocations and frees, in the form its imports have (a zeroing bool, the bytes freed: none counted)
-static void* G_ZMalloc_Helper(int iSize, memory::Tag eTag, bool bZeroit)
-{
-    return Mem_Allocate(iSize, eTag, bZeroit ? memory::Fill::ZERO : memory::Fill::NONE);
-}
-
-static int G_ZFree_Helper(void* block)
-{
-    Mem_Free(block);
-    return 0;
-}
-
 static int SV_G2API_AddBolt(CGhoul2Info_v& ghoul2, const int modelIndex, const char* boneName)
 {
     return re.G2API_AddBolt(ghoul2, modelIndex, boneName);
@@ -807,9 +795,9 @@ void SV_InitGameProgs(void)
 
     import.sound = &SND_Api();
 
-    import.Malloc = G_ZMalloc_Helper;
-    import.Free = G_ZFree_Helper;
-    import.bIsFromZone = Mem_Holds;
+    import.Mem_Allocate = Mem_Allocate;
+    import.Mem_Free = Mem_Free;
+    import.Mem_Holds = Mem_Holds;
 
     import.G2API_AddBolt = SV_G2API_AddBolt;
     import.G2API_AttachEnt = SV_G2API_AttachEnt;

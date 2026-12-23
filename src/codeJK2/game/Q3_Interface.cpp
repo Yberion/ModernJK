@@ -8496,12 +8496,12 @@ void Interface_Init(interface_export_t* pe)
 //
 void* ICARUS_Malloc(int iSize)
 {
-    // return gi.Malloc(iSize, memory::Tag::ICARUS);
+    // return gi.Mem_Allocate(iSize, memory::Tag::ICARUS, memory::Fill::NONE);
     return malloc(iSize);
 }
 
 void ICARUS_Free(void* pMem)
 {
-    // gi.Free(pMem);
+    // gi.Mem_Free(pMem);
     free(pMem);
 }

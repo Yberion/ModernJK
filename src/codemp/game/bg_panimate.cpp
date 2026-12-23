@@ -1706,18 +1706,7 @@ void BG_InitAnimsets(void)
 // ALWAYS call on game/cgame shutdown
 void BG_ClearAnimsets(void)
 {
-    /*
-    int i = 1;
-
-    while (i < bgNumAllAnims)
-    {
-        if (bgAllAnims[i].anims)
-        {
-            strap_TrueFree((void **)&bgAllAnims[i].anims);
-        }
-        i++;
-    }
-    */
+    // the sets are in the module's pool (BG_Alloc), which its reload empties
 }
 
 animSet_t* BG_AnimsetAlloc(void)
@@ -1730,21 +1719,7 @@ animSet_t* BG_AnimsetAlloc(void)
 
 void BG_AnimsetFree(animSet_t* animset)
 {
-    /*
-    if (!animset)
-    {
-        return;
-    }
-
-    strap_TrueFree((void **)&animset);
-
-#ifdef _DEBUG
-    if (animset)
-    {
-        assert(!"Failed to free anim set");
-    }
-#endif
-    */
+    // the set is in the module's pool (BG_Alloc), which its reload empties
 }
 
 #ifdef _CGAME // none of this is actually needed serverside. Could just be moved to cgame code but it's here since it used to tie in a lot with the anim loading

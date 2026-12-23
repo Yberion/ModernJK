@@ -536,7 +536,7 @@ void WP_SaberFallSound(gentity_t* owner, gentity_t* saber)
         }
     }
     else if (saber->NPC_type && saber->NPC_type[0]) { // have a saber name to look up
-        saberInfo_t saberInfo;
+        saberInfo_t saberInfo{};
         if (WP_SaberParseParms(saber->NPC_type, &saberInfo)) { // found it
             if (saberInfo.fallSound[0]) {                      // have an override sound
                 G_Sound(saber, sound::SoundClass::Saber, saberInfo.fallSound[Q_irand(0, 2)]);
@@ -551,6 +551,7 @@ void WP_SaberFallSound(gentity_t* owner, gentity_t* saber)
         else { // can't find it
             G_Sound(saber, sound::SoundClass::Saber, G_SoundIndex(Q_Format("sound/weapons/saber/bounce{}.wav", Q_irand(1, 3)).c_str()));
         }
+        WP_SaberFreeStrings(saberInfo);
     }
     else { // no saber name specified
         G_Sound(saber, sound::SoundClass::Saber, G_SoundIndex(Q_Format("sound/weapons/saber/bounce{}.wav", Q_irand(1, 3)).c_str()));

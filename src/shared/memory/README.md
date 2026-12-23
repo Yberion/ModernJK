@@ -40,5 +40,7 @@ shared texts, without a block; the commands `zone_stats` and `zone_details`. Eac
 functions over its imports, so that the code the engines and the renderers share calls one set of names. Example: a
 renderer's shader, `Mem_Allocate(R_RegistrationArena(), sizeof(shader_t), memory::Tag::SHADERS, memory::Fill::ZERO)`,
 lives in the level's arena when the server registers it, in the renderer's once the client has started the renderer.
+The single players' games, their cgames included, call `Mem_Allocate`, `Mem_Free` and `Mem_Holds` through their imports
+(`gi.Mem_Allocate(size, memory::Tag::G_ALLOC, memory::Fill::ZERO)`); the multiplayer's modules have pools of their own.
 
 Its tests: `test/memory`; its fuzzer: `fuzz/` (`memory_fuzz`, sequences of allocations and frees).

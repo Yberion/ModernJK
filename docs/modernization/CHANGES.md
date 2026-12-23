@@ -3451,6 +3451,7 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 11, d
 | a mod's vehicle with a text of more than 127 characters, multiplayer | memory written past it | the text whole |
 | a saved game of Jedi Outcast whose image is damaged | an image of a random size, a crash possible | no image |
 | an error in the middle of a frame, once the view is drawn | the interrupted frame drawn with freed skeletons: a crash possible in place of the menu | the menu, with the error's message |
+| the player's sabers or settings changed, a Jedi's body or a map's shooter removed, Jedi Academy | their texts (130 bytes for each change of a pair of sabers) and the shooter's 7 KB kept until the level's end | freed at once |
 
 <details>
 <summary>Technical details</summary>
@@ -3461,8 +3462,9 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 11, d
 | an allocation that fails | caches freed, a second's pause before each new try, then a fatal error; a crash when no renderer was loaded | the same without the pause; no renderer asked when none is loaded |
 | `zone_details` | a table of each tag's bytes and blocks | a line per tag (bytes, blocks, allocations since the start), one per arena, the totals |
 | removed | `com_validateZone` (0 by default), `zone_memrecovertest` (debug builds), `r_patchStitching` (1 by default) | |
-| the interfaces | | `REF_API_VERSION` 24 in the multiplayer, 28 in the single player; the single players' `GAME_API_VERSION` 21 |
+| the game modules' memory | the single players' `gi.Malloc`, `gi.Free`, `gi.bIsFromZone` and their cgames' system calls `CG_Z_MALLOC`, `CG_Z_FREE`; the multiplayer's `TrueMalloc`, `TrueFree`, `MemoryRemaining`, which no module called | `gi.Mem_Allocate`, `gi.Mem_Free`, `gi.Mem_Holds` in the single players, their cgames included; none in the multiplayer |
+| the interfaces | | `REF_API_VERSION` 24 in the multiplayer, 28 in the single player; the single players' `GAME_API_VERSION` 22; the multiplayer's `GAME_API_VERSION` 14, `CGAME_API_VERSION` 22, `UI_API_VERSION` 16 |
 
-The work: [progress/step-38-memory.md](progress/step-38-memory.md) sections 5 to 8, decisions 1 to 46.
+The work: [progress/step-38-memory.md](progress/step-38-memory.md) sections 5 to 9, decisions 1 to 54.
 
 </details>

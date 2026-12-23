@@ -151,30 +151,18 @@ saber_styles_t TranslateSaberStyle(const char* name)
 
 void WP_SaberFreeStrings(saberInfo_t& saber)
 {
-    if (saber.name && gi.bIsFromZone(saber.name, memory::Tag::G_ALLOC)) {
-        gi.Free(saber.name);
-        saber.name = nullptr;
-    }
-    if (saber.fullName && gi.bIsFromZone(saber.fullName, memory::Tag::G_ALLOC)) {
-        gi.Free(saber.fullName);
-        saber.fullName = nullptr;
-    }
-    if (saber.model && gi.bIsFromZone(saber.model, memory::Tag::G_ALLOC)) {
-        gi.Free((void*)saber.model);
-        saber.model = nullptr;
-    }
-    if (saber.skin && gi.bIsFromZone(saber.skin, memory::Tag::G_ALLOC)) {
-        gi.Free(saber.skin);
-        saber.skin = nullptr;
-    }
-    if (saber.brokenSaber1 && gi.bIsFromZone(saber.brokenSaber1, memory::Tag::G_ALLOC)) {
-        gi.Free(saber.brokenSaber1);
-        saber.brokenSaber1 = nullptr;
-    }
-    if (saber.brokenSaber2 && gi.bIsFromZone(saber.brokenSaber2, memory::Tag::G_ALLOC)) {
-        gi.Free(saber.brokenSaber2);
-        saber.brokenSaber2 = nullptr;
-    }
+    G_FreeString(saber.name);
+    saber.name = nullptr;
+    G_FreeString(saber.fullName);
+    saber.fullName = nullptr;
+    G_FreeString(saber.model);
+    saber.model = nullptr;
+    G_FreeString(saber.skin);
+    saber.skin = nullptr;
+    G_FreeString(saber.brokenSaber1);
+    saber.brokenSaber1 = nullptr;
+    G_FreeString(saber.brokenSaber2);
+    saber.brokenSaber2 = nullptr;
 }
 
 bool WP_SaberBladeUseSecondBladeStyle(saberInfo_t* saber, int bladeNum)
@@ -2035,7 +2023,7 @@ static void WP_SaberSetupKeywordHash(void)
     hashSetup = true;
 }
 
-bool WP_SaberParseParms(const char* SaberName, saberInfo_t* saber, bool setColors)
+static bool WP_SaberParse(const char* SaberName, saberInfo_t* saber, bool setColors)
 {
     const char* token;
     const char* p;
@@ -2044,9 +2032,6 @@ bool WP_SaberParseParms(const char* SaberName, saberInfo_t* saber, bool setColor
     // make sure the hash table has been setup
     if (!hashSetup)
         WP_SaberSetupKeywordHash();
-
-    if (!saber)
-        return false;
 
     // Set defaults so that, if it fails, there's at least something there
     WP_SaberSetDefaults(saber, setColors);
@@ -2110,12 +2095,25 @@ bool WP_SaberParseParms(const char* SaberName, saberInfo_t* saber, bool setColor
     return true;
 }
 
+// Fills a saber from its entry of the .sab files; the texts of the saber it held before are freed
+bool WP_SaberParseParms(const char* SaberName, saberInfo_t* saber, bool setColors)
+{
+    if (!saber)
+        return false;
+
+    saberInfo_t replaced = *saber; // its texts freed last: SaberName may be one of them
+    const bool found = WP_SaberParse(SaberName, saber, setColors);
+    WP_SaberFreeStrings(replaced);
+    return found;
+}
+
 void WP_RemoveSaber(gentity_t* ent, int saberNum)
 {
     if (!ent || !ent->client) {
         return;
     }
     // reset everything for this saber just in case
+    WP_SaberFreeStrings(ent->client->ps.saber[saberNum]);
     WP_SaberSetDefaults(&ent->client->ps.saber[saberNum]);
 
     ent->client->ps.dualSabers = false;
@@ -2296,6 +2294,8 @@ bool WP_BreakSaber(gentity_t* ent, const char* surfName, saberType_t saberType)
             broken = true;
         }
     }
+    G_FreeString(replacementSaber1);
+    G_FreeString(replacementSaber2);
     return broken;
 }
 

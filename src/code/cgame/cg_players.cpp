@@ -442,6 +442,7 @@ void CG_NewClientinfo(int clientNum)
     // sounds
     v = Info_ValueForKey(configstring, "snd");
 
+    G_FreeString(ci->customBasicSoundDir);
     ci->customBasicSoundDir = G_NewString(v);
 
     // player uses only the basic custom and combat sound sets, not the extra or jedi

@@ -122,47 +122,6 @@ void VM_Clear(void)
     currentVM = nullptr;
 }
 
-void VM_Shifted_Alloc(void** ptr, int size)
-{
-    void* mem = nullptr;
-
-    if (!currentVM) {
-        assert(0);
-        *ptr = nullptr;
-        return;
-    }
-
-    mem = Mem_Allocate(size + 1, memory::Tag::VM);
-    if (!mem) {
-        assert(0);
-        *ptr = nullptr;
-        return;
-    }
-
-    memset(mem, 0, size + 1);
-
-    *ptr = mem;
-}
-
-void VM_Shifted_Free(void** ptr)
-{
-    void* mem = nullptr;
-
-    if (!currentVM) {
-        assert(0);
-        return;
-    }
-
-    mem = (void*)*ptr;
-    if (!mem) {
-        assert(0);
-        return;
-    }
-
-    Mem_Free(mem);
-    *ptr = nullptr;
-}
-
 void* VM_ArgPtr(intptr_t intValue)
 {
     if (!intValue)

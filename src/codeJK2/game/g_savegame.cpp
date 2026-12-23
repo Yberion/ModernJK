@@ -545,11 +545,11 @@ All pointer variables (except function pointers) must be handled specially.
 */
 static void WriteLevelLocals()
 {
-    level_locals_t* temp = (level_locals_t*)gi.Malloc(sizeof(level_locals_t), memory::Tag::TEMP_WORKSPACE, false);
+    level_locals_t* temp = (level_locals_t*)gi.Mem_Allocate(sizeof(level_locals_t), memory::Tag::TEMP_WORKSPACE, memory::Fill::NONE);
     *temp = level; // copy out all data into a temp space
 
     EnumerateFields(savefields_LevelLocals, temp, INT_ID('L', 'V', 'L', 'C'));
-    gi.Free(temp);
+    gi.Mem_Free(temp);
 }
 
 /*
@@ -565,13 +565,13 @@ static void ReadLevelLocals()
     //
     gclient_t* pClients = level.clients; // save clients
 
-    level_locals_t* temp = (level_locals_t*)gi.Malloc(sizeof(level_locals_t), memory::Tag::TEMP_WORKSPACE, false);
+    level_locals_t* temp = (level_locals_t*)gi.Mem_Allocate(sizeof(level_locals_t), memory::Tag::TEMP_WORKSPACE, memory::Fill::NONE);
     *temp = level;
     EvaluateFields(savefields_LevelLocals, temp, &level, INT_ID('L', 'V', 'L', 'C'));
     level = *temp; // struct copy
 
     level.clients = pClients; // restore clients
-    gi.Free(temp);
+    gi.Mem_Free(temp);
 }
 
 static void WriteGEntities(bool qbAutosave)

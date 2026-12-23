@@ -10,7 +10,7 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 | 1 | the library: the blocks, the tags freed together, the arenas, its tests (decisions 3, 11, 12, 15, 17) | ✅ done (14 December 2026, section 5): `src/shared/memory`, `test/memory`; VM validations ALL OK |
 | 2 | both engines and the renderers on it, the hunk's one meaning, the new names, each call reviewed (decisions 4, 13, 16) | ✅ done (14 December 2026, section 6: decisions 18 to 27; the engines' part of the library, `src/shared/memory/engine`; the single player's `.shader` files read once a map) and audited (22 December 2026, section 7: decisions 28 to 35); VM validations ALL OK |
 | 3 | the defects left, in the new code (decision 6; section 7.4 tells which), the string pool of the single player's game that a release build overflows (section 3.8) with them | ✅ done (23 December 2026, section 8: decisions 36 to 44) and audited the same day (section 8.4: decisions 45 and 46); VM validations ALL OK |
-| 4 | the modules' imports one set (decisions 5 and 29) | ⏳ |
+| 4 | the modules' imports one set (decisions 5 and 29) | ✅ done (23 December 2026, section 9: decisions 47 to 54); VM validations ALL OK |
 | 5 | the review of what allocates outside the zone (decision 16) | ⏳ |
 | 6 | the whole program on mimalloc, measured (decision 17) | ⏳ |
 | 7 | the end: the load's time, the tick and the processes' memory against the code before the step, in the same session (decision 2) | ⏳ |
@@ -63,6 +63,14 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 44. **Two points left as they are** (23 December 2026): the interface that Jedi Academy's `ShutdownGame` makes again to free ICARUS, then frees (nothing lost; the other order would close ICARUS over an interface still full, for no gain); the temporary blocks of a load that fails (about 1 MB of grids at most on `mp/ffa3`, a sub-BSP's file; the map's own file is freed at the next load), since freeing all temporary memory at a drop would free blocks still in use, and each of the fifty or so places that take some would have to be reviewed.
 45. **The audit's four points fixed** (23 December 2026, section 8.4): a skeleton's animation file compared before it is kept, the ROFF notes' `delete[]` in the multiplayer and their free in Jedi Outcast, the commands of an interrupted frame not executed when the renderer stops.
 46. **The single player's screen dissolve ended when the renderer stops** (23 December 2026, section 8.4): an older defect, met by the audit's measure.
+47. **The single players' imports take the engine's names** (23 December 2026; decision 5's names replaced, after decision 13): `gi.Mem_Allocate(size, tag, fill)`, `gi.Mem_Free(block)`, `gi.Mem_Holds(address, tag)`, as the renderers' imports; the engine gives its own functions, without a function between.
+48. **A text freed by one function** (23 December 2026): `G_FreeString` beside `G_NewString` in Jedi Academy's game, in place of 31 copies of "is this text the game's own? then free it".
+49. **The multiplayer's memory imports removed, none given in their place** (23 December 2026; decision 5's extent): no module allocates through the engine; an import nobody calls would be tested by nothing.
+50. **`Mem_Holds` kept in Jedi Outcast** (23 December 2026), which never calls it: one set for the two single players.
+51. **The single players' cgames allocate through the game's imports** (23 December 2026): they are in the game's module and already call `gi` 747 times; the two system calls, their translation for Jedi Outcast and the check of a tag passed as a number go.
+52. **One container allocator for the two single players** (23 December 2026): `src/code/qcommon/safe/memory.h`, which GenericParser2's lists use, without the engine's branch, which nothing compiled, nor the smart pointer nobody used; Jedi Outcast's copy removed.
+53. **The sabers' texts freed** (23 December 2026, section 9.2), found when the calls were read: they stayed until the level's end.
+54. **The player's sound folder's name and a map's shooter's client freed** (23 December 2026, section 9.2): the two remainders of the same kind met with decision 53's; the other texts replaced without a free stay the level's.
 
 ## 3. Part 0: the inventory (14 December 2026)
 
@@ -451,3 +459,62 @@ One reader over the part's change before its commit, given the code and six ques
 Shown by lines added for the measure and taken out, on clang's debug build under a debugger, whose heap fills what is freed: the error after the scene stopped the game at `G2_skeleton.h`'s bound before, and gives the menu then another map now; the renderer kept loaded over four `vid_restart` in each engine never met the first point's two conditions, but stopped at the second in the single player on the dissolve's freed image; with the fix the four pass.
 
 The checks of section 8.3 run again on the result: clang's three builds and their 25 tests, clang-tidy at zero, the scenarios, the demo, the sessions, the saved games and the 47,930 inputs of the fuzzers the same, `leaks.sh` and `rare_paths.sh` without an error.
+
+## 9. Part 4: the modules' imports (23 December 2026)
+
+### 9.1 What changed
+
+Every call was read again as it changed (decision 16).
+
+| | before | now |
+|---|---|---|
+| the two single players' imports (`g_public.h` of each game, filled by `src/code/server/sv_game.cpp`) | `Malloc(int, tag, bool)`, `Free` (an `int` nobody read), `bIsFromZone`, the first two through functions of the engine's side | `Mem_Allocate`, `Mem_Free`, `Mem_Holds`, the engine's own (decision 47): 21 allocations, 53 frees, 32 questions |
+| Jedi Academy's texts | 31 times three lines around `bIsFromZone` | `G_FreeString` (decision 48) |
+| the single players' cgames | `cgi_Z_Malloc`, `cgi_Z_Free` by the system calls `CG_Z_MALLOC` and `CG_Z_FREE`, translated for Jedi Outcast by `src/code/client/cl_cgame.cpp` | `gi.Mem_Allocate`, `gi.Mem_Free` (decision 51): the rolling texts and the credits, 4 allocations |
+| GenericParser2's lists in the single players | a header in each tree | one, `src/code/qcommon/safe/memory.h` (decision 52) |
+| the multiplayer (decision 49) | `TrueMalloc`, `TrueFree` (the game, the cgame), `MemoryRemaining` (the cgame, the UI), the engine's `VM_Shifted_Alloc` and `VM_Shifted_Free`, the commented lines that called them | removed, with the single player's menus' `UI_MEMORY_REMAINING`, a name nobody used |
+| the interfaces' versions | the single players' game 21; the multiplayer's game 13, cgame 21, UI 15 | 22; 14, 22, 16 |
+
+The Ghoul2 fuzzers fill the renderers' imports only: nothing of them changed.
+
+### 9.2 The sabers' texts (decision 53)
+
+A saber read from its `.sab` entry holds up to six texts of the game's (its name, its full name, its hilt's model, its skin, its two broken halves). Replacing or removing a saber forgot them, and so did a saber read only to know its model or its sound; the memory came back at the level's end. No player saw it: 130 bytes for each change of a pair of sabers.
+
+- `WP_SaberParseParms` frees the texts of the saber it replaces, last: the name it is given may be one of them (a saved game's saber is read again by its own name). `WP_RemoveSaber` and `G_FreeEntity` free all six, where the latter freed two.
+- The sabers read for a moment (an NPC's, registered before it appears; a saber on the ground, its sound when it falls) and the names copied to look one up are freed after their use.
+- The cgame copies the player's state at each frame (`cg.predicted_player_state`, the snapshots), the pointers to these texts with it: it reads none of them in those copies.
+
+Shown by `docs/modernization/tools/memory/saber_texts.sh`, the same game played by the build of before and by this one (`t2_rancor`; the blocks of the tag `G_ALLOC`):
+
+| | before | now |
+|---|---|---|
+| at the start | 2,308 | 2,302 |
+| after 50 changes of a pair of sabers | 2,608 | 2,302 |
+| after six reborns killed | 2,448 | 2,134 |
+| their bodies removed | 2,391 | 2,075 |
+| a saved game loaded | 1,902 | 1,890 |
+
+The two builds play the same game: the same Ghoul2 digest over 732,447 calls, the same log. With each text overwritten just before its free (a line added for the check and taken out), the digest and the log stay the same: nothing reads a text once it is freed. A reborn's staff broken in two by another line added for the check gives its two halves.
+
+Two more of the same kind (decision 54):
+
+- the name of the player's sound folder (`customBasicSoundDir`), copied again by the cgame at each change of the player's settings (`CG_NewClientinfo`): 47 blocks more after 50 changes of name before, none now;
+- the client a map's `misc_weapon_shooter` is given for the weapons' code (7,336 bytes), forgotten by `G_FreeEntity` when the entity is removed: it freed an NPC's only. The player's client, the level's own, is left.
+
+Shown on `t2_rancor`, which has such a shooter, removed by a command added for the check just after its shot, with and without the two fixes: the same digest over 139,796 calls, the same log, the freed client and texts overwritten.
+
+The other places where a text replaces another without a free (the names the scripts set on an entity, the NPCs' sound folders; about twenty in Jedi Academy, and Jedi Outcast frees no text alone) stay as they are: the tag's blocks are the level's and go together.
+
+### 9.3 The checks
+
+| check | result |
+|---|---|
+| clang's release, debug and AddressSanitizer builds | no error, no warning; their 25 tests passed |
+| clang-tidy | zero |
+| the scenarios | `golden: SAME`, `ghoul2: SAME` |
+| the demo, the single player's five sessions, the two saved games | the digests of section 7.3 and of section 6.2's demo |
+| the Ghoul2 calls' fuzzers | 47,930 inputs, the same as part 2's |
+| `leaks.sh` | 39,759,216 bytes after each of five `vid_restart` in the multiplayer, 66,861,895 after the fifth in the single player: as part 3 |
+| `rare_paths.sh`, on the release and the debug builds | no error, no assertion |
+| the VM validations | ALL OK: GCC 15 (release, debug, AddressSanitizer) and clang (release, AddressSanitizer) on Linux, MSVC (release, debug, AddressSanitizer) on Windows, no compiler warning, the 25 tests passed in each |

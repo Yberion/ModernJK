@@ -1302,7 +1302,7 @@ gentity_t* NPC_Spawn_Do(gentity_t* ent, bool fullSpawnNow)
         return nullptr;
     }
 
-    newent->client = (gclient_t*)gi.Malloc(sizeof(gclient_t), memory::Tag::G_ALLOC, true);
+    newent->client = (gclient_t*)gi.Mem_Allocate(sizeof(gclient_t), memory::Tag::G_ALLOC, memory::Fill::ZERO);
 
     newent->svFlags |= svFlags_t::SVF_NPC;
 
@@ -1314,7 +1314,7 @@ gentity_t* NPC_Spawn_Do(gentity_t* ent, bool fullSpawnNow)
         newent->NPC_type = Q_strlwr(G_NewString(ent->NPC_type)); // get my own copy so i can free it when i die
     }
 
-    newent->NPC = (gNPC_t*)gi.Malloc(sizeof(gNPC_t), memory::Tag::G_ALLOC, true);
+    newent->NPC = (gNPC_t*)gi.Mem_Allocate(sizeof(gNPC_t), memory::Tag::G_ALLOC, memory::Fill::ZERO);
 
     newent->NPC->tempGoal = G_Spawn();
 
@@ -1538,7 +1538,7 @@ gentity_t* NPC_Spawn_Do(gentity_t* ent, bool fullSpawnNow)
         }
         if (ent->closetarget) {   // last guy should fire this target when he dies
             if (newent->target) { // zap
-                gi.Free(newent->target);
+                gi.Mem_Free(newent->target);
             }
             newent->target = G_NewString(ent->closetarget);
         }

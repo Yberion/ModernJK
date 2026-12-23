@@ -1533,7 +1533,7 @@ extern std::optional<weapon_t> G_WeaponFromName(const char* name);
 void SP_misc_weapon_shooter(gentity_t* self)
 {
     // alloc a client just for the weapon code to use
-    self->client = (gclient_t*)gi.Malloc(sizeof(gclient_t), memory::Tag::G_ALLOC, true);
+    self->client = (gclient_t*)gi.Mem_Allocate(sizeof(gclient_t), memory::Tag::G_ALLOC, memory::Fill::ZERO);
 
     // set weapon
     self->s.weapon = self->client->ps.weapon = weapon_t::WP_BLASTER;

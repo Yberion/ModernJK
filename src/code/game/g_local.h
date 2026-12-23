@@ -652,6 +652,7 @@ void TAG_ShowTags(int flags);
 // Reference tags END
 
 extern char* G_NewString(const char* string);
+extern void G_FreeString(const char* string);
 
 // some stuff for savegames...
 //

@@ -480,16 +480,6 @@ void trap_CIN_SetExtents(int handle, int x, int y, int w, int h)
     Q_syscall(cgameImport_t::CG_CIN_SETEXTENTS, handle, x, y, w, h);
 }
 
-void* cgi_Z_Malloc(int size, memory::Tag tag)
-{
-    return (void*)Q_syscall(cgameImport_t::CG_Z_MALLOC, size, tag);
-}
-
-void cgi_Z_Free(void* ptr)
-{
-    Q_syscall(cgameImport_t::CG_Z_FREE, ptr);
-}
-
 void cgi_UI_SetActive_Menu(const char* name)
 {
     Q_syscall(cgameImport_t::CG_UI_SETACTIVE_MENU, name);

@@ -31,6 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_navigator.h"
 #include "b_local.h"
 #include "g_nav.h"
+#include "wp_saber.h"
 
 constexpr bool ACT_ACTIVE = true;
 constexpr bool ACT_INACTIVE = false;
@@ -672,99 +673,62 @@ void G_FreeEntity(gentity_t* ed)
         Vehicle_Remove(ed);
 
         if (ed->m_pVehicle) {
-            gi.Free(ed->m_pVehicle);
+            gi.Mem_Free(ed->m_pVehicle);
         }
         // CVehicleNPC *pVeh = static_cast< CVehicleNPC * >( ed->NPC );
         // delete pVeh;
-        // gi.Free((char*)ed->NPC-4);//crazy hack for class vtables
+        // gi.Mem_Free((char*)ed->NPC-4);//crazy hack for class vtables
     }
 
     // free this stuff now, rather than waiting until the level ends.
     if (ed->NPC) {
-        gi.Free(ed->NPC);
+        gi.Mem_Free(ed->NPC);
 
-        if (ed->client->clientInfo.customBasicSoundDir && gi.bIsFromZone(ed->client->clientInfo.customBasicSoundDir, memory::Tag::G_ALLOC)) {
-            gi.Free(ed->client->clientInfo.customBasicSoundDir);
-        }
+        G_FreeString(ed->client->clientInfo.customBasicSoundDir);
         if (ed->client->clientInfo.customCombatSoundDir) {
-            gi.Free(ed->client->clientInfo.customCombatSoundDir);
+            gi.Mem_Free(ed->client->clientInfo.customCombatSoundDir);
         }
         if (ed->client->clientInfo.customExtraSoundDir) {
-            gi.Free(ed->client->clientInfo.customExtraSoundDir);
+            gi.Mem_Free(ed->client->clientInfo.customExtraSoundDir);
         }
         if (ed->client->clientInfo.customJediSoundDir) {
-            gi.Free(ed->client->clientInfo.customJediSoundDir);
+            gi.Mem_Free(ed->client->clientInfo.customJediSoundDir);
         }
-        if (ed->client->ps.saber[0].name && gi.bIsFromZone(ed->client->ps.saber[0].name, memory::Tag::G_ALLOC)) {
-            gi.Free(ed->client->ps.saber[0].name);
-        }
-        if (ed->client->ps.saber[0].model && gi.bIsFromZone(ed->client->ps.saber[0].model, memory::Tag::G_ALLOC)) {
-            gi.Free((void*)ed->client->ps.saber[0].model);
-        }
-        if (ed->client->ps.saber[1].name && gi.bIsFromZone(ed->client->ps.saber[1].name, memory::Tag::G_ALLOC)) {
-            gi.Free(ed->client->ps.saber[1].name);
-        }
-        if (ed->client->ps.saber[1].model && gi.bIsFromZone(ed->client->ps.saber[1].model, memory::Tag::G_ALLOC)) {
-            gi.Free((void*)ed->client->ps.saber[1].model);
-        }
+        WP_SaberFreeStrings(ed->client->ps.saber[0]);
+        WP_SaberFreeStrings(ed->client->ps.saber[1]);
 
-        gi.Free(ed->client);
+        gi.Mem_Free(ed->client);
+    }
+    else if (ed->client && ed->s.number >= MAX_CLIENTS) { // a misc_weapon_shooter's own; the player's is the level's
+        gi.Mem_Free(ed->client);
     }
 
-    if (ed->soundSet && gi.bIsFromZone(ed->soundSet, memory::Tag::G_ALLOC)) {
-        gi.Free(ed->soundSet);
-    }
-    if (ed->targetname && gi.bIsFromZone(ed->targetname, memory::Tag::G_ALLOC)) {
-        gi.Free((void*)ed->targetname);
-    }
-    if (ed->NPC_targetname && gi.bIsFromZone(ed->NPC_targetname, memory::Tag::G_ALLOC)) {
-        gi.Free(ed->NPC_targetname);
-    }
-    if (ed->NPC_type && gi.bIsFromZone(ed->NPC_type, memory::Tag::G_ALLOC)) {
-        gi.Free((void*)ed->NPC_type);
-    }
-    if (ed->classname && gi.bIsFromZone(ed->classname, memory::Tag::G_ALLOC)) {
-        gi.Free((void*)ed->classname);
-    }
-    if (ed->message && gi.bIsFromZone(ed->message, memory::Tag::G_ALLOC)) {
-        gi.Free((void*)ed->message);
-    }
-    if (ed->model && gi.bIsFromZone(ed->model, memory::Tag::G_ALLOC)) {
-        gi.Free(ed->model);
-    }
+    G_FreeString(ed->soundSet);
+    G_FreeString(ed->targetname);
+    G_FreeString(ed->NPC_targetname);
+    G_FreeString(ed->NPC_type);
+    G_FreeString(ed->classname);
+    G_FreeString(ed->message);
+    G_FreeString(ed->model);
 
     // scripting
-    if (ed->script_targetname && gi.bIsFromZone(ed->script_targetname, memory::Tag::G_ALLOC)) {
-        gi.Free((void*)ed->script_targetname);
-    }
-    if (ed->cameraGroup && gi.bIsFromZone(ed->cameraGroup, memory::Tag::G_ALLOC)) {
-        gi.Free(ed->cameraGroup);
-    }
-    if (ed->paintarget && gi.bIsFromZone(ed->paintarget, memory::Tag::G_ALLOC)) {
-        gi.Free(ed->paintarget);
-    }
+    G_FreeString(ed->script_targetname);
+    G_FreeString(ed->cameraGroup);
+    G_FreeString(ed->paintarget);
     if (ed->parms) {
-        gi.Free(ed->parms);
+        gi.Mem_Free(ed->parms);
     }
 
     // Limbs
-    if (ed->target && gi.bIsFromZone(ed->target, memory::Tag::G_ALLOC)) {
-        gi.Free(ed->target);
-    }
-    if (ed->target2 && gi.bIsFromZone(ed->target2, memory::Tag::G_ALLOC)) {
-        gi.Free(ed->target2);
-    }
-    if (ed->target3 && gi.bIsFromZone(ed->target3, memory::Tag::G_ALLOC)) {
-        gi.Free(ed->target3);
-    }
-    if (ed->target4 && gi.bIsFromZone(ed->target4, memory::Tag::G_ALLOC)) {
-        gi.Free(ed->target4);
-    }
+    G_FreeString(ed->target);
+    G_FreeString(ed->target2);
+    G_FreeString(ed->target3);
+    G_FreeString(ed->target4);
     if (ed->opentarget) {
-        gi.Free(ed->opentarget);
+        gi.Mem_Free(ed->opentarget);
     }
     if (ed->closetarget) {
-        gi.Free(ed->closetarget);
+        gi.Mem_Free(ed->closetarget);
     }
     // Free any associated timers
     TIMER_Clear(ed->s.number);

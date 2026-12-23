@@ -444,7 +444,7 @@ void CG_ScrollText(const char* str, int iPixelWidth)
     //
     // malloc space to hold it...
     //
-    char* psText = (char*)cgi_Z_Malloc(i + 1, memory::Tag::TEMP_WORKSPACE);
+    char* psText = (char*)gi.Mem_Allocate(i + 1, memory::Tag::TEMP_WORKSPACE, memory::Fill::NONE);
     //
     // now get the string...
     //
@@ -452,7 +452,7 @@ void CG_ScrollText(const char* str, int iPixelWidth)
     // ensure we found a match
     if (!i) {
         assert(0); // should never get here now, but wtf?
-        cgi_Z_Free(psText);
+        gi.Mem_Free(psText);
 #ifndef FINAL_BUILD
         Q_PrintlnWarning("CG_ScrollText given invalid text key :'{}'", str);
 #endif
@@ -534,7 +534,7 @@ void CG_ScrollText(const char* str, int iPixelWidth)
     }
 
     cg.captionTextTime = 0; // No captions during scrolling
-    cgi_Z_Free(psText);
+    gi.Mem_Free(psText);
 }
 
 // draws using [textcolor_scroll]...

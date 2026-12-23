@@ -1565,7 +1565,7 @@ static waypointData_t* tempWaypointList = nullptr;
 void NAV_StoreWaypoint(gentity_t* ent)
 {
     if (!tempWaypointList) {
-        tempWaypointList = (waypointData_t*)gi.Malloc(sizeof(waypointData_t) * MAX_STORED_WAYPOINTS, memory::Tag::TEMP_WORKSPACE, true);
+        tempWaypointList = (waypointData_t*)gi.Mem_Allocate(sizeof(waypointData_t) * MAX_STORED_WAYPOINTS, memory::Tag::TEMP_WORKSPACE, memory::Fill::ZERO);
     }
 
     if (numStoredWaypoints >= MAX_STORED_WAYPOINTS) {
@@ -1674,7 +1674,7 @@ void NAV_CalculatePaths(const char* filename, int checksum)
 #endif
 
     // Remove all waypoints now that they're done
-    gi.Free(tempWaypointList);
+    gi.Mem_Free(tempWaypointList);
     tempWaypointList = nullptr;
 
     // Now check all blocked edges, mark failed ones

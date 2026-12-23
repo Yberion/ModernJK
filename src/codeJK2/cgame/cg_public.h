@@ -150,8 +150,6 @@ enum class cgameImport_t {
     CG_CIN_RUNCINEMATIC,
     CG_CIN_DRAWCINEMATIC,
     CG_CIN_SETEXTENTS,
-    CG_Z_MALLOC,
-    CG_Z_FREE,
     CG_UI_MENU_RESET,
     CG_UI_MENU_NEW,
     CG_UI_PARSE_INT,

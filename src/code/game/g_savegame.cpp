@@ -177,11 +177,11 @@ static char* GetStringPtr(int iStrlen, char* psOriginal /*may be nullptr*/)
         saved_game.read_chunk(INT_ID('S', 'T', 'R', 'G'), sString, iStrlen);
 
         // memory::Tag::G_ALLOC is always blown away, we can never recycle
-        if (psOriginal && gi.bIsFromZone(psOriginal, memory::Tag::G_ALLOC)) {
+        if (psOriginal && gi.Mem_Holds(psOriginal, memory::Tag::G_ALLOC)) {
             if (!strcmp(psOriginal, sString)) { // it's a legal ptr and they're the same so let's just reuse it instead of free/alloc
                 return psOriginal;
             }
-            gi.Free(psOriginal);
+            gi.Mem_Free(psOriginal);
         }
 
         return G_NewString(sString);
@@ -719,11 +719,11 @@ All pointer variables (except function pointers) must be handled specially.
 */
 static void WriteLevelLocals()
 {
-    level_locals_t* temp = (level_locals_t*)gi.Malloc(sizeof(level_locals_t), memory::Tag::TEMP_WORKSPACE, false);
+    level_locals_t* temp = (level_locals_t*)gi.Mem_Allocate(sizeof(level_locals_t), memory::Tag::TEMP_WORKSPACE, memory::Fill::NONE);
     *temp = level; // copy out all data into a temp space
 
     EnumerateFields(savefields_LevelLocals, temp, INT_ID('L', 'V', 'L', 'C'));
-    gi.Free(temp);
+    gi.Mem_Free(temp);
 }
 
 /*
@@ -739,13 +739,13 @@ static void ReadLevelLocals()
     //
     gclient_t* pClients = level.clients; // save clients
 
-    level_locals_t* temp = (level_locals_t*)gi.Malloc(sizeof(level_locals_t), memory::Tag::TEMP_WORKSPACE, false);
+    level_locals_t* temp = (level_locals_t*)gi.Mem_Allocate(sizeof(level_locals_t), memory::Tag::TEMP_WORKSPACE, memory::Fill::NONE);
     *temp = level; // struct copy
     EvaluateFields(savefields_LevelLocals, temp, (byte*)&level, INT_ID('L', 'V', 'L', 'C'));
     level = *temp; // struct copy
 
     level.clients = pClients; // restore clients
-    gi.Free(temp);
+    gi.Mem_Free(temp);
 }
 
 static void WriteGEntities(bool qbAutosave)
@@ -987,7 +987,7 @@ static void ReadGEntities(bool qbAutosave)
             else {
                 // original didn't have one, so make a new one...
                 //
-                pEnt->m_pVehicle = (Vehicle_t*)gi.Malloc(sizeof(Vehicle_t), memory::Tag::G_ALLOC, false);
+                pEnt->m_pVehicle = (Vehicle_t*)gi.Mem_Allocate(sizeof(Vehicle_t), memory::Tag::G_ALLOC, memory::Fill::NONE);
             }
 
             // copy over the one we've just loaded...

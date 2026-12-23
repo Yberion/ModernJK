@@ -850,10 +850,7 @@ void CL_BindCGame(void)
         cgi.Print = Q_VPrint;
         cgi.Error = Q_VError;
         cgi.SnapVector = Sys_SnapVector;
-        cgi.MemoryRemaining = [] { return 64 * 1024 * 1024; }; // no module calls it: removed with their memory imports
         cgi.RegisterSharedMemory = RegisterSharedMemory;
-        cgi.TrueMalloc = VM_Shifted_Alloc;
-        cgi.TrueFree = VM_Shifted_Free;
         cgi.Milliseconds = CL_Milliseconds;
         cgi.RealTime = Com_RealTime;
         cgi.PrecisionTimerStart = CL_PrecisionTimerStart;

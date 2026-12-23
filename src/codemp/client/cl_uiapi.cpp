@@ -574,7 +574,6 @@ void CL_BindUI(void)
         uii.Error = Q_VError;
         uii.Milliseconds = CL_Milliseconds;
         uii.RealTime = Com_RealTime;
-        uii.MemoryRemaining = [] { return 64 * 1024 * 1024; }; // no module calls it: removed with their memory imports
 
         uii.Cvar_Create = CL_Cvar_Get;
         uii.Cvar_InfoStringBuffer = Cvar_InfoStringBuffer;

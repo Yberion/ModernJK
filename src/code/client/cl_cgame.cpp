@@ -720,12 +720,6 @@ std::optional<cgameImport_t> CL_ConvertJK2SysCall(cgameJK2Import_t import)
     case cgameJK2Import_t::CG_CIN_SETEXTENTS_JK2:
         return cgameImport_t::CG_CIN_SETEXTENTS;
         break;
-    case cgameJK2Import_t::CG_Z_MALLOC_JK2:
-        return cgameImport_t::CG_Z_MALLOC;
-        break;
-    case cgameJK2Import_t::CG_Z_FREE_JK2:
-        return cgameImport_t::CG_Z_FREE;
-        break;
     case cgameJK2Import_t::CG_UI_MENU_RESET_JK2:
         return cgameImport_t::CG_UI_MENU_RESET;
         break;
@@ -1049,21 +1043,6 @@ intptr_t CL_CgameSystemCalls(intptr_t* args)
 
     case cgameImport_t::CG_CIN_SETEXTENTS:
         CIN_SetExtents(args[1], args[2], args[3], args[4], args[5]);
-        return 0;
-
-    case cgameImport_t::CG_Z_MALLOC: {
-        // the module passes two ints: only their 32 bits count, what a call through variable arguments leaves above them
-        // is not told
-        const int size = static_cast<int>(args[1]);
-        const int tag = static_cast<int>(args[2]);
-        if (size < 0 || tag < 0 || tag >= static_cast<int>(memory::TAG_COUNT)) {
-            Q_Error(errorParm_t::ERR_DROP, "CG_Z_MALLOC: bad size {} or tag {}", size, tag);
-        }
-        return (intptr_t)Mem_Allocate(size, static_cast<memory::Tag>(tag));
-    }
-
-    case cgameImport_t::CG_Z_FREE:
-        Mem_Free((void*)VMA(1));
         return 0;
 
     case cgameImport_t::CG_UI_SETACTIVE_MENU:

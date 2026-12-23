@@ -32,7 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <ghoul2/G2.h>
 #include <shared/rd-common/mdx_format.h>
 
-inline constexpr int GAME_API_VERSION = 13;
+inline constexpr int GAME_API_VERSION = 14;
 
 enum class itemType_t;                     // bg_public.h
 enum class variableType_t;                 // icarus/Q3_Registers.h
@@ -395,8 +395,6 @@ typedef struct gameImport_s {
     int (*PrecisionTimerEnd)(void* timer);
     void (*SV_RegisterSharedMemory)(char* memory);
     int (*RealTime)(qtime_t* qtime);
-    void (*TrueMalloc)(void** ptr, int size);
-    void (*TrueFree)(void** ptr);
     void (*SnapVector)(float* v);
 
     // cvar

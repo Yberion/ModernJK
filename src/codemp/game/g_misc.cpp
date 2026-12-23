@@ -2835,9 +2835,6 @@ void SP_misc_faller(gentity_t* ent)
 constexpr int MAX_TAGS = 256;
 constexpr int MAX_TAG_OWNERS = 16;
 
-// Maybe I should use my trap->TrueMalloc/trap->TrueFree stuff with this.
-// But I am not yet confident that it can be used without exploding at some point.
-
 typedef struct tagOwner_s {
     char name[MAX_REFNAME];
     reference_tag_t tags[MAX_TAGS];

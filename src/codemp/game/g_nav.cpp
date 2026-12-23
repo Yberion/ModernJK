@@ -1552,7 +1552,6 @@ bool NAV_WaypointsTooFar(gentity_t* wp1, gentity_t* wp2)
 #endif
 
 static int numStoredWaypoints = 0;
-// static waypointData_t *tempWaypointList=0;
 static waypointData_t tempWaypointList[MAX_STORED_WAYPOINTS]; // rwwFIXMEFIXME: Need.. dynamic.. memory
 
 void NAV_ClearStoredWaypoints(void)
@@ -1562,17 +1561,6 @@ void NAV_ClearStoredWaypoints(void)
 
 void NAV_StoreWaypoint(gentity_t* ent)
 {
-    /*
-    if ( !tempWaypointList )
-    {
-        //tempWaypointList = (waypointData_t *) trap->Malloc(sizeof(waypointData_t)*MAX_STORED_WAYPOINTS, memory::Tag::TEMP_WORKSPACE, true);
-
-        int size = sizeof(waypointData_t)*MAX_STORED_WAYPOINTS;
-        trap->TrueMalloc((void **)&tempWaypointList, size);
-        memset(tempWaypointList, 0, size);
-    }
-    */
-
     if (numStoredWaypoints >= MAX_STORED_WAYPOINTS) {
         // Q_Error(errorParm_t::ERR_DROP, "Too many waypoints!  ({} > {})", numStoredWaypoints, MAX_STORED_WAYPOINTS);
         // rwwFIXMEFIXME: commented this out so I can load some of the SP levels.
@@ -1685,13 +1673,6 @@ void NAV_CalculatePaths(const char* filename, int checksum)
     }
 
 #endif
-
-    // Remove all waypoints now that they're done
-    // trap->Free(tempWaypointList);
-    /*
-    trap->TrueFree((void **)&tempWaypointList);
-    tempWaypointList=0;
-    */
 
     // Now check all blocked edges, mark failed ones
     trap->Nav_CheckBlockedEdges();

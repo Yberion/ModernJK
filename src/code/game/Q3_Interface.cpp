@@ -10323,12 +10323,12 @@ int CQuake3GameInterface::IsFrozen(int entID)
 
 void CQuake3GameInterface::Free(void* data)
 {
-    gi.Free(data);
+    gi.Mem_Free(data);
 }
 
 void* CQuake3GameInterface::Malloc(int size)
 {
-    return gi.Malloc(size, memory::Tag::ICARUS, true);
+    return gi.Mem_Allocate(size, memory::Tag::ICARUS, memory::Fill::ZERO);
 }
 
 float CQuake3GameInterface::MaxFloat(void)

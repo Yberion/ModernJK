@@ -31,7 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <span>
 
-inline constexpr int UI_API_VERSION = 15;
+inline constexpr int UI_API_VERSION = 16;
 
 enum class fakeAscii_t; // shared/qcommon/q_keycodes.h
 
@@ -75,7 +75,6 @@ typedef struct uiImport_s {
     NORETURN_PTR void (*Error)(errorParm_t code, fmt::string_view fmt, fmt::format_args args);
     int (*Milliseconds)(void);
     int (*RealTime)(qtime_t* qtime);
-    int (*MemoryRemaining)(void);
 
     void (*Cvar_Create)(const char* var_name, const char* var_value, cvarFlags_t flags);
     void (*Cvar_InfoStringBuffer)(cvarFlags_t bit, char* buffer, int bufsize);

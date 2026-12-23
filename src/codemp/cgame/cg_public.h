@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <ghoul2/G2.h>
 
-inline constexpr int CGAME_API_VERSION = 21;
+inline constexpr int CGAME_API_VERSION = 22;
 
 enum class uiMenuCommand_t; // ui_public.h
 enum class fakeAscii_t;     // shared/qcommon/q_keycodes.h
@@ -146,10 +146,7 @@ typedef struct cgameImport_s {
     void (*Print)(printLevel_t level, lineEnd_t end, fmt::string_view fmt, fmt::format_args args);
     NORETURN_PTR void (*Error)(errorParm_t code, fmt::string_view fmt, fmt::format_args args);
     void (*SnapVector)(float* v);
-    int (*MemoryRemaining)(void);
     void (*RegisterSharedMemory)(char* memory);
-    void (*TrueMalloc)(void** ptr, int size);
-    void (*TrueFree)(void** ptr);
 
     // timing
     int (*Milliseconds)(void);

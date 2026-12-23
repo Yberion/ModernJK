@@ -313,6 +313,7 @@ bool Pickup_Saber(gentity_t* self, bool hadSaber, gentity_t* pickUpSaber)
             bool removeLeftSaber = false;
             if (pickUpSaber->alt_fire) { // always go in the left hand
                 if (!hadSaber) {         // can't have a saber only in your left hand!
+                    WP_SaberFreeStrings(newSaber);
                     return false;
                 }
                 saberNum = 1;
@@ -1014,7 +1015,7 @@ void FinishSpawningItem(gentity_t* ent)
     VectorSet(ent->s.modelScale, 1.0f, 1.0f, 1.0f);
 
     if (ent->item->giType == itemType_t::IT_WEAPON && GI_Weapon(*ent->item) == weapon_t::WP_SABER && ent->NPC_type && ent->NPC_type[0]) {
-        saberInfo_t itemSaber;
+        saberInfo_t itemSaber{};
         if (Q_stricmp("player", ent->NPC_type) == 0 && g_saber->string && g_saber->string[0] && Q_stricmp("none", g_saber->string) &&
             Q_stricmp("NULL", g_saber->string)) { // player's saber
             WP_SaberParseParms(g_saber->string, &itemSaber);
@@ -1292,12 +1293,13 @@ void G_BounceItem(gentity_t* ent, trace_t* trace)
             ent->currentAngles[PITCH] = SABER_PITCH_HACK;
             ent->currentAngles[ROLL] = 0;
             if (ent->NPC_type && ent->NPC_type[0]) { // we have a valid saber for this
-                saberInfo_t saber;
+                saberInfo_t saber{};
                 if (WP_SaberParseParms(ent->NPC_type, &saber)) {
                     if (Any(saber.saberFlags & saberFlags_t::SFL_BOLT_TO_WRIST)) {
                         ent->currentAngles[PITCH] = 0;
                     }
                 }
+                WP_SaberFreeStrings(saber);
             }
             pitch_roll_for_slope(ent, trace->plane.normal, ent->currentAngles, true);
             G_SetAngles(ent, ent->currentAngles);

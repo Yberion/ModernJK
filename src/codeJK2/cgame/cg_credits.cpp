@@ -216,7 +216,7 @@ void CG_Credits_Init(const char* psStripReference, vec4_t* pv4Color)
     //
     // malloc space to hold it...
     //
-    char* psMallocText = (char*)cgi_Z_Malloc(iStrLen + 1, memory::Tag::TEMP_WORKSPACE);
+    char* psMallocText = (char*)gi.Mem_Allocate(iStrLen + 1, memory::Tag::TEMP_WORKSPACE, memory::Fill::NONE);
     //
     // now get the string...
     //
@@ -224,7 +224,7 @@ void CG_Credits_Init(const char* psStripReference, vec4_t* pv4Color)
     // ensure we found a match
     if (!iStrLen) {
         assert(0); // should never get here now, but wtf?
-        cgi_Z_Free(psMallocText);
+        gi.Mem_Free(psMallocText);
 #ifndef FINAL_BUILD
         Q_PrintlnWarning("CG_Credits_Init(): invalid text key :'{}'", psStripReference);
 #endif
@@ -407,7 +407,7 @@ void CG_Credits_Init(const char* psStripReference, vec4_t* pv4Color)
         }
     }
 
-    cgi_Z_Free(psMallocText);
+    gi.Mem_Free(psMallocText);
     CreditData.iStartTime = cg.time;
 }
 

@@ -340,8 +340,6 @@ vm_t* VM_Create(vmSlots_t vmSlot);
 void VM_Free(vm_t* vm);
 void VM_Clear(void);
 vm_t* VM_Restart(vm_t* vm);
-void VM_Shifted_Alloc(void** ptr, int size);
-void VM_Shifted_Free(void** ptr);
 void* VM_ArgPtr(intptr_t intValue);
 void* VM_ExplicitArgPtr(vm_t* vm, intptr_t intValue);
 

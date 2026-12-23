@@ -29,7 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <cassert>
 
 #include <shared/qcommon/safe/gsl.h>
-#include <qcommon/safe/memory.h>
+#include <code/qcommon/safe/memory.h>
 #include <shared/qcommon/safe/files.h>
 #include <shared/qcommon/safe/string.h>
 

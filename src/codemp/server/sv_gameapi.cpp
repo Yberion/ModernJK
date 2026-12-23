@@ -1946,8 +1946,6 @@ void SV_BindGame(void)
         gi.PrecisionTimerEnd = SV_PrecisionTimerEnd;
         gi.SV_RegisterSharedMemory = SV_RegisterSharedMemory;
         gi.RealTime = Com_RealTime;
-        gi.TrueMalloc = VM_Shifted_Alloc;
-        gi.TrueFree = VM_Shifted_Free;
         gi.SnapVector = Sys_SnapVector;
         gi.Cvar_Register = Cvar_Register;
         gi.Cvar_Set = GVM_Cvar_Set;

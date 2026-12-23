@@ -26,10 +26,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "common_headers.h"
 #include "genericparser2.h"
 
-#ifdef _JK2EXE
-#include <qcommon/qcommon.h>
-#endif
-
 #include <algorithm>
 #include <cctype>
 

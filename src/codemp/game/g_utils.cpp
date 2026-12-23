@@ -376,15 +376,10 @@ void G_Throw(gentity_t* targ, vec3_t newDir, float push)
     }
 }
 
-// methods of creating/freeing "fake" dynamically allocated client entity structures.
-// You ABSOLUTELY MUST free this client after creating it before game shutdown. If
-// it is left around you will have a memory leak, because true dynamic memory is
-// allocated by the exe.
+// methods of creating/freeing "fake" client entity structures.
 void G_FreeFakeClient(gclient_t** cl)
-{ // or not, the dynamic stuff is busted somehow at the moment. Yet it still works in the test.
-  // I think something is messed up in being able to cast the memory to stuff to modify it,
-  // while modifying it directly seems to work fine.
-  // trap->TrueFree((void **)cl);
+{
+    // it stays in the module's pool (BG_Alloc), kept for the entity's next one (gClPtrs)
 }
 
 // allocate a veh object
@@ -430,7 +425,6 @@ gclient_t* gClPtrs[MAX_GENTITIES];
 
 void G_CreateFakeClient(int entNum, gclient_t** cl)
 {
-    // trap->TrueMalloc((void **)cl, sizeof(gclient_t));
     if (!gClPtrs[entNum]) {
         gClPtrs[entNum] = (gclient_t*)BG_Alloc(sizeof(gclient_t));
     }

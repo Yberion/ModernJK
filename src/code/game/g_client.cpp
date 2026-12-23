@@ -78,7 +78,7 @@ void SP_info_player_deathmatch(gentity_t* ent)
     }
     else {
         RegisterItem(FindItemForWeapon(weapon_t::WP_SABER)); // these are given in ClientSpawn(), but we register them now before cgame starts
-        saberInfo_t saber;
+        saberInfo_t saber{};
         WP_SaberParseParms(g_saber->string, &saber); // get saber sounds and models cached before client begins
         if (saber.model)
             G_ModelIndex(saber.model);
@@ -709,14 +709,10 @@ static void Player_RestoreFromPrevLevel(gentity_t* ent, SavedGameJustLoaded_e eS
 
             ent->health = client->ps.stats[statIndex_t::STAT_HEALTH];
 
-            if (ent->client->ps.saber[0].name && gi.bIsFromZone(ent->client->ps.saber[0].name, memory::Tag::G_ALLOC)) {
-                gi.Free(ent->client->ps.saber[0].name);
-            }
+            G_FreeString(ent->client->ps.saber[0].name);
             ent->client->ps.saber[0].name = nullptr;
 
-            if (ent->client->ps.saber[1].name && gi.bIsFromZone(ent->client->ps.saber[1].name, memory::Tag::G_ALLOC)) {
-                gi.Free(ent->client->ps.saber[1].name);
-            }
+            G_FreeString(ent->client->ps.saber[1].name);
             ent->client->ps.saber[1].name = nullptr;
             // NOTE: if sscanf can get a "(null)" out of strings that had nullptr string pointers plugged into the original string
             if (saber0Name[0] && Q_stricmp("(null)", saber0Name) != 0) {
@@ -1766,17 +1762,13 @@ void G_InitPlayerFromCvars(gentity_t* ent)
             ent, Q_Format("{}|{}|{}|{}", g_char_model->string, g_char_skin_head->string, g_char_skin_torso->string, g_char_skin_legs->string).c_str());
 
     // FIXME: parse these 2 from some cvar or require playermodel to be in a *.npc?
-    if (ent->NPC_type && gi.bIsFromZone(ent->NPC_type, memory::Tag::G_ALLOC)) {
-        gi.Free((void*)ent->NPC_type);
-    }
+    G_FreeString(ent->NPC_type);
 
     // Bad casting I know, but NPC_type can also come the memory manager,
     // and you can't free a const-pointer later on. This seemed like the
     // better options.
     ent->NPC_type = (char*)"player"; // default for now
-    if (ent->client->clientInfo.customBasicSoundDir && gi.bIsFromZone(ent->client->clientInfo.customBasicSoundDir, memory::Tag::G_ALLOC)) {
-        gi.Free(ent->client->clientInfo.customBasicSoundDir);
-    }
+    G_FreeString(ent->client->clientInfo.customBasicSoundDir);
 
     char snd[512];
     gi.Cvar_VariableStringBuffer("snd", snd, sizeof(snd));
@@ -1816,9 +1808,7 @@ void G_ChangePlayerModel(gentity_t* ent, const char* newModel)
     }
 
     // attempt to free the string (currently can't since it's always "player" )
-    if (ent->NPC_type && gi.bIsFromZone(ent->NPC_type, memory::Tag::G_ALLOC)) {
-        gi.Free((void*)ent->NPC_type);
-    }
+    G_FreeString(ent->NPC_type);
     ent->NPC_type = G_NewString(newModel);
     G_RemoveWeaponModels(ent);
 

@@ -30,7 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <shared/qcommon/q_sound.h>
 
-inline constexpr int GAME_API_VERSION = 21;
+inline constexpr int GAME_API_VERSION = 22;
 
 // entity->svFlags
 // the server does not know how to interpret most of the values
@@ -250,10 +250,10 @@ typedef struct game_import_s {
     // the sound's functions, the same object for the whole session
     sound::Api* sound;
 
-    // dynamic memory allocator for things that need to be freed
-    void* (*Malloc)(int iSize, memory::Tag eTag, bool bZeroIt); // see shared/memory/tag.h for choices
-    int (*Free)(void* buf);
-    bool (*bIsFromZone)(void* buf, memory::Tag eTag); // see shared/memory/tag.h for choices
+    // the engine's memory (src/shared/memory/engine/mem_public.h)
+    void* (*Mem_Allocate)(std::size_t size, memory::Tag tag, memory::Fill fill);
+    void (*Mem_Free)(void* block);
+    bool (*Mem_Holds)(const void* address, memory::Tag tag);
 
     /*
     Ghoul2 Insert Start
