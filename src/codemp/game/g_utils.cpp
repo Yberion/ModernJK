@@ -376,12 +376,6 @@ void G_Throw(gentity_t* targ, vec3_t newDir, float push)
     }
 }
 
-// methods of creating/freeing "fake" client entity structures.
-void G_FreeFakeClient(gclient_t** cl)
-{
-    // it stays in the module's pool (BG_Alloc), kept for the entity's next one (gClPtrs)
-}
-
 // allocate a veh object
 constexpr int MAX_VEHICLES_AT_A_TIME = 512; // 128
 static Vehicle_t g_vehiclePool[MAX_VEHICLES_AT_A_TIME];
@@ -421,6 +415,7 @@ void G_FreeVehicleObject(Vehicle_t* pVeh)
     }
 }
 
+// the clients of the entities that are not players, in the module's pool (BG_Alloc), each kept for its entity's next one
 gclient_t* gClPtrs[MAX_GENTITIES];
 
 void G_CreateFakeClient(int entNum, gclient_t** cl)
@@ -429,22 +424,6 @@ void G_CreateFakeClient(int entNum, gclient_t** cl)
         gClPtrs[entNum] = (gclient_t*)BG_Alloc(sizeof(gclient_t));
     }
     *cl = gClPtrs[entNum];
-}
-
-// call this on game shutdown to run through and get rid of all the lingering client pointers.
-void G_CleanAllFakeClients(void)
-{
-    int i = MAX_CLIENTS; // start off here since all ents below have real client structs.
-    gentity_t* ent;
-
-    while (i < MAX_GENTITIES) {
-        ent = &g_entities[i];
-
-        if (ent->inuse && ent->s.eType == entityType_t::ET_NPC && ent->client) {
-            G_FreeFakeClient(&ent->client);
-        }
-        i++;
-    }
 }
 
 /*
@@ -952,8 +931,6 @@ void G_FreeEntity(gentity_t* ed)
             }
             i++;
         }
-
-        G_FreeFakeClient(&ed->client);
     }
 
     if (Any(ed->s.eFlags & entityFlags_t::EF_SOUNDTRACKER)) {

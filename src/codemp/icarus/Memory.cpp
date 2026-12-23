@@ -23,18 +23,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "icarus.h"
 
-// leave these two as standard mallocs for the moment, there's something weird happening in ICARUS...
-//
 void* ICARUS_Malloc(int iSize)
 {
-    // return gi.Mem_Allocate(iSize, memory::Tag::ICARUS, memory::Fill::NONE);
-    // return malloc(iSize);
     return Mem_Allocate(iSize, memory::Tag::ICARUS);
 }
 
 void ICARUS_Free(void* pMem)
 {
-    // gi.Mem_Free(pMem);
-    // free(pMem);
     Mem_Free(pMem);
 }

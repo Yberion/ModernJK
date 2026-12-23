@@ -10,7 +10,7 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 | 1 | the library: the blocks, the tags freed together, the arenas, its tests (decisions 3, 11, 12, 15, 17) | ✅ done (14 December 2026, section 5): `src/shared/memory`, `test/memory`; VM validations ALL OK |
 | 2 | both engines and the renderers on it, the hunk's one meaning, the new names, each call reviewed (decisions 4, 13, 16) | ✅ done (14 December 2026, section 6: decisions 18 to 27; the engines' part of the library, `src/shared/memory/engine`; the single player's `.shader` files read once a map) and audited (22 December 2026, section 7: decisions 28 to 35); VM validations ALL OK |
 | 3 | the defects left, in the new code (decision 6; section 7.4 tells which), the string pool of the single player's game that a release build overflows (section 3.8) with them | ✅ done (23 December 2026, section 8: decisions 36 to 44) and audited the same day (section 8.4: decisions 45 and 46); VM validations ALL OK |
-| 4 | the modules' imports one set (decisions 5 and 29) | ✅ done (23 December 2026, section 9: decisions 47 to 54); VM validations ALL OK |
+| 4 | the modules' imports one set (decisions 5 and 29) | ✅ done (23 December 2026, section 9: decisions 47 to 54); VM validations ALL OK; audited the same day (section 9.4: decision 55), the audit's fixes validated on the VMs with part 5 |
 | 5 | the review of what allocates outside the zone (decision 16) | ⏳ |
 | 6 | the whole program on mimalloc, measured (decision 17) | ⏳ |
 | 7 | the end: the load's time, the tick and the processes' memory against the code before the step, in the same session (decision 2) | ⏳ |
@@ -71,6 +71,7 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 52. **One container allocator for the two single players** (23 December 2026): `src/code/qcommon/safe/memory.h`, which GenericParser2's lists use, without the engine's branch, which nothing compiled, nor the smart pointer nobody used; Jedi Outcast's copy removed.
 53. **The sabers' texts freed** (23 December 2026, section 9.2), found when the calls were read: they stayed until the level's end.
 54. **The player's sound folder's name and a map's shooter's client freed** (23 December 2026, section 9.2): the two remainders of the same kind met with decision 53's; the other texts replaced without a free stay the level's.
+55. **The audit's points fixed, in a commit of their own** (23 December 2026, section 9.4), before part 5, whose VM validations cover them.
 
 ## 3. Part 0: the inventory (14 December 2026)
 
@@ -468,7 +469,7 @@ Every call was read again as it changed (decision 16).
 
 | | before | now |
 |---|---|---|
-| the two single players' imports (`g_public.h` of each game, filled by `src/code/server/sv_game.cpp`) | `Malloc(int, tag, bool)`, `Free` (an `int` nobody read), `bIsFromZone`, the first two through functions of the engine's side | `Mem_Allocate`, `Mem_Free`, `Mem_Holds`, the engine's own (decision 47): 21 allocations, 53 frees, 32 questions |
+| the two single players' imports (`g_public.h` of each game, filled by `src/code/server/sv_game.cpp`) | `Malloc(int, tag, bool)`, `Free` (an `int` nobody read), `bIsFromZone`, the first two through functions of the engine's side | `Mem_Allocate`, `Mem_Free`, `Mem_Holds`, the engine's own (decision 47): 24 allocations, 31 frees and 2 questions, where there were 21, 53 and 32 |
 | Jedi Academy's texts | 31 times three lines around `bIsFromZone` | `G_FreeString` (decision 48) |
 | the single players' cgames | `cgi_Z_Malloc`, `cgi_Z_Free` by the system calls `CG_Z_MALLOC` and `CG_Z_FREE`, translated for Jedi Outcast by `src/code/client/cl_cgame.cpp` | `gi.Mem_Allocate`, `gi.Mem_Free` (decision 51): the rolling texts and the credits, 4 allocations |
 | GenericParser2's lists in the single players | a header in each tree | one, `src/code/qcommon/safe/memory.h` (decision 52) |
@@ -504,7 +505,7 @@ Two more of the same kind (decision 54):
 
 Shown on `t2_rancor`, which has such a shooter, removed by a command added for the check just after its shot, with and without the two fixes: the same digest over 139,796 calls, the same log, the freed client and texts overwritten.
 
-The other places where a text replaces another without a free (the names the scripts set on an entity, the NPCs' sound folders; about twenty in Jedi Academy, and Jedi Outcast frees no text alone) stay as they are: the tag's blocks are the level's and go together.
+The other places where a text replaces another without a free (the names the scripts set on an entity; about fifteen in Jedi Academy, more in Jedi Outcast) stay as they are: the tag's blocks are the level's and go together.
 
 ### 9.3 The checks
 
@@ -518,3 +519,21 @@ The other places where a text replaces another without a free (the names the scr
 | `leaks.sh` | 39,759,216 bytes after each of five `vid_restart` in the multiplayer, 66,861,895 after the fifth in the single player: as part 3 |
 | `rare_paths.sh`, on the release and the debug builds | no error, no assertion |
 | the VM validations | ALL OK: GCC 15 (release, debug, AddressSanitizer) and clang (release, AddressSanitizer) on Linux, MSVC (release, debug, AddressSanitizer) on Windows, no compiler warning, the 25 tests passed in each |
+
+### 9.4 The audit (23 December 2026)
+
+One reader over the part's commit, given the code and eight questions, each point it raised verified in the code. No read of freed memory, no block freed twice and no uninitialised read brought by the part. Fixed (decision 55):
+
+| found | before | now |
+|---|---|---|
+| the NPCs' sound folders' names, read for a moment when a level or a `vid_restart` registers the NPCs still to come (`CG_NPC_Precache`, Jedi Outcast's `NPC_Precache`); older. They are the 180 short texts of section 8.3 | kept until the level's end: about 185 blocks more at each `vid_restart` on `t2_rancor`, 330 on Jedi Outcast's `artus_mine` | freed after their use: none more in Jedi Academy, one in three `vid_restart` in Jedi Outcast; seven types of NPCs in Jedi Academy and nine in Jedi Outcast give their folder twice, the first freed too |
+| the same names when the player takes an NPC's model (`playermodel`), Jedi Academy | the player's own forgotten | freed |
+| an NPC's scripts and a droid's second model, Jedi Academy; older | the spawner's texts shared with its NPC: a saved game's load, which frees each entity's text when the saved one differs, freed the spawner's | a copy each, as the map's start script's runner |
+| four functions of the multiplayer that did nothing (`BG_ClearAnimsets`, `BG_AnimsetFree`, `G_FreeFakeClient`, `G_CleanAllFakeClients`) | called, with comments that said they freed memory | removed |
+| comments that were false, or that called functions the multiplayer does not have; the numbers beside the single player's menus' calls after the name removed | | corrected or removed |
+
+The shared text was shown on `t2_rancor` by lines added for the check and taken out: a spawner used in the level's first frame, its NPC given another use script, as its own script can do, then a saved game written and loaded. Before, the spawner came back with its NPC's script, which its next NPCs would have run; now with its own.
+
+Left: a saved game's load forgets the sabers' texts and the clients of the NPCs that appeared in the few frames before it; it cannot add up, each load starting with the game's memory emptied.
+
+The checks of section 9.3 run again on the result: clang's three builds and their 25 tests, the scenarios, the demo, the sessions, the saved games and the fuzzers' 47,930 inputs the same, `rare_paths.sh` on the release and the debug builds without an error; `leaks.sh`: 66,852,105 bytes in 4,738 blocks after each `vid_restart` of the single player from the second on, 39,759,220 in the multiplayer. The VM validations are run with part 5.

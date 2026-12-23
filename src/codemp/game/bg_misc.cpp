@@ -2983,8 +2983,7 @@ constexpr int MAX_POOL_SIZE = 512000;
 #endif
 
 // I am using this for all the stuff like NPC client structures on server/client and
-// non-humanoid animations as well until/if I can get dynamic memory working properly
-// with casted datatypes, which is why it is so large.
+// non-humanoid animations as well, which is why it is so large.
 
 static char bg_pool[MAX_POOL_SIZE];
 static int bg_poolSize = 0;

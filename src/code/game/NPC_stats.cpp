@@ -1523,6 +1523,7 @@ void CG_NPC_Precache(gentity_t* spawner)
                 if (patch) {
                     *patch = 0;
                 }
+                G_FreeString(ci.customBasicSoundDir); // some NPCs give their sounds twice
                 ci.customBasicSoundDir = G_NewString(sound);
             }
             continue;
@@ -1673,6 +1674,10 @@ void CG_NPC_Precache(gentity_t* spawner)
     NPC_PrecacheByClassName(spawner->NPC_type);
 
     CG_RegisterNPCCustomSounds(&ci);
+    G_FreeString(ci.customBasicSoundDir);
+    G_FreeString(ci.customCombatSoundDir);
+    G_FreeString(ci.customExtraSoundDir);
+    G_FreeString(ci.customJediSoundDir);
 
     // CG_RegisterNPCEffects( playerTeam );
     // FIXME: Look for a "sounds" directory and precache death, pain, alert sounds
@@ -3001,6 +3006,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     if (patch) {
                         *patch = 0;
                     }
+                    G_FreeString(ci->customBasicSoundDir);
                     ci->customBasicSoundDir = G_NewString(sound);
                 }
                 continue;
@@ -3018,6 +3024,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     if (patch) {
                         *patch = 0;
                     }
+                    G_FreeString(ci->customCombatSoundDir);
                     ci->customCombatSoundDir = G_NewString(sound);
                 }
                 continue;
@@ -3035,6 +3042,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     if (patch) {
                         *patch = 0;
                     }
+                    G_FreeString(ci->customExtraSoundDir);
                     ci->customExtraSoundDir = G_NewString(sound);
                 }
                 continue;
@@ -3052,6 +3060,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     if (patch) {
                         *patch = 0;
                     }
+                    G_FreeString(ci->customJediSoundDir);
                     ci->customJediSoundDir = G_NewString(sound);
                 }
                 continue;

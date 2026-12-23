@@ -1548,7 +1548,7 @@ void G_SpawnEntitiesFromString(const char* entityString)
         // so make a scriptrunner and start it going.
         gentity_t* script_runner = G_Spawn();
         if (script_runner) {
-            script_runner->behaviorSet[bSet_t::BSET_USE] = g_entities[ENTITYNUM_WORLD].behaviorSet[bSet_t::BSET_SPAWN];
+            script_runner->behaviorSet[bSet_t::BSET_USE] = G_NewString(g_entities[ENTITYNUM_WORLD].behaviorSet[bSet_t::BSET_SPAWN]);
             script_runner->count = 1;
             script_runner->e_ThinkFunc = thinkFunc_t::thinkF_scriptrunner_run;
             script_runner->nextthink = level.time + 100;

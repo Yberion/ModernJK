@@ -190,7 +190,6 @@ void ICARUS_Shutdown(void)
 
     // Clear out all precached scripts
     for (ei = ICARUS_BufferList.begin(); ei != ICARUS_BufferList.end(); ++ei) {
-        // gi.Mem_Free( (*ei).second->buffer );
         ICARUS_Free((*ei).second->buffer);
         delete (*ei).second;
     }
@@ -376,7 +375,7 @@ bool ICARUS_RegisterScript(const char* name, bool bCalledDuringInterrogate /* = 
 
     pscript = new pscript_t;
 
-    pscript->buffer = (char*)ICARUS_Malloc(length); // gi.Mem_Allocate(length, memory::Tag::ICARUS, memory::Fill::NONE);
+    pscript->buffer = (char*)ICARUS_Malloc(length);
     memcpy(pscript->buffer, buffer, length);
     pscript->length = length;
 

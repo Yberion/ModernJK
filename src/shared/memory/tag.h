@@ -74,7 +74,7 @@ inline constexpr auto TAG_COUNT = static_cast<std::size_t>(std::to_underlying(Ta
 // The tag's name, as the statistics print it
 [[nodiscard]] std::string_view Name(Tag tag) noexcept;
 
-// Whether a tag's blocks are freed together, which keeps them in a list
+// Whether a tag's blocks are freed together, which keeps them in an arena of their own
 [[nodiscard]] constexpr bool FreedTogether(Tag tag) noexcept
 {
     return tag == Tag::G_ALLOC;

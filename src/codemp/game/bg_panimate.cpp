@@ -1703,23 +1703,12 @@ void BG_InitAnimsets(void)
     BGPAFtextLoaded = false; // VVFIXME - The PC doesn't seem to need this, but why?
 }
 
-// ALWAYS call on game/cgame shutdown
-void BG_ClearAnimsets(void)
-{
-    // the sets are in the module's pool (BG_Alloc), which its reload empties
-}
-
 animSet_t* BG_AnimsetAlloc(void)
 {
     assert(bgNumAllAnims < MAX_ANIM_FILES);
     bgAllAnims[bgNumAllAnims].anims = (animSet_t*)BG_Alloc(sizeof(animSet_t));
 
     return bgAllAnims[bgNumAllAnims].anims;
-}
-
-void BG_AnimsetFree(animSet_t* animset)
-{
-    // the set is in the module's pool (BG_Alloc), which its reload empties
 }
 
 #ifdef _CGAME // none of this is actually needed serverside. Could just be moved to cgame code but it's here since it used to tie in a lot with the anim loading
@@ -2255,7 +2244,7 @@ int BG_ParseAnimationFile(const char* filename, animSet_t* animset, bool isHuman
             else if (strstr(filename, "players/rockettrooper/")) { // rockettrooper always index 1
                 nextIndex = 1;
                 animset = BG_AnimsetAlloc();
-                dynAlloc = true; // so we know to free this memory in case we have to return early. Don't want any leaks.
+                dynAlloc = true;
 
                 if (!animset) {
                     assert(!"Anim set alloc failed!");
@@ -2264,7 +2253,7 @@ int BG_ParseAnimationFile(const char* filename, animSet_t* animset, bool isHuman
             }
             else {
                 animset = BG_AnimsetAlloc();
-                dynAlloc = true; // so we know to free this memory in case we have to return early. Don't want any leaks.
+                dynAlloc = true;
 
                 if (!animset) {
                     assert(!"Anim set alloc failed!");
@@ -2284,9 +2273,6 @@ int BG_ParseAnimationFile(const char* filename, animSet_t* animset, bool isHuman
         len = trap->FS_Open(filename, &f, fsMode_t::FS_READ);
         if ((len <= 0) || (len >= std::ssize(BGPAFtext) - 1)) {
             trap->FS_Close(f);
-            if (dynAlloc) {
-                BG_AnimsetFree(animset);
-            }
             if (len > 0) {
                 Q_Error(errorParm_t::ERR_DROP, "{} exceeds the allowed game-side animation buffer!", filename);
             }
@@ -2301,7 +2287,6 @@ int BG_ParseAnimationFile(const char* filename, animSet_t* animset, bool isHuman
     else {
         if (dynAlloc) {
             assert(!"Should not have allocated dynamically for humanoid");
-            BG_AnimsetFree(animset);
         }
         return 0; // humanoid index
     }

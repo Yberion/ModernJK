@@ -1764,10 +1764,7 @@ void G_InitPlayerFromCvars(gentity_t* ent)
     // FIXME: parse these 2 from some cvar or require playermodel to be in a *.npc?
     G_FreeString(ent->NPC_type);
 
-    // Bad casting I know, but NPC_type can also come the memory manager,
-    // and you can't free a const-pointer later on. This seemed like the
-    // better options.
-    ent->NPC_type = (char*)"player"; // default for now
+    ent->NPC_type = "player"; // default for now
     G_FreeString(ent->client->clientInfo.customBasicSoundDir);
 
     char snd[512];
@@ -1807,7 +1804,6 @@ void G_ChangePlayerModel(gentity_t* ent, const char* newModel)
         return;
     }
 
-    // attempt to free the string (currently can't since it's always "player" )
     G_FreeString(ent->NPC_type);
     ent->NPC_type = G_NewString(newModel);
     G_RemoveWeaponModels(ent);

@@ -723,6 +723,7 @@ void NPC_Precache(gentity_t* spawner)
                 if (patch) {
                     *patch = 0;
                 }
+                gi.Mem_Free(const_cast<char*>(ci.customBasicSoundDir)); // some NPCs give their sounds twice
                 ci.customBasicSoundDir = G_NewString(sound);
             }
             continue;
@@ -799,6 +800,10 @@ void NPC_Precache(gentity_t* spawner)
     NPC_PrecacheWeapons(playerTeam, spawner->spawnflags, spawner->NPC_type);
 
     CG_RegisterNPCCustomSounds(&ci);
+    gi.Mem_Free(const_cast<char*>(ci.customBasicSoundDir));
+    gi.Mem_Free(ci.customCombatSoundDir);
+    gi.Mem_Free(ci.customExtraSoundDir);
+    gi.Mem_Free(ci.customJediSoundDir);
     CG_RegisterNPCEffects(playerTeam);
 
     // FIXME: Look for a "sounds" directory and precache death, pain, alert sounds

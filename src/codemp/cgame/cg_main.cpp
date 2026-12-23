@@ -2385,8 +2385,6 @@ Called before every level change or subsystem restart
 */
 void CG_Shutdown(void)
 {
-    BG_ClearAnimsets(); // free all dynamic allocations made through the engine
-
     CG_DestroyAllGhoul2();
 
     //	Q_Println("... FX System Cleanup");

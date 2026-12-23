@@ -1891,7 +1891,6 @@ void BG_PlayerStateToEntityStateExtraPolate(playerState_t* ps, entityState_t* s,
 bool BG_PlayerTouchesItem(playerState_t* ps, entityState_t* item, int atTime);
 
 void BG_InitAnimsets(void);
-void BG_ClearAnimsets(void);
 int BG_ParseAnimationFile(const char* filename, animSet_t* animSet, bool isHumanoid);
 #ifndef _GAME
 int BG_ParseAnimationEvtFile(const char* as_filename, int animFileIndex, int eventFileIndex);

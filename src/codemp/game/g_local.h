@@ -1143,9 +1143,7 @@ int G_RadiusList(vec3_t origin, float radius, gentity_t* ignore, bool takeDamage
 
 void G_Throw(gentity_t* targ, vec3_t newDir, float push);
 
-void G_FreeFakeClient(gclient_t** cl);
 void G_CreateFakeClient(int entNum, gclient_t** cl);
-void G_CleanAllFakeClients(void);
 
 void G_SetAnim(gentity_t* ent, usercmd_t* ucmd, setAnimParts_t setAnimParts, animNumber_t anim, setAnimFlags_t setAnimFlags, int blendTime);
 gentity_t* G_PickTarget(char* targetname);

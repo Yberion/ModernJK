@@ -422,10 +422,6 @@ void G_ShutdownGame(int restart)
 
     //	Q_Println("==== ShutdownGame ====");
 
-    G_CleanAllFakeClients(); // get rid of dynamically allocated fake client structs.
-
-    BG_ClearAnimsets(); // free all dynamic allocations made through the engine
-
     //	Q_Println("... Gameside GHOUL2 Cleanup");
     // the copies of the bodies' poses the saber's traces keep
     WP_FreeBodyPoses();

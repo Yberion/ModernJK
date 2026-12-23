@@ -1419,7 +1419,7 @@ gentity_t* NPC_Spawn_Do(gentity_t* ent, bool fullSpawnNow)
         // no-pilot-death distance
         newent->speed = ent->speed;
 
-        newent->model2 = ent->model2; // for droidNPC
+        newent->model2 = G_NewString(ent->model2); // for droidNPC
     }
     else {
         newent->client->ps.weapon = weapon_t::WP_NONE; // init for later check in NPC_Begin
@@ -1477,7 +1477,7 @@ gentity_t* NPC_Spawn_Do(gentity_t* ent, bool fullSpawnNow)
 
     for (bSet_t index = bSet_t::BSET_FIRST; index < bSet_t::NUM_BSETS; index++) {
         if (ent->behaviorSet[index]) {
-            newent->behaviorSet[index] = ent->behaviorSet[index];
+            newent->behaviorSet[index] = G_NewString(ent->behaviorSet[index]); // a saved game's load frees each entity's own
         }
     }
 
