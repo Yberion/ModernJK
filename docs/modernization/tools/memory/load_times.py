@@ -147,4 +147,5 @@ def main():
         print(f"| {game} | {ref[0]:.1f} | {new[0]:.1f} | {ref[1]:.1f} | {new[1]:.1f} |")
 
 
-main()
+if __name__ == "__main__":
+    main()

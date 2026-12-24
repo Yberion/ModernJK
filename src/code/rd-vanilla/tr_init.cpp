@@ -1379,7 +1379,7 @@ void R_Register(void)
     //
 
     r_allowExtensions = ri.Cvar_Get("r_allowExtensions", "1", cvarFlags_t::CVAR_ARCHIVE_ND | cvarFlags_t::CVAR_LATCH);
-    r_ext_compressed_textures = ri.Cvar_Get("r_ext_compress_textures", "1", cvarFlags_t::CVAR_ARCHIVE_ND | cvarFlags_t::CVAR_LATCH);
+    r_ext_compressed_textures = ri.Cvar_Get("r_ext_compress_textures", "0", cvarFlags_t::CVAR_ARCHIVE_ND | cvarFlags_t::CVAR_LATCH);
     r_ext_compressed_lightmaps = ri.Cvar_Get("r_ext_compress_lightmaps", "0", cvarFlags_t::CVAR_ARCHIVE_ND | cvarFlags_t::CVAR_LATCH);
     r_ext_preferred_tc_method = ri.Cvar_Get("r_ext_preferred_tc_method", "0", cvarFlags_t::CVAR_ARCHIVE_ND | cvarFlags_t::CVAR_LATCH);
     r_ext_gamma_control = ri.Cvar_Get("r_ext_gamma_control", "1", cvarFlags_t::CVAR_ARCHIVE_ND | cvarFlags_t::CVAR_LATCH);
