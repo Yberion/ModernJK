@@ -32,6 +32,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "blockstream.h"
 #include <game/g_local.h>
 
+// the stream's values follow one another: one may start at any address
+template <typename T> static T ReadPacked(const char* at)
+{
+    T value;
+    memcpy(&value, at, sizeof(value));
+    return value;
+}
+
 /*
 ===================================================================================================
 
@@ -118,7 +126,7 @@ ReadMember
 
 int CBlockMember::ReadMember(char** stream, int* streamPos)
 {
-    m_id = static_cast<icarusToken_t>(LittleLong(*(int*)(*stream + *((int*)streamPos))));
+    m_id = static_cast<icarusToken_t>(LittleLong(ReadPacked<int>(*stream + *((int*)streamPos))));
     *streamPos += sizeof(int);
 
     if (m_id == icarusToken_t::ID_RANDOM) { // special case, need to initialize this member's data to Q3_INFINITE so we can randomize the number only the first
@@ -130,7 +138,7 @@ int CBlockMember::ReadMember(char** stream, int* streamPos)
         memcpy(m_data, &infinite, m_size);
     }
     else {
-        m_size = LittleLong(*(int*)(*stream + *streamPos));
+        m_size = LittleLong(ReadPacked<int>(*stream + *streamPos));
         *streamPos += sizeof(int);
         m_data = ICARUS_Malloc(m_size);
         memcpy(m_data, (*stream + *streamPos), m_size);
@@ -436,7 +444,7 @@ unsigned CBlockStream::GetUnsignedInteger(void)
 {
     unsigned data;
 
-    data = *(unsigned*)(m_stream + m_streamPos);
+    data = ReadPacked<unsigned>(m_stream + m_streamPos);
     m_streamPos += sizeof(data);
 
     return data;
@@ -452,7 +460,7 @@ int CBlockStream::GetInteger(void)
 {
     int data;
 
-    data = *(int*)(m_stream + m_streamPos);
+    data = ReadPacked<int>(m_stream + m_streamPos);
     m_streamPos += sizeof(data);
 
     return data;
@@ -468,7 +476,7 @@ long CBlockStream::GetLong(void)
 {
     long data;
 
-    data = *(int*)(m_stream + m_streamPos);
+    data = ReadPacked<int>(m_stream + m_streamPos);
     m_streamPos += sizeof(data);
 
     return data;
@@ -484,7 +492,7 @@ float CBlockStream::GetFloat(void)
 {
     float data;
 
-    data = *(float*)(m_stream + m_streamPos);
+    data = ReadPacked<float>(m_stream + m_streamPos);
     m_streamPos += sizeof(data);
 
     return data;

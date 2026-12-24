@@ -37,6 +37,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #endif
 #include "blockstream.h"
 
+// the stream's values follow one another: one may start at any address
+template <typename T> static T ReadPacked(const char* at)
+{
+    T value;
+    memcpy(&value, at, sizeof(value));
+    return value;
+}
+
 /*
 ===================================================================================================
 
@@ -123,7 +131,7 @@ ReadMember
 int CBlockMember::ReadMember(char** stream, long* streamPos, CIcarus* icarus)
 {
     IGameInterface* game = icarus->GetGame();
-    m_id = static_cast<icarusToken_t>(LittleLong(*(int*)(*stream + *streamPos)));
+    m_id = static_cast<icarusToken_t>(LittleLong(ReadPacked<int>(*stream + *streamPos)));
     *streamPos += sizeof(int);
 
     if (m_id == icarusToken_t::ID_RANDOM) { // special case, need to initialize this member's data to Q3_INFINITE so we can randomize the number only the first
@@ -135,7 +143,7 @@ int CBlockMember::ReadMember(char** stream, long* streamPos, CIcarus* icarus)
         memcpy(m_data, &infinite, m_size);
     }
     else {
-        m_size = LittleLong(*(int*)(*stream + *streamPos));
+        m_size = LittleLong(ReadPacked<int>(*stream + *streamPos));
         *streamPos += sizeof(int);
         m_data = game->Malloc(m_size);
         memcpy(m_data, (*stream + *streamPos), m_size);
@@ -515,10 +523,10 @@ int CBlockStream::ReadBlock(CBlock* get, CIcarus* icarus)
     if (!BlockAvailable())
         return false;
 
-    b_id = LittleLong(*(int*)(m_stream + m_streamPos));
+    b_id = LittleLong(ReadPacked<int>(m_stream + m_streamPos));
     m_streamPos += sizeof(b_id);
 
-    numMembers = LittleLong(*(int*)(m_stream + m_streamPos));
+    numMembers = LittleLong(ReadPacked<int>(m_stream + m_streamPos));
     m_streamPos += sizeof(numMembers);
 
     flags = *(unsigned char*)(m_stream + m_streamPos);
@@ -560,7 +568,7 @@ int CBlockStream::Open(char* buffer, long size)
         id_header[i] = *(m_stream + m_streamPos++);
     }
 
-    version = LittleFloat(*(float*)(m_stream + m_streamPos));
+    version = LittleFloat(ReadPacked<float>(m_stream + m_streamPos));
     m_streamPos += sizeof(version);
 
     // Check for valid header

@@ -29,15 +29,18 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // prototypes
 extern void CG_PreInit();
 
-static intptr_t(QDECL* Q_syscallRaw)(intptr_t arg, ...) = (intptr_t(QDECL*)(intptr_t, ...)) - 1;
+static intptr_t(QDECL* Q_syscallRaw)(intptr_t* args) = nullptr;
 
-// the call's number converts here, at the boundary with the engine
+// the call's number and its arguments convert here, at the boundary with the engine: an array, the number first, the
+// arguments a call does not give 0
 template <typename... Args> static intptr_t Q_syscall(cgameImport_t call, Args... args)
 {
-    return Q_syscallRaw(std::to_underlying(call), args...);
+    static_assert(sizeof...(Args) < 16 && !(std::is_floating_point_v<Args> || ...)); // a float goes through PASSFLOAT
+    intptr_t values[16] = {std::to_underlying(call), (intptr_t)args...};
+    return Q_syscallRaw(values);
 }
 
-extern "C" Q_EXPORT void QDECL dllEntry(intptr_t(QDECL* syscallptr)(intptr_t arg, ...))
+extern "C" Q_EXPORT void QDECL dllEntry(intptr_t(QDECL* syscallptr)(intptr_t* args))
 {
     Q_syscallRaw = syscallptr;
     CG_PreInit();

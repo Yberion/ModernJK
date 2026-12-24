@@ -1,4 +1,4 @@
-# Pins every dedicated server to logical core 20 as soon as it appears (lldb starts its process with every core),
+# Pins every dedicated server to logical core 20 as soon as it appears (it starts with every core),
 # until the file given as -Stop exists; tick_windows.sh starts it and creates that file at its end.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File pin_servers.ps1 -Stop <file>
 param([Parameter(Mandatory)][string]$Stop)

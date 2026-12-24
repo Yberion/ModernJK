@@ -331,11 +331,12 @@ void Com_RandomBytes(byte* string, int len)
 
 static void NORETURN Sys_Exit(int ex)
 {
+    // before the platform layer: the thread that receives the packets reads its clock
+    NET_Shutdown();
+
 #ifndef DEDICATED
     Platform_Shutdown();
 #endif
-
-    NET_Shutdown();
 
     Sys_PlatformExit();
 

@@ -47,6 +47,11 @@ function(modernjk_enable_sanitizers target address undefined)
 	else()
 		# a fault stops the program at once (no recovery), with readable stacks
 		target_compile_options(${target} INTERFACE -fsanitize=${list} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+		if(undefined AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+			# a function called through a pointer of another type: the image library's interface (libs/wuffs) and the
+			# renderers' table of surfaces are made so, and the platforms' calls allow it; GCC has no such check
+			target_compile_options(${target} INTERFACE -fno-sanitize=function)
+		endif()
 		target_link_options(${target} INTERFACE -fsanitize=${list})
 	endif()
 endfunction()

@@ -1,8 +1,53 @@
 # ModernJK
 
-ModernJK is a fork of [OpenJK](https://github.com/JACoders/OpenJK) that modernizes the multiplayer game of Jedi Academy: a new network codec in both directions, a fixed 100 Hz tick with the game's rules kept at their 20 Hz pace, the same results on Windows and Linux (one math library, one random generator), network settings fixed or computed instead of set by the player, one collision library computed in double with the hits on the players' drawn models exact and the saber followed at every tick, and every library built with the project. It is not compatible with OpenJK or the base game: a ModernJK client does not play on their servers, and their demos do not play on ModernJK. **Backward compatibility is not a goal**: the protocol, the file formats, the settings and the game's own code change wherever that gives a better result, and the bugs found on the way are fixed even when the fix changes how the game plays; every change is listed in [CHANGES.md](docs/modernization/CHANGES.md).
+ModernJK is a fork of [OpenJK](https://github.com/JACoders/OpenJK) that modernizes three games: the multiplayer of Jedi Academy, its single player, and the single player of Jedi Outcast. The work is in progress.
 
-The work is in progress and centred on the multiplayer game. The single-player games of Jedi Academy and Jedi Outcast are built too, from the same sources and with the same build changes (C++23, 64-bit, the bugs that the compilers' warnings showed fixed); they share the multiplayer's sound, platform layer, collision and models' code, where [CHANGES.md](docs/modernization/CHANGES.md) says so, and their games are otherwise OpenJK's. They are checked by scripted sessions and every map loaded, and played by hand, not tested in depth.
+### What it brings
+
+The multiplayer:
+
+- **The network**: a new codec in both directions, its messages about 2.5 times smaller. No network setting is left to the player: the game fixes or computes them.
+- **The tick**: the server runs 100 times a second, the game's rules still 20 times. The other players are drawn 7 to 11 ms behind the server's news (about 30 with OpenJK's default), and every frame rate plays the same.
+- **The prediction**: your player, your vehicle, the other players, the doors, the lifts and the missiles are drawn where the server has them. Shots land where you aim.
+- **The same game on Windows and Linux**: the same functions, random numbers and roundings, to the bit.
+
+The three games:
+
+- **The maps and the collision**: the code of the BSP maps and of the traces written once, computed in double. The curved surfaces stop what is drawn, a room behind a closed door is no longer drawn, a damaged map is refused instead of read.
+- **The models and the animations**: a blow or a shot hits the drawn body, and the saber is followed along its real path. The limbs keep their length and the animations blend without a jump.
+- **The sound**: played by OpenAL Soft, 64 sounds at once, with each map's reverb by rooms and the walls that muffle. It is heard sooner, reads FLAC, WAV, Ogg Vorbis and MP3, and its output is chosen in the menus.
+- **The window, the mouse and the gamepad**: a new layer on SDL 3, with borderless and exclusive fullscreen, Wayland on Linux, and gamepads with their rumble.
+- **The settings**: the brightness no longer changes the whole desktop, the anti-aliasing is applied without a restart, and the frame rate is the one you ask.
+- **The loads**: the textures are no longer compressed while they load. The single player's maps load about three times as fast, for more video memory.
+- **The memory**: one memory system, which no longer grows at each change of a video setting.
+
+The two single players:
+
+- **Your player answers at once**: it moves on the screen 0 ms after its command, where it took 59 to 66. The blows and the shots are judged on the bodies as the server poses them.
+
+The code:
+
+- C++23, 64-bit, one CMake project with presets, every library built with it, every printed text checked at compile time ({fmt}).
+
+### What it is not
+
+ModernJK is not compatible with OpenJK or the base game: a ModernJK client does not play on their servers, and their demos do not play on ModernJK. **Backward compatibility is not a goal**: the protocol, the file formats, the settings and the game's own code change wherever that gives a better result, and the bugs found on the way are fixed even when the fix changes how the game plays. Every change is listed in [CHANGES.md](docs/modernization/CHANGES.md).
+
+### How it is checked
+
+- **Tests**: 25 test programs, run with MSVC and clang (llvm-mingw) on Windows, with GCC and Clang on Linux.
+- **Scripted scenarios** (multiplayer): 297 small scenes played by bots on a server (sabers, weapons, force powers, flags, vehicles), their results compared with the recorded ones. A difference is either a regression, which is fixed, or a change that is wanted: it is then explained and recorded as the new reference ([GOLDEN.md](docs/modernization/tools/gamestats/GOLDEN.md)).
+- **The sanitizers**, which find memory read or written out of its place or never freed, what C++ leaves undefined and two threads on the same data: every multiplayer game type, hosted by the dedicated server and by a client, and every map of the three games, and the scenarios above, played without a report ([step-28-sanitizers.md](docs/modernization/progress/step-28-sanitizers.md)):
+
+  | | AddressSanitizer | UndefinedBehaviorSanitizer | LeakSanitizer | ThreadSanitizer |
+  |---|---|---|---|---|
+  | Windows, MSVC | ✅ | it has none | it has none | it has none |
+  | Windows, clang (llvm-mingw) | ✅ | ✅ | it has none | it has none |
+  | Linux, GCC | ✅ | ✅ | ✅ | not run |
+  | Linux, Clang | ✅ | ✅ | ✅ | ✅ (a server, a client that joins it, a hosted game) |
+
+- **Fuzzing**: the network's messages, the sounds, the maps and the models read from random data.
+- **By hand**, for what changes in the game.
 
 ## Documentation
 

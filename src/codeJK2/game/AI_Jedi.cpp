@@ -3885,7 +3885,7 @@ void NPC_Jedi_Pain(gentity_t* self, gentity_t* inflictor, gentity_t* other, vec3
 bool Jedi_CheckDanger(void)
 {
     int alertEvent = NPC_CheckAlertEvents(true, true);
-    if (level.alertEvents[alertEvent].level >= alertEventLevel_e::AEL_DANGER) { // run away!
+    if (alertEvent > -1 && level.alertEvents[alertEvent].level >= alertEventLevel_e::AEL_DANGER) { // run away!
         if (!level.alertEvents[alertEvent].owner || !level.alertEvents[alertEvent].owner->client ||
             (level.alertEvents[alertEvent].owner != NPC && level.alertEvents[alertEvent].owner->client->playerTeam != NPC->client->playerTeam)) { // no owner
             return false;

@@ -66,7 +66,8 @@ This page lists every change of the branch, with its reason and what it gives. T
 49. **The multiplayer client's Ghoul2 calls fuzzed**: the calls only the cgame and the UI make (the gore, the attachments) and the drawing of the models are now tested with random inputs, as the server's are; the defects they led to are fixed: a bolt read through freed memory after a model was added to a body (no game reaches it in the tests), a mod's model attached to a bone drawn a frame behind the hand, and in the single player a bolt read just after a drawing taken from the drawing's smoothing, up to 24 units off a falling body's pose (section [81](#81-the-multiplayer-clients-ghoul2-calls-fuzzed-three-bolt-defects-fixed)).
 50. **Ghoul2's audit**: a dedicated server whose `sv_pure` is set starts its first map again, Jedi Outcast's player keeps its model's state at a saved game's load, a mod's malformed model is refused with why instead of crashing the game, a single player's body no longer takes another's gore marks after a load.
 51. **The engines' memory written once**: the three games' engines share one memory system; the single player reads its 137 `.shader` files once a map, no longer twice; a demo played while hosting no longer fails, a `vid_restart` during a level's load no longer drops the game, the multiplayer's menu "Driver info" no longer reads memory freed at the first map; the memory no longer grows at each `vid_restart` (15 MB in the multiplayer, 23 MB in the single player) nor in the menu of the sabers with the dynamic glow (section [83](#83-the-engines-memory-written-once)).
-52. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+52. **The games under the sanitizers**: every game type, every map of the three games and the network played on Windows and Linux under the tools that find memory read or written out of its place and what C++ leaves undefined, without a report; the defects they led to are fixed: a game of Jedi Academy saved during a scripted line no longer leaves its script stopped after the load, the Windows dedicated server starts with its output in a file, the bots no longer read a waypoint before the first (section [84](#84-the-games-under-the-sanitizers)).
+53. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -219,6 +220,7 @@ Each line links to its section.
 | [80. Ghoul2's and models' code written once](#80-ghoul2s-and-models-code-written-once-a-bolt-at-the-pose-asked) | a copy of the models' code in each game, the multiplayer's server's own registration; a model that did not load given again as a bad model (a crash); a client on a remote server never counting a level, keeping every map's images and models; the single player's bolts at the bones last drawn smoothed; the MD3 files read unchecked | one code and one registration; a model that did not load refused again; each level counted, the images and models of the levels before freed; the bolts at the pose asked; the MD3 files checked |
 | [82. Ghoul2's audit](#82-ghoul2s-audit-a-dedicated-servers-first-map-a-players-surfaces-at-a-load-the-gore-marks-sets) | a dedicated server stopped at its first map with `sv_pure` set; Jedi Outcast's load cleared its player's surfaces' state; a single player's body kept its gore set's tag past its set; a mod's malformed model could crash the game | the map loads; the state kept; the tag dropped; the model refused with why |
 | [83. The engines' memory written once](#83-the-engines-memory-written-once) | a memory manager in each engine; the single player's shader files read twice a map; a demo played while hosting dropped; a `vid_restart` in a level's load dropped the single player's game; the menu "Driver info" read freed memory; each `vid_restart` lost 15 to 23 MB | one for the three games; read once; the demo plays; the level plays; the driver's own text; nothing lost |
+| [84. The games under the sanitizers](#84-the-games-under-the-sanitizers) | a saved game during a scripted line left the script stopped (Jedi Academy); the binoculars open while the saber flies (Jedi Outcast); the Windows dedicated server crashed without a console; memory read out of its place in the bots, the NPCs, the curved surfaces and the traces | the script goes on; refused; it starts everywhere; read where it is |
 | [81. The multiplayer client's Ghoul2 calls fuzzed](#81-the-multiplayer-clients-ghoul2-calls-fuzzed-three-bolt-defects-fixed) | the cgame's and the UI's calls and the drawing fuzzed by none; a bolt read after a model was added evaluated through freed memory; a model attached to a bone drawn a frame behind it; a single player's bolt read after a drawing smoothed | `ghoul2_fuzz_calls_cl`; the skeleton set up again after a model is added; an attached model on the bone as drawn; every bolt outside the drawing exact |
 
 **The sound**
@@ -3474,5 +3476,47 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 11, d
 | the interfaces | | `REF_API_VERSION` 24 in the multiplayer, 28 in the single player; the single players' `GAME_API_VERSION` 22; the multiplayer's `GAME_API_VERSION` 14, `CGAME_API_VERSION` 22, `UI_API_VERSION` 16 |
 
 The work: [progress/step-38-memory.md](progress/step-38-memory.md) sections 5 to 11, decisions 1 to 72.
+
+</details>
+
+### 84. The games under the sanitizers
+
+**Before.** Only the tests ran under AddressSanitizer and UndefinedBehaviorSanitizer; the games stopped at their start or at their first bot.
+
+**Now.** The four programs play every game type and every map of the three games under them, on Windows with clang and MSVC and on Linux with GCC and Clang, without a report.
+
+**Why.** Plan steps 28 and 31: these tools find what neither the compilers nor a game played by hand show.
+
+**Gain.** The defects below. The scripted scenarios give the same results.
+
+| fix | before | now |
+|---|---|---|
+| a game saved while a character says a line its script waits for, Jedi Academy | the script stopped for good after the load | it goes on |
+| the binoculars and the light goggles while the saber is thrown, Jedi Outcast (since the C code in C++) | they open | refused, as in the original game |
+| a packet received while the game closes, multiplayer | the network's thread read a clock already closed: a crash possible | the network stops first |
+| the Windows dedicated server with its output in a file or a pipe | a crash at its start | it starts |
+| two curved surfaces side by side seen from afar, the three games (read in the code) | a point's level of detail read two places too far, sometimes past the array: a gap possible | the point's own |
+| a bot on a mod's map whose waypoints name one that does not exist, multiplayer (read in the code) | the server crashes | not taken |
+| 32 dynamic lights at once, the three games | none lights the walls | all of them |
+| the flash where two sabers meet, single players | its transparency at random | opaque, as in the multiplayer |
+| the mind trick's glow on an NPC, multiplayer | on some of them, or on another NPC | none: the marks are the players' |
+| the bots at the end of a path, multiplayer | the waypoint before the first read: a crash possible | none read |
+| the bots' sight, multiplayer | the entity before the first read: something in the way could be ignored | nobody ignored |
+| the first picture of an opening scene, single players | nothing drawn: its field of view computed before the picture's size was known | drawn |
+| an NPC without a combat point or an alert, the three games | the one before the first read, and a combat point's mark possibly written there | nothing |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the cgame's calls, single players | `VM_Call` and `VM_DllSyscall` read 8 and 16 arguments whatever the number given | an array of the arguments given, the others 0; `vmachine.cpp` removed; `GAME_API_VERSION` 23 |
+| the player's state in the single players' messages | every field read and written as 4 bytes | with its own size |
+| the module's memory (`BG_Alloc`), multiplayer | multiples of 4 | multiples of 8, as its pointers want |
+| the scripts' streams, the loopback's packets, the map's faces, the models' lists kept in a `vid_restart` | integers and pointers read at any address through a pointer | copied |
+| clang's builds with UndefinedBehaviorSanitizer | the functions' types checked | not checked |
+| GCC's Debug builds | a game module never unloaded (symbols unique to the process), its last map's data kept: crashes at a change of map | `-fno-gnu-unique` |
+
+The work: [progress/step-28-sanitizers.md](progress/step-28-sanitizers.md).
 
 </details>

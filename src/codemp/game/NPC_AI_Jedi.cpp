@@ -4616,7 +4616,7 @@ bool Jedi_CheckDanger(void)
 {
     int alertEvent = NPC_CheckAlertEvents(true, true, -1, false, alertEventLevel_e::AEL_MINOR);
 
-    if (level.alertEvents[alertEvent].level >= alertEventLevel_e::AEL_DANGER) { // run away!
+    if (alertEvent > -1 && level.alertEvents[alertEvent].level >= alertEventLevel_e::AEL_DANGER) { // run away!
         if (!level.alertEvents[alertEvent].owner || !level.alertEvents[alertEvent].owner->client ||
             (level.alertEvents[alertEvent].owner != NPCS.NPC &&
              level.alertEvents[alertEvent].owner->client->playerTeam != NPCS.NPC->client->playerTeam)) { // no owner

@@ -66,7 +66,7 @@ def session(bin_dir, home, game):
     command = [os.path.join(bin_dir, exe), "+set", "fs_basepath", base_path, "+set", "fs_homepath", home.replace("\\", "/")]
     for name, value in zip(OPTIONS[::2], OPTIONS[1::2]):
         command += ["+set", name, value]
-    # a hidden console of its own for the dedicated server: built with clang, it crashes without one
+    # a hidden console of its own for the dedicated server: a build of before 24 December 2026 crashes without one
     console = {}
     if game == "ded":
         console = {"creationflags": subprocess.CREATE_NEW_CONSOLE,

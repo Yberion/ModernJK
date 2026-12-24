@@ -2005,7 +2005,7 @@ void ForceJump(gentity_t* self, usercmd_t* ucmd)
 
 void WP_AddAsMindtricked(forcedata_t* fd, int entNum)
 {
-    if (!fd) {
+    if (!fd || entNum > 63) { // the marks are the players', an NPC has none
         return;
     }
 

@@ -1,8 +1,9 @@
 #!/bin/bash
-# Windows version of gamestats.sh for the development machine (llvm-mingw clang build, run under lldb: the clang dedicated
-# server crashes without a console). Runs local dedicated servers (no network) with 16 saber bots and prints
-# gamestats after a measured time. The runs go in $GAMESTATS_DIR/gs_<tag>; GAME is set below, BUILD too unless the
-# environment gives another folder (to time two builds of the server against each other).
+# Windows version of gamestats.sh for the development machine (llvm-mingw clang build; a server built before
+# 24 December 2026 crashes without a console: it needs lldb or a console of its own). Runs local dedicated servers (no
+# network) with 16 saber bots and prints gamestats after a measured time. The runs go in $GAMESTATS_DIR/gs_<tag>; GAME is
+# set below, BUILD too unless the environment gives another folder (to time two builds of the server against each other).
+# SERVER_ARGS: more arguments, first ("-maxfds 512" for clang's AddressSanitizer build).
 # Usage: [FAST=0|1] [SEED=<n>] [PREMAP='<cvar> <value>;...'] [SCENARIO=...] gamestats_windows.sh <minutes> '<tag>|<game dll>[|<cvar value>]' ...   (all run in parallel)
 # SCENARIO, MAP, GAMETYPE and BOTS as in gamestats.sh and gamestats_cfg.sh (the cfg both scripts write).
 # The commands go in a cfg run by +exec: the engine keeps only 32 "+" commands of its command line
@@ -10,10 +11,7 @@
 # timedemo: the server runs its ticks as fast as it can, each advancing the game by 10 ms. SEED=<n>: server n of
 # the command line (from 0) gets the game seed SEED+n and, in fast mode, the fixed frame from before the map loads, so
 # that every run replays the same game (see gamestats.sh).
-# A server that does not exit after its quit (seen in fast mode under lldb) is killed once its statistics are written.
-# _NO_DEBUG_HEAP=1: a process a debugger starts gets Windows' debug heap, which checks every block and turns the
-# low-fragmentation heap off (Microsoft's debugger documentation, HeapSetInformation); the server gets the standard
-# heap, as without lldb (plan step 24, 3 December 2026).
+# A server that does not exit after its quit is killed once its statistics are written.
 set -u
 . "$(dirname "$0")/gamestats_cfg.sh"
 MINUTES="$1"
@@ -37,8 +35,8 @@ run() {
 	measure_home "$home"
 	cp "$dll" "$home/base/jampgamex86_64.dll"
 	measure_cfg "$MINUTES" "$extra" "$idx" 1 > "$home/base/measure.cfg"
-	( cd "$BUILD" && _NO_DEBUG_HEAP=1 lldb -b -o run -- "./$DED_EXE" \
-		+set fs_basepath "$GAME" +set fs_homepath "$home" +set net_enabled 0 +set logfile 2 $(measure_args) +exec measure.cfg ) > "$home/lldb.txt" 2>&1 &
+	( cd "$BUILD" && "./$DED_EXE" ${SERVER_ARGS:-} \
+		+set fs_basepath "$GAME" +set fs_homepath "$home" +set net_enabled 0 +set logfile 2 $(measure_args) +exec measure.cfg ) > "$home/server.txt" 2>&1 &
 	local pid=$!
 	# watchdog: once the last statistics are written (measure_stats), give the server 20 seconds to quit, then kill it
 	# (10 seconds cut the last lines of a busy server's statistics, 18 November 2026); checked every second, so that a

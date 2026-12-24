@@ -350,6 +350,13 @@ static shader_t* ShaderForShaderNum(int shaderNum, const int* lightmapNum, const
     return shader;
 }
 
+// a planar surface with its points and its indexes: the next one starts where its pointers can be read
+static int FaceDataSize(int numPoints, int numIndexes)
+{
+    const int size = sizeof(srfSurfaceFace_t) + sizeof(float[VERTEXSIZE]) * numPoints + sizeof(int) * numIndexes;
+    return PAD(size, static_cast<int>(alignof(srfSurfaceFace_t)));
+}
+
 /*
 ===============
 ParseFace
@@ -361,7 +368,6 @@ static void ParseFace(dsurface_t* ds, mapVert_t* verts, msurface_t* surf, int* i
     srfSurfaceFace_t* cv;
     int numPoints, numIndexes;
     int lightmapNum[MAXLIGHTMAPS];
-    int sfaceSize, ofsIndexes;
 
     for (i = 0; i < MAXLIGHTMAPS; i++) {
         lightmapNum[i] = LittleLong(ds->lightmapNum[i]);
@@ -386,17 +392,13 @@ static void ParseFace(dsurface_t* ds, mapVert_t* verts, msurface_t* surf, int* i
     numIndexes = LittleLong(ds->numIndexes);
 
     // create the srfSurfaceFace_t
-    sfaceSize = sizeof(*cv) + sizeof(cv->points[0]) * numPoints;
-    ofsIndexes = sfaceSize;
-    sfaceSize += sizeof(int) * numIndexes;
-
     cv = (srfSurfaceFace_t*)pFaceDataBuffer; // Mem_Allocate(R_RegistrationArena(), sfaceSize, memory::Tag::WORLD, memory::Fill::ZERO);
-    pFaceDataBuffer += sfaceSize;            // :-)
+    pFaceDataBuffer += FaceDataSize(numPoints, numIndexes);
 
     cv->surfaceType = surfaceType_t::SF_FACE;
     cv->numPoints = numPoints;
     cv->numIndices = numIndexes;
-    cv->ofsIndices = ofsIndexes;
+    cv->ofsIndices = sizeof(*cv) + sizeof(cv->points[0]) * numPoints;
 
     verts += LittleLong(ds->firstVert);
     for (i = 0; i < numPoints; i++) {
@@ -631,7 +633,7 @@ static void R_MovePatchSurfacesToHunk(world_t& worldData)
     for (int i = 0; i < worldData.numsurfaces; i++) {
         srfGridMesh_t* grid = (srfGridMesh_t*)worldData.surfaces[i].data;
         // if this surface is not a grid
-        if (grid->surfaceType != surfaceType_t::SF_GRID) {
+        if (*worldData.surfaces[i].data != surfaceType_t::SF_GRID) {
             continue;
         }
         const int size = (grid->width * grid->height - 1) * sizeof(drawVert_t) + sizeof(*grid);
@@ -694,11 +696,7 @@ static void R_LoadSurfaces(lump_t* surfs, lump_t* verts, lump_t* indexLump, worl
     for (i = 0; i < count; i++, in++) {
         switch (static_cast<mapSurfaceType_t>(LittleLong(in->surfaceType))) {
         case mapSurfaceType_t::MST_PLANAR: {
-
-            int sfaceSize = sizeof(srfSurfaceFace_t) + sizeof(float[VERTEXSIZE]) * LittleLong(in->numVerts);
-            sfaceSize += sizeof(int) * LittleLong(in->numIndexes);
-
-            iFaceDataSizeRequired += sfaceSize;
+            iFaceDataSizeRequired += FaceDataSize(LittleLong(in->numVerts), LittleLong(in->numIndexes));
             break;
         }
         default:

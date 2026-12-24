@@ -1423,7 +1423,7 @@ void CG_SaberClashFlare(void)
         return;
     }
 
-    vec3_t color;
+    vec4_t color;
     int x, y;
     float v, len = VectorNormalize(dif);
 
@@ -1436,7 +1436,7 @@ void CG_SaberClashFlare(void)
 
     CG_WorldCoordToScreenCoord(g_saberFlashPos, &x, &y);
 
-    VectorSet(color, 0.8f, 0.8f, 0.8f);
+    VectorSet4(color, 0.8f, 0.8f, 0.8f, 1.0f);
     cgi_R_SetColor(color);
 
     CG_DrawPic(x - (v * 300), y - (v * 300), v * 600, v * 600, cgi_R_RegisterShader("gfx/effects/saberFlare"));

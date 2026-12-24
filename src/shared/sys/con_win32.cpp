@@ -208,7 +208,9 @@ static void CON_Show(void)
     CHAR_INFO line[MAX_EDIT_LINE];
     WORD attrib;
 
-    GetConsoleScreenBufferInfo(qconsole_hout, &binfo);
+    // no console: the output is a file or a pipe, or the program was given none
+    if (!GetConsoleScreenBufferInfo(qconsole_hout, &binfo))
+        return;
 
     // if we're in the middle of printf, don't bother writing the buffer
     if (!qconsole_drawinput)
@@ -311,9 +313,10 @@ void CON_Init(void)
 
     FlushConsoleInputBuffer(qconsole_hin);
 
-    GetConsoleScreenBufferInfo(qconsole_hout, &info);
-    qconsole_attrib = info.wAttributes;
-    qconsole_backgroundAttrib = qconsole_attrib & (BACKGROUND_BLUE | BACKGROUND_GREEN | BACKGROUND_RED | BACKGROUND_INTENSITY);
+    if (GetConsoleScreenBufferInfo(qconsole_hout, &info)) {
+        qconsole_attrib = info.wAttributes;
+        qconsole_backgroundAttrib = qconsole_attrib & (BACKGROUND_BLUE | BACKGROUND_GREEN | BACKGROUND_RED | BACKGROUND_INTENSITY);
+    }
 
     SetConsoleTitle(CLIENT_WINDOW_TITLE " Dedicated Server Console");
 

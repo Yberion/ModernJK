@@ -97,7 +97,7 @@ void R_FixSharedVertexLodError_r(int start, srfGridMesh_t* grid1, world_t& world
         //
         grid2 = (srfGridMesh_t*)worldData.surfaces[j].data;
         // if this surface is not a grid
-        if (grid2->surfaceType != surfaceType_t::SF_GRID)
+        if (*worldData.surfaces[j].data != surfaceType_t::SF_GRID)
             continue;
         // if the LOD errors are already fixed for this patch
         if (grid2->lodFixed == 2)
@@ -246,7 +246,7 @@ void R_FixSharedVertexLodError(world_t& worldData)
         //
         grid1 = (srfGridMesh_t*)worldData.surfaces[i].data;
         // if this surface is not a grid
-        if (grid1->surfaceType != surfaceType_t::SF_GRID)
+        if (*worldData.surfaces[i].data != surfaceType_t::SF_GRID)
             continue;
         //
         if (grid1->lodFixed)
@@ -533,7 +533,7 @@ int R_StitchPatches(int grid1num, int grid2num, world_t& worldData)
                         row = grid2->height - 1;
                     else
                         row = 0;
-                    grid2 = R_GridInsertColumn(grid2, l + 1, row, grid1->verts[k - 1 + offset1].xyz, grid1->widthLodError[k + 1]);
+                    grid2 = R_GridInsertColumn(grid2, l + 1, row, grid1->verts[k - 1 + offset1].xyz, grid1->widthLodError[k - 1]);
                     grid2->lodStitched = false;
                     worldData.surfaces[grid2num].data = (surfaceType_t*)grid2;
                     return true;
@@ -580,7 +580,7 @@ int R_StitchPatches(int grid1num, int grid2num, world_t& worldData)
                         column = grid2->width - 1;
                     else
                         column = 0;
-                    grid2 = R_GridInsertRow(grid2, l + 1, column, grid1->verts[k - 1 + offset1].xyz, grid1->widthLodError[k + 1]);
+                    grid2 = R_GridInsertRow(grid2, l + 1, column, grid1->verts[k - 1 + offset1].xyz, grid1->widthLodError[k - 1]);
                     if (!grid2)
                         break;
                     grid2->lodStitched = false;
@@ -640,7 +640,7 @@ int R_StitchPatches(int grid1num, int grid2num, world_t& worldData)
                         row = grid2->height - 1;
                     else
                         row = 0;
-                    grid2 = R_GridInsertColumn(grid2, l + 1, row, grid1->verts[grid1->width * (k - 1) + offset1].xyz, grid1->heightLodError[k + 1]);
+                    grid2 = R_GridInsertColumn(grid2, l + 1, row, grid1->verts[grid1->width * (k - 1) + offset1].xyz, grid1->heightLodError[k - 1]);
                     grid2->lodStitched = false;
                     worldData.surfaces[grid2num].data = (surfaceType_t*)grid2;
                     return true;
@@ -687,7 +687,7 @@ int R_StitchPatches(int grid1num, int grid2num, world_t& worldData)
                         column = grid2->width - 1;
                     else
                         column = 0;
-                    grid2 = R_GridInsertRow(grid2, l + 1, column, grid1->verts[grid1->width * (k - 1) + offset1].xyz, grid1->heightLodError[k + 1]);
+                    grid2 = R_GridInsertRow(grid2, l + 1, column, grid1->verts[grid1->width * (k - 1) + offset1].xyz, grid1->heightLodError[k - 1]);
                     grid2->lodStitched = false;
                     worldData.surfaces[grid2num].data = (surfaceType_t*)grid2;
                     return true;
@@ -722,7 +722,7 @@ int R_TryStitchingPatch(int grid1num, world_t& worldData)
         //
         grid2 = (srfGridMesh_t*)worldData.surfaces[j].data;
         // if this surface is not a grid
-        if (grid2->surfaceType != surfaceType_t::SF_GRID)
+        if (*worldData.surfaces[j].data != surfaceType_t::SF_GRID)
             continue;
         // grids in the same LOD group should have the exact same lod radius
         if (grid1->lodRadius != grid2->lodRadius)
@@ -758,7 +758,7 @@ void R_StitchAllPatches(world_t& worldData)
             //
             grid1 = (srfGridMesh_t*)worldData.surfaces[i].data;
             // if this surface is not a grid
-            if (grid1->surfaceType != surfaceType_t::SF_GRID)
+            if (*worldData.surfaces[i].data != surfaceType_t::SF_GRID)
                 continue;
             //
             if (grid1->lodStitched)

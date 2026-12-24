@@ -2442,7 +2442,7 @@ NPC_ReserveCombatPoint
 bool NPC_ReserveCombatPoint(int combatPointID)
 {
     // Make sure it's valid
-    if (combatPointID > level.numCombatPoints)
+    if (combatPointID < 0 || combatPointID >= level.numCombatPoints)
         return false;
 
     // Make sure it's not already occupied
@@ -2467,7 +2467,7 @@ bool NPC_FreeCombatPoint(int combatPointID, bool failed)
         NPCInfo->lastFailedCombatPoint = combatPointID;
     }
     // Make sure it's valid
-    if (combatPointID > level.numCombatPoints)
+    if (combatPointID < 0 || combatPointID >= level.numCombatPoints)
         return false;
 
     // Make sure it's currently occupied

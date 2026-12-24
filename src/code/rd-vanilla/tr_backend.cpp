@@ -526,7 +526,7 @@ static inline bool R_WorldCoordToScreenCoordFloat(vec3_t worldCoord, float* x, f
 // used by RF_DISTORTION
 static inline bool R_WorldCoordToScreenCoord(vec3_t worldCoord, int* x, int* y)
 {
-    float xF, yF;
+    float xF = 0, yF = 0; // not given for a point behind the view
     bool retVal = R_WorldCoordToScreenCoordFloat(worldCoord, &xF, &yF);
     *x = (int)xF;
     *y = (int)yF;
@@ -949,15 +949,9 @@ const void* RB_StretchPic(const void* data)
     tess.indexes[numIndexes + 4] = numVerts + 0;
     tess.indexes[numIndexes + 5] = numVerts + 1;
 
-    byteAlias_t *baDest = nullptr, *baSource = (byteAlias_t*)&backEnd.color2D;
-    baDest = (byteAlias_t*)&tess.vertexColors[numVerts + 0];
-    baDest->ui = baSource->ui;
-    baDest = (byteAlias_t*)&tess.vertexColors[numVerts + 1];
-    baDest->ui = baSource->ui;
-    baDest = (byteAlias_t*)&tess.vertexColors[numVerts + 2];
-    baDest->ui = baSource->ui;
-    baDest = (byteAlias_t*)&tess.vertexColors[numVerts + 3];
-    baDest->ui = baSource->ui;
+    for (int i = 0; i < 4; i++) {
+        memcpy(&tess.vertexColors[numVerts + i], &backEnd.color2D, sizeof(backEnd.color2D));
+    }
 
     tess.xyz[numVerts][0] = cmd->x;
     tess.xyz[numVerts][1] = cmd->y;
@@ -1037,15 +1031,9 @@ const void* RB_RotatePic(const void* data)
     tess.indexes[numIndexes + 4] = numVerts + 0;
     tess.indexes[numIndexes + 5] = numVerts + 1;
 
-    byteAlias_t *baDest = nullptr, *baSource = (byteAlias_t*)&backEnd.color2D;
-    baDest = (byteAlias_t*)&tess.vertexColors[numVerts + 0];
-    baDest->ui = baSource->ui;
-    baDest = (byteAlias_t*)&tess.vertexColors[numVerts + 1];
-    baDest->ui = baSource->ui;
-    baDest = (byteAlias_t*)&tess.vertexColors[numVerts + 2];
-    baDest->ui = baSource->ui;
-    baDest = (byteAlias_t*)&tess.vertexColors[numVerts + 3];
-    baDest->ui = baSource->ui;
+    for (int i = 0; i < 4; i++) {
+        memcpy(&tess.vertexColors[numVerts + i], &backEnd.color2D, sizeof(backEnd.color2D));
+    }
 
     tess.xyz[numVerts][0] = m[0][0] * (-cmd->w) + m[2][0];
     tess.xyz[numVerts][1] = m[0][1] * (-cmd->w) + m[2][1];

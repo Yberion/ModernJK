@@ -622,8 +622,8 @@ static void RB_DrawVerticalSurfaceSprites(shaderStage_t* stage, shaderCommands_t
         }
         step = stage->ss->density * Q_rsqrtf(triarea);
 
-        randomindex = (byte)(v1[0] + v1[1] + v2[0] + v2[1] + v3[0] + v3[1]);
-        randominterval = (byte)(v1[0] + v2[1] + v3[2]) | 0x03; // Make sure the interval is at least 3, and always odd
+        randomindex = (byte)(int)(v1[0] + v1[1] + v2[0] + v2[1] + v3[0] + v3[1]);
+        randominterval = (byte)(int)(v1[0] + v2[1] + v3[2]) | 0x03; // Make sure the interval is at least 3, and always odd
         rightvectorcount = 0;
 
         for (posi = 0; posi < 1.0; posi += step) {
@@ -905,8 +905,8 @@ static void RB_DrawOrientedSurfaceSprites(shaderStage_t* stage, shaderCommands_t
         }
         step = stage->ss->density * Q_rsqrtf(triarea);
 
-        randomindex = (byte)(v1[0] + v1[1] + v2[0] + v2[1] + v3[0] + v3[1]);
-        randominterval = (byte)(v1[0] + v2[1] + v3[2]) | 0x03; // Make sure the interval is at least 3, and always odd
+        randomindex = (byte)(int)(v1[0] + v1[1] + v2[0] + v2[1] + v3[0] + v3[1]);
+        randominterval = (byte)(int)(v1[0] + v2[1] + v3[2]) | 0x03; // Make sure the interval is at least 3, and always odd
 
         for (posi = 0; posi < 1.0; posi += step) {
             for (posj = 0; posj < (1.0 - posi); posj += step) {
@@ -1178,15 +1178,15 @@ static void RB_DrawEffectSurfaceSprites(shaderStage_t* stage, shaderCommands_t* 
         }
         step = density * Q_rsqrtf(triarea);
 
-        randomindex = (byte)(v1[0] + v1[1] + v2[0] + v2[1] + v3[0] + v3[1]);
-        randominterval = (byte)(v1[0] + v2[1] + v3[2]) | 0x03; // Make sure the interval is at least 3, and always odd
+        randomindex = (byte)(int)(v1[0] + v1[1] + v2[0] + v2[1] + v3[0] + v3[1]);
+        randominterval = (byte)(int)(v1[0] + v2[1] + v3[2]) | 0x03; // Make sure the interval is at least 3, and always odd
 
         for (posi = 0; posi < 1.0f; posi += step) {
             for (posj = 0; posj < (1.0 - posi); posj += step) {
                 effecttime = (tr.refdef.time + 10000.0 * randomchart[randomindex]) / stage->ss->fxDuration;
                 effectpos = (float)effecttime - (int)effecttime;
 
-                randomindex2 = randomindex + effecttime;
+                randomindex2 = (byte)(int)(randomindex + effecttime);
                 randomindex += randominterval;
                 fa = posi + randomchart[randomindex2++] * step;
                 if (fa > 1.0f)

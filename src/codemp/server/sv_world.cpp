@@ -601,7 +601,7 @@ void SV_Trace(trace_t* results, const vec3_t start, const vec3_t mins, const vec
     VectorCopy(end, clip.end);
     clip.mins = mins;
     clip.maxs = maxs;
-    clip.passEntityNum = passEntityNum;
+    clip.passEntityNum = passEntityNum == -1 ? ENTITYNUM_NONE : passEntityNum; // the bots' traces that ignore nobody give -1
 
     // create the bounding box of the entire move
     // we can limit it to the part of the move not

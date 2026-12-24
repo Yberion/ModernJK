@@ -2985,13 +2985,14 @@ constexpr int MAX_POOL_SIZE = 512000;
 // I am using this for all the stuff like NPC client structures on server/client and
 // non-humanoid animations as well, which is why it is so large.
 
-static char bg_pool[MAX_POOL_SIZE];
+constexpr int POOL_ALIGNMENT = 8; // a pointer's, what the blocks hold at most
+alignas(POOL_ALIGNMENT) static char bg_pool[MAX_POOL_SIZE];
 static int bg_poolSize = 0;
 static int bg_poolTail = MAX_POOL_SIZE;
 
 void* BG_Alloc(int size)
 {
-    bg_poolSize = ((bg_poolSize + 0x00000003) & 0xfffffffc);
+    bg_poolSize = (bg_poolSize + POOL_ALIGNMENT - 1) & ~(POOL_ALIGNMENT - 1);
 
     if (bg_poolSize + size > bg_poolTail) {
         Q_Error(errorParm_t::ERR_DROP, "BG_Alloc: buffer exceeded tail ({} > {})", bg_poolSize + size, bg_poolTail);
@@ -3017,7 +3018,7 @@ void* BG_AllocUnaligned(int size)
 
 void* BG_TempAlloc(int size)
 {
-    size = ((size + 0x00000003) & 0xfffffffc);
+    size = (size + POOL_ALIGNMENT - 1) & ~(POOL_ALIGNMENT - 1);
 
     if (bg_poolTail - size < bg_poolSize) {
         Q_Error(errorParm_t::ERR_DROP, "BG_TempAlloc: buffer exceeded head ({} > {})", bg_poolTail - size, bg_poolSize);
@@ -3031,7 +3032,7 @@ void* BG_TempAlloc(int size)
 
 void BG_TempFree(int size)
 {
-    size = ((size + 0x00000003) & 0xfffffffc);
+    size = (size + POOL_ALIGNMENT - 1) & ~(POOL_ALIGNMENT - 1);
 
     if (bg_poolTail + size > MAX_POOL_SIZE) {
         Q_Error(errorParm_t::ERR_DROP, "BG_TempFree: tail greater than size ({} > {})", bg_poolTail + size, MAX_POOL_SIZE);

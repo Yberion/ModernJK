@@ -5616,6 +5616,10 @@ int CG_IsMindTricked(int trickIndex1, int trickIndex2, int trickIndex3, int tric
     int checkIn;
     int sub = 0;
 
+    if (client > 63) { // an NPC: the marks are the players'
+        return 0;
+    }
+
     if (cg_entities[client].currentState.forcePowersActive & Bit(forcePowers_t::FP_SEE)) {
         return 0;
     }

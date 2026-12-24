@@ -536,7 +536,7 @@ void NPC_BSFollowLeader(void)
         else {
             if (!Any(NPCS.NPCInfo->scriptFlags & scriptFlags_t::SCF_IGNORE_ALERTS)) {
                 int eventID = NPC_CheckAlertEvents(true, true, -1, false, alertEventLevel_e::AEL_MINOR);
-                if (level.alertEvents[eventID].level >= alertEventLevel_e::AEL_SUSPICIOUS &&
+                if (eventID > -1 && level.alertEvents[eventID].level >= alertEventLevel_e::AEL_SUSPICIOUS &&
                     Any(NPCS.NPCInfo->scriptFlags & scriptFlags_t::SCF_LOOK_FOR_ENEMIES)) {
                     NPCS.NPCInfo->lastAlertID = level.alertEvents[eventID].ID;
                     if (!level.alertEvents[eventID].owner || !level.alertEvents[eventID].owner->client || level.alertEvents[eventID].owner->health <= 0 ||

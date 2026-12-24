@@ -436,9 +436,9 @@ static void EnumerateField(const save_field_t* pField, const byte* pbBase)
         *(bool*)pv = (*(int*)pv != 0);
         break;
 
-    // These are pointers that are always recreated
+    // ICARUS's number, always given again
     case fieldtypeSAVE_t::F_NULL:
-        *(void**)pv = nullptr;
+        *(int*)pv = 0;
         break;
 
     case fieldtypeSAVE_t::F_IGNORE:

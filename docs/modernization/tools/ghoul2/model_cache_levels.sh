@@ -81,10 +81,9 @@ if [ "${ZONE:-0}" = 1 ]; then
 	PEAK=$!
 fi
 cd "$BIN" || exit 1
-# under lldb, as gamestats_windows.sh runs it: the clang dedicated server crashes without a console
-_NO_DEBUG_HEAP=1 lldb -b -o run -- ./modernjkded.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$(cygpath -m "$HOME_DIR/server")" \
+./modernjkded.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$(cygpath -m "$HOME_DIR/server")" \
 	+set net_port "$PORT" +set logfile 2 +set rconpassword session +set sv_maxclients 12 +set g_gametype 0 +set fraglimit 0 +set timelimit 0 \
-	+set com_debugSeed 7 +devmap "${maps[0]}" > "$HOME_DIR/server/lldb.txt" 2>&1 &
+	+set com_debugSeed 7 +devmap "${maps[0]}" > "$HOME_DIR/server/output.txt" 2>&1 &
 timeout $(( ${#maps[@]} * 12 + 120 )) ./modernjk.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$(cygpath -m "$HOME_DIR")" +set s_initsound 0 \
 	+set logfile 2 +set r_displayState 0 +set r_windowWidth 640 +set r_windowHeight 480 +set sensitivity 0 +set r_modelpoolmegs "${POOL:-20}" +exec session.cfg > "$HOME_DIR/stdout.txt" 2>&1
 echo "exit $?"

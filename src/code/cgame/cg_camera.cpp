@@ -1211,8 +1211,8 @@ CGCam_RenderScene
 */
 void CGCam_RenderScene(void)
 {
+    CG_CalcVrect(); // before the field of view, which takes its height
     CGCam_Update();
-    CG_CalcVrect();
 }
 
 /*

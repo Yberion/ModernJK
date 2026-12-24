@@ -58,7 +58,7 @@ void UI_SetActiveMenu(const char* menuname, const char* menuID);
 
 bool CL_InitCGameVM(void* gameLibrary)
 {
-    typedef intptr_t SyscallProc(intptr_t, ...);
+    typedef intptr_t SyscallProc(intptr_t*);
     typedef void DllEntryProc(SyscallProc*);
 
     DllEntryProc* dllEntry = (DllEntryProc*)Sys_LoadFunction(gameLibrary, "dllEntry");
@@ -80,7 +80,7 @@ bool CL_InitCGameVM(void* gameLibrary)
         return false;
     }
 
-    dllEntry(VM_DllSyscall);
+    dllEntry(CL_CgameSystemCalls);
 
     return true;
 }

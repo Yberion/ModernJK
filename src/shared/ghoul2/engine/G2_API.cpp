@@ -72,6 +72,25 @@ static size_t GetSizeOfGhoul2Info(const CGhoul2Info& g2Info)
     return size;
 }
 
+// a list in the buffer: its size, then its elements, which may start at any address
+template <typename List> static char* WriteList(char* buffer, const List& list)
+{
+    const int count = static_cast<int>(list.size());
+    memcpy(buffer, &count, sizeof(count));
+    return std::copy_n(reinterpret_cast<const char*>(list.data()), list.size() * sizeof(*list.data()), buffer + sizeof(count));
+}
+
+template <typename List> static const char* ReadList(const char* buffer, List& list)
+{
+    int count;
+    memcpy(&count, buffer, sizeof(count));
+    buffer += sizeof(count);
+    list.resize(count);
+    const size_t bytes = count * sizeof(*list.data());
+    std::copy_n(buffer, bytes, reinterpret_cast<char*>(list.data()));
+    return buffer + bytes;
+}
+
 static size_t SerializeGhoul2Info(char* buffer, const CGhoul2Info& g2Info)
 {
     char* base = buffer;
@@ -82,29 +101,9 @@ static size_t SerializeGhoul2Info(char* buffer, const CGhoul2Info& g2Info)
     memcpy(buffer, &g2Info.mModelindex, blockSize);
     buffer += blockSize;
 
-    // Surfaces vector + size
-    *(int*)buffer = g2Info.mSlist.size();
-    buffer += sizeof(int);
-
-    blockSize = g2Info.mSlist.size() * sizeof(surfaceInfo_t);
-    memcpy(buffer, g2Info.mSlist.data(), g2Info.mSlist.size() * sizeof(surfaceInfo_t));
-    buffer += blockSize;
-
-    // Bones vector + size
-    *(int*)buffer = g2Info.mBlist.size();
-    buffer += sizeof(int);
-
-    blockSize = g2Info.mBlist.size() * sizeof(boneInfo_t);
-    memcpy(buffer, g2Info.mBlist.data(), g2Info.mBlist.size() * sizeof(boneInfo_t));
-    buffer += blockSize;
-
-    // Bolts vector + size
-    *(int*)buffer = g2Info.mBltlist.size();
-    buffer += sizeof(int);
-
-    blockSize = g2Info.mBltlist.size() * sizeof(boltInfo_t);
-    memcpy(buffer, g2Info.mBltlist.data(), g2Info.mBltlist.size() * sizeof(boltInfo_t));
-    buffer += blockSize;
+    buffer = WriteList(buffer, g2Info.mSlist);
+    buffer = WriteList(buffer, g2Info.mBlist);
+    buffer = WriteList(buffer, g2Info.mBltlist);
 
     return static_cast<size_t>(buffer - base);
 }
@@ -121,31 +120,14 @@ static size_t DeserializeGhoul2Info(const char* buffer, CGhoul2Info& g2Info)
     // another model's marks
     g2Info.mGoreSetTag = 0;
 
-    // Surfaces vector
-    size = *(int*)buffer;
-    buffer += sizeof(int);
-
-    g2Info.mSlist.assign((surfaceInfo_t*)buffer, (surfaceInfo_t*)buffer + size);
-    buffer += sizeof(surfaceInfo_t) * size;
-
-    // Bones vector
-    size = *(int*)buffer;
-    buffer += sizeof(int);
-
-    g2Info.mBlist.assign((boneInfo_t*)buffer, (boneInfo_t*)buffer + size);
-    buffer += sizeof(boneInfo_t) * size;
+    buffer = ReadList(buffer, g2Info.mSlist);
+    buffer = ReadList(buffer, g2Info.mBlist);
     // the angles' matrices computed again: the models' cache they were kept for may have been made again
     for (boneInfo_t& bone : g2Info.mBlist) {
         bone.anglesInputs.valid = false;
     }
     g2Info.mBlist.Changed();
-
-    // Bolt vector
-    size = *(int*)buffer;
-    buffer += sizeof(int);
-
-    g2Info.mBltlist.assign((boltInfo_t*)buffer, (boltInfo_t*)buffer + size);
-    buffer += sizeof(boltInfo_t) * size;
+    buffer = ReadList(buffer, g2Info.mBltlist);
 
     return static_cast<size_t>(buffer - base);
 }

@@ -28,6 +28,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <code/qcommon/q_shared.h>
 
+#include <array>
+#include <type_traits>
+#include <utility>
+
 /*
 ==================================================================
 
@@ -69,8 +73,19 @@ typedef struct vm_s {
 
 extern vm_t cgvm;
 
-intptr_t VM_Call(cgameExport_t callnum, ...);
-intptr_t VM_DllSyscall(intptr_t arg, ...);
+// the cgame's vmMain takes eight arguments: those a call does not give are 0
+template <typename... Args> intptr_t VM_Call(cgameExport_t callnum, Args... args)
+{
+    static_assert(sizeof...(Args) <= 8 && !(std::is_floating_point_v<Args> || ...));
+    const std::array<intptr_t, 8> a = {(intptr_t)args...};
+
+    if (!cgvm.entryPoint) {
+        return -1;
+    }
+    return cgvm.entryPoint(std::to_underlying(callnum), a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]);
+}
+
+intptr_t CL_CgameSystemCalls(intptr_t* args);
 void CL_ShutdownCGame(void);
 
 #endif //__VMACHINE_H__

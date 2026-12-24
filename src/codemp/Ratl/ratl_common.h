@@ -560,16 +560,13 @@ template <class T, int SIZE, class NODE> struct value_semantics_node {
     static const T& ref(const TStorage* me) { return me->value; }
     // this ugly unsafe cast-hack is a backhanded way of getting the node data from the value data
     // this is so node support does not need to be added to the primitive containers
-    static NODE& node(TValue& v) { return *(NODE*)((unsigned char*)(&v) + size_t(&((TStorage*)0)->nodeData) - size_t(&((TStorage*)0)->value)); }
-    static const NODE& node(const TValue& v)
-    {
-        return *(const NODE*)((unsigned char*)(&v) + size_t(&((TStorage*)0)->nodeData) - size_t(&((TStorage*)0)->value));
-    }
+    static NODE& node(TValue& v) { return *(NODE*)((unsigned char*)(&v) + offsetof(TStorage, nodeData) - offsetof(TStorage, value)); }
+    static const NODE& node(const TValue& v) { return *(const NODE*)((unsigned char*)(&v) + offsetof(TStorage, nodeData) - offsetof(TStorage, value)); }
     static void swap(TStorage* s1, TStorage* s2) { mem::swap(&s1->value, &s2->value); }
     // this is hideous
     static int pointer_to_index(const void* s1, const void* s2)
     {
-        return ((TStorage*)(((unsigned char*)s1) - size_t(&((TStorage*)0)->value))) - ((TStorage*)(((unsigned char*)s2) - size_t(&((TStorage*)0)->value)));
+        return ((TStorage*)(((unsigned char*)s1) - offsetof(TStorage, value))) - ((TStorage*)(((unsigned char*)s2) - offsetof(TStorage, value)));
     }
 };
 
@@ -606,11 +603,8 @@ template <class T, int SIZE, class NODE> struct object_semantics_node {
     static const NODE& node(const TStorage* me) { return me->nodeData; }
     // this ugly unsafe cast-hack is a backhanded way of getting the node data from the value data
     // this is so node support does not need to be added to the primitive containers
-    static NODE& node(TValue& v) { return *(NODE*)((unsigned char*)(&v) + size_t(&((TStorage*)0)->nodeData) - size_t(&((TStorage*)0)->value)); }
-    static const NODE& node(const TValue& v)
-    {
-        return *(const NODE*)((unsigned char*)(&v) + size_t(&((TStorage*)0)->nodeData) - size_t(&((TStorage*)0)->value));
-    }
+    static NODE& node(TValue& v) { return *(NODE*)((unsigned char*)(&v) + offsetof(TStorage, nodeData) - offsetof(TStorage, value)); }
+    static const NODE& node(const TValue& v) { return *(const NODE*)((unsigned char*)(&v) + offsetof(TStorage, nodeData) - offsetof(TStorage, value)); }
     static void swap(TStorage* s1, TStorage* s2)
     {
         TValue temp(ref(s1));
@@ -620,7 +614,7 @@ template <class T, int SIZE, class NODE> struct object_semantics_node {
     // this is hideous
     static int pointer_to_index(const void* s1, const void* s2)
     {
-        return ((TStorage*)(((unsigned char*)s1) - size_t(&((TStorage*)0)->value))) - ((TStorage*)(((unsigned char*)s2) - size_t(&((TStorage*)0)->value)));
+        return ((TStorage*)(((unsigned char*)s1) - offsetof(TStorage, value))) - ((TStorage*)(((unsigned char*)s2) - offsetof(TStorage, value)));
     }
 };
 template <class T, int SIZE, int MAX_CLASS_SIZE, class NODE> struct virtual_semantics_node {
@@ -655,18 +649,15 @@ template <class T, int SIZE, int MAX_CLASS_SIZE, class NODE> struct virtual_sema
     static const NODE& node(const TStorage* me) { return me->nodeData; }
     // this ugly unsafe cast-hack is a backhanded way of getting the node data from the value data
     // this is so node support does not need to be added to the primitive containers
-    static NODE& node(TValue& v) { return *(NODE*)((unsigned char*)(&v) + size_t(&((TStorage*)0)->nodeData) - size_t(&((TStorage*)0)->value)); }
-    static const NODE& node(const TValue& v)
-    {
-        return *(const NODE*)((unsigned char*)(&v) + size_t(&((TStorage*)0)->nodeData) - size_t(&((TStorage*)0)->value));
-    }
+    static NODE& node(TValue& v) { return *(NODE*)((unsigned char*)(&v) + offsetof(TStorage, nodeData) - offsetof(TStorage, value)); }
+    static const NODE& node(const TValue& v) { return *(const NODE*)((unsigned char*)(&v) + offsetof(TStorage, nodeData) - offsetof(TStorage, value)); }
     // this is a bit suspicious, we are forced to do a memory swap, and for a class, that, say
     // stores a pointer to itself, it won't work right
     static void swap(TStorage* s1, TStorage* s2) { mem::swap(&s1->value, &s2->value); }
     // this is hideous
     static int pointer_to_index(const void* s1, const void* s2)
     {
-        return ((TStorage*)(((unsigned char*)s1) - size_t(&((TStorage*)0)->value))) - ((TStorage*)(((unsigned char*)s2) - size_t(&((TStorage*)0)->value)));
+        return ((TStorage*)(((unsigned char*)s1) - offsetof(TStorage, value))) - ((TStorage*)(((unsigned char*)s2) - offsetof(TStorage, value)));
     }
     template <class CAST_TO> static CAST_TO* verify_alloc(CAST_TO* p)
     {

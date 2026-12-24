@@ -176,9 +176,8 @@ if [ "$DEDICATED" = 1 ]; then
 	: > "$HOME_DIR/server/base/modernjk_server.cfg"
 	args=()
 	for (( i = 0; i < ${#GAME_SETTINGS[@]}; i += 2 )); do args+=(+set "${GAME_SETTINGS[i]}" "${GAME_SETTINGS[i + 1]}"); done
-	# under lldb, as gamestats_windows.sh runs it: the clang dedicated server crashes without a console
-	_NO_DEBUG_HEAP=1 lldb -b -o run -- ./modernjkded.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$(cygpath -m "$HOME_DIR/server")" \
-		+set net_port "$PORT" +set logfile 2 +set rconpassword session "${args[@]}" +devmap "$MAP" > "$HOME_DIR/server/lldb.txt" 2>&1 &
+	./modernjkded.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$(cygpath -m "$HOME_DIR/server")" \
+		+set net_port "$PORT" +set logfile 2 +set rconpassword session "${args[@]}" +devmap "$MAP" > "$HOME_DIR/server/output.txt" 2>&1 &
 fi
 timeout $(( SECONDS_PLAY + 120 )) ./modernjk.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$(cygpath -m "$HOME_DIR")" +set s_initsound 0 \
 	+set logfile 2 +set r_displayState 0 +set r_windowWidth 640 +set r_windowHeight 480 +set sensitivity 0 +exec session.cfg > "$HOME_DIR/stdout.txt" 2>&1

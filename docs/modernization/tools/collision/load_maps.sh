@@ -32,12 +32,12 @@ done
 	printf 'echo LOADED ALL\nquit\n'
 } > "$HOME_DIR/base/load_maps.cfg"
 
-# under lldb, as the game's scripts run it: started from a shell without a console, the server crashes on its own; a
-# map refused while it loads stops the server (its exit status 3), the maps after it are not loaded; a LAN server
+# a map refused while it loads stops the server (its exit status 3), the maps after it are not loaded; a LAN server
 # (dedicated 1) announces itself to no master server
-(cd "$BIN" && timeout 600 lldb -b -o run -- ./modernjkded.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$HOME_DIR" +set net_enabled 0 \
-	+set dedicated 1 +set logfile 2 +set developer 0 +exec load_maps.cfg > "$HOME_DIR/lldb.txt" 2>&1) || echo "the server did not end by itself"
-grep -a -o -E "CM_Load[A-Za-z]*: [^[]*" "$HOME_DIR/lldb.txt"
+(cd "$BIN" && timeout 600 ./modernjkded.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$HOME_DIR" +set net_enabled 0 \
+	+set dedicated 1 +set logfile 2 +set developer 0 +exec load_maps.cfg > "$HOME_DIR/server.txt" 2>&1)
+status=$?
+grep -a -o -E "CM_Load[A-Za-z]*: [^[]*" "$HOME_DIR/server.txt"
 
 grep -a -E "LOADING|LOADED ALL|ERROR|WARNING|CM_|refused|Couldn't" "$HOME_DIR/base/qconsole.log"
-grep -a -E "stop reason|exited with status" "$HOME_DIR/lldb.txt"
+echo "exit status $status"

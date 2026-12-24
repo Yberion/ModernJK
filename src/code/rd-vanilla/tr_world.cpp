@@ -797,5 +797,5 @@ void R_AddWorldSurfaces(void)
         tr.refdef.num_dlights = 32;
     }
 
-    R_RecursiveWorldNode(tr.world->nodes, 31, (1 << tr.refdef.num_dlights) - 1);
+    R_RecursiveWorldNode(tr.world->nodes, 31, static_cast<int>((1ULL << tr.refdef.num_dlights) - 1));
 }

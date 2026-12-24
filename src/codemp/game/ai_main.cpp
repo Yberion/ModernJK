@@ -1306,7 +1306,8 @@ void CheckForShorterRoutes(bot_state_t* bs, int newwpindex)
         i++;
     }
 
-    if (bestindex != newwpindex && bestindex != -1) { // we found a path we want to switch to, let's do it
+    // a neighbor the map's file names may not exist
+    if (bestindex != newwpindex && bestindex >= 0 && bestindex < gWPNum && gWPArray[bestindex]) { // we found a path we want to switch to, let's do it
         bs->wpCurrent = gWPArray[bestindex];
         bs->wpSwitchTime = level.time + 3000;
 
@@ -3461,7 +3462,8 @@ void GetIdealDestination(bot_state_t* bs)
                     bs->wpDestination = gWPArray[idleWP];
                 }
             }
-            else if (gWPArray[cWPIndex - 1] && gWPArray[cWPIndex - 1]->inuse && gWPArray[cWPIndex + 1] && gWPArray[cWPIndex + 1]->inuse) {
+            else if (cWPIndex > 0 && cWPIndex + 1 < gWPNum && gWPArray[cWPIndex - 1] && gWPArray[cWPIndex - 1]->inuse && gWPArray[cWPIndex + 1] &&
+                     gWPArray[cWPIndex + 1]->inuse) {
                 VectorSubtract(gWPArray[cWPIndex + 1]->origin, usethisvec, a);
                 plusLen = VectorLength(a);
                 VectorSubtract(gWPArray[cWPIndex - 1]->origin, usethisvec, a);
@@ -5847,7 +5849,8 @@ void StandardBotAI(bot_state_t* bs, float thinktime)
                 }
             }
         }
-        else if (gWPArray[goalWPIndex] && gWPArray[goalWPIndex]->inuse && !Any(gLevelFlags & botLevelFlags_t::LEVELFLAG_NOPOINTPREDICTION)) {
+        else if (goalWPIndex >= 0 && goalWPIndex < gWPNum && gWPArray[goalWPIndex] && gWPArray[goalWPIndex]->inuse &&
+                 !Any(gLevelFlags & botLevelFlags_t::LEVELFLAG_NOPOINTPREDICTION)) {
             VectorSubtract(gWPArray[goalWPIndex]->origin, bs->origin, a);
             vectoangles(a, ang);
             VectorCopy(ang, bs->goalAngles);
@@ -5887,7 +5890,7 @@ void StandardBotAI(bot_state_t* bs, float thinktime)
                 desiredIndex = bs->wpCurrent->index - 1;
             }
 
-            if (gWPArray[desiredIndex] && gWPArray[desiredIndex]->inuse && desiredIndex < gWPNum && desiredIndex >= 0 && PassWayCheck(bs, desiredIndex)) {
+            if (desiredIndex >= 0 && desiredIndex < gWPNum && gWPArray[desiredIndex] && gWPArray[desiredIndex]->inuse && PassWayCheck(bs, desiredIndex)) {
                 bs->wpCurrent = gWPArray[desiredIndex];
             }
             else {

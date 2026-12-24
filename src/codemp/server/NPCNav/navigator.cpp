@@ -469,7 +469,10 @@ CNavigator::CNavigator(void)
 #endif
 }
 
-CNavigator::~CNavigator(void) {}
+CNavigator::~CNavigator(void)
+{
+    Free();
+}
 
 /*
 -------------------------

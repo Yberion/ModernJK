@@ -621,7 +621,7 @@ void R_MovePatchSurfacesToHunk(world_t& worldData)
         //
         grid = (srfGridMesh_t*)worldData.surfaces[i].data;
         // if this surface is not a grid
-        if (grid->surfaceType != surfaceType_t::SF_GRID)
+        if (*worldData.surfaces[i].data != surfaceType_t::SF_GRID)
             continue;
         //
         size = (grid->width * grid->height - 1) * sizeof(drawVert_t) + sizeof(*grid);

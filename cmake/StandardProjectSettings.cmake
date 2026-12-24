@@ -29,3 +29,10 @@ endif()
 
 # compile_commands.json in the build folder, for clang-tidy, cppcheck and the editors
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# GCC marks some symbols (templates' and inline variables, {fmt}'s among them) as unique to the process, and a module that
+# holds one is never unloaded (dlclose): a game module would keep the last map's data. The libraries too: the modules
+# hold them.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+	add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-gnu-unique>)
+endif()

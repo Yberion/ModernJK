@@ -55,7 +55,7 @@ enum class fieldtypeSAVE_t {
     //	F_FLOAT,
     F_STRING,  // string
                //	F_VECTOR,
-    F_NULL,    // A ptr to null out
+    F_NULL,    // An int to put to 0
     F_ITEM,    // Item pointer handling
                //	F_MMOVE,			// Mmove pointer handling
     F_GCLIENT, // Client pointer handling

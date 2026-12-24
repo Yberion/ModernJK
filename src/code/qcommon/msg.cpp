@@ -26,6 +26,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "qcommon.h"
 #include <server/server.h>
 
+#include <algorithm>
+
 /*
 ==============================================================================
 
@@ -141,7 +143,7 @@ void MSG_WriteBits(msg_t* msg, int value, int bits)
         else {
             int r;
 
-            r = 1 << (bits - 1);
+            r = 1 << (-bits - 1);
 
             if (value > r - 1 || value < -r) {
                 overflows++;
@@ -525,8 +527,22 @@ entityState_t communication
 typedef struct {
     const char* name;
     size_t offset;
+    size_t size;
     int bits; // 0 = float
 } netField_t;
+
+// a field's bytes in an int, whatever its size: the flags of the player's state are bools, one after the other
+static int MSG_LoadField(const playerState_t* state, const netField_t* field)
+{
+    int value = 0;
+    memcpy(&value, (const byte*)state + field->offset, field->size);
+    return value;
+}
+
+static void MSG_StoreField(playerState_t* state, const netField_t* field, int value)
+{
+    memcpy((byte*)state + field->offset, &value, field->size);
+}
 
 // using the stringizing operator to save typing...
 #define NETF(x) #x, offsetof(entityState_t, x)
@@ -964,9 +980,9 @@ plyer_state_t communication
 */
 
 // using the stringizing operator to save typing...
-#define PSF(x) #x, offsetof(playerState_t, x)
+#define PSF(x) #x, offsetof(playerState_t, x), sizeof(playerState_t::x)
 
-static const netField_t playerStateFields[] = {
+static constexpr netField_t playerStateFields[] = {
     {PSF(commandTime), 32},
     {PSF(pm_type), 8},
     {PSF(bobCycle), 8},
@@ -1045,6 +1061,7 @@ static const netField_t playerStateFields[] = {
     {PSF(forceRageRecoveryTime), 32},
 #endif // !JK2_MODE
 };
+static_assert(std::ranges::all_of(playerStateFields, [](const netField_t& field) { return field.size <= sizeof(int); }));
 
 /*
 =============
@@ -1063,7 +1080,6 @@ void MSG_WriteDeltaPlayerstate(msg_t* msg, playerState_t* from, playerState_t* t
     int numFields;
     int c;
     const netField_t* field;
-    int *fromF, *toF;
 
     if (!from) {
         from = &dummy;
@@ -1074,16 +1090,15 @@ void MSG_WriteDeltaPlayerstate(msg_t* msg, playerState_t* from, playerState_t* t
 
     numFields = sizeof(playerStateFields) / sizeof(playerStateFields[0]);
     for (i = 0, field = playerStateFields; i < numFields; i++, field++) {
-        fromF = (int*)((byte*)from + field->offset);
-        toF = (int*)((byte*)to + field->offset);
+        const int value = MSG_LoadField(to, field);
 
-        if (*fromF == *toF) {
+        if (MSG_LoadField(from, field) == value) {
             MSG_WriteBits(msg, 0, 1); // no change
             continue;
         }
 
         MSG_WriteBits(msg, 1, 1); // changed
-        MSG_WriteField(msg, toF, field);
+        MSG_WriteField(msg, &value, field);
     }
     c = msg->cursize - c;
 
@@ -1191,7 +1206,6 @@ void MSG_ReadDeltaPlayerstate(msg_t* msg, playerState_t* from, playerState_t* to
     int numFields;
     int startBit, endBit;
     int print;
-    int *fromF, *toF;
     playerState_t dummy;
 
     if (!from) {
@@ -1219,15 +1233,10 @@ void MSG_ReadDeltaPlayerstate(msg_t* msg, playerState_t* from, playerState_t* to
 
     numFields = sizeof(playerStateFields) / sizeof(playerStateFields[0]);
     for (i = 0, field = playerStateFields; i < numFields; i++, field++) {
-        fromF = (int*)((byte*)from + field->offset);
-        toF = (int*)((byte*)to + field->offset);
-
-        if (!MSG_ReadBits(msg, 1)) {
-            // no change
-            *toF = *fromF;
-        }
-        else {
-            MSG_ReadField(msg, toF, field, print);
+        if (MSG_ReadBits(msg, 1)) { // changed
+            int value;
+            MSG_ReadField(msg, &value, field, print);
+            MSG_StoreField(to, field, value);
         }
     }
 

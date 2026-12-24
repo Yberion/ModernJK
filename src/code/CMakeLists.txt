@@ -36,7 +36,6 @@ target_sources(sp_engine_common INTERFACE
 	client/cl_parse.cpp
 	client/cl_scrn.cpp
 	client/cl_ui.cpp
-	client/vmachine.cpp
 	qcommon/cm_engine.cpp
 	qcommon/cmd.cpp
 	qcommon/common.cpp
