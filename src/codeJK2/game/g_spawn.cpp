@@ -740,7 +740,7 @@ char* G_NewString(const char* string)
 
     if (!string || !string[0]) {
         // Q_PrintlnError("G_NewString called with nullptr string!");
-        return (char*)string;
+        return nullptr;
     }
 
     l = strlen(string) + 1;

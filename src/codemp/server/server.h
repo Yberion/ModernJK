@@ -504,9 +504,6 @@ void SV_BotInitCvars(void);
 int SV_BotGetSnapshotEntity(int client, int ent);
 int SV_BotGetConsoleMessage(int client, char* buf, int size);
 
-void* Bot_GetMemoryGame(int size);
-void Bot_FreeMemoryGame(void* ptr);
-
 int BotImport_DebugPolygonCreate(int color, int numPoints, vec3_t* points);
 void BotImport_DebugPolygonDelete(int id);
 

@@ -12,8 +12,8 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 | 3 | the defects left, in the new code (decision 6; section 7.4 tells which), the string pool of the single player's game that a release build overflows (section 3.8) with them | ✅ done (23 December 2026, section 8: decisions 36 to 44) and audited the same day (section 8.4: decisions 45 and 46); VM validations ALL OK |
 | 4 | the modules' imports one set (decisions 5 and 29) | ✅ done (23 December 2026, section 9: decisions 47 to 54); VM validations ALL OK; audited the same day (section 9.4: decision 55), the audit's fixes validated on the VMs with part 5, ALL OK |
 | 5 | the review of what allocates outside the zone (decision 16) | ✅ done (23 December 2026, section 10: the allocations in play counted, what is never given back looked for; decisions 56 to 62) and audited the same day (section 10.6); VM validations ALL OK |
-| 6 | the whole program on mimalloc, measured (decision 17) | ⏳ |
-| 7 | the end: the load's time, the tick and the processes' memory against the code before the step, in the same session (decision 2) | ⏳ |
+| 6 | the whole program on mimalloc, measured (decision 17) | ❌ cancelled (23 December 2026, decision 63) |
+| 7 | the end: the load's time, the tick and the processes' memory against the code before the step, in the same session (decision 2) | ✅ done (24 December 2026, section 11: decisions 64 to 67): the loads and the tick the same, the memory the same but 3.5 MB reserved by decision 40; the whole step audited the same day (section 11.4: decisions 68 to 72); VM validations ALL OK |
 
 ## 2. The decisions
 
@@ -79,6 +79,16 @@ Plan step 38 ([../PLAN.md](../PLAN.md)), started on 14 December 2026: the two me
 60. **The effects' primitives left on `new`** (23 December 2026): about 2,250 a second in the multiplayer at most, all given back; a pool in the three games for a time no player sees was not judged worth it.
 61. **The single player's cgame keeps drawing from the game's stream** (23 December 2026), as decided on 25 November 2026 ([step-30-random-seed.md](step-30-random-seed.md)): about 360 calls to change for nothing a player sees.
 62. **The audit's points fixed** (23 December 2026, section 10.6), before the VM validations.
+63. **The whole program on mimalloc not tried** (23 December 2026; the part decision 17 had kept): at most 3,900 allocations a second in play (section 10.1), too few for an allocator's speed to be seen.
+64. **The loads timed in four programs** (24 December 2026): the multiplayer's client hosting its game, the dedicated server, Jedi Academy and Jedi Outcast, three maps each, the code before the step and the step's in alternate sessions (reference, new, new, reference).
+65. **The tick on Windows, the VPS only if it differs** (24 December 2026): three rounds of `tick_windows.sh`; the VPS with GCC only if the two builds are more than 1 % apart.
+66. **The memory's peaks taken from the loads' sessions** (24 December 2026): no session more; the detail by tag was compared in section 7.3.
+67. **The program's folder found with a path written with `/`** (24 December 2026, section 11.3), fixed after the measures' binaries were set aside, so that they stay those of part 5's commit.
+68. **An audit of the whole step** (24 December 2026, section 11.4): one reader over the step's seven commits, for what the parts' own audits could not see.
+69. **The server shut down before the client at a fatal error or a signal** (24 December 2026, section 11.4), as the single player's errors did.
+70. **An empty text copied is no text, in Jedi Outcast too** (24 December 2026, section 11.4): `G_NewString` gives null, as Jedi Academy's.
+71. **An entity's scripts' names and second model freed with it, Jedi Academy** (24 December 2026, section 11.4; decision 55 completed): at most 6 KB a level in the game's own maps, but nothing keeps them.
+72. **The step's leftovers removed** (24 December 2026, section 11.4).
 
 ## 3. Part 0: the inventory (14 December 2026)
 
@@ -602,3 +612,87 @@ clang's release, debug and AddressSanitizer builds without an error or a warning
 One reader over the part's change before its commit, given the code and seven questions; each point verified in the code, then fixed (decision 62). In the game's code: the wounds the array's delete forgot, the bot library's copy, the message of a write that fails (section 10.4), the contents of a point without the test of decision 56, and that test's limit, which two huge places close to each other passed. In the tool: the first function of each stack was missing, since the compiler had turned the last call of the allocation functions into a jump, and a session could end inside the seconds counted; the figures of section 10.1 were taken again. Two statements of this section were wrong and are corrected (the closing said left out of the figures, no other write past its place).
 
 Run again on the result, what these fixes touch: the three builds and their 25 tests (the points' contents added to the turned door's sweeps), clang-tidy on the collision, its fuzzer (57,000 inputs on three maps), the replay on the four maps, the scenarios, the Ghoul2 fuzzers, a demo and `artus_detention`'s session, all the same. The VM validations, on the result and on part 4's audit: ALL OK, GCC 15 (release, debug, AddressSanitizer) and clang (release, AddressSanitizer) on Linux, MSVC (release, debug, AddressSanitizer) on Windows, no compiler warning, the 25 tests passed in each.
+
+## 11. Part 7: the step's end (24 December 2026)
+
+### 11.1 The method
+
+- The code before the step: the worktree `E:/Git/jka/ModernJK_pre38` (decision 2), its sources clean, built anew whole; the step's: part 5's commit. Both with clang's release preset, the same configuration, their `bin` folders set aside before the measures.
+- The loads and the memory's peaks: `docs/modernization/tools/memory/load_times.py`. It reads each game's log while it is written, so that the code before the step is timed without a change; a load goes from the server's first line to the end of the last frame it holds up, what a player waits for. The first load of a map in a session is told apart from the second.
+- The tick: `docs/modernization/tools/gamestats/tick_windows.sh`, three rounds, the lowest kept, the hash of the games' statistics compared first.
+- The machine quiet, the virtual machines off.
+
+### 11.2 The results
+
+**The loads take the same time.** In milliseconds, the lower of the two sessions of each build; "again" is the map's second load in the session.
+
+| program | map | before | now | again, before | again, now |
+|---|---|---|---|---|---|
+| multiplayer, hosting | `mp/ffa3` | 555 | 558 | 372 | 375 |
+| | `mp/ctf5` | 316 | 316 | 314 | 313 |
+| | `mp/ffa1` | 339 | 336 | 353 | 339 |
+| dedicated server | `mp/ffa3` | 83 | 72 | 52 | 51 |
+| | `mp/ctf5` | 52 | 52 | 75 | 75 |
+| | `mp/ffa1` | 64 | 63 | 40 | 40 |
+| Jedi Academy | `t2_rancor` | 2,922 | 2,903 | 2,598 | 2,594 |
+| | `kor1` | 2,447 | 2,476 | 2,570 | 2,554 |
+| | `yavin1` | 2,101 | 2,114 | 2,130 | 2,124 |
+| Jedi Outcast | `artus_detention` | 1,694 | 1,700 | 1,029 | 1,037 |
+| | `yavin_swamp` | 2,784 | 2,768 | 1,462 | 1,462 |
+| | `kejim_post` | 1,664 | 1,709 | 1,744 | 1,736 |
+
+The six loads together: the multiplayer 2,249 ms before and 2,237 now, the dedicated server 366 and 353, Jedi Academy 14,768 and 14,765, Jedi Outcast 10,377 and 10,412. For one map the two sessions of a build are up to 15 ms apart in the multiplayer and 61 ms in the single player, so no map's difference tells a gain or a loss. The single player's `.shader` files read once a map in place of twice do not show in a load of 2 seconds.
+
+**The server's tick is the same.** Microseconds, the lowest of three rounds; the two builds play the same games at each round, those of step 34's end (`f5e81fbd`, `00216bee`, `fe2aad72`). The VPS was not needed (decision 65).
+
+| map | before | now | change |
+|---|---|---|---|
+| `mp/ffa3` | 118.9 | 118.4 | -0.4 % |
+| `mp/ctf5` | 126.0 | 126.0 | 0.0 % |
+| `mp/ffa2` | 113.4 | 113.6 | +0.2 % |
+
+**The memory's peaks**, in MB of 1,048,576 bytes, over the six loads, the higher of the two sessions:
+
+| program | private, before | private, now | working set, before | working set, now |
+|---|---|---|---|---|
+| multiplayer, hosting | 946.5 | 946.2 | 224.3 | 225.7 |
+| dedicated server | 137.4 | 139.8 | 48.1 | 47.9 |
+| Jedi Academy | 622.8 | 636.3 | 267.9 | 267.7 |
+| Jedi Outcast | 472.9 | 472.6 | 233.7 | 229.4 |
+
+- Jedi Academy's private peak moves from a session of one build to the next: four more sessions gave 623.0 and 629.5 MB before, 629.6 and 626.4 now. The engine's own count is steady: its peak 72.2 MB before, 75.8 now. Those 3.5 MB are the array of a frame's Ghoul2 surfaces (decision 40, 65,536 of 56 bytes in place of a ring of 2,048 outside the count), of which a frame touches only what it draws: the working set is the same.
+- The dedicated server's zone is the same to 5 bytes (40,912,696); its private peak is 1.4 MB higher (137.3 and 137.7 before, 139.1 and 138.8 now, two more sessions each): the level's arena reserves a block of 2 MiB for 0.2 MB of a server's level. The working set is the same.
+- The memory a `vid_restart` lost, which no session here shows, is in sections 8 to 10.
+
+### 11.3 Found on the way: a path written with `/` (decision 67)
+
+`Sys_Dirname` of Windows (`src/shared/sys/sys_win32.cpp`) cut the program's path at its last `\` only.
+
+| the game started by a script as `E:/games/ja/modernjk_sp.x86_64.exe` | before | now |
+|---|---|---|
+| its renderer | looked for in the folder above, or in the current one, then taken from the game's installed folder without a word: another build's | its own, beside it |
+| what is seen | with another version, "Couldn't initialize refresh"; with the same one built by another compiler, "SG: Not all expected data read" at each map of Jedi Academy | the game |
+
+Windows' Explorer, its shortcuts and Steam write `\`: a player who starts the game from them never met it.
+
+Checked: Jedi Outcast started from another folder by its whole path written with `/`, and Jedi Academy as `./modernjk_sp.x86_64.exe` (as every script here starts it), each loads its own renderer and plays its map; clang's release, debug and AddressSanitizer builds without a warning, their 25 tests passed.
+
+### 11.4 The whole step's audit (24 December 2026)
+
+One reader over the step's whole change (211 files), given the decisions but not the parts' audits, to follow each lifetime from end to end: the arenas on every path (a map, a `vid_restart`, the menu, a demo, a saved game, an error), the modules' boundaries, a fix made in one game and missing in another. Each point verified in the code, the first two reproduced in a game under the debugger.
+
+| found | before | now |
+|---|---|---|
+| a fatal error while hosting a game, multiplayer's client; older (decision 69) | the client shut down first and its renderer unloaded, then the server's game, which still calls it: a crash in `SV_G2API_HaveWeGhoul2Models`, the error's message never shown (`devmap mp/ffa3`, `developer 1`, `error`) | the server first: the message |
+| the same order at a signal (`Sys_SigHandler`), the three games' clients on Linux; older, read only | the same crash | the server first |
+| an NPC whose sounds' folder is empty in a mod's file, Jedi Outcast; brought by decision 55 (decision 70) | `G_NewString` gave back the empty text it was given, a local array: freed, it ended the game at the map's load (`kejim_post`, the stormtrooper's `sndcombat ""`). None of the game's 188 folders is empty, nor any of the 211,961 keys of its 45 maps' entities | null: the map plays. A spawned NPC no longer keeps the address of an array gone (older) |
+| an NPC's scripts' names and a droid's second model, Jedi Academy; brought by decision 55, whose copies nothing freed (decision 71) | kept until the level's end | freed with their entity: on `t2_rancor`, once the bodies are gone, 1,840 blocks in place of 1,893. `RunScript` keeps its own copy of the name it prints once the script has run, since a script can destroy its entity |
+| a comment on a dedicated server's second Ctrl+C on Windows, the dedicated renderer's `world_s::dataSize`, `Bot_GetMemoryGame` and `Bot_FreeMemoryGame`, which nothing calls (decision 72) | | corrected, removed |
+
+Found sound: the two arenas on every path above, the models' and the Ghoul2 instances' tables, the game's own blocks, the library's limits, the threads (only the main one allocates), the empty files, the interfaces' versions.
+
+Left: a renderer that does not start again after a `vid_restart` while hosting is a fatal error with no renderer left for the server's game to call: the crash of the first line stays there (read, not reproduced).
+
+The checks: clang's release, debug and AddressSanitizer builds without a warning, their 25 tests passed; the two defects replayed, the second with a saved game loaded and a `vid_restart` after it; `saber_texts.sh`, the four single player sessions and the scenarios (`golden: SAME`, `ghoul2: SAME`) the same as before; each freed text overwritten just before its free, by a line added for the check and taken out: the sessions the same, no overwritten name printed; the two saved games the same as section 7.3's. The VM validations, on part 7's change and the audit's together: ALL OK, GCC 15 (release, debug, AddressSanitizer) and clang (release, AddressSanitizer) on Linux, MSVC (release, debug, AddressSanitizer) on Windows, no compiler warning, the 25 tests passed in each.
+
+**The step is done.** Next in the plan's order: step 25, the renderer, which waits for ArcadiaRenderer ([step-25-renderer.md](step-25-renderer.md)).

@@ -3433,7 +3433,7 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 11, d
 
 **Why.** Plan step 38: two copies of one manager, their defects in both.
 
-**Gain.** The memory in use the same as before with a third of the blocks (3,194 on a client on `mp/ffa1`, where it had 9,106), 137 files fewer read at each map of the single player.
+**Gain.** The memory in use the same as before with a third of the blocks (3,194 on a client on `mp/ffa1`, where it had 9,106), 137 files fewer read at each map of the single player. The maps' loads and the server's tick take the same time as before (measured in the same session, nine maps loaded, three played by bots): the gain is in what is no longer lost and in the defects below.
 
 | fix | before | now |
 |---|---|---|
@@ -3457,6 +3457,9 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 11, d
 | a `vid_restart` in a level | the animated models' array lost each time: 1.4 MB in Jedi Academy, 350 KB in Jedi Outcast, 70 KB in the multiplayer | freed |
 | a saved game that does not exist loaded, single players | two bytes of another variable zeroed: a crash possible, by chance not seen; Jedi Outcast's message without the name (`'%s'`) | the message, with the name |
 | a blue team's vote for its leader (`callteamvote leader`), multiplayer | on every client, the scores shown at 0, the flags' state and the map's models lost | the vote alone |
+| the game started by a script with a path written with `/`, Windows | the renderer of another folder taken without a word: an error at the start or at each map | its own |
+| a fatal error while hosting a game, multiplayer | a crash, its message never shown | the message |
+| a mod's NPC with an empty text in its file, Jedi Outcast | the address of a text already gone kept for its sounds | no text |
 
 <details>
 <summary>Technical details</summary>
@@ -3470,6 +3473,6 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 11, d
 | the game modules' memory | the single players' `gi.Malloc`, `gi.Free`, `gi.bIsFromZone` and their cgames' system calls `CG_Z_MALLOC`, `CG_Z_FREE`; the multiplayer's `TrueMalloc`, `TrueFree`, `MemoryRemaining`, which no module called | `gi.Mem_Allocate`, `gi.Mem_Free`, `gi.Mem_Holds` in the single players, their cgames included; none in the multiplayer |
 | the interfaces | | `REF_API_VERSION` 24 in the multiplayer, 28 in the single player; the single players' `GAME_API_VERSION` 22; the multiplayer's `GAME_API_VERSION` 14, `CGAME_API_VERSION` 22, `UI_API_VERSION` 16 |
 
-The work: [progress/step-38-memory.md](progress/step-38-memory.md) sections 5 to 10, decisions 1 to 62.
+The work: [progress/step-38-memory.md](progress/step-38-memory.md) sections 5 to 11, decisions 1 to 72.
 
 </details>

@@ -694,8 +694,6 @@ typedef struct world_s {
     char name[MAX_QPATH];     // ie: maps/tim_dm2.bsp
     char baseName[MAX_QPATH]; // ie: tim_dm2
 
-    int dataSize;
-
     int numShaders;
     dshader_t* shaders;
 

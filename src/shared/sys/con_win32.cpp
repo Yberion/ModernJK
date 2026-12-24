@@ -104,7 +104,7 @@ static std::atomic<bool> ctrlReceived = false; // set once ctrlSignal is
 
 static BOOL WINAPI CON_CtrlHandler(DWORD sig)
 {
-    // a second one, the main thread not having taken the first: the program ended at once, nothing shut down
+    // a second one, whether the main thread has taken the first or not: the program ended at once, its shutdown left there
     if (ctrlReceived) {
         std::_Exit(2);
     }

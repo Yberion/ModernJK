@@ -296,8 +296,9 @@ void NORETURN Q_VError(errorParm_t code, fmt::string_view fmt, fmt::format_args 
         throw code;
     }
     else {
-        CL_Shutdown();
+        // the server first: its game still calls the renderer, which the client unloads
         SV_Shutdown(Q_Format("Server fatal crashed: {}\n", com_errorMessage).c_str());
+        CL_Shutdown();
     }
 
     Com_Shutdown();

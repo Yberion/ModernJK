@@ -7067,9 +7067,9 @@ void CQuake3GameInterface::RunScript(const gentity_t* pEntity, const char* strSc
     case scriptRegistration_t::SCRIPT_ALREADYREGISTERED:
         assert(pBuf);
         assert(iLength);
+        const std::string scriptName = strScriptName; // the script may free its entity, and the entity's text with it
         if (IIcarusInterface::GetIcarus()->Run(pEntity->m_iIcarusID, pBuf, iLength))
-            DebugPrintln(e_DebugPrintLevel::WL_VERBOSE, "{} Script {} executed by {} {}", level.time, (char*)strScriptName, pEntity->classname,
-                         pEntity->targetname);
+            DebugPrintln(e_DebugPrintLevel::WL_VERBOSE, "{} Script {} executed by {} {}", level.time, scriptName, pEntity->classname, pEntity->targetname);
         return;
     }
 }

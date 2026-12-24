@@ -381,30 +381,6 @@ void BotImport_BSPModelMinsMaxsOrigin(int modelnum, vec3_t angles, vec3_t outmin
 
 /*
 ==================
-BotImport_GetMemoryGame
-==================
-*/
-void* Bot_GetMemoryGame(int size)
-{
-    void* ptr;
-
-    ptr = Mem_Allocate(size, memory::Tag::BOTS, memory::Fill::ZERO);
-
-    return ptr;
-}
-
-/*
-==================
-BotImport_FreeMemoryGame
-==================
-*/
-void Bot_FreeMemoryGame(void* ptr)
-{
-    Mem_Free(ptr);
-}
-
-/*
-==================
 BotImport_GetMemory
 ==================
 */

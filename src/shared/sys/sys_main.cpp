@@ -745,11 +745,12 @@ void Sys_SigHandler(int signal)
     else {
         signalcaught = true;
         // VM_Forced_Unload_Start();
+        // the server first: its game still calls the renderer, which the client unloads
+        SV_Shutdown(Q_Format("Received signal {}", signal).c_str());
 #ifndef DEDICATED
         CL_Shutdown();
         // CL_Shutdown(Q_Format("Received signal {}", signal).c_str(), true, true);
 #endif
-        SV_Shutdown(Q_Format("Received signal {}", signal).c_str());
         // VM_Forced_Unload_Done();
     }
 

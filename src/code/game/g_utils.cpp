@@ -710,8 +710,12 @@ void G_FreeEntity(gentity_t* ed)
     G_FreeString(ed->classname);
     G_FreeString(ed->message);
     G_FreeString(ed->model);
+    G_FreeString(ed->model2);
 
     // scripting
+    for (const char* script : ed->behaviorSet) {
+        G_FreeString(script);
+    }
     G_FreeString(ed->script_targetname);
     G_FreeString(ed->cameraGroup);
     G_FreeString(ed->paintarget);
