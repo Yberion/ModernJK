@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //   sound_fuzz_text <work folder>
 #include <shared/sound/ambient/sets.h>
 #include <shared/sound/bank/bank.h>
+#include <shared/sound/host.h>
 #include <shared/sound/stream/dms.h>
 #include <shared/sound/zones/zones.h>
 
@@ -33,6 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <optional>
 #include <set>
 #include <span>

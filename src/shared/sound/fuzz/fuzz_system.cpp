@@ -27,6 +27,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // dms.dat or a sound.txt the input gives, restart the sound), every byte choosing the next call and its arguments; the sanitizers stop
 // at a read outside a buffer, a use after free or an undefined operation. Example, from an empty corpus:
 //   sound_fuzz_system <work folder>
+#include <shared/sound/host.h>
+#include <shared/sound/sound.h>
 #include <shared/sound/system.h>
 #include <shared/sound/zones/zones.h>
 

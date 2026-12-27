@@ -27,6 +27,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <botlib/botlib.h>
 #include "ai_main.h"
 
+#include <string_view>
+
 float gWPRenderTime = 0;
 float gDeactivated = 0;
 float gBotEdit = 0;
@@ -406,7 +408,7 @@ void CreateNewWP_FromObject(wpobject_t* wp)
     VectorCopy(wp->origin, gWPArray[gWPNum]->origin);
     gWPArray[gWPNum]->neighbornum = wp->neighbornum;
 
-    i = wp->neighbornum;
+    i = wp->neighbornum - 1;
 
     while (i >= 0) {
         gWPArray[gWPNum]->neighbors[i].num = wp->neighbors[i].num;
@@ -1503,12 +1505,11 @@ void CalculatePaths(void)
 
     while (i < gWPNum) {
         if (gWPArray[i] && gWPArray[i]->inuse && gWPArray[i]->neighbornum) {
-            while (gWPArray[i]->neighbornum >= 0) {
+            while (gWPArray[i]->neighbornum > 0) {
+                gWPArray[i]->neighbornum--;
                 gWPArray[i]->neighbors[gWPArray[i]->neighbornum].num = 0;
                 gWPArray[i]->neighbors[gWPArray[i]->neighbornum].forceJumpTo = 0;
-                gWPArray[i]->neighbornum--;
             }
-            gWPArray[i]->neighbornum = 0;
         }
 
         i++;
@@ -1806,11 +1807,12 @@ int LoadPathData(const char* filename)
     char* routePath;
     wpobject_t thiswp;
     int len;
-    int i, i_cv;
+    int i;
     int nei_num;
+    int ignoredNeighbors = 0;
+    constexpr int CURRENT_VAR_SIZE = 2048;
 
     i = 0;
-    i_cv = 0;
 
     routePath = (char*)B_TempAlloc(1024);
 
@@ -1832,35 +1834,38 @@ int LoadPathData(const char* filename)
     }
 
     fileString = (char*)B_TempAlloc(524288);
-    currentVar = (char*)B_TempAlloc(2048);
+    currentVar = (char*)B_TempAlloc(CURRENT_VAR_SIZE);
 
     trap->FS_Read(fileString, len, f);
 
-    if (fileString[i] == 'l') { // contains a "levelflags" entry..
-        char readLFlags[64];
-        i_cv = 0;
+    // The file's next field, up to one of these characters, into currentVar. A file comes with anyone's map: it may be cut
+    // anywhere, and a field too long is cut to its room.
+    const auto readField = [&](std::string_view ends) {
+        int size = 0;
 
-        while (fileString[i] != ' ') {
+        while (i < len && !ends.contains(fileString[i])) {
+            if (size < CURRENT_VAR_SIZE - 1) {
+                currentVar[size] = fileString[i];
+                size++;
+            }
             i++;
         }
+        currentVar[size] = '\0';
+    };
+
+    if (len > 0 && fileString[i] == 'l') { // contains a "levelflags" entry..
+        readField(" ");
         i++;
-        while (fileString[i] != '\n') {
-            readLFlags[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        readLFlags[i_cv] = 0;
+        readField("\n");
         i++;
 
-        gLevelFlags = static_cast<botLevelFlags_t>(atoi(readLFlags)); // the waypoint file's number
+        gLevelFlags = static_cast<botLevelFlags_t>(atoi(currentVar)); // the waypoint file's number
     }
     else {
         gLevelFlags = botLevelFlags_t::LEVELFLAG_NONE;
     }
 
     while (i < len) {
-        i_cv = 0;
-
         thiswp.index = 0;
         thiswp.flags = waypointFlags_t::WPFLAG_NONE;
         thiswp.inuse = 0;
@@ -1881,130 +1886,71 @@ int LoadPathData(const char* filename)
             nei_num++;
         }
 
-        while (fileString[i] != ' ') {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
+        readField(" ");
         thiswp.index = atoi(currentVar);
-
-        i_cv = 0;
         i++;
 
-        while (fileString[i] != ' ') {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
+        readField(" ");
         thiswp.flags = static_cast<waypointFlags_t>(atoi(currentVar)); // the waypoint file's number
-
-        i_cv = 0;
         i++;
 
-        while (fileString[i] != ' ') {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
+        readField(" ");
         thiswp.weight = Q_atof(currentVar);
+        i += 2;
 
-        i_cv = 0;
-        i++;
-        i++;
-
-        while (fileString[i] != ' ') {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
+        readField(" ");
         thiswp.origin[0] = Q_atof(currentVar);
-
-        i_cv = 0;
         i++;
 
-        while (fileString[i] != ' ') {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
+        readField(" ");
         thiswp.origin[1] = Q_atof(currentVar);
-
-        i_cv = 0;
         i++;
 
-        while (fileString[i] != ')') {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
-        }
-        currentVar[i_cv] = '\0';
-
+        readField(")");
         thiswp.origin[2] = Q_atof(currentVar);
-
         i += 4;
 
-        while (fileString[i] != '}') {
-            i_cv = 0;
-            while (fileString[i] != ' ' && fileString[i] != '-') {
-                currentVar[i_cv] = fileString[i];
-                i_cv++;
+        while (i < len && fileString[i] != '}') {
+            readField(" -");
+            const int neighbor = atoi(currentVar);
+            const bool forceJump = i < len && fileString[i] == '-';
+
+            if (forceJump) {
                 i++;
+                readField(" ");
             }
-            currentVar[i_cv] = '\0';
+            i++;
 
-            thiswp.neighbors[thiswp.neighbornum].num = atoi(currentVar);
-
-            if (fileString[i] == '-') {
-                i_cv = 0;
-                i++;
-
-                while (fileString[i] != ' ') {
-                    currentVar[i_cv] = fileString[i];
-                    i_cv++;
-                    i++;
-                }
-                currentVar[i_cv] = '\0';
-
-                thiswp.neighbors[thiswp.neighbornum].forceJumpTo = 999; // atoi(currentVar); //FJSR
-            }
-            else {
-                thiswp.neighbors[thiswp.neighbornum].forceJumpTo = 0;
+            if (thiswp.neighbornum >= MAX_NEIGHBOR_SIZE || neighbor < 0 || neighbor >= MAX_WPARRAY_SIZE) {
+                ignoredNeighbors++;
+                continue;
             }
 
+            thiswp.neighbors[thiswp.neighbornum].num = neighbor;
+            thiswp.neighbors[thiswp.neighbornum].forceJumpTo = forceJump ? 999 : 0; // atoi(currentVar); //FJSR
             thiswp.neighbornum++;
-
-            i++;
         }
 
-        i_cv = 0;
-        i++;
-        i++;
-
-        while (fileString[i] != '\n') {
-            currentVar[i_cv] = fileString[i];
-            i_cv++;
-            i++;
+        if (i >= len) {
+            Q_PrintlnWarning("botroutes/{}.wnt: the last waypoint is cut, ignored", filename);
+            break;
         }
-        currentVar[i_cv] = '\0';
+        i += 2;
 
+        readField("\n");
         thiswp.disttonext = Q_atof(currentVar);
 
         CreateNewWP_FromObject(&thiswp);
         i++;
     }
 
-    B_TempFree(524288); // fileString
-    B_TempFree(2048);   // currentVar
+    B_TempFree(524288);           // fileString
+    B_TempFree(CURRENT_VAR_SIZE); // currentVar
+
+    if (ignoredNeighbors) {
+        Q_PrintlnWarning("botroutes/{}.wnt: {} neighbors ignored, more than {} for a waypoint or not a waypoint's number", filename, ignoredNeighbors,
+                         MAX_NEIGHBOR_SIZE);
+    }
 
     trap->FS_Close(f);
 

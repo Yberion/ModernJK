@@ -1,6 +1,6 @@
 # What this branch changes compared with OpenJK
 
-Last update: 23 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 67), the blends from the pose they leave (section 70), your player and the bodies drawn and posed (sections 73 and 74), the animated models' code written once (sections 75 to 82), the engines' memory (section 83).
+Last update: 27 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 67), the blends from the pose they leave (section 70), your player and the bodies drawn and posed (sections 73 and 74), the animated models' code written once (sections 75 to 82), the engines' memory (section 83).
 
 This page lists every change of the branch, with its reason and what it gives. The work follows the goals stated in the [README](README.md): no loss of precision, no compatibility constraint, as few network settings as possible, a netcode other JKA forks can reuse, Windows and Linux. The measurements in full, and the history of each change, are in the step documents of [progress/](progress/README.md).
 
@@ -3518,5 +3518,32 @@ The work: [progress/step-38-memory.md](progress/step-38-memory.md) sections 5 to
 | GCC's Debug builds | a game module never unloaded (symbols unique to the process), its last map's data kept: crashes at a change of map | `-fno-gnu-unique` |
 
 The work: [progress/step-28-sanitizers.md](progress/step-28-sanitizers.md).
+
+</details>
+
+### 85. The bots' waypoint files
+
+**Before.** The reader of a map's waypoints (`botroutes/<map>.wnt`) trusted the file: a list of neighbors, a word or a file of any length was copied into arrays of a fixed size.
+
+**Now.** Every length is checked. What does not fit is ignored, with a warning in the console.
+
+**Why.** The file comes with the map, and a map can come from anyone: a file made on purpose could take control of the server.
+
+**Gain.** The defects below. The 20 files of the game are read as before.
+
+| fix | before | now |
+|---|---|---|
+| a waypoint with more than 32 neighbors, on a mod's map | memory written past the list; with 200 neighbors the server crashes when the map loads, at an address taken from the file | the first 32 kept |
+| a waypoint with 32 neighbors, then `bot_wp_save` | the next waypoint moved to x = 0, in the game and in the file | not moved |
+| a file cut before its end, or with a word too long | memory read or written past the file's | the waypoint cut is ignored |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| `LoadPathData` (`ai_wpnav.cpp`) | eight loops up to a character, without a limit | one reader of a field, limited to the file and to the field's array |
+| a neighbor's number | any | a waypoint's (0 to 4,095), or ignored |
+| `CalculatePaths`, `SV_BotCalculatePaths`, `CreateNewWP_FromObject` | the place after the last neighbor read and written | the neighbors alone |
 
 </details>

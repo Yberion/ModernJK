@@ -115,12 +115,11 @@ void SV_BotCalculatePaths(int /*rmg*/)
 
     while (i < gWPNum) {
         if (gWPArray[i] && gWPArray[i]->inuse && gWPArray[i]->neighbornum) {
-            while (gWPArray[i]->neighbornum >= 0) {
+            while (gWPArray[i]->neighbornum > 0) {
+                gWPArray[i]->neighbornum--;
                 gWPArray[i]->neighbors[gWPArray[i]->neighbornum].num = 0;
                 gWPArray[i]->neighbors[gWPArray[i]->neighbornum].forceJumpTo = 0;
-                gWPArray[i]->neighbornum--;
             }
-            gWPArray[i]->neighbornum = 0;
         }
 
         i++;
