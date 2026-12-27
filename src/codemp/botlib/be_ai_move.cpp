@@ -522,7 +522,7 @@ void BotSetBrushModelTypes(void)
             modelnum = 0;
 
         if (modelnum < 0 || modelnum >= MAX_MODELS) {
-            Q_Println("entity {} model number out of range", classname);
+            Q_PrintlnWarning("entity {} model number out of range", classname);
             continue;
         } // end if
 

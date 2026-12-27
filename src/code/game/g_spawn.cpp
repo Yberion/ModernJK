@@ -864,7 +864,7 @@ bool G_CallSpawn(gentity_t* ent)
     gitem_t* item;
 
     if (!ent->classname) {
-        Q_Println(S_COLOR_RED "G_CallSpawn: NULL classname");
+        Q_PrintlnError("G_CallSpawn: NULL classname");
         return false;
     }
 
@@ -979,7 +979,7 @@ void G_ParseField(const char* key, const char* value, gentity_t* ent)
                 int _iFieldsRead = Q_ScanFloats(value, vec, 3);
                 assert(_iFieldsRead == 3);
                 if (_iFieldsRead != 3) {
-                    Q_Println(S_COLOR_YELLOW "G_ParseField: VEC3 sscanf() failed to read 3 floats ('angle' key bug?)");
+                    Q_PrintlnWarning("G_ParseField: VEC3 sscanf() failed to read 3 floats ('angle' key bug?)");
                     delayedShutDown = level.time + 100;
                 }
                 ((float*)(b + f->ofs))[0] = vec[0];
@@ -991,7 +991,7 @@ void G_ParseField(const char* key, const char* value, gentity_t* ent)
                 int _iFieldsRead = Q_ScanFloats(value, vec4, 4);
                 assert(_iFieldsRead == 4);
                 if (_iFieldsRead != 4) {
-                    Q_Println(S_COLOR_YELLOW "G_ParseField: VEC4 sscanf() failed to read 4 floats");
+                    Q_PrintlnWarning("G_ParseField: VEC4 sscanf() failed to read 4 floats");
                     delayedShutDown = level.time + 100;
                 }
                 ((float*)(b + f->ofs))[0] = vec4[0];

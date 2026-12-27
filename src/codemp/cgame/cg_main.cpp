@@ -1450,11 +1450,11 @@ char* CG_GetMenuBuffer(const char* filename)
 
     len = trap->FS_Open(filename, &f, fsMode_t::FS_READ);
     if (!f) {
-        Q_Println(S_COLOR_RED "menu file not found: {}, using default", filename);
+        Q_PrintlnError("menu file not found: {}, using default", filename);
         return nullptr;
     }
     if (len >= MAX_MENUFILE) {
-        Q_Println(S_COLOR_RED "menu file too large: {} is {}, max allowed is {}", filename, len, MAX_MENUFILE);
+        Q_PrintlnError("menu file too large: {} is {}, max allowed is {}", filename, len, MAX_MENUFILE);
         trap->FS_Close(f);
         return nullptr;
     }
@@ -1915,7 +1915,7 @@ void CG_LoadMenus(const char* menuFile)
         if (Q_isanumber(menuFile)) // cg_hudFiles 1
             Q_Println(S_COLOR_GREEN "hud menu file skipped, using default");
         else
-            Q_Println(S_COLOR_YELLOW "hud menu file not found: {}, using default", menuFile);
+            Q_PrintlnWarning("hud menu file not found: {}, using default", menuFile);
 
         menuFile = "ui/jahud.txt";
         if (!UI_ReadMenuFile(menuFile, text)) {
@@ -2628,7 +2628,7 @@ extern "C" Q_EXPORT cgameExport_t* QDECL GetModuleAPI(int apiVersion, cgameImpor
     memset(&cge, 0, sizeof(cge));
 
     if (apiVersion != CGAME_API_VERSION) {
-        Q_Println("Mismatched CGAME_API_VERSION: expected {}, got {}", CGAME_API_VERSION, apiVersion);
+        Q_PrintlnError("Mismatched CGAME_API_VERSION: expected {}, got {}", CGAME_API_VERSION, apiVersion);
         return nullptr;
     }
 

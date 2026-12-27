@@ -38,7 +38,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/q_shared.h>
 #include "l_utils.h"
 #include "l_memory.h"
-#include "l_log.h"
 #include "l_crc.h"
 #include "l_libvar.h"
 #include "l_script.h"
@@ -887,7 +886,6 @@ void AAS_CreateAllRoutingCache(void)
                 continue;
             AAS_AreaTravelTimeToGoalArea(i, aasworld.areas[i].center, j, travelFlags_t::TFL_DEFAULT);
             // t = AAS_AreaTravelTimeToGoalArea(i, aasworld.areas[i].center, j, travelFlags_t::TFL_DEFAULT);
-            // Log_Write("traveltime from {} to {} is {}", i, j, t);
         } // end for
     } // end for
     aasworld.initialized = false;
@@ -1603,9 +1601,6 @@ int AAS_AreaRouteToGoalArea(int areanum, vec3_t origin, int goalareanum, travelF
     /*
     if (aasworld.frameroutingupdates > MAX_FRAMEROUTINGUPDATES)
     {
-#ifdef DEBUG
-        //Log_Write("WARNING: AAS_AreaTravelTimeToGoalArea: frame routing updates overflowed");
-#endif
         return 0;
     } //end if
     */
@@ -1971,8 +1966,6 @@ int AAS_RandomGoalArea(int areanum, travelFlags_t travelflags, int* goalareanum,
                     return true;
                 } // end if
                 VectorCopy(aasworld.areas[n].center, start);
-                if (!AAS_PointAreaNum(start))
-                    Log_Write("area {} center {:f} {:f} {:f} in solid?", n, start[0], start[1], start[2]);
                 VectorCopy(start, end);
                 end[2] -= 300;
                 trace = AAS_TraceClientBBox(start, end, presenceFlags_t::PRESENCE_CROUCH, -1);

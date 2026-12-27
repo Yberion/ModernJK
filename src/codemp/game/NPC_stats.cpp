@@ -1577,7 +1577,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     continue;
                 }
                 if (n < 0) {
-                    Q_Println("bad {} in NPC '{}'", token, NPCName);
+                    Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                     continue;
                 }
                 if (n != 100) {
@@ -1599,7 +1599,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     continue;
                 }
                 if (n < 0) {
-                    Q_Println("bad {} in NPC '{}'", token, NPCName);
+                    Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                     continue;
                 }
                 if (n != 100) {
@@ -1616,7 +1616,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     continue;
                 }
                 if (n < 0) {
-                    Q_Println("bad {} in NPC '{}'", token, NPCName);
+                    Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                     continue;
                 }
                 if (n != 100) {
@@ -1633,7 +1633,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     continue;
                 }
                 if (n < 0) {
-                    Q_Println("bad {} in NPC '{}'", token, NPCName);
+                    Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                     continue;
                 }
                 if (n != 100) {
@@ -1652,7 +1652,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         continue;
                     }
                     if (n < 1 || n > 5) {
-                        Q_Println("bad {} in NPC '{}'", token, NPCName);
+                        Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                         continue;
                     }
                     if (NPC->NPC) {
@@ -1668,7 +1668,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         continue;
                     }
                     if (n < 1 || n > 5) {
-                        Q_Println("bad {} in NPC '{}'", token, NPCName);
+                        Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                         continue;
                     }
                     if (NPC->NPC) {
@@ -1684,7 +1684,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         continue;
                     }
                     if (f < 0.0f) {
-                        Q_Println("bad {} in NPC '{}'", token, NPCName);
+                        Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                         continue;
                     }
                     if (NPC->NPC) {
@@ -1716,7 +1716,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         continue;
                     }
                     if (n < 30 || n > 180) {
-                        Q_Println("bad {} in NPC '{}'", token, NPCName);
+                        Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                         continue;
                     }
                     if (NPC->NPC) {
@@ -1732,7 +1732,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         continue;
                     }
                     if (n < 1 || n > 5) {
-                        Q_Println("bad {} in NPC '{}'", token, NPCName);
+                        Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                         continue;
                     }
                     if (NPC->NPC) {
@@ -1748,7 +1748,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         continue;
                     }
                     if (n < 1 || n > 5) {
-                        Q_Println("bad {} in NPC '{}'", token, NPCName);
+                        Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                         continue;
                     }
                     if (NPC->NPC) {
@@ -1764,7 +1764,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         continue;
                     }
                     if (n < 1 || n > 5) {
-                        Q_Println("bad {} in NPC '{}'", token, NPCName);
+                        Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                         continue;
                     }
                     if (NPC->NPC) {
@@ -1780,7 +1780,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         continue;
                     }
                     if (f < 0.0f) {
-                        Q_Println("bad {} in NPC '{}'", token, NPCName);
+                        Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                         continue;
                     }
                     if (NPC->NPC) {
@@ -1796,7 +1796,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         continue;
                     }
                     if (n < 30 || n > 180) {
-                        Q_Println("bad {} in NPC '{}'", token, NPCName);
+                        Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                         continue;
                     }
                     if (NPC->NPC) {
@@ -1812,7 +1812,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         continue;
                     }
                     if (f < 0.0f) {
-                        Q_Println("bad {} in NPC '{}'", token, NPCName);
+                        Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                         continue;
                     }
                     if (NPC->NPC) {
@@ -1828,7 +1828,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         continue;
                     }
                     if (f < 0.0f) {
-                        Q_Println("bad {} in NPC '{}'", token, NPCName);
+                        Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                         continue;
                     }
                     if (NPC->NPC) {
@@ -1942,7 +1942,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     continue;
                 }
                 if (n < 0) {
-                    Q_Println("bad {} in NPC '{}'", token, NPCName);
+                    Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                     continue;
                 }
                 if (NPC->NPC) {
@@ -1959,7 +1959,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     continue;
                 }
                 if (n < 0) {
-                    Q_Println("bad {} in NPC '{}'", token, NPCName);
+                    Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                     continue;
                 }
                 if (NPC->NPC) {
@@ -1975,7 +1975,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     continue;
                 }
                 if (n < 0) {
-                    Q_Println("bad {} in NPC '{}'", token, NPCName);
+                    Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                     continue;
                 }
                 if (NPC->NPC) {
@@ -1991,7 +1991,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     continue;
                 }
                 if (n < 0) {
-                    Q_Println("bad {} in NPC '{}'", token, NPCName);
+                    Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                     continue;
                 }
                 if (NPC->NPC) {
@@ -2007,7 +2007,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                     continue;
                 }
                 if (n < 0) {
-                    Q_Println("bad {} in NPC '{}'", token, NPCName);
+                    Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                     continue;
                 }
                 if (NPC->NPC) {
@@ -2094,7 +2094,7 @@ bool NPC_ParseParms(const char* NPCName, gentity_t* NPC)
                         continue;
                     }
                     if (n <= 0) {
-                        Q_Println("bad {} in NPC '{}'", token, NPCName);
+                        Q_PrintlnWarning("bad {} in NPC '{}'", token, NPCName);
                         continue;
                     }
                     if (NPC->NPC) {
@@ -3096,7 +3096,7 @@ void NPC_LoadParms(void)
         len = trap->FS_Open(Q_Format("ext_data/NPCs/{}", holdChar).c_str(), &f, fsMode_t::FS_READ);
 
         if (len == -1) {
-            Q_Println("error reading file");
+            Q_PrintlnError("error reading file {}", holdChar);
         }
         else {
             if (totallen + len >= MAX_NPC_DATA_SIZE) {

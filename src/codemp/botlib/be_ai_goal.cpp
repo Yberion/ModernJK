@@ -40,7 +40,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "l_utils.h"
 #include "l_libvar.h"
 #include "l_memory.h"
-#include "l_log.h"
 #include "l_script.h"
 #include "l_precomp.h"
 #include "l_struct.h"
@@ -325,9 +324,6 @@ int* ItemWeightIndex(weightconfig_t* iwc, itemconfig_t* ic)
 
     for (i = 0; i < ic->numiteminfo; i++) {
         index[i] = FindFuzzyWeight(iwc, ic->iteminfo[i].classname);
-        if (index[i] < 0) {
-            Log_Write("item info {} \"{}\" has no fuzzy weight\r\n", i, ic->iteminfo[i].classname);
-        } // end if
     } // end for
     return index;
 } // end of the function ItemWeightIndex
@@ -526,13 +522,6 @@ void BotInitLevelItems(void)
     if (!AAS_Loaded())
         return;
 
-    // validate the modelindexes of the item info
-    for (i = 0; i < ic->numiteminfo; i++) {
-        if (!ic->iteminfo[i].modelindex) {
-            Log_Write("item {} has modelindex 0", ic->iteminfo[i].classname);
-        } // end if
-    } // end for
-
     for (ent = AAS_NextBSPEntity(0); ent; ent = AAS_NextBSPEntity(ent)) {
         if (!AAS_ValueForBSPEpairKey(ent, "classname", classname, MAX_EPAIRKEY))
             continue;
@@ -545,7 +534,6 @@ void BotInitLevelItems(void)
                 break;
         } // end for
         if (i >= ic->numiteminfo) {
-            Log_Write("entity {} unknown item\r\n", classname);
             continue;
         } // end if
         // get the origin of the item
@@ -567,7 +555,6 @@ void BotInitLevelItems(void)
                 if (trace.fraction >= 1) {
                     // if the item is not reachable from a jumppad
                     goalareanum = AAS_BestReachableFromJumpPadArea(origin, ic->iteminfo[i].mins, ic->iteminfo[i].maxs);
-                    Log_Write("item {} reachable from jumppad area {}\r\n", ic->iteminfo[i].classname, goalareanum);
                     // Q_Println("item {} reachable from jumppad area {}\r", ic->iteminfo[i].classname, goalareanum);
                     if (!goalareanum)
                         continue;
@@ -665,28 +652,6 @@ void BotResetAvoidGoals(int goalstate)
     Com_Memset(gs->avoidgoals, 0, MAX_AVOIDGOALS * sizeof(int));
     Com_Memset(gs->avoidgoaltimes, 0, MAX_AVOIDGOALS * sizeof(float));
 } // end of the function BotResetAvoidGoals
-//===========================================================================
-//
-// Parameter:				-
-// Returns:					-
-// Changes Globals:		-
-//===========================================================================
-void BotDumpAvoidGoals(int goalstate)
-{
-    int i;
-    bot_goalstate_t* gs;
-    char name[32];
-
-    gs = BotGoalStateFromHandle(goalstate);
-    if (!gs)
-        return;
-    for (i = 0; i < MAX_AVOIDGOALS; i++) {
-        if (gs->avoidgoaltimes[i] >= AAS_Time()) {
-            BotGoalName(gs->avoidgoals[i], name, 32);
-            Log_Write("avoid goal {}, number {} for {:f} seconds", name, gs->avoidgoals[i], gs->avoidgoaltimes[i] - AAS_Time());
-        } // end if
-    } // end for
-} // end of the function BotDumpAvoidGoals
 //===========================================================================
 //
 // Parameter:				-
@@ -1040,9 +1005,6 @@ void BotUpdateEntityItems(void)
                         // also update the goal area number
                         li->goalareanum = AAS_BestReachableArea(li->origin, ic->iteminfo[li->iteminfo].mins, ic->iteminfo[li->iteminfo].maxs, li->goalorigin);
                     } // end if
-#ifdef DEBUG
-                    Log_Write("linked item {} to an entity", ic->iteminfo[li->iteminfo].classname);
-#endif // DEBUG
                     break;
                 } // end if
             } // end else
@@ -1100,26 +1062,6 @@ void BotUpdateEntityItems(void)
 // Returns:					-
 // Changes Globals:		-
 //===========================================================================
-void BotDumpGoalStack(int goalstate)
-{
-    int i;
-    bot_goalstate_t* gs;
-    char name[32];
-
-    gs = BotGoalStateFromHandle(goalstate);
-    if (!gs)
-        return;
-    for (i = 1; i <= gs->goalstacktop; i++) {
-        BotGoalName(gs->goalstack[i].number, name, 32);
-        Log_Write("{}: {}", i, name);
-    } // end for
-} // end of the function BotDumpGoalStack
-//===========================================================================
-//
-// Parameter:				-
-// Returns:					-
-// Changes Globals:		-
-//===========================================================================
 void BotPushGoal(int goalstate, bot_goal_t* goal)
 {
     bot_goalstate_t* gs;
@@ -1129,7 +1071,6 @@ void BotPushGoal(int goalstate, bot_goal_t* goal)
         return;
     if (gs->goalstacktop >= MAX_GOALSTACK - 1) {
         Q_PrintlnError("goal heap overflow");
-        BotDumpGoalStack(goalstate);
         return;
     } // end if
     gs->goalstacktop++;

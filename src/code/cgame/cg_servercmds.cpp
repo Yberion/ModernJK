@@ -248,7 +248,7 @@ static void CG_ServerCommand(void)
         return;
     }
 
-    Q_Println("Unknown client game command: {}", cmd);
+    Q_PrintlnWarning("Unknown client game command: {}", cmd);
 }
 
 /*

@@ -76,7 +76,7 @@ bool CL_InitCGameVM(void* gameLibrary)
         const char* gamename = "jagame";
 #endif
 
-        Q_Println("CL_InitCGameVM: client game entry point not found in {}" ARCH_STRING DLL_EXT ": {}", gamename, Sys_LibraryError());
+        Q_PrintlnError("CL_InitCGameVM: client game entry point not found in {}" ARCH_STRING DLL_EXT ": {}", gamename, Sys_LibraryError());
         return false;
     }
 

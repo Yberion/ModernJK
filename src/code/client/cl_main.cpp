@@ -1164,7 +1164,7 @@ void CL_InitRef(void)
     Q_FormatTo(dllName, "{}_" ARCH_STRING DLL_EXT, cl_renderer->string);
 
     if (!(rendererLib = Sys_LoadDll(dllName, false)) && strcmp(cl_renderer->string, cl_renderer->resetString)) {
-        Q_Println("failed: trying to load fallback renderer");
+        Q_PrintlnWarning("the renderer {} failed to load, trying the default one", dllName);
         Cvar_ForceReset("cl_renderer");
 
         Q_FormatTo(dllName, DEFAULT_RENDER_LIBRARY "_" ARCH_STRING DLL_EXT);

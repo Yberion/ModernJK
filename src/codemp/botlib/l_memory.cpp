@@ -37,7 +37,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <qcommon/q_shared.h>
 #include "botlib.h"
-#include "l_log.h"
 #include "l_memory.h"
 #include "be_interface.h"
 #include <cstddef>
@@ -298,24 +297,7 @@ void PrintUsedMemorySize(void)
 //===========================================================================
 void PrintMemoryLabels(void)
 {
-    memoryblock_t* block;
-    int i;
-
     PrintUsedMemorySize();
-    i = 0;
-    Log_Write("============= Botlib memory log ==============\r\n");
-    Log_Write("\r\n");
-    for (block = memoryblocks; block; block = block->next) {
-#ifdef MEMDEBUG
-        if (block->id == HUNK_ID) {
-            Log_Write("{:6}, hunk {}, {:8}: {:>24} line {:6}: {}\r\n", i, block->ptr, block->size, block->file, block->line, block->label);
-        } // end if
-        else {
-            Log_Write("{:6},      {}, {:8}: {:>24} line {:6}: {}\r\n", i, block->ptr, block->size, block->file, block->line, block->label);
-        } // end else
-#endif // MEMDEBUG
-        i++;
-    } // end for
 } // end of the function PrintMemoryLabels
 //===========================================================================
 //

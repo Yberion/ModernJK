@@ -439,8 +439,6 @@ MISC
 
 void Info_Print(const char* s);
 
-void Com_BeginRedirect(char* buffer, int buffersize, void (*flush)(char*));
-void Com_EndRedirect(void);
 void NORETURN Com_Quit_f(void);
 int Com_EventLoop(void);
 int Com_Milliseconds(void);
@@ -463,6 +461,8 @@ void Com_StartupVariable(const char* match);
 // only a set with the exact name.  Only used during startup.
 
 extern cvar_t* com_developer;
+extern cvar_t* com_logfile;
+extern cvar_t* com_timestamps;
 extern cvar_t* com_speeds;
 extern cvar_t* com_timescale;
 extern cvar_t* com_fixedtime;

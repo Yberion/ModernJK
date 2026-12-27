@@ -18,7 +18,7 @@ for (( k = 0; k < K; k++ )); do
 done
 wait
 echo "slices done in $(( $(date +%s) - start )) s"
-for (( k = 0; k < K; k++ )); do grep -a "TMPVIS3 slice" "$SCR/v3_${tag}_s$k/base/qconsole.log" | sed 's/^[0-9-]* [0-9:]* //'; done | sort -t, -k1 | head -3
+for (( k = 0; k < K; k++ )); do grep -a "TMPVIS3 slice" "$SCR/v3_${tag}_s$k/base/qconsole_server.log" | sed 's/^[0-9-]* [0-9:]* //'; done | sort -t, -k1 | head -3
 home="$SCR/v3_${tag}_game"
 rm -rf "$home"; mkdir -p "$home/base"
 cp "$BUILD/jampgamex86_64.dll" "$home/base/"
@@ -38,4 +38,4 @@ names=(Alora Chewbacca Cultist Desann Gran Noghri Rodian Tavion)
 } > "$home/base/g.cfg"
 ( cd "$BUILD" && lldb -b -o run -- ./modernjkded.x86_64.exe \
 	+set fs_basepath "$GAME" +set fs_homepath "$home" +set net_enabled 0 +set dedicated 1 +set logfile 2 +exec g.cfg ) > "$home/lldb.txt" 2>&1
-grep -a "TMPVIS" "$home/base/qconsole.log" | sed 's/^[0-9-]* [0-9:]* //'
+grep -a "TMPVIS" "$home/base/qconsole_server.log" | sed 's/^[0-9-]* [0-9:]* //'

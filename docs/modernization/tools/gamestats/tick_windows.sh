@@ -21,7 +21,7 @@ for map in ffa3 ctf5 ffa2; do
 		t="tk_${b}_$map"
 		BUILD=$(cygpath -m "${BIN[$b]}") GAMESTATS_DIR=$(cygpath -m "$OUT") SEED=5 FAST=1 MAP=mp/$map \
 			bash "$HERE/gamestats_windows.sh" 3 "$t|$(cygpath -m "${BIN[$b]}")/jampgamex86_64.dll" > /dev/null
-		log="$OUT/gs_$t/base/qconsole.log"
+		log="$OUT/gs_$t/base/qconsole_server.log"
 		us=$(grep -a -o 'server frames [0-9]*, [0-9.]* us each' "$log" | tail -1 | awk '{print $4}')
 		h=$(grep -a "game statistics" "$log" | tail -1 | cut -d' ' -f3- | md5sum | cut -c1-8)
 		echo "$map $b $us $h"

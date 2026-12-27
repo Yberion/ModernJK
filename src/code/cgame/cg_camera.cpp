@@ -1348,7 +1348,7 @@ void CGCam_NotetrackProcessFov(const char* addlArg)
     char t[64];
 
     if (!addlArg || !addlArg[0]) {
-        Q_Println("camera roff 'fov' notetrack missing fov argument");
+        Q_PrintlnWarning("camera roff 'fov' notetrack missing fov argument");
         return;
     }
     if (isdigit(addlArg[a])) {
@@ -1381,7 +1381,7 @@ void CGCam_NotetrackProcessFovZoom(const char* addlArg)
     float beginFOV = 0, endFOV = 0, fovTime = 0;
 
     if (!addlArg || !addlArg[0]) {
-        Q_Println("camera roff 'fovzoom' notetrack missing arguments");
+        Q_PrintlnWarning("camera roff 'fovzoom' notetrack missing arguments");
         return;
     }
     //
@@ -1430,7 +1430,7 @@ void CGCam_NotetrackProcessFovZoom(const char* addlArg)
             fovTime = Q_atof(t);
         }
         else {
-            Q_Println("camera roff 'fovzoom' notetrack missing 'time' argument");
+            Q_PrintlnWarning("camera roff 'fovzoom' notetrack missing 'time' argument");
             return;
         }
 #ifndef FINAL_BUILD
@@ -1452,7 +1452,7 @@ void CGCam_NotetrackProcessFovZoom(const char* addlArg)
         CGCam_Zoom2(beginFOV, endFOV, fovTime);
     }
     else {
-        Q_Println("camera roff 'fovzoom' notetrack missing 'end fov' argument");
+        Q_PrintlnWarning("camera roff 'fovzoom' notetrack missing 'end fov' argument");
         return;
     }
 }
@@ -1463,7 +1463,7 @@ void CGCam_NotetrackProcessFovAccel(const char* addlArg)
     float beginFOV = 0, fovDelta = 0, fovDelta2 = 0, fovTime = 0;
 
     if (!addlArg || !addlArg[0]) {
-        Q_Println("camera roff 'fovaccel' notetrack missing arguments");
+        Q_PrintlnWarning("camera roff 'fovaccel' notetrack missing arguments");
         return;
     }
     //
@@ -1526,7 +1526,7 @@ void CGCam_NotetrackProcessFovAccel(const char* addlArg)
                 fovTime = Q_atof(t);
             }
             else {
-                Q_Println("camera roff 'fovaccel' notetrack missing 'time' argument");
+                Q_PrintlnWarning("camera roff 'fovaccel' notetrack missing 'time' argument");
                 return;
             }
             if (cg_roffdebug.integer) {
@@ -1535,12 +1535,12 @@ void CGCam_NotetrackProcessFovAccel(const char* addlArg)
             CGCam_ZoomAccel(beginFOV, fovDelta, fovDelta2, fovTime);
         }
         else {
-            Q_Println("camera roff 'fovaccel' notetrack missing 'delta2' argument");
+            Q_PrintlnWarning("camera roff 'fovaccel' notetrack missing 'delta2' argument");
             return;
         }
     }
     else {
-        Q_Println("camera roff 'fovaccel' notetrack missing 'delta' argument");
+        Q_PrintlnWarning("camera roff 'fovaccel' notetrack missing 'delta' argument");
         return;
     }
 }
@@ -1619,21 +1619,21 @@ static void CG_RoffNotetrackCallback(const char* notetrack)
             CGCam_NotetrackProcessFov(addlArg);
             return;
         }
-        Q_Println("camera roff 'fov' notetrack missing fov argument");
+        Q_PrintlnWarning("camera roff 'fov' notetrack missing fov argument");
     }
     else if (strcmp(type, "fovzoom") == 0) {
         if (addlArgs) {
             CGCam_NotetrackProcessFovZoom(addlArg);
             return;
         }
-        Q_Println("camera roff 'fovzoom' notetrack missing 'begin fov' argument");
+        Q_PrintlnWarning("camera roff 'fovzoom' notetrack missing 'begin fov' argument");
     }
     else if (strcmp(type, "fovaccel") == 0) {
         if (addlArgs) {
             CGCam_NotetrackProcessFovAccel(addlArg);
             return;
         }
-        Q_Println("camera roff 'fovaccel' notetrack missing 'begin fov' argument");
+        Q_PrintlnWarning("camera roff 'fovaccel' notetrack missing 'begin fov' argument");
     }
 }
 
@@ -1658,7 +1658,7 @@ void CGCam_StartRoff(char* roff)
 
     if (!G_LoadRoff(roff)) {
         // The load failed so don't turn on the roff playback...
-        Q_Println(S_COLOR_RED "ROFF camera playback failed");
+        Q_PrintlnError("ROFF camera playback failed");
         return;
     };
 

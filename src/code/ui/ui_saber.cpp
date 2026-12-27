@@ -74,12 +74,12 @@ bool UI_ParseLiteral(const char** data, const char* string)
 
     token = COM_ParseExt(data, true);
     if (token[0] == 0) {
-        Q_Println("unexpected EOF");
+        Q_PrintlnError("unexpected EOF");
         return true;
     }
 
     if (Q_stricmp(token, string)) {
-        Q_Println("required string '{}' missing", string);
+        Q_PrintlnError("required string '{}' missing", string);
         return true;
     }
 
@@ -284,7 +284,7 @@ void UI_SaberLoadParms(void)
         len = ui.FS_ReadFile(Q_Format("ext_data/sabers/{}", holdChar).c_str(), (void**)&buffer);
 
         if (len == -1) {
-            Q_Println("UI_SaberLoadParms: error reading {}", holdChar);
+            Q_PrintlnError("UI_SaberLoadParms: error reading {}", holdChar);
         }
         else {
             if (totallen && *(marker - 1) == '}') { // don't let it end on a } because that should be a stand-alone token

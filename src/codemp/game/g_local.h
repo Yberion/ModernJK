@@ -933,7 +933,7 @@ typedef struct level_locals_s {
 
     int warmupTime; // restart match at this time
 
-    fileHandle_t logFile;
+    bool logOpen; // games.log
 
     // store latched cvars here that we want to get at often
     int maxclients;
@@ -1039,7 +1039,7 @@ typedef struct level_locals_s {
     char mTeamFilter[MAX_QPATH];
 
     struct {
-        fileHandle_t log;
+        bool logOpen; // security.log
     } security;
 
     struct {

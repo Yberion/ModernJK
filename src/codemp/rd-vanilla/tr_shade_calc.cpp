@@ -395,10 +395,10 @@ static void AutospriteDeform(void)
     vec3_t leftDir, upDir;
 
     if (tess.numVertexes & 3) {
-        Q_Print(S_COLOR_YELLOW "Autosprite shader {} had odd vertex count", tess.shader->name);
+        Q_PrintlnWarning("Autosprite shader {} had odd vertex count", tess.shader->name);
     }
     if (tess.numIndexes != (tess.numVertexes >> 2) * 6) {
-        Q_Print(S_COLOR_YELLOW "Autosprite shader {} had odd index count", tess.shader->name);
+        Q_PrintlnWarning("Autosprite shader {} had odd index count", tess.shader->name);
     }
 
     oldVerts = tess.numVertexes;
@@ -467,10 +467,10 @@ static void Autosprite2Deform(void)
     vec3_t forward;
 
     if (tess.numVertexes & 3) {
-        Q_Print(S_COLOR_YELLOW "Autosprite2 shader {} had odd vertex count", tess.shader->name);
+        Q_PrintlnWarning("Autosprite2 shader {} had odd vertex count", tess.shader->name);
     }
     if (tess.numIndexes != (tess.numVertexes >> 2) * 6) {
-        Q_Print(S_COLOR_YELLOW "Autosprite2 shader {} had odd index count", tess.shader->name);
+        Q_PrintlnWarning("Autosprite2 shader {} had odd index count", tess.shader->name);
     }
 
     if (backEnd.currentEntity != &tr.worldEntity) {

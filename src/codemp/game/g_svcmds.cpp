@@ -143,7 +143,7 @@ static void UpdateIPBans(void)
         if (strlen(iplist_final) + strlen(ip) < MAX_CVAR_VALUE_STRING)
             Q_strcat(iplist_final, sizeof(iplist_final), ip);
         else {
-            Q_Println("g_banIPs overflowed at MAX_CVAR_VALUE_STRING");
+            Q_PrintlnError("g_banIPs overflowed at MAX_CVAR_VALUE_STRING");
             break;
         }
     }

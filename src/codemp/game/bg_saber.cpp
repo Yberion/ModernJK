@@ -951,7 +951,7 @@ std::optional<animNumber_t> PM_SaberLockWinAnim(bool victory, bool superBreak)
         /*
             default:
         #ifndef FINAL_BUILD
-                Q_Println(S_COLOR_RED"ERROR-PM_SaberLockBreak: {} not in saberlock anim, anim = ({}){}", pm->gent->NPC_type,
+                Q_PrintlnError("PM_SaberLockBreak: {} not in saberlock anim, anim = ({}){}", pm->gent->NPC_type,
         pm->ps->torsoAnim , BG_AnimName( pm->ps->torsoAnim )); #endif
         */
     case animNumber_t::BOTH_BF2LOCK:
@@ -1040,7 +1040,7 @@ std::optional<animNumber_t> PM_SaberLockLoseAnim(playerState_t* genemy, bool vic
         /*
             default:
         #ifndef FINAL_BUILD
-                Q_Println(S_COLOR_RED"ERROR-PM_SaberLockBreak: {} not in saberlock anim, anim = ({}){}", genemy->NPC_type,
+                Q_PrintlnError("PM_SaberLockBreak: {} not in saberlock anim, anim = ({}){}", genemy->NPC_type,
         genemy->client->ps.torsoAnim , BG_AnimName( genemy->client->ps.torsoAnim )); #endif
         */
     case animNumber_t::BOTH_BF2LOCK:

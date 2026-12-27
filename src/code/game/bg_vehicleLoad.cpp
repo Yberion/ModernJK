@@ -200,7 +200,7 @@ static bool BG_ParseVehWeaponParm(vehWeaponInfo_t* vehWeapon, const char* parmNa
         _iFieldsRead = Q_ScanFloats(value, vec, 3);
         // assert(_iFieldsRead==3 );
         if (_iFieldsRead != 3) {
-            Q_Println(S_COLOR_YELLOW "BG_ParseVehWeaponParm: VEC3 sscanf() failed to read 3 floats ('angle' key bug?)");
+            Q_PrintlnWarning("BG_ParseVehWeaponParm: VEC3 sscanf() failed to read 3 floats ('angle' key bug?)");
             VectorClear(vec);
         }
         ((float*)(b + vehWeaponField->ofs))[0] = vec[0];
@@ -857,7 +857,7 @@ static bool BG_ParseVehicleParm(vehicleInfo_t* vehicle, const char* parmName, ch
         _iFieldsRead = Q_ScanFloats(value, vec, 3);
         // assert(_iFieldsRead==3 );
         if (_iFieldsRead != 3) {
-            Q_Println(S_COLOR_YELLOW "BG_ParseVehicleParm: VEC3 sscanf() failed to read 3 floats ('angle' key bug?)");
+            Q_PrintlnWarning("BG_ParseVehicleParm: VEC3 sscanf() failed to read 3 floats ('angle' key bug?)");
             VectorClear(vec);
         }
         ((float*)(b + vehField->ofs))[0] = vec[0];
@@ -1356,7 +1356,7 @@ void BG_VehWeaponLoadParms(void)
 #endif
 
         if (len == -1) {
-            Q_Println("error reading file");
+            Q_PrintlnError("error reading file {}", holdChar);
         }
         else {
 #ifdef _JK2MP
@@ -1445,7 +1445,7 @@ void BG_VehicleLoadParms(void)
 #endif
 
         if (len == -1) {
-            Q_Println("error reading file");
+            Q_PrintlnError("error reading file {}", holdChar);
         }
         else {
 #ifdef _JK2MP

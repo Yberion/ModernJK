@@ -155,7 +155,7 @@ void fx_runner_link(gentity_t* ent)
 
         if (!target) {
             // Bah, no good, dump a warning, but continue on and use the UP vector
-            Q_Println("fx_runner_link: target specified but not found: {}", ent->target);
+            Q_PrintlnWarning("fx_runner_link: target specified but not found: {}", ent->target);
             Q_Println("  -assuming UP orientation.");
         }
         else {
@@ -620,7 +620,7 @@ void fx_target_beam_link(gentity_t* ent)
     target = G_Find(target, FOFS(targetname), ent->target);
 
     if (!target) {
-        Q_Println("bolt_link: unable to find target {}", ent->target);
+        Q_PrintlnWarning("bolt_link: unable to find target {}", ent->target);
         G_FreeEntity(ent);
         return;
     }

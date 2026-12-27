@@ -550,9 +550,9 @@ Depends on: step 25 (the renderer draws the text: `rd-common/tr_font.cpp`, `RE_F
 - One text system for the three games (decided 26 November 2026), as the sound is one: the text is drawn the same way in the multiplayer and both single-player games. Seen the same day ([progress/step-15-platform.md](progress/step-15-platform.md) section 14.16): on a wide screen the single player's text is stretched where the multiplayer's is not, because only the multiplayer's renderer has `r_aspectCorrectFonts` (OpenJK's, 0 by default; on this branch it narrows the glyphs as well as their advance since 8 November 2026), which narrows the text by the menus' 4:3 against the screen's shape (0.75 on 16:9). A menu's title at 1920 by 1080 with the setting at 1: about 310 pixels wide in the multiplayer, 430 in Jedi Academy's single player. The text's drawing becomes one code with step 25's renderer, which brings the narrowing to the three games; the setting and its default go with this step.
 - Check: to decide with the step.
 
-### ⏳ Step 27: the logs (M)
+### ✅ Step 27: the logs (M)
 
-Depends on: step 22 (the printing functions on {fmt}). Added on 22 November 2026, during step 22's survey: the engine's and the modules' logs (the console log `qconsole.log`, the game's `games.log`, the server's `security.log`, the `developer` level and the levels the printing functions carry today: the renderers' print levels, the bot library's message types, ICARUS's debug levels) on one system, with levels, files and their rotation. {fmt} formats and writes but has no logging; spdlog (https://github.com/gabime/spdlog) is the logging library built on {fmt}. Started on 27 December 2026 ([progress/step-27-logs.md](progress/step-27-logs.md)): the inventory done, the base decided, the log of the Skies of Arcadia port.
+Depends on: step 22 (the printing functions on {fmt}). Done on 27 December 2026 ([progress/step-27-logs.md](progress/step-27-logs.md)): one library for the three games and the dedicated server, its base the log of the Skies of Arcadia port. Added on 22 November 2026, during step 22's survey: the engine's and the modules' logs (the console log `qconsole.log`, the game's `games.log`, the server's `security.log`, the `developer` level and the levels the printing functions carry today: the renderers' print levels, the bot library's message types, ICARUS's debug levels) on one system, with levels, files and their rotation. {fmt} formats and writes but has no logging; spdlog (https://github.com/gabime/spdlog) is the logging library built on {fmt}.
 
 - Left here by step 22 (decided 22 November 2026, before its part 2): where `G_LogPrintf`, `G_SecurityLogPrintf`, the bot library's `Log_Write` and `FS_Printf` write, their levels and time stamps (their format syntax moves to {fmt} in step 22); the debug channels' own levels and conditions (ICARUS's `WL_e` and `e_DebugPrintLevel` with `g_ICARUSDebug` and `developer`, `Debug_Printf`'s `aiDebugLevel_t` with its cvars); the 381 messages that carry only a colour (red or yellow, no word), listed in [progress/step-22-fmt.md](progress/step-22-fmt.md) section 7, to sort into levels.
 - Its place (decided 22 November 2026): at the end of the plan, perhaps after step 28.
@@ -694,7 +694,7 @@ Order of work (10 November 2026): step 14 comes right after step 11, before step
 | 24 | the map's BSP and the traces (after step 15) | 19 | L | ✅ |
 | 25 | one renderer for the single player and the multiplayer, ArcadiaRenderer (once it is written; its part 0, today's renderer measured, first) | 15 | L | ⏳ |
 | 26 | the fonts and Unicode (after step 25) | 15, 25 | M to L | ⏳ |
-| 27 | the logs (at the end, perhaps after step 28) | 22 | M | ⏳ |
+| 27 | the logs (at the end, perhaps after step 28) | 22 | M | ✅ |
 | 28 | the game under the sanitizers (after step 39, with step 31, while step 25 waits) | 19 | M | ✅ |
 | 29 | the folder `test` renamed `tests` (at the very end, after every other step) | 19 | S | ⏳ |
 | 30 | the single player's random numbers as the multiplayer's (right after step 21, before step 15) | 18 | S | ✅ |

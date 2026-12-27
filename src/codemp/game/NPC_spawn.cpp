@@ -3576,7 +3576,7 @@ gentity_t* NPC_SpawnType(gentity_t* ent, const char* npc_type, char* targetname,
     trace_t trace;
 
     if (!NPCspawner) {
-        Q_Println(S_COLOR_RED "NPC_Spawn Error: Out of entities!");
+        Q_PrintlnError("NPC_Spawn: Out of entities!");
         return nullptr;
     }
 

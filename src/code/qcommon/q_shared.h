@@ -245,7 +245,7 @@ char* Com_SkipTokens(char* s, int numTokens, const char* sep);
 char* Com_SkipCharset(char* s, const char* sep);
 
 // mode parm for FS_FOpenFile
-enum class fsMode_t { FS_READ, FS_WRITE, FS_APPEND, FS_APPEND_SYNC };
+enum class fsMode_t { FS_READ, FS_WRITE, FS_APPEND };
 
 enum class fsOrigin_t { FS_SEEK_CUR, FS_SEEK_END, FS_SEEK_SET };
 

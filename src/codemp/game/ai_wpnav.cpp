@@ -341,7 +341,7 @@ void TransferWPData(int from, int to)
     }
 
     if (!gWPArray[to]) {
-        Q_Println(S_COLOR_RED "FATAL ERROR: Could not allocated memory for waypoint");
+        Q_PrintlnError("Could not allocated memory for waypoint");
     }
 
     gWPArray[to]->flags = gWPArray[from]->flags;
@@ -1184,7 +1184,7 @@ int ConnectTrail(int startindex, int endindex, bool behindTheScenes)
         if (!behindTheScenes)
 #endif
         {
-            Q_Println(S_COLOR_RED "Could not link {} to {}, unreachable by node branching.", startindex, endindex);
+            Q_PrintlnError("Could not link {} to {}, unreachable by node branching.", startindex, endindex);
         }
         gWPArray[startindex]->flags |= waypointFlags_t::WPFLAG_ONEWAY_FWD;
         gWPArray[endindex]->flags |= waypointFlags_t::WPFLAG_ONEWAY_BACK;
@@ -1261,7 +1261,7 @@ int ConnectTrail(int startindex, int endindex, bool behindTheScenes)
             nodetable[i].flags |= waypointFlags_t::WPFLAG_CALCULATED;
             if (!CreateNewWP_InTrail(nodetable[i].origin, nodetable[i].flags, insertindex)) {
                 if (!behindTheScenes) {
-                    Q_Println(S_COLOR_RED "Could not link {} to {}, waypoint limit hit.", startindex, endindex);
+                    Q_PrintlnError("Could not link {} to {}, waypoint limit hit.", startindex, endindex);
                 }
                 return 0;
             }
@@ -1823,12 +1823,12 @@ int LoadPathData(const char* filename)
     B_TempFree(1024); // routePath
 
     if (!f) {
-        Q_Println(S_COLOR_YELLOW "Bot route data not found for {}", filename);
+        Q_PrintlnWarning("Bot route data not found for {}", filename);
         return 2;
     }
 
     if (len >= 524288) {
-        Q_Println(S_COLOR_RED "Route file exceeds maximum length");
+        Q_PrintlnError("Route file exceeds maximum length");
         trap->FS_Close(f);
         return 0;
     }

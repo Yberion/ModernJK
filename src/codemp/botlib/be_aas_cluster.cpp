@@ -40,7 +40,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "l_script.h"
 #include "l_precomp.h"
 #include "l_struct.h"
-#include "l_log.h"
 #include "l_memory.h"
 #include "l_libvar.h"
 #include "aasfile.h"
@@ -149,7 +148,6 @@ int AAS_UpdatePortal(int areanum, int clusternum)
     else {
         // remove the cluster portal flag contents
         aasworld.areasettings[areanum].contents &= ~areaContentsFlags_t::AREACONTENTS_CLUSTERPORTAL;
-        Log_Write("portal area {} is separating more than two clusters\r\n", areanum);
         return false;
     } // end else
     if (aasworld.portalindexsize >= AAS_MAX_PORTALINDEXSIZE) {
@@ -404,7 +402,6 @@ int AAS_FindClusters(void)
         // number the cluster areas
         // AAS_NumberClusterPortals(aasworld.numclusters);
         AAS_NumberClusterAreas(aasworld.numclusters);
-        // Log_Write("cluster {} has {} areas\r\n", aasworld.numclusters, cluster->numareas);
         aasworld.numclusters++;
     } // end for
     return true;
@@ -894,7 +891,6 @@ int AAS_CheckAreaForPossiblePortals(int areanum)
         aasworld.areasettings[areanums[i]].contents |= areaContentsFlags_t::AREACONTENTS_CLUSTERPORTAL;
         // this area can be used as a route portal
         aasworld.areasettings[areanums[i]].contents |= areaContentsFlags_t::AREACONTENTS_ROUTEPORTAL;
-        Log_Write("possible portal: {}\r\n", areanums[i]);
     } // end for
     //
     return numareas;
@@ -1364,12 +1360,10 @@ int AAS_TestPortals(void)
         portal = &aasworld.portals[i];
         if (!portal->frontcluster) {
             aasworld.areasettings[portal->areanum].contents &= ~areaContentsFlags_t::AREACONTENTS_CLUSTERPORTAL;
-            Log_Write("portal area {} has no front cluster\r\n", portal->areanum);
             return false;
         } // end if
         if (!portal->backcluster) {
             aasworld.areasettings[portal->areanum].contents &= ~areaContentsFlags_t::AREACONTENTS_CLUSTERPORTAL;
-            Log_Write("portal area {} has no back cluster\r\n", portal->areanum);
             return false;
         } // end if
     } // end for
@@ -1388,7 +1382,6 @@ void AAS_CountForcedClusterPortals(void)
     num = 0;
     for (i = 1; i < aasworld.numareas; i++) {
         if (Any(aasworld.areasettings[i].contents & areaContentsFlags_t::AREACONTENTS_CLUSTERPORTAL)) {
-            Log_Write("area {} is a forced portal area\r\n", i);
             num++;
         } // end if
     } // end for
@@ -1496,10 +1489,6 @@ void AAS_InitClustering(void)
     Q_Println("");
     // the AAS file should be saved
     aasworld.savefile = true;
-    // write the portal areas to the log file
-    for (i = 1; i < aasworld.numportals; i++) {
-        Log_Write("portal {}: area {}\r\n", i, aasworld.portals[i].areanum);
-    } // end for
     // report cluster info
     Q_Println("{:6} portals created", aasworld.numportals);
     Q_Println("{:6} clusters created", aasworld.numclusters);

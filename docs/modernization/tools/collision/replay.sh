@@ -25,4 +25,4 @@ mkdir -p "$home/base"
 } > "$home/base/replay.cfg"
 ( cd "$BUILD" && lldb -b -o run -- "./modernjkded.x86_64.exe" +set fs_basepath "$GAME" +set fs_homepath "$home" +set net_enabled 0 +set logfile 2 \
 	+set com_affinity "${AFF:-0}" +exec replay.cfg ) > "$home/lldb.txt" 2>&1
-sed -n '/bvh: \|cannot open\|recorded on/,$p' "$home/base/qconsole.log" | grep -a -v "^Sys_\|^----\|Shutdown\|^]" | head -100
+sed -n '/bvh: \|cannot open\|recorded on/,$p' "$home/base/qconsole_server.log" | grep -a -v "^Sys_\|^----\|Shutdown\|^]" | head -100

@@ -71,10 +71,6 @@ void BotPushGoal(int goalstate, bot_goal_t* goal);
 void BotPopGoal(int goalstate);
 // empty the bot's goal stack
 void BotEmptyGoalStack(int goalstate);
-// dump the avoid goals
-void BotDumpAvoidGoals(int goalstate);
-// dump the goal stack
-void BotDumpGoalStack(int goalstate);
 // get the name name of the goal with the given number
 void BotGoalName(int number, char* name, int size);
 // get the top goal from the stack

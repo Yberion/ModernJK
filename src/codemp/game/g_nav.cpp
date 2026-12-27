@@ -1693,7 +1693,7 @@ void NAV_CalculatePaths(const char* filename, int checksum)
 #ifndef FINAL_BUILD
     if (fatalErrors) {
         // Q_Error(errorParm_t::ERR_DROP, "{}{} FATAL NAV ERRORS", fatalErrorString, fatalErrors);
-        Q_Println("{}{} FATAL NAV ERRORS", fatalErrorString, fatalErrors);
+        Q_PrintlnError("{}{} FATAL NAV ERRORS", fatalErrorString, fatalErrors);
     }
 #endif
 }

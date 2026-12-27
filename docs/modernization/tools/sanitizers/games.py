@@ -195,7 +195,8 @@ def session(program, bin_dir, out, games, results, levels):
             process.wait()
             end = f"stopped after {TIMEOUT} s"
         try:
-            with open(home + "/base/qconsole.log", encoding="latin-1") as file:
+            server = os.path.exists(home + "/base/qconsole_server.log")
+            with open(home + ("/base/qconsole_server.log" if server else "/base/qconsole.log"), encoding="latin-1") as file:
                 log = file.read()
         except OSError:
             log = ""

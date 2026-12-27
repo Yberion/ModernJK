@@ -42,7 +42,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "l_precomp.h"
 #include "l_struct.h"
 #include "l_utils.h"
-#include "l_log.h"
 #include "aasfile.h"
 #include "botlib.h"
 #include "be_aas.h"
@@ -567,31 +566,6 @@ void StringReplaceWords(char* string, char* synonym, char* replacement)
 // Returns:					-
 // Changes Globals:		-
 //===========================================================================
-void BotDumpSynonymList(bot_synonymlist_t* synlist)
-{
-    FILE* fp;
-    bot_synonymlist_t* syn;
-    bot_synonym_t* synonym;
-
-    fp = Log_FilePointer();
-    if (!fp)
-        return;
-    for (syn = synlist; syn; syn = syn->next) {
-        Q_FilePrint(fp, "{} : [", static_cast<long>(syn->context));
-        for (synonym = syn->firstsynonym; synonym; synonym = synonym->next) {
-            Q_FilePrint(fp, "(\"{}\", {:1.2f})", synonym->string, synonym->weight);
-            if (synonym->next)
-                Q_FilePrint(fp, ", ");
-        } // end for
-        Q_FilePrintln(fp, "]");
-    } // end for
-} // end of the function BotDumpSynonymList
-//===========================================================================
-//
-// Parameter:				-
-// Returns:					-
-// Changes Globals:		-
-//===========================================================================
 bot_synonymlist_t* BotLoadSynonyms(char* filename)
 {
     int pass, size, contextlevel, numsynonyms;
@@ -733,7 +707,6 @@ bot_synonymlist_t* BotLoadSynonyms(char* filename)
     } // end for
     Q_Println("loaded {}", filename);
     //
-    // BotDumpSynonymList(synlist);
     //
     return synlist;
 } // end of the function BotLoadSynonyms
@@ -904,32 +877,6 @@ int BotLoadChatMessage(source_t* source, char* chatmessagestring)
 // Returns:					-
 // Changes Globals:		-
 //===========================================================================
-void BotDumpRandomStringList(bot_randomlist_t* randomlist)
-{
-    FILE* fp;
-    bot_randomlist_t* random;
-    bot_randomstring_t* rs;
-
-    fp = Log_FilePointer();
-    if (!fp)
-        return;
-    for (random = randomlist; random; random = random->next) {
-        Q_FilePrint(fp, "{} = {{", random->string);
-        for (rs = random->firstrandomstring; rs; rs = rs->next) {
-            Q_FilePrint(fp, "\"{}\"", rs->string);
-            if (rs->next)
-                Q_FilePrint(fp, ", ");
-            else
-                Q_FilePrintln(fp, "}}");
-        } // end for
-    } // end for
-} // end of the function BotDumpRandomStringList
-//===========================================================================
-//
-// Parameter:				-
-// Returns:					-
-// Changes Globals:		-
-//===========================================================================
 bot_randomlist_t* BotLoadRandomStrings(char* filename)
 {
     int pass, size;
@@ -1020,7 +967,6 @@ bot_randomlist_t* BotLoadRandomStrings(char* filename)
     //
 #ifdef DEBUG
     Q_Println("random strings {} msec", Sys_MilliSeconds() - starttime);
-    // BotDumpRandomStringList(randomlist);
 #endif // DEBUG
     //
     return randomlist;
@@ -1051,41 +997,6 @@ char* RandomString(char* name)
     } // end for
     return nullptr;
 } // end of the function RandomString
-//===========================================================================
-//
-// Parameter:				-
-// Returns:					-
-// Changes Globals:		-
-//===========================================================================
-void BotDumpMatchTemplates(bot_matchtemplate_t* matches)
-{
-    FILE* fp;
-    bot_matchtemplate_t* mt;
-    bot_matchpiece_t* mp;
-    bot_matchstring_t* ms;
-
-    fp = Log_FilePointer();
-    if (!fp)
-        return;
-    for (mt = matches; mt; mt = mt->next) {
-        Q_FilePrint(fp, "{{ ");
-        for (mp = mt->first; mp; mp = mp->next) {
-            if (mp->type == MT_STRING) {
-                for (ms = mp->firststring; ms; ms = ms->next) {
-                    Q_FilePrint(fp, "\"{}\"", ms->string);
-                    if (ms->next)
-                        Q_FilePrint(fp, "|");
-                } // end for
-            } // end if
-            else if (mp->type == MT_VARIABLE) {
-                Q_FilePrint(fp, "{}", mp->variable);
-            } // end else if
-            if (mp->next)
-                Q_FilePrint(fp, ", ");
-        } // end for
-        Q_FilePrintln(fp, " = ({}, {});}}", mt->type, mt->subtype);
-    } // end for
-} // end of the function BotDumpMatchTemplates
 //===========================================================================
 //
 // Parameter:				-
@@ -1311,7 +1222,6 @@ bot_matchtemplate_t* BotLoadMatchTemplates(char* matchfile)
     FreeSource(source);
     Q_Println("loaded {}", matchfile);
     //
-    // BotDumpMatchTemplates(matches);
     //
     return matches;
 } // end of the function BotLoadMatchTemplates
@@ -1332,7 +1242,6 @@ int StringsMatch(bot_matchpiece_t* pieces, bot_match_t* match)
     lastvariable = -1;
     // pointer to the string to compare the match string with
     strptr = match->string;
-    // Log_Write("match: {}", strptr);
     // compare the string with the current match string
     for (mp = pieces; mp; mp = mp->next) {
         // if it is a piece of string
@@ -1343,7 +1252,6 @@ int StringsMatch(bot_matchpiece_t* pieces, bot_match_t* match)
                     newstrptr = strptr;
                     break;
                 } // end if
-                // Log_Write("MT_STRING: {}", mp->string);
                 index = StringContains(strptr, ms->string, false);
                 if (index >= 0) {
                     newstrptr = strptr + index;
@@ -1365,7 +1273,6 @@ int StringsMatch(bot_matchpiece_t* pieces, bot_match_t* match)
         } // end if
         // if it is a variable piece of string
         else if (mp->type == MT_VARIABLE) {
-            // Log_Write("MT_VARIABLE");
             match->variables[mp->variable].offset = strptr - match->string;
             lastvariable = mp->variable;
         } // end else if
@@ -1499,7 +1406,7 @@ bot_stringlist_t* BotCheckChatMessageIntegrety(char* message, bot_stringlist_t* 
                 // find the random keyword
                 if (!RandomString(temp)) {
                     if (!BotFindStringInList(stringlist, temp)) {
-                        Log_Write("{} = {{\"{}\"}} //MISSING RANDOM\r\n", temp, temp);
+                        Q_PrintlnWarning("the bots' chats use the random string {}, which no file has", temp);
                         s = (struct bot_stringlist_s*)GetClearedMemory(sizeof(bot_stringlist_t) + strlen(temp) + 1);
                         s->string = (char*)s + sizeof(bot_stringlist_t);
                         strcpy(s->string, temp);
@@ -1567,67 +1474,6 @@ void BotCheckReplyChatIntegrety(bot_replychat_t* replychat)
         FreeMemory(s);
     } // end for
 } // end of the function BotCheckReplyChatIntegrety
-//===========================================================================
-//
-// Parameter:				-
-// Returns:					-
-// Changes Globals:		-
-//===========================================================================
-void BotDumpReplyChat(bot_replychat_t* replychat)
-{
-    FILE* fp;
-    bot_replychat_t* rp;
-    bot_replychatkey_t* key;
-    bot_chatmessage_t* cm;
-    bot_matchpiece_t* mp;
-
-    fp = Log_FilePointer();
-    if (!fp)
-        return;
-    Q_FilePrintln(fp, "BotDumpReplyChat:");
-    for (rp = replychat; rp; rp = rp->next) {
-        Q_FilePrint(fp, "[");
-        for (key = rp->keys; key; key = key->next) {
-            if (Any(key->flags & replyChatKeyFlags_t::RCKFL_AND))
-                Q_FilePrint(fp, "&");
-            else if (Any(key->flags & replyChatKeyFlags_t::RCKFL_NOT))
-                Q_FilePrint(fp, "!");
-            //
-            if (Any(key->flags & replyChatKeyFlags_t::RCKFL_NAME))
-                Q_FilePrint(fp, "name");
-            else if (Any(key->flags & replyChatKeyFlags_t::RCKFL_GENDERFEMALE))
-                Q_FilePrint(fp, "female");
-            else if (Any(key->flags & replyChatKeyFlags_t::RCKFL_GENDERMALE))
-                Q_FilePrint(fp, "male");
-            else if (Any(key->flags & replyChatKeyFlags_t::RCKFL_GENDERLESS))
-                Q_FilePrint(fp, "it");
-            else if (Any(key->flags & replyChatKeyFlags_t::RCKFL_VARIABLES)) {
-                Q_FilePrint(fp, "(");
-                for (mp = key->match; mp; mp = mp->next) {
-                    if (mp->type == MT_STRING)
-                        Q_FilePrint(fp, "\"{}\"", mp->firststring->string);
-                    else
-                        Q_FilePrint(fp, "{}", mp->variable);
-                    if (mp->next)
-                        Q_FilePrint(fp, ", ");
-                } // end for
-                Q_FilePrint(fp, ")");
-            } // end if
-            else if (Any(key->flags & replyChatKeyFlags_t::RCKFL_STRING)) {
-                Q_FilePrint(fp, "\"{}\"", key->string);
-            } // end if
-            if (key->next)
-                Q_FilePrint(fp, ", ");
-            else
-                Q_FilePrintln(fp, "] = {:1.0f}", rp->priority);
-        } // end for
-        Q_FilePrintln(fp, "{{");
-        for (cm = rp->firstchatmessage; cm; cm = cm->next) {
-            Q_FilePrintln(fp, "\t\"{}\";", cm->chatmessage);
-        } // end for
-        Q_FilePrintln(fp, "}}");
-    } // end for
-} // end of the function BotDumpReplyChat
 //===========================================================================
 //
 // Parameter:				-
@@ -1888,7 +1734,6 @@ bot_replychat_t* BotLoadReplyChat(char* filename)
     FreeSource(source);
     Q_Println("loaded {}", filename);
     //
-    // BotDumpReplyChat(replychatlist);
     if (botDeveloper) {
         BotCheckReplyChatIntegrety(replychatlist);
     } // end if
@@ -1898,29 +1743,6 @@ bot_replychat_t* BotLoadReplyChat(char* filename)
     //
     return replychatlist;
 } // end of the function BotLoadReplyChat
-//===========================================================================
-//
-// Parameter:				-
-// Returns:					-
-// Changes Globals:		-
-//===========================================================================
-void BotDumpInitialChat(bot_chat_t* chat)
-{
-    bot_chattype_t* t;
-    bot_chatmessage_t* m;
-
-    Log_Write("{{");
-    for (t = chat->types; t; t = t->next) {
-        Log_Write(" type \"{}\"", t->name);
-        Log_Write(" {{");
-        Log_Write("  numchatmessages = {}", t->numchatmessages);
-        for (m = t->firstchatmessage; m; m = m->next) {
-            Log_Write("  \"{}\"", m->chatmessage);
-        } // end for
-        Log_Write(" }}}}");
-    } // end for
-    Log_Write("}}}}");
-} // end of the function BotDumpInitialChat
 //===========================================================================
 //
 // Parameter:				-
@@ -2068,7 +1890,6 @@ bot_chat_t* BotLoadInitialChat(char* chatfile, char* chatname)
     //
     Q_Println("loaded {} from {}", chatname, chatfile);
     //
-    // BotDumpInitialChat(chat);
     if (botDeveloper) {
         BotCheckInitialChatIntegrety(chat);
     } // end if

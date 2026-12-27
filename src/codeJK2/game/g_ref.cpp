@@ -200,7 +200,7 @@ reference_tag_t* TAG_Add(const char* name, const char* owner, vec3_t origin, vec
 
     // Make sure this tag's name isn't alread in use
     if (TAG_Find(owner, name)) {
-        Q_Println(S_COLOR_RED "Duplicate tag name \"{}\"", name);
+        Q_PrintlnError("Duplicate tag name \"{}\"", name);
         delete tag;
         return nullptr;
     }

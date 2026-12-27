@@ -1072,12 +1072,12 @@ void NAV_CheckCalcPaths(void)
 
 #ifndef FINAL_BUILD
         if (fatalErrors) {
-            Q_Println(S_COLOR_RED "Not saving .nav file due to fatal nav errors");
+            Q_PrintlnError("Not saving .nav file due to fatal nav errors");
         }
         else
 #endif
             if (navigator.Save(level.mapname, giMapChecksum) == false) {
-            Q_Println("Unable to save navigations data for map \"{}\" (checksum:{})", level.mapname, giMapChecksum);
+            Q_PrintlnError("Unable to save navigations data for map \"{}\" (checksum:{})", level.mapname, giMapChecksum);
         }
         navCalcPathTime = 0;
     }

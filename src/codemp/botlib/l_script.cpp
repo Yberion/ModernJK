@@ -57,7 +57,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "be_interface.h"
 #include "l_script.h"
 #include "l_memory.h"
-#include "l_log.h"
 #include "l_libvar.h"
 #endif // BOTLIB
 

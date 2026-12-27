@@ -613,7 +613,7 @@ void CG_CenterPrint(const char* str, int y)
         i = cgi_SP_GetStringTextString(str + 1, cg.centerPrint, sizeof(cg.centerPrint));
 
         if (!i) {
-            Q_Println(S_COLOR_RED "CG_CenterPrint: cannot find reference '{}' in StringPackage!", str);
+            Q_PrintlnError("CG_CenterPrint: cannot find reference '{}' in StringPackage!", str);
             Q_strncpyz(cg.centerPrint, str, sizeof(cg.centerPrint));
         }
     }

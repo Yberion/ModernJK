@@ -53,10 +53,11 @@ run() {
 	# (10 seconds cut the last lines of a busy server's statistics, 18 November 2026); checked every second, so that a
 	# server that quits frees its place at once (a fixed wait of 20 seconds kept every place idle that long, 20 November
 	# 2026)
-	local waited=0
+	local waited=0 log=qconsole_server.log
 	while kill -0 "$pid" 2> /dev/null; do
+		[ -f "$home/base/$log" ] || [ ! -f "$home/base/qconsole.log" ] || log=qconsole.log # a build of before 27 December 2026
 		local done_count
-		done_count=$(grep -a -c "game statistics" "$home/base/qconsole.log" 2> /dev/null)
+		done_count=$(grep -a -c "game statistics" "$home/base/$log" 2> /dev/null)
 		if [ "${done_count:-0}" -ge "$(measure_stats)" ]; then
 			if [ "$waited" -ge 20 ]; then
 				kill -9 "$pid"
@@ -67,7 +68,8 @@ run() {
 		sleep 1
 	done
 	wait "$pid" 2> /dev/null
-	grep -a "game statistics\|server CPU" "$home/base/qconsole.log" | tail -2 | sed "s/^/[$tag] /"
+	[ "$log" = qconsole_server.log ] || mv "$home/base/$log" "$home/base/qconsole_server.log" # the name the other scripts read
+	grep -a "game statistics\|server CPU" "$home/base/qconsole_server.log" | tail -2 | sed "s/^/[$tag] /"
 }
 
 idx=0

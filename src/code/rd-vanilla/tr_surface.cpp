@@ -1892,7 +1892,7 @@ void RB_SurfaceEntity(surfaceType_t* surfType)
 
 void RB_SurfaceBad(surfaceType_t* surfType)
 {
-    Q_Println("Bad surface tesselated.");
+    Q_PrintlnError("Bad surface tesselated.");
 }
 
 /*

@@ -359,7 +359,7 @@ bool NET_CompareBaseAdr(netadr_t a, netadr_t b)
     if (a.type == netadrtype_t::NA_LOOPBACK)
         return true;
 
-    Q_Println("NET_CompareBaseAdr: bad address type");
+    Q_PrintlnError("NET_CompareBaseAdr: bad address type");
     return false;
 }
 
@@ -382,7 +382,7 @@ bool NET_CompareAdr(netadr_t a, netadr_t b)
     if (a.type == netadrtype_t::NA_LOOPBACK)
         return true;
 
-    Q_Println("NET_CompareAdr: bad address type");
+    Q_PrintlnError("NET_CompareAdr: bad address type");
     return false;
 }
 

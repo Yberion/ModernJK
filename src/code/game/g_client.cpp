@@ -1630,7 +1630,7 @@ void G_SetG2PlayerModel(gentity_t* const ent, const char* modelName, const char*
                                                     G_ModelIndex(Q_Format("models/players/{}/model.glm", modelName).c_str()), G_SkinIndex(skinName), 0, 0);
     }
     if (ent->playerModel == -1) { // try the stormtrooper as a default
-        Q_Println(S_COLOR_RED "G_SetG2PlayerModel: cannot load model {}", modelName);
+        Q_PrintlnError("G_SetG2PlayerModel: cannot load model {}", modelName);
         modelName = "stormtrooper";
         Q_FormatTo(skinName, "models/players/{}/model_default.skin", modelName);
         skin = gi.RE_RegisterSkin(skinName);
@@ -1646,7 +1646,7 @@ void G_SetG2PlayerModel(gentity_t* const ent, const char* modelName, const char*
     // did we find a ghoul2 model? if so, load the animation.cfg file
     if (!G_SetG2PlayerModelInfo(ent, modelName, customSkin, surfOff, surfOn)) { // couldn't set g2 info, fall back to a mouse md3
         NPC_ParseParms("mouse", ent);
-        Q_Println(S_COLOR_RED "couldn't load playerModel {}!", Q_Format("models/players/{}/model.glm", modelName));
+        Q_PrintlnError("couldn't load playerModel {}!", Q_Format("models/players/{}/model.glm", modelName));
     }
 }
 /*
@@ -1838,7 +1838,7 @@ void G_ChangePlayerModel(gentity_t* ent, const char* newModel)
             }
         }
         else {
-            Q_Println(S_COLOR_RED "G_ChangePlayerModel: cannot find NPC {}", newModel);
+            Q_PrintlnError("G_ChangePlayerModel: cannot find NPC {}", newModel);
             G_ChangePlayerModel(ent, "stormtrooper"); // need a better fallback?
         }
     }

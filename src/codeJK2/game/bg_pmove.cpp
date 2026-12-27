@@ -5490,7 +5490,7 @@ animNumber_t PM_SaberLockWinAnim(saberLockResult_t result)
         /*
             default:
         #ifndef FINAL_BUILD
-                Q_Println(S_COLOR_RED"ERROR-PM_SaberLockBreak: {} not in saberlock anim, anim = ({}){}", pm->gent->NPC_type,
+                Q_PrintlnError("PM_SaberLockBreak: {} not in saberlock anim, anim = ({}){}", pm->gent->NPC_type,
         pm->ps->torsoAnim , BG_AnimName( pm->ps->torsoAnim )); #endif
         */
     case animNumber_t::BOTH_BF2LOCK:
@@ -5548,7 +5548,7 @@ animNumber_t PM_SaberLockLoseAnim(gentity_t* genemy, saberLockResult_t result)
         /*
             default:
         #ifndef FINAL_BUILD
-                Q_Println(S_COLOR_RED"ERROR-PM_SaberLockBreak: {} not in saberlock anim, anim = ({}){}", genemy->NPC_type,
+                Q_PrintlnError("PM_SaberLockBreak: {} not in saberlock anim, anim = ({}){}", genemy->NPC_type,
         genemy->client->ps.torsoAnim , BG_AnimName( genemy->client->ps.torsoAnim )); #endif
         */
     case animNumber_t::BOTH_BF2LOCK:

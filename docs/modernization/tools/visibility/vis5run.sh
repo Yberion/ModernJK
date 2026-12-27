@@ -13,7 +13,7 @@ if [ ! -f "$exp" ]; then
 	home="$SCR/v5_${tag}_exp"; rm -rf "$home"; mkdir -p "$home/base"; cp "$BUILD/jampgamex86_64.dll" "$home/base/"
 	{ echo "set g_gametype ${GT:-0}"; echo "map $map"; echo "wait 100"; echo "TMPvisexport2 64 128 2 $exp"; echo "quit"; } > "$home/base/e.cfg"
 	( cd "$BUILD" && lldb -b -o run -- ./modernjkded.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$home" +set net_enabled 0 +set dedicated 1 +set logfile 2 +exec e.cfg ) > "$home/lldb.txt" 2>&1
-	grep -a "TMPVIS export2" "$home/base/qconsole.log" | sed 's/^[0-9-]* [0-9:]* //'
+	grep -a "TMPVIS export2" "$home/base/qconsole_server.log" | sed 's/^[0-9-]* [0-9:]* //'
 fi
 prefix="$SCR/v5_${tag}_table"
 "$SCR/vistool2.exe" "$SCR/$name.tris" "$exp" "$prefix" "$@"
@@ -32,5 +32,5 @@ bots="${BOTS:-31}"
 	echo "TMPvisgamedump stop"; echo "TMPvis2game print"; echo "quit"
 } > "$home/base/g.cfg"
 ( cd "$BUILD" && lldb -b -o run -- ./modernjkded.x86_64.exe +set fs_basepath "$GAME" +set fs_homepath "$home" +set net_enabled 0 +set dedicated 1 +set logfile 2 +exec g.cfg ) > "$home/lldb.txt" 2>&1
-grep -a "TMPVIS" "$home/base/qconsole.log" | sed 's/^[0-9-]* [0-9:]* //'
+grep -a "TMPVIS" "$home/base/qconsole_server.log" | sed 's/^[0-9-]* [0-9:]* //'
 "$SCR/truth.exe" "$SCR/$name.tris" "$SCR/v5_${tag}_pairs.bin"

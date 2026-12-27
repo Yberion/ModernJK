@@ -342,13 +342,13 @@ cvar_t* Cvar_Get(const char* var_name, const char* var_value, cvarFlags_t flags,
     }
 
     if (!Cvar_ValidateString(var_name)) {
-        Q_Println("invalid cvar name string: {}", var_name);
+        Q_PrintlnWarning("invalid cvar name string: {}", var_name);
         var_name = "BADNAME";
     }
 
 #if 0 // FIXME: values with backslash happen
 	if ( !Cvar_ValidateString( var_value ) ) {
-		Q_Println("invalid cvar value string: {}", var_value);
+		Q_PrintlnWarning("invalid cvar value string: {}", var_value);
 		var_value = "BADVALUE";
 	}
 #endif
@@ -596,13 +596,13 @@ cvar_t* Cvar_Set2(const char* var_name, const char* value, cvarFlags_t defaultFl
     cvar_t* var;
 
     if (!Cvar_ValidateString(var_name)) {
-        Q_Println("invalid cvar name string: {}", var_name);
+        Q_PrintlnWarning("invalid cvar name string: {}", var_name);
         var_name = "BADNAME";
     }
 
 #if 0 // FIXME
 	if ( value && !Cvar_ValidateString( value ) ) {
-		Q_Println("invalid cvar value string: {}", value);
+		Q_PrintlnWarning("invalid cvar value string: {}", value);
 		var_value = "BADVALUE";
 	}
 #endif

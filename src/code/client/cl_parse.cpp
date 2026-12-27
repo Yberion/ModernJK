@@ -238,7 +238,7 @@ void CL_ParseSnapshot(msg_t* msg)
         old = &cl.frames[newSnap.deltaNum & PACKET_MASK];
         if (!old->valid) {
             // should never happen
-            Q_Println("Delta from invalid frame (not supposed to happen!).");
+            Q_PrintlnWarning("Delta from invalid frame (not supposed to happen!).");
         }
         else if (old->messageNum != newSnap.deltaNum) {
             // The frame that the server did the delta from

@@ -42,7 +42,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "l_script.h"
 #include "l_precomp.h"
 #include "l_struct.h"
-#include "l_log.h"
 #include "aasfile.h"
 #include "botlib.h"
 #include "be_aas.h"

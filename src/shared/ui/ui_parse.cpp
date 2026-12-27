@@ -364,7 +364,7 @@ bool PC_Script_Parse(const char** out)
 void UI_ParseMenu(const char* menuFile)
 {
     if (!PC_StartParseSession(menuFile)) {
-        Q_Println("UI_ParseMenu: Unable to load menu {}", menuReading.fileName);
+        Q_PrintlnError("UI_ParseMenu: Unable to load menu {}", menuReading.fileName);
         return;
     }
 

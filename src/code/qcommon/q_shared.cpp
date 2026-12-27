@@ -390,7 +390,7 @@ bool COM_ParseString(const char** data, const char** s)
 {
     *s = COM_ParseExt(data, false);
     if (s[0] == nullptr) {
-        Q_Println("unexpected EOF in COM_ParseString");
+        Q_PrintlnError("unexpected EOF in COM_ParseString");
         return true;
     }
     return false;
@@ -407,7 +407,7 @@ bool COM_ParseInt(const char** data, int* i)
 
     token = COM_ParseExt(data, false);
     if (token[0] == 0) {
-        Q_Println("unexpected EOF in COM_ParseInt");
+        Q_PrintlnError("unexpected EOF in COM_ParseInt");
         return true;
     }
 
@@ -426,7 +426,7 @@ bool COM_ParseFloat(const char** data, float* f)
 
     token = COM_ParseExt(data, false);
     if (token[0] == 0) {
-        Q_Println("unexpected EOF in COM_ParseFloat");
+        Q_PrintlnError("unexpected EOF in COM_ParseFloat");
         return true;
     }
 
@@ -829,7 +829,7 @@ void Info_SetValueForKey(char* s, const char* key, const char* value)
 
     for (; *blacklist; ++blacklist) {
         if (strchr(key, *blacklist) || strchr(value, *blacklist)) {
-            Q_Println(S_COLOR_YELLOW "Can't use keys or values with a '{}': {} = {}", *blacklist, key, value);
+            Q_PrintlnWarning("Can't use keys or values with a '{}': {} = {}", *blacklist, key, value);
             return;
         }
     }
@@ -841,7 +841,7 @@ void Info_SetValueForKey(char* s, const char* key, const char* value)
     Q_FormatTo(newi, "\\{}\\{}", key, value);
 
     if (strlen(newi) + strlen(s) >= MAX_INFO_STRING) {
-        Q_Println("Info string length exceeded");
+        Q_PrintlnError("Info string length exceeded");
         return;
     }
 

@@ -1891,7 +1891,7 @@ bool CG_WeaponSelectable(weapon_t i, weapon_t original, bool dpMode)
 
     if (i > MAX_PLAYER_WEAPONS) {
 #ifndef FINAL_BUILD
-        Q_Println("CG_WeaponSelectable() passed illegal index of {}!", i);
+        Q_PrintlnWarning("CG_WeaponSelectable() passed illegal index of {}!", i);
 #endif
         return false;
     }

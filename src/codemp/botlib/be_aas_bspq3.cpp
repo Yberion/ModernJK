@@ -254,7 +254,7 @@ int AAS_NextBSPEntity(int ent)
 int AAS_BSPEntityInRange(int ent)
 {
     if (ent <= 0 || ent >= bspworld.numentities) {
-        Q_Println("bsp entity out of range");
+        Q_PrintlnError("bsp entity out of range");
         return false;
     } // end if
     return true;
@@ -389,7 +389,7 @@ void AAS_ParseBSPEntities(void)
             return;
         } // end if
         if (bspworld.numentities >= MAX_BSPENTITIES) {
-            Q_Println("too many entities in BSP file");
+            Q_PrintlnError("too many entities in BSP file");
             break;
         } // end if
         ent = &bspworld.entities[bspworld.numentities];

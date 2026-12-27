@@ -575,7 +575,7 @@ void BotUtilizePersonality(bot_state_t* bs)
     }
 
     if (len >= 131072) {
-        Q_Println(S_COLOR_RED "Personality file exceeds maximum length");
+        Q_PrintlnError("Personality file exceeds maximum length");
         B_TempFree(131072); // buf
         trap->FS_Close(f);
         return;
@@ -596,7 +596,7 @@ void BotUtilizePersonality(bot_state_t* bs)
     group = (char*)B_TempAlloc(65536);
 
     if (!GetValueGroup(buf, "GeneralBotInfo", group)) {
-        Q_Println(S_COLOR_RED "Personality file contains no GeneralBotInfo group");
+        Q_PrintlnError("Personality file contains no GeneralBotInfo group");
         failed = 1; // set failed so we know to set everything to default values
     }
 

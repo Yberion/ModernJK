@@ -796,11 +796,11 @@ void FinishSpawningItem(gentity_t* ent)
         gi.trace(&tr, ent->s.origin, ent->mins, ent->maxs, dest, ent->s.number, MASK_SOLID | contentsFlags_t::CONTENTS_PLAYERCLIP, EG2_Collision::G2_NOCOLLIDE);
         if (tr.startsolid) {
             if (g_entities[tr.entityNum].inuse) {
-                Q_Println(S_COLOR_RED "FinishSpawningItem: removing {} startsolid at {} (in a {})", ent->classname, vtos(ent->s.origin),
-                          g_entities[tr.entityNum].classname);
+                Q_PrintlnError("FinishSpawningItem: removing {} startsolid at {} (in a {})", ent->classname, vtos(ent->s.origin),
+                               g_entities[tr.entityNum].classname);
             }
             else {
-                Q_Println(S_COLOR_RED "FinishSpawningItem: removing {} startsolid at {}", ent->classname, vtos(ent->s.origin));
+                Q_PrintlnError("FinishSpawningItem: removing {} startsolid at {}", ent->classname, vtos(ent->s.origin));
             }
             assert(0 && "item starting in solid");
 #ifndef FINAL_BUILD

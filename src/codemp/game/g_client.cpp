@@ -287,7 +287,7 @@ void ThrowSaberToAttacker(gentity_t* self, gentity_t* attacker)
 
         if (!ent) {
 #ifdef _DEBUG
-            Q_Println("The global pointer was NULL. This is a bad thing.");
+            Q_PrintlnError("The global pointer was NULL. This is a bad thing.");
 #endif
             return;
         }
@@ -1669,7 +1669,7 @@ void SetupGameGhoul2Model(gentity_t* ent, const char* modelname, const char* ski
 
     if (!BGPAFtextLoaded) {
         if (BG_ParseAnimationFile("models/players/_humanoid/animation.cfg", &bgHumanoidAnimations, true) == -1) {
-            Q_Println("Failed to load humanoid animation file");
+            Q_PrintlnError("Failed to load humanoid animation file");
             return;
         }
     }

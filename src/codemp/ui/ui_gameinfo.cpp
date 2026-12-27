@@ -59,12 +59,12 @@ int UI_ParseInfos(char* buf, int max, char* infos[])
             break;
         }
         if (strcmp(token, "{")) {
-            Q_Println("Missing {{ in info file");
+            Q_PrintlnError("Missing {{ in info file");
             break;
         }
 
         if (count == max) {
-            Q_Println("Max infos exceeded");
+            Q_PrintlnError("Max infos exceeded");
             break;
         }
 
@@ -72,7 +72,7 @@ int UI_ParseInfos(char* buf, int max, char* infos[])
         while (1) {
             token = COM_ParseExt((const char**)&buf, true);
             if (!token[0]) {
-                Q_Println("Unexpected end of info file");
+                Q_PrintlnError("Unexpected end of info file");
                 break;
             }
             if (!strcmp(token, "}")) {
@@ -121,11 +121,11 @@ static void UI_LoadArenasFromFile(char* filename)
 
     len = trap->FS_Open(filename, &f, fsMode_t::FS_READ);
     if (!f) {
-        Q_Println(S_COLOR_RED "file not found: {}", filename);
+        Q_PrintlnError("file not found: {}", filename);
         return;
     }
     if (len >= MAX_ARENAS_TEXT) {
-        Q_Print(S_COLOR_RED "file too large: {} is {}, max allowed is {}", filename, len, MAX_ARENAS_TEXT);
+        Q_PrintlnError("file too large: {} is {}, max allowed is {}", filename, len, MAX_ARENAS_TEXT);
         trap->FS_Close(f);
         return;
     }
@@ -240,11 +240,11 @@ static void UI_LoadBotsFromFile(const char* filename)
 
     len = trap->FS_Open(filename, &f, fsMode_t::FS_READ);
     if (!f) {
-        Q_Println(S_COLOR_RED "file not found: {}", filename);
+        Q_PrintlnError("file not found: {}", filename);
         return;
     }
     if (len >= MAX_BOTS_TEXT) {
-        Q_Print(S_COLOR_RED "file too large: {} is {}, max allowed is {}", filename, len, MAX_BOTS_TEXT);
+        Q_PrintlnError("file too large: {} is {}, max allowed is {}", filename, len, MAX_BOTS_TEXT);
         trap->FS_Close(f);
         return;
     }
@@ -320,7 +320,7 @@ UI_GetBotInfoByNumber
 char* UI_GetBotInfoByNumber(int num)
 {
     if (num < 0 || num >= ui_numBots) {
-        Q_Println(S_COLOR_RED "Invalid bot number: {}", num);
+        Q_PrintlnError("Invalid bot number: {}", num);
         return nullptr;
     }
     return ui_botInfos[num];

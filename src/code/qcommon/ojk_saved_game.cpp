@@ -74,13 +74,13 @@ bool SavedGame::open(const std::string& base_file_name)
             if (sg_version != iSAVEGAME_VERSION) {
                 is_succeed = false;
 
-                Q_Println(S_COLOR_RED "File \"{}\" has version # {} (expecting {})", base_file_name, sg_version, iSAVEGAME_VERSION);
+                Q_PrintlnError("File \"{}\" has version # {} (expecting {})", base_file_name, sg_version, iSAVEGAME_VERSION);
             }
         }
         else {
             is_succeed = false;
 
-            Q_Println(S_COLOR_RED "Failed to read a version.");
+            Q_PrintlnError("Failed to read a version.");
         }
     }
 
@@ -576,7 +576,7 @@ void SavedGame::rename(const std::string& old_base_file_name, const std::string&
     const int rename_result = ::FS_MoveUserGenFile(old_path.c_str(), new_path.c_str());
 
     if (rename_result == 0) {
-        Q_Println(S_COLOR_RED "Error during savegame-rename. Check \"{}\" for write-protect or disk full!", new_path);
+        Q_PrintlnError("Error during savegame-rename. Check \"{}\" for write-protect or disk full!", new_path);
     }
 }
 

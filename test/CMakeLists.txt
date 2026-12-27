@@ -41,6 +41,18 @@ if(TARGET modernjk_memory)
 	set_tests_properties(modernjk.memory PROPERTIES ENVIRONMENT "ASAN_OPTIONS=allocator_may_return_null=1")
 endif()
 
+# The tests of src/shared/logs, the programs' logs
+if(TARGET modernjk_logs)
+	add_executable(modernjk_test_logs logs/main.cpp)
+	target_include_directories(modernjk_test_logs PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
+	target_link_libraries(modernjk_test_logs PRIVATE modernjk_logs modernjk_options modernjk_warnings modernjk_defines
+		vendored::fmt)
+	if(MINGW)
+		target_link_options(modernjk_test_logs PRIVATE -static)
+	endif()
+	add_test(NAME modernjk.logs COMMAND modernjk_test_logs)
+endif()
+
 # The tests of src/code/Ratl, the pool of the single player games' names
 add_executable(modernjk_test_ratl Ratl/hash_pool.cpp)
 target_include_directories(modernjk_test_ratl PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")

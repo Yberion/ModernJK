@@ -96,6 +96,7 @@ void NORETURN Sys_Quit(void);
 char* Sys_GetClipboardData(void);
 
 void Sys_Print(const char* msg);
+void Sys_PrintDated(const char* msg);
 
 // Sys_Milliseconds should only be used for profiling purposes,
 // any game related timing information should come from event timestamps

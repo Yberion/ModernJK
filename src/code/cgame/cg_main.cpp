@@ -754,7 +754,7 @@ bool CG_RegisterClientSkin(clientInfo_t* ci, const char* headModelName, const ch
         ci->torsoSkin = cgi_R_RegisterSkin(tfilename);
 
         if (!ci->torsoSkin) {
-            Q_Println("Failed to load skin file: {} : {}", torsoModelName, torsoSkinName);
+            Q_PrintlnError("Failed to load skin file: {} : {}", torsoModelName, torsoSkinName);
             return false;
         }
     }
@@ -764,7 +764,7 @@ bool CG_RegisterClientSkin(clientInfo_t* ci, const char* headModelName, const ch
         ci->headSkin = cgi_R_RegisterSkin(hfilename);
 
         if (!ci->headSkin) {
-            Q_Println("Failed to load skin file: {} : {}", headModelName, headSkinName);
+            Q_PrintlnError("Failed to load skin file: {} : {}", headModelName, headSkinName);
             return false;
         }
     }
@@ -795,7 +795,7 @@ Ghoul2 Insert Start
         Q_FormatTo(filename, "models/players/{}/lower.md3", legsModelName);
         ci->legsModel = cgi_R_RegisterModel(filename);
         if (!ci->legsModel) {
-            Q_Println(S_COLOR_RED "Failed to load model file {}", filename);
+            Q_PrintlnError("Failed to load model file {}", filename);
             return false;
         }
     }
@@ -807,7 +807,7 @@ Ghoul2 Insert Start
             Q_FormatTo(filename, "models/players/{}/upper.md3", torsoModelName);
             ci->torsoModel = cgi_R_RegisterModel(filename);
             if (!ci->torsoModel) {
-                Q_Println(S_COLOR_RED "Failed to load model file {}", filename);
+                Q_PrintlnError("Failed to load model file {}", filename);
                 return false;
             }
         }
@@ -820,7 +820,7 @@ Ghoul2 Insert Start
         Q_FormatTo(filename, "models/players/{}/head.md3", headModelName);
         ci->headModel = cgi_R_RegisterModel(filename);
         if (!ci->headModel) {
-            Q_Println(S_COLOR_RED "Failed to load model file {}", filename);
+            Q_PrintlnError("Failed to load model file {}", filename);
             return false;
         }
     }
@@ -839,7 +839,7 @@ Ghoul2 Insert Start
     //  load the animation file set
     ci->animFileIndex = G_ParseAnimFileSet(legsModelName);
     if (ci->animFileIndex < 0) {
-        Q_Println(S_COLOR_RED "Failed to load animation file set models/players/{}", legsModelName);
+        Q_PrintlnError("Failed to load animation file set models/players/{}", legsModelName);
         return false;
     }
 #endif
@@ -2405,10 +2405,10 @@ void CG_ParseMenu(const char* menuFile)
     result = cgi_UI_StartParseSession((char*)menuFile, &buf);
 
     if (!result) {
-        Q_Println("Unable to load hud menu file:{}. Using default ui/testhud.menu.", menuFile);
+        Q_PrintlnWarning("Unable to load hud menu file:{}. Using default ui/testhud.menu.", menuFile);
         result = cgi_UI_StartParseSession("ui/testhud.menu", &buf);
         if (!result) {
-            Q_Println("Unable to load default ui/testhud.menu.");
+            Q_PrintlnError("Unable to load default ui/testhud.menu.");
             cgi_UI_EndParseSession(buf);
             return;
         }
@@ -2514,7 +2514,7 @@ void CG_LoadMenus(const char* menuFile)
         if (Q_isanumber(menuFile)) // cg_hudFiles 1
             Q_Println(S_COLOR_GREEN "hud menu file skipped, using default");
         else
-            Q_Println(S_COLOR_YELLOW "hud menu file not found: {}, using default", menuFile);
+            Q_PrintlnWarning("hud menu file not found: {}, using default", menuFile);
 
         len = cgi_FS_FOpenFile("ui/jahud.txt", &f, fsMode_t::FS_READ);
         if (!f) {

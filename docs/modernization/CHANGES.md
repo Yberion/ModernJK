@@ -67,7 +67,9 @@ This page lists every change of the branch, with its reason and what it gives. T
 50. **Ghoul2's audit**: a dedicated server whose `sv_pure` is set starts its first map again, Jedi Outcast's player keeps its model's state at a saved game's load, a mod's malformed model is refused with why instead of crashing the game, a single player's body no longer takes another's gore marks after a load.
 51. **The engines' memory written once**: the three games' engines share one memory system; the single player reads its 137 `.shader` files once a map, no longer twice; a demo played while hosting no longer fails, a `vid_restart` during a level's load no longer drops the game, the multiplayer's menu "Driver info" no longer reads memory freed at the first map; the memory no longer grows at each `vid_restart` (15 MB in the multiplayer, 23 MB in the single player) nor in the menu of the sabers with the dynamic glow (section [83](#83-the-engines-memory-written-once)).
 52. **The games under the sanitizers**: every game type, every map of the three games and the network played on Windows and Linux under the tools that find memory read or written out of its place and what C++ leaves undefined, without a report; the defects they led to are fixed: a game of Jedi Academy saved during a scripted line no longer leaves its script stopped after the load, the Windows dedicated server starts with its output in a file, the bots no longer read a waypoint before the first (section [84](#84-the-games-under-the-sanitizers)).
-53. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
+53. **A map's bot routes checked**: a map from anyone can no longer crash the server, or write in its memory, by its file of the bots' waypoints (section [85](#85-the-bots-waypoint-files)).
+54. **Logs that keep the last lines**: a crash or a fatal error leaves everything printed before it in the log, the log of the game before is kept, and writing one no longer makes the game wait for the disk (section [86](#86-the-logs)).
+55. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
 
@@ -3545,5 +3547,41 @@ The work: [progress/step-28-sanitizers.md](progress/step-28-sanitizers.md).
 | `LoadPathData` (`ai_wpnav.cpp`) | eight loops up to a character, without a limit | one reader of a field, limited to the file and to the field's array |
 | a neighbor's number | any | a waypoint's (0 to 4,095), or ignored |
 | `CalculatePaths`, `SV_BotCalculatePaths`, `CreateNewWP_FromObject` | the place after the last neighbor read and written | the neighbors alone |
+
+</details>
+
+### 86. The logs
+
+**Before.** `qconsole.log` was written line by line by the thread of the game (`logfile` 2) or kept in memory by blocks of 4 KB (`logfile` 1), which a crash lost.
+
+**Now.** A thread writes the logs, `qconsole.log` still only when `logfile` is set; 2 still writes each line at once. A crash writes what waits first, on Windows and Linux; a warning or an error is in the file at once.
+
+**Why.** A log serves when something goes wrong: it must hold the last lines, and never slow the game.
+
+**Gain.** `logfile` 1 is enough to keep the last lines: a line costs the game under 0.1 microsecond, against 2.6 with `logfile` 2, and up to 8.9 milliseconds when the disk was busy (measured).
+
+| fix | before | now |
+|---|---|---|
+| a crash, with `logfile` 1 | the last lines lost: 20 of 20 in the test | all in the file |
+| a fatal error | its message in no log | the log's last line |
+| the log of the game before | erased at each start | kept: `qconsole.previous.log` |
+| a dedicated server and a client from the same folder | both write into `qconsole.log` | the server has `qconsole_server.log` |
+| the colour codes in the console's log | `^3WARNING: ...` | `WARNING: ...` |
+| 424 messages of a problem | without a word to look for, some red or yellow | `ERROR: ` or `WARNING: ` before them |
+| the Linux dedicated server stopped by `kill` or Ctrl+C | cut: the players wait for their timeout, `games.log` has no end | it quits in order, the players told |
+| the same, started with `nohup`, its terminal closed | stopped | it goes on |
+| a dedicated server stopped by Ctrl+C on Windows | the players read "Received signal 0" | "Server quit" |
+
+<details>
+<summary>Technical details</summary>
+
+| | before | now |
+|---|---|---|
+| the logs' code | in each engine, the game and the bot library | `src/shared/logs`, `FS_OpenLog`, `Sys_PrintDated` |
+| `games.log`, `security.log` | the game's module through the file system | the same thread, the same lines |
+| removed | `g_logSync` (0 by default), `botlib.log`, which nothing opened, `BotDumpAvoidGoals` and `BotDumpGoalStack` | |
+| the interface | `GAME_API_VERSION` 14 | 15 |
+
+The work: [progress/step-27-logs.md](progress/step-27-logs.md).
 
 </details>

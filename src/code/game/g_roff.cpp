@@ -379,7 +379,7 @@ static void G_RoffNotetrackCallback(gentity_t* ent, const char* notetrack)
     return;
 
 functionend:
-    Q_Println(S_COLOR_RED "Type-specific NoteTrack error: {}", errMsg);
+    Q_PrintlnError("Type-specific NoteTrack error: {}", errMsg);
     return;
 }
 
@@ -560,7 +560,7 @@ int G_LoadRoff(const char* fileName)
 
     // Before even bothering with all of this, make sure we have a place to store it.
     if (num_roffs >= MAX_ROFFS) {
-        Q_Println(S_COLOR_RED "MAX_ROFFS count exceeded.  Skipping load of .ROF '{}'", fileName);
+        Q_PrintlnError("MAX_ROFFS count exceeded.  Skipping load of .ROF '{}'", fileName);
         return roff_id;
     }
 
@@ -583,7 +583,7 @@ int G_LoadRoff(const char* fileName)
     len = gi.FS_ReadFile(file, (void**)&data);
 
     if (len <= 0) {
-        Q_Println(S_COLOR_RED "Could not open .ROF file '{}'", fileName);
+        Q_PrintlnError("Could not open .ROF file '{}'", fileName);
         return roff_id;
     }
 
@@ -592,7 +592,7 @@ int G_LoadRoff(const char* fileName)
 
     // ..and make sure it's reasonably valid
     if (!G_ValidRoff(header)) {
-        Q_Println(S_COLOR_RED "Invalid .ROF format '{}'", fileName);
+        Q_PrintlnError("Invalid .ROF format '{}'", fileName);
     }
     else {
         G_InitRoff(file, data);

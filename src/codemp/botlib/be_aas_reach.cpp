@@ -36,7 +36,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
  *****************************************************************************/
 
 #include <qcommon/q_shared.h>
-#include "l_log.h"
 #include "l_memory.h"
 #include "l_script.h"
 #include "l_libvar.h"
@@ -406,7 +405,6 @@ int AAS_BestReachableArea(vec3_t origin, vec3_t mins, vec3_t maxs, vec3_t goalor
 #if 0
 			if (AAS_PointAreaNum(start))
 			{
-				Log_Write("point {:f} {:f} {:f} in area {} but trace startsolid", start[0], start[1], start[2], areanum);
 				AAS_DrawPermanentCross(start, 4, lineColor_t::LINECOLOR_RED);
 			} //end if
 			Q_Println("AAS_BestReachableArea: start solid");
@@ -1196,7 +1194,6 @@ int AAS_Reachability_Step_Barrier_WaterJump_WalkOffLedge(int area1num, int area2
                     } // end if
                     // if the two projected edge lines have no overlap
                     if (x2 <= x3 || x4 <= x1) {
-                        //						Log_Write("lines no overlap: from area {} to {}\r\n", area1num, area2num);
                         continue;
                     } // end if
                     // if the two lines fully overlap
@@ -2128,7 +2125,6 @@ int AAS_Reachability_Jump(int area1num, int area2num)
     VectorMiddle(beststart, beststart2, beststart);
     VectorMiddle(bestend, bestend2, bestend);
     if (bestdist > 4 && bestdist < maxjumpdistance) {
-        //		Log_Write("shortest distance between {} and {} is {:f}\r\n", area1num, area2num, bestdist);
         // if very close and almost no height difference then the bot can walk
         if (bestdist <= 48 && Q_fabs(beststart[2] - bestend[2]) < 8) {
             speed = 400;
@@ -2251,11 +2247,7 @@ int AAS_Reachability_Jump(int area1num, int area2num)
         if (i >= 3)
             return false;
         //
-#ifdef REACH_DEBUG
-        // create the reachability
-        Log_Write("jump reachability between {} and {}\r\n", area1num, area2num);
-#endif // REACH_DEBUG
-       // create a new reachability link
+        // create a new reachability link
         lreach = AAS_AllocReachability();
         if (!lreach)
             return false;
@@ -2506,12 +2498,7 @@ int AAS_Reachability_Ladder(int area1num, int area2num)
             trace = AAS_TraceClientBBox(start, end, presenceFlags_t::PRESENCE_NORMAL, -1);
             //
             //
-#ifdef REACH_DEBUG
-            if (trace.startsolid) {
-                Log_Write("trace from area {} started in solid\r\n", area1num);
-            } // end if
-#endif // REACH_DEBUG
-       //
+            //
             trace.endpos[2] += 1;
             area2num = AAS_PointAreaNum(trace.endpos);
             //
@@ -2567,14 +2554,7 @@ int AAS_Reachability_Ladder(int area1num, int area2num)
                     reach_jump++;
                     //
                     return true;
-#ifdef REACH_DEBUG
-                    Log_Write("jump up to ladder reach between {} and {}\r\n", area2num, area1num);
-#endif // REACH_DEBUG
                 } // end if
-#ifdef REACH_DEBUG
-                else
-                    Log_Write("jump too high between area {} and {}\r\n", area2num, area1num);
-#endif // REACH_DEBUG
             } // end if
             /*//if slime or lava below the ladder
             //try jump reachability from far towards the ladder
@@ -2616,7 +2596,6 @@ int AAS_Reachability_Ladder(int area1num, int area2num)
                     //
                     reach_jump++;
                     //
-                    Log_Write("jump far to ladder reach between {} and {}\r\n", area2num, area1num);
                     //
                     break;
                 } //end for
@@ -2851,16 +2830,10 @@ void AAS_Reachability_Elevator(void)
     aas_lreachability_t* lreach;
     aas_trace_t trace;
 
-#ifdef REACH_DEBUG
-    Log_Write("AAS_Reachability_Elevator\r\n");
-#endif // REACH_DEBUG
     for (ent = AAS_NextBSPEntity(0); ent; ent = AAS_NextBSPEntity(ent)) {
         if (!AAS_ValueForBSPEpairKey(ent, "classname", classname, MAX_EPAIRKEY))
             continue;
         if (!strcmp(classname, "func_plat")) {
-#ifdef REACH_DEBUG
-            Log_Write("found func plat\r\n");
-#endif // REACH_DEBUG
             if (!AAS_ValueForBSPEpairKey(ent, "model", model, MAX_EPAIRKEY)) {
                 Q_PrintlnError("func_plat without model");
                 continue;
@@ -2906,7 +2879,6 @@ void AAS_Reachability_Elevator(void)
             //
             /*if (!area1num)
             {
-                Log_Write("no grounded area near plat bottom\r\n");
                 continue;
             } //end if*/
             // get the mins and maxs a little larger
@@ -3059,10 +3031,7 @@ void AAS_Reachability_Elevator(void)
                         // don't go any further to the outside
                         n = 9999;
                         //
-#ifdef REACH_DEBUG
-                        Log_Write("elevator reach from {} to {}\r\n", area1num, area2num);
-#endif // REACH_DEBUG
-       //
+                        //
                         reach_elevator++;
                     } // end for
                 } // end for
@@ -3262,8 +3231,6 @@ void AAS_Reachability_FuncBobbing(void)
         move_start[axis] -= height;
         move_end[axis] += height;
         //
-        Log_Write("funcbob model {}, start = {{{:1.1f}, {:1.1f}, {:1.1f}}} end = {{{:1.1f}, {:1.1f}, {:1.1f}}}\n", modelnum, move_start[0], move_start[1],
-                  move_start[2], move_end[0], move_end[1], move_end[2]);
         //
 #ifndef BSPC
         /*
@@ -3349,7 +3316,6 @@ void AAS_Reachability_FuncBobbing(void)
                     // trace = AAS_TraceClientBBox(endreach->end, move_end_top, presenceFlags_t::PRESENCE_NORMAL, -1);
                     // if (trace.fraction < 1) continue;
                     //
-                    Log_Write("funcbob reach from area {} to {}\n", startreach->areanum, endreach->areanum);
                     //
                     //
                     if (i == 0)
@@ -3747,8 +3713,6 @@ int AAS_Reachability_Grapple(int area1num, int area2num)
     VectorCopy(aasworld.areas[area1num].center, start);
     // if not a swim area
     if (!AAS_AreaSwim(area1num)) {
-        if (!AAS_PointAreaNum(start))
-            Log_Write("area {} center {:f} {:f} {:f} in solid?\r\n", area1num, start[0], start[1], start[2]);
         VectorCopy(start, end);
         end[2] -= 1000;
         trace = AAS_TraceClientBBox(start, end, presenceFlags_t::PRESENCE_CROUCH, -1);
@@ -3964,8 +3928,6 @@ int AAS_Reachability_WeaponJump(int area1num, int area2num)
     //
     VectorCopy(aasworld.areas[area1num].center, start);
     // if not a swim area
-    if (!AAS_PointAreaNum(start))
-        Log_Write("area {} center {:f} {:f} {:f} in solid?\r\n", area1num, start[0], start[1], start[2]);
     VectorCopy(start, end);
     end[2] -= 1000;
     trace = AAS_TraceClientBBox(start, end, presenceFlags_t::PRESENCE_CROUCH, -1);
@@ -4164,26 +4126,21 @@ void AAS_Reachability_WalkOffLedge(int areanum)
                         trace = AAS_TraceClientBBox(mid, testend, presenceFlags_t::PRESENCE_CROUCH, -1);
                         //
                         if (trace.startsolid) {
-                            // Log_Write("area {}: trace.startsolid\r\n", areanum);
                             break;
                         } // end if
                         reachareanum = AAS_PointAreaNum(trace.endpos);
                         if (reachareanum == areanum) {
-                            // Log_Write("area {}: same area\r\n", areanum);
                             break;
                         } // end if
                         if (AAS_ReachabilityExists(areanum, reachareanum)) {
-                            // Log_Write("area {}: reachability already exists\r\n", areanum);
                             break;
                         } // end if
                         if (!Any(AAS_AreaGrounded(reachareanum)) && !AAS_AreaSwim(reachareanum)) {
-                            // Log_Write("area {}, reach area {}: not grounded and not swim\r\n", areanum, reachareanum);
                             break;
                         } // end if
                         //
                         if (Any(aasworld.areasettings[reachareanum].contents &
                                 (areaContentsFlags_t::AREACONTENTS_SLIME | areaContentsFlags_t::AREACONTENTS_LAVA))) {
-                            // Log_Write("area {}, reach area {}: lava or slime\r\n", areanum, reachareanum);
                             break;
                         } // end if
                         // if not going through a cluster portal

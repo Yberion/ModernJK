@@ -37,7 +37,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <qcommon/q_shared.h>
 #include "l_memory.h"
-#include "l_log.h"
 #include "l_libvar.h"
 #include "l_script.h"
 #include "l_precomp.h"
@@ -142,28 +141,6 @@ botlibError_t Export_BotLibSetup(void)
     memset(&botlibglobals, 0, sizeof(botlibglobals)); // bk001207 - init
     // initialize byte swapping (litte endian etc.)
     //	Swap_Init();
-
-    if (botDeveloper) {
-        const char *homedir, *gamedir, *basedir;
-        char logfilename[MAX_OSPATH];
-
-        homedir = LibVarGetString("homedir");
-        gamedir = LibVarGetString("gamedir");
-        basedir = LibVarGetString("com_basegame");
-
-        if (*homedir) {
-            if (*gamedir)
-                Q_FormatTo(logfilename, "{}{}{}{}botlib.log", homedir, PATH_SEP, gamedir, PATH_SEP);
-            else if (*basedir)
-                Q_FormatTo(logfilename, "{}{}{}{}botlib.log", homedir, PATH_SEP, basedir, PATH_SEP);
-            else
-                Q_FormatTo(logfilename, "{}{}base{}botlib.log", homedir, PATH_SEP, PATH_SEP); // fixme use BASEGAME define
-        }
-        else
-            Q_FormatTo(logfilename, "botlib.log");
-
-        Log_Open(logfilename);
-    }
     //
     //	Q_Println("------- BotLib Initialization -------");
     //
@@ -225,8 +202,6 @@ botlibError_t Export_BotLibShutdown(void)
 #ifdef DEBUG
     PrintMemoryLabels();
 #endif
-    // shut down library log file
-    Log_Shutdown();
     //
     botlibsetup = false;
     botlibglobals.botlibsetup = false;
@@ -798,8 +773,6 @@ static void Init_AI_Export(ai_export_t* ai)
     ai->BotPushGoal = BotPushGoal;
     ai->BotPopGoal = BotPopGoal;
     ai->BotEmptyGoalStack = BotEmptyGoalStack;
-    ai->BotDumpAvoidGoals = BotDumpAvoidGoals;
-    ai->BotDumpGoalStack = BotDumpGoalStack;
     ai->BotGoalName = BotGoalName;
     ai->BotGetTopGoal = BotGetTopGoal;
     ai->BotGetSecondGoal = BotGetSecondGoal;

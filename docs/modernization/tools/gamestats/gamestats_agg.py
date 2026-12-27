@@ -25,7 +25,7 @@ for arg in sys.argv[2:]:
     force = {p: [0, 0, 0] for p in POWERS}  # starts, events, milliseconds held
     have_force = True
     for t in tags.split(","):
-        lines = (S / f"gs_{t}" / "base" / "qconsole.log").read_bytes().decode("latin-1").splitlines()
+        lines = (S / f"gs_{t}" / "base" / "qconsole_server.log").read_bytes().decode("latin-1").splitlines()
         game = [l for l in lines if "game statistics" in l]
         m = rx.search(game[-1])
         vals = [float(m.group(1))] + [int(x) for x in m.groups()[1:]]

@@ -476,7 +476,7 @@ static void Svcmd_Difficulty_f(void)
             }
         }
         else {
-            Q_Println(S_COLOR_RED "Invalid difficulty cvar set! g_spskill ({}) [0-2] is valid range only" S_COLOR_WHITE, g_spskill->integer);
+            Q_PrintlnError("Invalid difficulty cvar set! g_spskill ({}) [0-2] is valid range only", g_spskill->integer);
         }
     }
 }

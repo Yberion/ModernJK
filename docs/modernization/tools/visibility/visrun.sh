@@ -34,4 +34,4 @@ names=(Alora Chewbacca Cultist Desann Gran Noghri Rodian Tavion)
 } > "$home/base/vis.cfg"
 ( cd "$BUILD" && lldb -b -o run -- ./modernjkded.x86_64.exe \
 	+set fs_basepath "$GAME" +set fs_homepath "$home" +set net_enabled 0 +set dedicated 1 +set logfile 2 +exec vis.cfg ) > "$home/lldb.txt" 2>&1
-grep -a "TMPVIS" "$home/base/qconsole.log"
+grep -a "TMPVIS" "$home/base/qconsole_server.log"

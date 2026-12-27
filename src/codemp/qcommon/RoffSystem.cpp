@@ -332,14 +332,14 @@ int CROFFSystem::Cache(const char* file, bool isClient)
             COM_StripExtension(file, otherPath, sizeof(otherPath));
             len = FS_ReadFile(Q_Format("scripts/{}.rof", otherPath).c_str(), (void**)&data);
             if (len <= 0) {
-                Q_Println(S_COLOR_RED "Could not open .ROF file '{}'", file);
+                Q_PrintlnError("Could not open .ROF file '{}'", file);
                 return 0;
             }
         }
 
         // Make sure that the file is roff
         if (!IsROFF(data)) {
-            Q_Println(S_COLOR_RED "cache failed: roff <{}> does not exist or is not a valid roff", file);
+            Q_PrintlnError("cache failed: roff <{}> does not exist or is not a valid roff", file);
             FS_FreeFile(data);
 
             return 0;
@@ -428,7 +428,7 @@ bool CROFFSystem::Unload(int id)
     else { // not found
 
 #ifdef _DEBUG
-        Q_Println(S_COLOR_RED "unload failed: roff <{}> does not exist", id);
+        Q_PrintlnError("unload failed: roff <{}> does not exist", id);
 #endif
         return false;
     }
@@ -560,7 +560,7 @@ bool CROFFSystem::List(int id)
         return true;
     }
 
-    Q_Println(S_COLOR_YELLOW "ROFF not found: id <{}>", id);
+    Q_PrintlnWarning("ROFF not found: id <{}>", id);
 
     return false;
 }
@@ -686,7 +686,7 @@ bool CROFFSystem::PurgeEnt(int entID, bool isClient)
         }
     }
 
-    Q_Println(S_COLOR_RED "Purge failed:  Entity <{}> not found", entID);
+    Q_PrintlnError("Purge failed:  Entity <{}> not found", entID);
 
     return false;
 }
@@ -711,7 +711,7 @@ bool CROFFSystem::PurgeEnt(char* name)
         }
         else
         {
-            Q_Println(S_COLOR_RED"Entity <{}> not found or not in use", name);
+            Q_PrintlnError("Entity <{}> not found or not in use", name);
             return false;
         }*/
 

@@ -324,7 +324,7 @@ bool ICARUS_RegisterScript(const char* name, bool bCalledDuringInterrogate /* = 
         // File not found, but keep quiet during interrogate stage, because of stuff like BS_RUN_AND_SHOOT as scriptname
         //
         if (!bCalledDuringInterrogate) {
-            Q_Println(S_COLOR_RED "Could not open file '{}'", newname);
+            Q_PrintlnError("Could not open file '{}'", newname);
         }
         return false;
     }

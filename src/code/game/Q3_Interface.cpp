@@ -6996,7 +6996,7 @@ CQuake3GameInterface::scriptRegistration_t CQuake3GameInterface::RegisterScript(
         //
         /*		if (!bCalledDuringInterrogate)
                 {
-                    Q_Println(S_COLOR_RED"Could not open file '{}'", newname);
+                    Q_PrintlnError("Could not open file '{}'", newname);
                 }*/
         return scriptRegistration_t::SCRIPT_COULDNOTREGISTER;
     }

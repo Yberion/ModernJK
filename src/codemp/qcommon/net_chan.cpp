@@ -409,7 +409,7 @@ bool NET_CompareBaseAdrMask(const netadr_t* a, const netadr_t* b, unsigned int n
             netmask = 32;
     }
     else {
-        Q_Println("{}: bad address type", __func__);
+        Q_PrintlnError("{}: bad address type", __func__);
         return false;
     }
 

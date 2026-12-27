@@ -244,7 +244,7 @@ void UI_SaveForceTemplate()
     }
 
     if (!f) {
-        Q_Println("There was an error writing the template file (read-only?).");
+        Q_PrintlnError("There was an error writing the template file (read-only?).");
         return;
     }
 

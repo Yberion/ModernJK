@@ -2108,7 +2108,7 @@ void R_ReloadFonts_f(void)
         Q_Println("Done.");
     }
     else {
-        Q_Println("Problem encountered finding current fonts, ignoring."); // poo. Oh well, forget it.
+        Q_PrintlnWarning("Problem encountered finding current fonts, ignoring."); // poo. Oh well, forget it.
     }
 }
 

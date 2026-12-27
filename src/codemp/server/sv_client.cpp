@@ -707,7 +707,7 @@ void SV_NextDownloadBlock(client_t* cl, svDownloadBlock_t* out)
         if (!sv_allowDownload->integer || !allowDownload || (cl->downloadSize = FS_SV_FOpenFileRead(cl->downloadName, &cl->download)) < 0) {
             // cannot auto-download file
             if (!allowDownload) {
-                Q_Println("clientDownload: {} : \"{}\" is not referenced and cannot be downloaded.", (int)(cl - svs.clients), cl->downloadName);
+                Q_PrintlnWarning("clientDownload: {} : \"{}\" is not referenced and cannot be downloaded.", (int)(cl - svs.clients), cl->downloadName);
                 Q_FormatTo(errorMessage, "File \"{}\" is not referenced and cannot be downloaded.", cl->downloadName);
             }
             else if (!sv_allowDownload->integer) {
@@ -728,7 +728,7 @@ void SV_NextDownloadBlock(client_t* cl, svDownloadBlock_t* out)
             else {
                 // NOTE TTimo this is NOT supposed to happen unless bug in our filesystem scheme?
                 //   if the pk3 is referenced, it must have been found somewhere in the filesystem
-                Q_Println("clientDownload: {} : \"{}\" file not found on server", (int)(cl - svs.clients), cl->downloadName);
+                Q_PrintlnWarning("clientDownload: {} : \"{}\" file not found on server", (int)(cl - svs.clients), cl->downloadName);
                 Q_FormatTo(errorMessage, "File \"{}\" not found on server for autodownloading.\n", cl->downloadName);
             }
             out->present = true;

@@ -2573,7 +2573,7 @@ static void NPC_Spawn_f(void)
     trace_t trace;
 
     if (!NPCspawner) {
-        Q_Println(S_COLOR_RED "NPC_Spawn Error: Out of entities!");
+        Q_PrintlnError("NPC_Spawn: Out of entities!");
         return;
     }
 

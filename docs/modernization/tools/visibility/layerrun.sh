@@ -24,5 +24,5 @@ for map in "$@"; do
 	( cd "$BUILD" && lldb -b -o run -- ./modernjkded.x86_64.exe \
 		+set fs_basepath "$GAME" +set fs_homepath "$home" +set net_enabled 0 +set dedicated 1 +set logfile 2 +exec l.cfg ) > "$home/lldb.txt" 2>&1
 	echo "== $map"
-	grep -a "TMPLAYER" "$home/base/qconsole.log" | sed 's/^[0-9-]* [0-9:]* TMPLAYER //'
+	grep -a "TMPLAYER" "$home/base/qconsole_server.log" | sed 's/^[0-9-]* [0-9:]* TMPLAYER //'
 done

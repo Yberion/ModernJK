@@ -2050,7 +2050,7 @@ bool BG_CanItemBeGrabbed(gametype_t gametype, const entityState_t* ent, const pl
         Q_Error(errorParm_t::ERR_DROP, "BG_CanItemBeGrabbed: IT_BAD");
     default:
 #ifndef NDEBUG // bk0001204
-        Q_Println("BG_CanItemBeGrabbed: unknown enum {}", item->giType);
+        Q_PrintlnWarning("BG_CanItemBeGrabbed: unknown enum {}", item->giType);
 #endif
         break;
     }

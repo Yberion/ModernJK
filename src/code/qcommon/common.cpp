@@ -42,9 +42,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <rd-common/tr_public.h>
 extern refexport_t re;
 
-static fileHandle_t logfile;
-// the console's log closed for good by Com_Shutdown: a line printed after it never opens the log again
-static bool logfileClosed = false;
 static fileHandle_t speedslog;
 static fileHandle_t camerafile;
 
@@ -56,7 +53,7 @@ cvar_t* com_timedemo;
 cvar_t* com_debugSeed;
 cvar_t* com_sv_running;
 cvar_t* com_cl_running;
-cvar_t* com_logfile; // 1 = buffer log, 2 = flush after each print
+cvar_t* com_logfile; // 1 = written by a thread, 2 = each line at once
 cvar_t* com_version;
 cvar_t* com_buildScript; // for automated data building scripts
 cvar_t* com_bootlogo;
@@ -95,31 +92,6 @@ void Com_WriteConfig_f(void);
 
 //============================================================================
 
-static char* rd_buffer;
-static int rd_buffersize;
-static void (*rd_flush)(char* buffer);
-
-void Com_BeginRedirect(char* buffer, int buffersize, void (*flush)(char*))
-{
-    if (!buffer || !buffersize || !flush)
-        return;
-    rd_buffer = buffer;
-    rd_buffersize = buffersize;
-    rd_flush = flush;
-
-    *rd_buffer = 0;
-}
-
-void Com_EndRedirect(void)
-{
-    if (rd_flush) {
-        rd_flush(rd_buffer);
-    }
-
-    rd_buffer = nullptr;
-    rd_buffersize = 0;
-    rd_flush = nullptr;
-}
 #if !defined(FINAL_BUILD) && defined(_WIN32)
 #define OUTPUT_TO_BUILD_WINDOW
 #endif
@@ -137,7 +109,6 @@ formatted here; the line is ended unless the message is a part of one.
 void Q_VPrint(printLevel_t level, lineEnd_t end, fmt::string_view fmt, fmt::format_args args)
 {
     char msg[MAXPRINTMSG];
-    const char* p;
 
     if (level == printLevel_t::PRINT_DEVELOPER && (!com_developer || !com_developer->integer)) {
         return; // don't confuse non-developers with techie stuff...
@@ -161,67 +132,17 @@ void Q_VPrint(printLevel_t level, lineEnd_t end, fmt::string_view fmt, fmt::form
         msg[length + 1] = '\0';
     }
 
-    if (rd_buffer) {
-        if ((strlen(msg) + strlen(rd_buffer)) > (unsigned)(rd_buffersize - 1)) {
-            rd_flush(rd_buffer);
-            *rd_buffer = 0;
-        }
-        Q_strcat(rd_buffer, strlen(rd_buffer), msg);
-        return;
-    }
-
     CL_ConsolePrint(msg);
 
-    p = msg;
-    while (*p) {
-        static bool newLine = true;
-        char line[MAXPRINTMSG];
-        size_t lineLen;
+    Sys_PrintDated(msg);
 
-        if (newLine && com_timestamps && com_timestamps->integer) {
-            time_t t = time(nullptr);
-            struct tm* tms = localtime(&t);
-            Q_FormatTo(line, "{:04}-{:02}-{:02} {:02}:{:02}:{:02} ", 1900 + tms->tm_year, 1 + tms->tm_mon, tms->tm_mday, tms->tm_hour, tms->tm_min,
-                       tms->tm_sec);
-            lineLen = strlen(line);
-            newLine = false;
-        }
-        else {
-            if (const char* s = strchr(p, '\n')) {
-                lineLen = (size_t)(s - p + 1);
-                newLine = true;
-            }
-            else {
-                lineLen = strlen(p);
-            }
-
-            Com_Memcpy(line, p, lineLen);
-            line[lineLen] = '\0';
-            p += lineLen;
-        }
-
-        // echo to dedicated console and early console
-        Sys_Print(line);
+    if (level == printLevel_t::PRINT_WARNING || level == printLevel_t::PRINT_ERROR) {
+        logs::Flush(); // in the file even if the program is killed
+    }
 
 #ifdef OUTPUT_TO_BUILD_WINDOW
-        OutputDebugString(line);
+    OutputDebugString(msg);
 #endif
-
-        // logfile
-        if (com_logfile && com_logfile->integer) {
-            if (!logfile && !logfileClosed && FS_Initialized()) {
-                logfile = FS_FOpenFileWrite("qconsole.log");
-                if (com_logfile->integer > 1) {
-                    // force it to not buffer so we get valid
-                    // data even if we are crashing
-                    FS_ForceFlush(logfile);
-                }
-            }
-            if (logfile) {
-                FS_Write(line, strlen(line), logfile);
-            }
-        }
-    }
 }
 
 void Com_WriteCam(const char* text)
@@ -1107,6 +1028,9 @@ void Com_Init(char* commandLine)
 
         com_developer = Cvar_Get("developer", "0", cvarFlags_t::CVAR_TEMP);
         com_logfile = Cvar_Get("logfile", "0", cvarFlags_t::CVAR_TEMP);
+        if (!com_logfile->integer) {
+            logs::Close(logs::Log::CONSOLE); // the lines of the start, which wait for it, dropped
+        }
         com_speedslog = Cvar_Get("speedslog", "0", cvarFlags_t::CVAR_TEMP);
 
         com_timescale = Cvar_Get("timescale", "1", cvarFlags_t::CVAR_CHEAT);
@@ -1201,7 +1125,7 @@ void Com_WriteConfigToFile(const char* filename)
 
     f = FS_FOpenFileWrite(filename);
     if (!f) {
-        Q_Println("Couldn't write {}.", filename);
+        Q_PrintlnError("Couldn't write {}.", filename);
         return;
     }
 
@@ -1444,7 +1368,7 @@ void Com_Frame(void)
                     if (com_speedslog->integer > 1) {
                         // force it to not buffer so we get valid
                         // data even if we are crashing
-                        FS_ForceFlush(logfile);
+                        FS_ForceFlush(speedslog);
                     }
                 }
                 if (speedslog) {
@@ -1509,14 +1433,6 @@ void Com_Shutdown(void)
 
     extern void Netchan_Shutdown();
     Netchan_Shutdown();
-
-    // the console's log closed last, after the lines the shutdown prints: what is printed after it goes to the console
-    // alone, never into a file the file system no longer knows
-    if (logfile) {
-        FS_FCloseFile(logfile);
-        logfile = 0;
-    }
-    logfileClosed = true;
 }
 
 /*

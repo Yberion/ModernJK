@@ -333,7 +333,7 @@ void target_laser_start(gentity_t* self)
     if (self->target) {
         ent = G_Find(nullptr, FOFS(targetname), self->target);
         if (!ent) {
-            Q_Println("{} at {}: {} is a bad target", self->classname, vtos(self->s.origin), self->target);
+            Q_PrintlnWarning("{} at {}: {} is a bad target", self->classname, vtos(self->s.origin), self->target);
         }
         G_SetEnemy(self, ent);
     }
@@ -374,7 +374,7 @@ void target_teleporter_use(gentity_t* self, gentity_t* other, gentity_t* activat
 
     dest = G_PickTarget(self->target);
     if (!dest) {
-        Q_Println("Couldn't find teleporter destination");
+        Q_PrintlnWarning("Couldn't find teleporter destination");
         return;
     }
 
@@ -787,7 +787,7 @@ delay - how long to wait after use to run script
 void SP_target_scriptrunner(gentity_t* self)
 {
     if (!self->behaviorSet[bSet_t::BSET_USE]) {
-        Q_Println(S_COLOR_RED "SP_target_scriptrunner {} has no USESCRIPT", self->targetname);
+        Q_PrintlnError("SP_target_scriptrunner {} has no USESCRIPT", self->targetname);
     }
     if (self->spawnflags & 128) {
         self->svFlags |= svFlags_t::SVF_INACTIVE;

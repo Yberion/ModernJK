@@ -721,7 +721,7 @@ void NET_OpenSocks(int port)
         return;
     }
     if (len != 2 || buf[0] != 5) {
-        Q_Println("NET_OpenSocks: bad response");
+        Q_PrintlnError("NET_OpenSocks: bad response");
         return;
     }
     switch (buf[1]) {
@@ -766,11 +766,11 @@ void NET_OpenSocks(int port)
             return;
         }
         if (len != 2 || buf[0] != 1) {
-            Q_Println("NET_OpenSocks: bad response");
+            Q_PrintlnError("NET_OpenSocks: bad response");
             return;
         }
         if (buf[1] != 0) {
-            Q_Println("NET_OpenSocks: authentication failed");
+            Q_PrintlnError("NET_OpenSocks: authentication failed");
             return;
         }
     }
@@ -796,7 +796,7 @@ void NET_OpenSocks(int port)
         return;
     }
     if (len < 2 || buf[0] != 5) {
-        Q_Println("NET_OpenSocks: bad response");
+        Q_PrintlnError("NET_OpenSocks: bad response");
         return;
     }
     // check completion code
@@ -855,12 +855,12 @@ void NET_GetLocalAddress(void)
     // ONAddressFamily and at a -interfaces method to it.
     family = AF_INET;
     if ((interfaceSocket = socket(family, SOCK_DGRAM, 0)) < 0) {
-        Q_Println("NET_GetLocalAddress: Unable to create temporary socket, errno = {}", errno);
+        Q_PrintlnError("NET_GetLocalAddress: Unable to create temporary socket, errno = {}", errno);
         return;
     }
 
     if (ioctl(interfaceSocket, SIOCGIFCONF, &ifc) != 0) {
-        Q_Println("NET_GetLocalAddress: Unable to get list of network interfaces, errno = {}", errno);
+        Q_PrintlnError("NET_GetLocalAddress: Unable to get list of network interfaces, errno = {}", errno);
         return;
     }
 
@@ -895,9 +895,9 @@ void NET_GetLocalAddress(void)
                         // Get the local interface address
                         strncpy(ifr.ifr_name, inetInterface->ifr_name, sizeof(ifr.ifr_name));
                         if (ioctl(interfaceSocket, SIOCGIFADDR, (caddr_t)&ifr) < 0) {
-                            Q_Println("NET_GetLocalAddress: Unable to get local address "
-                                      "for interface '{}', errno = {}",
-                                      inetInterface->ifr_name, errno);
+                            Q_PrintlnError("NET_GetLocalAddress: Unable to get local address "
+                                           "for interface '{}', errno = {}",
+                                           inetInterface->ifr_name, errno);
                         }
                         else {
                             struct sockaddr_in* sin;

@@ -62,14 +62,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "l_memory.h"
 #include "l_script.h"
 #include "l_precomp.h"
-#include "l_log.h"
 #endif // BOTLIB
 
 #if defined(QUAKE) && !defined(BSPC)
 #include "l_utils.h"
 #endif // QUAKE
-
-// #define DEBUG_EVAL
 
 constexpr int MAX_DEFINEPARMS = 128;
 
@@ -484,25 +481,6 @@ void PC_PrintDefine(define_t *define)
 // Returns:					-
 // Changes Globals:		-
 //============================================================================
-void PC_PrintDefineHashTable(define_t** definehash)
-{
-    int i;
-    define_t* d;
-
-    for (i = 0; i < DEFINEHASHSIZE; i++) {
-        Log_Write("{:4}:", i);
-        for (d = definehash[i]; d; d = d->hashnext) {
-            Log_Write(" {}", d->name);
-        } // end for
-        Log_Write("\n");
-    } // end for
-} // end of the function PC_PrintDefineHashTable
-//============================================================================
-//
-// Parameter:				-
-// Returns:					-
-// Changes Globals:		-
-//============================================================================
 // char primes[16] = {1, 3, 5, 7, 11, 13, 17, 19, 23, 27, 29, 31, 37, 41, 43, 47};
 
 int PC_NameHash(char* name)
@@ -745,14 +723,6 @@ int PC_ExpandDefine(source_t* source, token_t* deftoken, define_t* define, token
     if (define->numparms) {
         if (!PC_ReadDefineParms(source, define, parms, MAX_DEFINEPARMS))
             return false;
-#ifdef DEBUG_EVAL
-        for (i = 0; i < define->numparms; i++) {
-            Log_Write("define parms {}:", i);
-            for (pt = parms[i]; pt; pt = pt->next) {
-                Log_Write("{}", pt->string);
-            } // end for
-        } // end for
-#endif // DEBUG_EVAL
     } // end if
     // empty list at first
     first = nullptr;
@@ -1913,18 +1883,6 @@ int PC_EvaluateTokens(source_t* source, token_t* tokens, signed long int* intval
             break;
         v1 = v;
         v2 = v->next;
-#ifdef DEBUG_EVAL
-        if (integer) {
-            Log_Write("operator {}, value1 = {}", PunctuationFromNum(source->scriptstack, o->mOperator), v1->intvalue);
-            if (v2)
-                Log_Write("value2 = {}", v2->intvalue);
-        } // end if
-        else {
-            Log_Write("operator {}, value1 = {:f}", PunctuationFromNum(source->scriptstack, o->mOperator), v1->floatvalue);
-            if (v2)
-                Log_Write("value2 = {:f}", v2->floatvalue);
-        } // end else
-#endif // DEBUG_EVAL
         switch (o->mOperator) {
         case punctuationId_t::P_LOGIC_NOT:
             v1->intvalue = !v1->intvalue;
@@ -2040,12 +1998,6 @@ int PC_EvaluateTokens(source_t* source, token_t* tokens, signed long int* intval
         default:
             break;
         } // end switch
-#ifdef DEBUG_EVAL
-        if (integer)
-            Log_Write("result value = {}", v1->intvalue);
-        else
-            Log_Write("result value = {:f}", v1->floatvalue);
-#endif // DEBUG_EVAL
         if (error)
             break;
         // if not an operator with arity 1
@@ -2183,22 +2135,10 @@ int PC_Evaluate(source_t* source, signed long int* intvalue, double* floatvalue,
     if (!PC_EvaluateTokens(source, firsttoken, intvalue, floatvalue, integer))
         return false;
     //
-#ifdef DEBUG_EVAL
-    Log_Write("eval:");
-#endif // DEBUG_EVAL
     for (t = firsttoken; t; t = nexttoken) {
-#ifdef DEBUG_EVAL
-        Log_Write(" {}", t->string);
-#endif // DEBUG_EVAL
         nexttoken = t->next;
         PC_FreeToken(t);
     } // end for
-#ifdef DEBUG_EVAL
-    if (integer)
-        Log_Write("eval result: {}", *intvalue);
-    else
-        Log_Write("eval result: {:f}", *floatvalue);
-#endif // DEBUG_EVAL
     //
     return true;
 } // end of the function PC_Evaluate
@@ -2295,22 +2235,10 @@ int PC_DollarEvaluate(source_t* source, signed long int* intvalue, double* float
     if (!PC_EvaluateTokens(source, firsttoken, intvalue, floatvalue, integer))
         return false;
     //
-#ifdef DEBUG_EVAL
-    Log_Write("$eval:");
-#endif // DEBUG_EVAL
     for (t = firsttoken; t; t = nexttoken) {
-#ifdef DEBUG_EVAL
-        Log_Write(" {}", t->string);
-#endif // DEBUG_EVAL
         nexttoken = t->next;
         PC_FreeToken(t);
     } // end for
-#ifdef DEBUG_EVAL
-    if (integer)
-        Log_Write("$eval result: {}", *intvalue);
-    else
-        Log_Write("$eval result: {:f}", *floatvalue);
-#endif // DEBUG_EVAL
     //
     return true;
 } // end of the function PC_DollarEvaluate
@@ -3040,7 +2968,6 @@ void FreeSource(source_t* source)
     define_t* nextdefine;
     int i;
 
-    // PC_PrintDefineHashTable(source->definehash);
     // free all the scripts
     while (source->scriptstack) {
         script = source->scriptstack;

@@ -268,7 +268,6 @@ typedef struct qfile_us {
 
 typedef struct fileHandleData_s {
     qfile_ut handleFiles;
-    bool handleSync;
     int fileSize;
     bool zipFile;
     char name[MAX_ZPATH];
@@ -871,7 +870,6 @@ fileHandle_t FS_SV_FOpenFileWrite(const char* filename)
 
     Q_strncpyz(fsh[f].name, filename, sizeof(fsh[f].name));
 
-    fsh[f].handleSync = false;
     if (!fsh[f].handleFiles.file.o) {
         f = 0;
     }
@@ -910,7 +908,6 @@ fileHandle_t FS_SV_FOpenFileAppend(const char* filename)
     }
 
     fsh[f].handleFiles.file.o = fopen(ospath, "ab");
-    fsh[f].handleSync = false;
 
     if (!fsh[f].handleFiles.file.o) {
         f = 0;
@@ -948,7 +945,6 @@ int FS_SV_FOpenFileRead(const char* filename, fileHandle_t* fp)
     }
 
     fsh[f].handleFiles.file.o = fopen(ospath, "rb");
-    fsh[f].handleSync = false;
     if (!fsh[f].handleFiles.file.o) {
         // NOTE TTimo on non *nix systems, fs_homepath == fs_basepath, might want to avoid
         if (Q_stricmp(fs_homepath->string, fs_basepath->string)) {
@@ -961,7 +957,6 @@ int FS_SV_FOpenFileRead(const char* filename, fileHandle_t* fp)
             }
 
             fsh[f].handleFiles.file.o = fopen(ospath, "rb");
-            fsh[f].handleSync = false;
         }
 
         if (!fsh[f].handleFiles.file.o) {
@@ -979,7 +974,6 @@ int FS_SV_FOpenFileRead(const char* filename, fileHandle_t* fp)
         }
 
         fsh[f].handleFiles.file.o = fopen(ospath, "rb");
-        fsh[f].handleSync = false;
 
         if (!fsh[f].handleFiles.file.o) {
             f = 0;
@@ -1115,14 +1109,10 @@ fileHandle_t FS_FOpenFileWrite(const char* filename, bool safe)
         return 0;
     }
 
-    // enabling the following line causes a recursive function call loop
-    // when running with +set logfile 1 +set developer 1
-    // Q_DPrintln("writing to: {}", ospath);
     fsh[f].handleFiles.file.o = fopen(ospath, "wb");
 
     Q_strncpyz(fsh[f].name, filename, sizeof(fsh[f].name));
 
-    fsh[f].handleSync = false;
     if (!fsh[f].handleFiles.file.o) {
         f = 0;
     }
@@ -1160,11 +1150,21 @@ fileHandle_t FS_FOpenFileAppend(const char* filename)
     }
 
     fsh[f].handleFiles.file.o = fopen(ospath, "ab");
-    fsh[f].handleSync = false;
     if (!fsh[f].handleFiles.file.o) {
         f = 0;
     }
     return f;
+}
+
+bool FS_OpenLog(logs::Log log, const char* filename, logs::Start start)
+{
+    FS_AssertInitialised();
+
+    char* ospath = FS_BuildOSPath(fs_homepath->string, fs_gamedir, filename);
+
+    FS_CheckFilenameIsMutable(ospath, __func__);
+
+    return !FS_CreatePath(ospath) && logs::Open(log, ospath, start);
 }
 
 /*
@@ -1738,9 +1738,6 @@ int FS_Write(const void* buffer, int len, fileHandle_t h)
         remaining -= written;
         buf += written;
     }
-    if (fsh[h].handleSync) {
-        fflush(f);
-    }
     return len;
 }
 
@@ -1960,7 +1957,7 @@ void FS_WriteFile(const char* qpath, const void* buffer, int size)
 
     f = FS_FOpenFileWrite(qpath);
     if (!f) {
-        Q_Println("Failed to open {}", qpath);
+        Q_PrintlnError("Failed to open {}", qpath);
         return;
     }
 
@@ -3183,7 +3180,7 @@ bool FS_ComparePaks(char* neededpaks, int len, bool dlstring)
 
                 // If the currentPak doesn't fit the neededpaks buffer we are likely running into issues
                 if (strlen(neededpaks) + strlen(currentPak) >= (size_t)len) {
-                    Q_Println(S_COLOR_YELLOW "WARNING (FS_ComparePaks): referenced pk3 files cut off due to too long total length");
+                    Q_PrintlnWarning("FS_ComparePaks: referenced pk3 files cut off due to too long total length");
                     break;
                 }
 
@@ -4034,9 +4031,6 @@ Handle based file calls for virtual machines
 int FS_FOpenFileByMode(const char* qpath, fileHandle_t* f, fsMode_t mode)
 {
     int r;
-    bool sync;
-
-    sync = false;
 
     switch (mode) {
     case fsMode_t::FS_READ:
@@ -4049,8 +4043,6 @@ int FS_FOpenFileByMode(const char* qpath, fileHandle_t* f, fsMode_t mode)
             r = -1;
         }
         break;
-    case fsMode_t::FS_APPEND_SYNC:
-        sync = true;
     case fsMode_t::FS_APPEND:
         *f = FS_FOpenFileAppend(qpath);
         r = 0;
@@ -4070,7 +4062,6 @@ int FS_FOpenFileByMode(const char* qpath, fileHandle_t* f, fsMode_t mode)
     if (*f) {
         fsh[*f].fileSize = r;
     }
-    fsh[*f].handleSync = sync;
 
     return r;
 }

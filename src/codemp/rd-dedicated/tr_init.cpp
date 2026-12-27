@@ -546,7 +546,7 @@ refexport_t* GetRefAPI(int apiVersion, refimport_t* rimp)
     memset(&re, 0, sizeof(re));
 
     if (apiVersion != REF_API_VERSION) {
-        Q_Println("Mismatched REF_API_VERSION: expected {}, got {}", REF_API_VERSION, apiVersion);
+        Q_PrintlnError("Mismatched REF_API_VERSION: expected {}, got {}", REF_API_VERSION, apiVersion);
         return nullptr;
     }
 

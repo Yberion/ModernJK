@@ -350,8 +350,6 @@ typedef struct ai_export_s {
     void (*BotPushGoal)(int goalstate, struct bot_goal_s* goal);
     void (*BotPopGoal)(int goalstate);
     void (*BotEmptyGoalStack)(int goalstate);
-    void (*BotDumpAvoidGoals)(int goalstate);
-    void (*BotDumpGoalStack)(int goalstate);
     void (*BotGoalName)(int number, char* name, int size);
     int (*BotGetTopGoal)(int goalstate, struct bot_goal_s* goal);
     int (*BotGetSecondGoal)(int goalstate, struct bot_goal_s* goal);
@@ -450,7 +448,6 @@ name:						default:			module(s):			description:
 "gamedir"					""					l_utils.c			game directory
 "cddir"						""					l_utils.c			CD directory
 
-"log"						"0"					l_log.c				enable/disable creating a log file
 "maxclients"				"4"					be_interface.c		maximum number of clients
 "maxentities"				"1024"				be_interface.c		maximum number of entities
 "bot_developer"				"0"					be_interface.c		bot developer mode (it's "botDeveloper" in C to prevent symbol clash).

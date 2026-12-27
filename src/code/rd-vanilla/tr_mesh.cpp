@@ -316,7 +316,7 @@ void R_AddMD3Surfaces(trRefEntity_t* ent)
     //
     if ((ent->e.frame >= tr.currentModel->md3[0]->numFrames) || (ent->e.frame < 0) || (ent->e.oldframe >= tr.currentModel->md3[0]->numFrames) ||
         (ent->e.oldframe < 0)) {
-        Q_Println("R_AddMD3Surfaces: no such frame {} to {} for '{}'", ent->e.oldframe, ent->e.frame, tr.currentModel->name);
+        Q_PrintlnWarning("R_AddMD3Surfaces: no such frame {} to {} for '{}'", ent->e.oldframe, ent->e.frame, tr.currentModel->name);
         ent->e.frame = 0;
         ent->e.oldframe = 0;
     }

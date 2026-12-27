@@ -59,8 +59,6 @@ void Sys_PlatformInit(int argc, char* argv[])
 {
     const char* term = getenv("TERM");
 
-    signal(SIGHUP, Sys_SigHandler);
-    signal(SIGQUIT, Sys_SigHandler);
     signal(SIGTRAP, Sys_SigHandler);
     signal(SIGABRT, Sys_SigHandler);
     signal(SIGBUS, Sys_SigHandler);

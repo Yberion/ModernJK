@@ -20,7 +20,7 @@ def main():
     root = pathlib.Path(sys.argv[1])
     print("tag          swings wounds damage blocks touch deaths | dmg/hit blockshare wounds/min blocks/min")
     for tag in sys.argv[2:]:
-        log = root / tag / "base" / "qconsole.log"
+        log = root / tag / "base" / "qconsole_server.log"
         lines = [l for l in log.read_bytes().decode("latin-1").splitlines() if "game statistics" in l]
         match = PATTERN.search(lines[-1]) if lines else None
         if not match:

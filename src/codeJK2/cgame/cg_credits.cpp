@@ -274,7 +274,7 @@ void CG_Credits_Init(const char* psStripReference, vec4_t* pv4Color)
                         }
                         else {
 #ifndef FINAL_BUILD
-                            Q_Println(S_COLOR_YELLOW "CG_Credits_Init(): No current support for cards after scroll!");
+                            Q_PrintlnWarning("CG_Credits_Init(): No current support for cards after scroll!");
 #endif
                             eMode = Mode_e::eNothing;
                         }
@@ -297,7 +297,7 @@ void CG_Credits_Init(const char* psStripReference, vec4_t* pv4Color)
                     }
                     else {
 #ifndef FINAL_BUILD
-                        Q_Println(S_COLOR_YELLOW "CG_Credits_Init(): bad keyword \"{}\"!", sLine);
+                        Q_PrintlnWarning("CG_Credits_Init(): bad keyword \"{}\"!", sLine);
 #endif
                         eMode = Mode_e::eNothing;
                     }

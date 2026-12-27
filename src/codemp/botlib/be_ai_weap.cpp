@@ -37,7 +37,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <qcommon/q_shared.h>
 #include "l_libvar.h"
-#include "l_log.h"
 #include "l_memory.h"
 #include "l_utils.h"
 #include "l_script.h"
@@ -50,8 +49,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "be_interface.h"
 #include "be_ai_weight.h" //fuzzy weights
 #include "be_ai_weap.h"
-
-// #define DEBUG_AI_WEAP
 
 // structure field offsets
 #define WEAPON_OFS(x) offsetof(weaponinfo_t, x)
@@ -155,31 +152,6 @@ bot_weaponstate_t* BotWeaponStateFromHandle(int handle)
     } // end if
     return botweaponstates[handle];
 } // end of the function BotWeaponStateFromHandle
-//===========================================================================
-//
-// Parameter:				-
-// Returns:					-
-// Changes Globals:		-
-//===========================================================================
-#ifdef DEBUG_AI_WEAP
-void DumpWeaponConfig(weaponconfig_t* wc)
-{
-    FILE* fp;
-    int i;
-
-    fp = Log_FileStruct();
-    if (!fp)
-        return;
-    for (i = 0; i < wc->numprojectiles; i++) {
-        WriteStructure(fp, &projectileinfo_struct, (char*)&wc->projectileinfo[i]);
-        Log_Flush();
-    } // end for
-    for (i = 0; i < wc->numweapons; i++) {
-        WriteStructure(fp, &weaponinfo_struct, (char*)&wc->weaponinfo[i]);
-        Log_Flush();
-    } // end for
-} // end of the function DumpWeaponConfig
-#endif // DEBUG_AI_WEAP
 //===========================================================================
 //
 // Parameter:				-
@@ -491,9 +463,6 @@ botlibError_t BotSetupWeaponAI(void)
         return botlibError_t::BLERR_CANNOTLOADWEAPONCONFIG;
     } // end if
 
-#ifdef DEBUG_AI_WEAP
-    DumpWeaponConfig(weaponconfig);
-#endif // DEBUG_AI_WEAP
     //
     return botlibError_t::BLERR_NOERROR;
 } // end of the function BotSetupWeaponAI

@@ -1235,7 +1235,7 @@ void G_SetG2PlayerModel(gentity_t* const ent, const char* modelName, const char*
     if (!G_SetG2PlayerModelInfo(ent, modelName, customSkin, surfOff, surfOn)) { // couldn't set g2 info, fall back to a mouse md3
         NPC_ParseParms("mouse", ent);
         // Q_Error(errorParm_t::ERR_DROP, "couldn't load playerModel {}!", va("models/players/%s/model.glm", modelName));
-        Q_Println(S_COLOR_RED "couldn't load playerModel {}!", Q_Format("models/players/{}/model.glm", modelName));
+        Q_PrintlnError("couldn't load playerModel {}!", Q_Format("models/players/{}/model.glm", modelName));
     }
 }
 /*

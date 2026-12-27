@@ -393,7 +393,7 @@ static void UI_UpdateScreenshot(void)
     }
     else if (ui_screenshotType.integer < std::to_underlying(screenshotFormat_t::SSF_JPEG) ||
              ui_screenshotType.integer > std::to_underlying(screenshotFormat_t::SSF_PNG)) {
-        Q_Println("ui_screenshotType {} is out of range, defaulting to 0 (JPEG)", ui_screenshotType.integer);
+        Q_PrintlnWarning("ui_screenshotType {} is out of range, defaulting to 0 (JPEG)", ui_screenshotType.integer);
         uiInfo.uiDC.screenshotFormat = screenshotFormat_t::SSF_JPEG;
         changed = true;
     }
@@ -1355,7 +1355,7 @@ static bool UI_RunMenuScript(const char** args)
                 UI_Update(name2);
             }
             else {
-                Q_Println("update missing cmd");
+                Q_PrintlnWarning("update missing cmd");
             }
         }
         else if (Q_stricmp(name, "load_quick") == 0) {
@@ -1381,7 +1381,7 @@ static bool UI_RunMenuScript(const char** args)
             // TODO for MAC_PORT, will only be valid for non-JK2 mode
         }
         else {
-            Q_Println("unknown UI script {}", name);
+            Q_PrintlnWarning("unknown UI script {}", name);
         }
     }
 
@@ -2305,7 +2305,7 @@ static void UI_BuildPlayerModel_List(bool inGameLoad)
             Q_strncpyz(species->Name, dirptr, MAX_QPATH);
 
             if (!UI_ParseColorData(buffer.data(), *species)) {
-                Q_Println("UI_BuildPlayerModel_List: Errors parsing '{}'", fpath);
+                Q_PrintlnError("UI_BuildPlayerModel_List: Errors parsing '{}'", fpath);
             }
 
             species->SkinHeadMax = 8;
@@ -2669,7 +2669,7 @@ void UI_LoadMenus(const char* menuFile, bool reset)
     len = ui.FS_ReadFile(menuFile, (void**)&buffer);
 
     if (len < 1) {
-        Q_Println(S_COLOR_YELLOW "menu file not found: {}, using default", menuFile);
+        Q_PrintlnWarning("menu file not found: {}, using default", menuFile);
         len = ui.FS_ReadFile("ui/menus.txt", (void**)&buffer);
 
         if (len < 1) {
@@ -3153,7 +3153,7 @@ static void UI_Update(const char* name)
         }
     }
     else { // failure!!
-        Q_Println("unknown UI script UPDATE {}", name);
+        Q_PrintlnWarning("unknown UI script UPDATE {}", name);
     }
 }
 

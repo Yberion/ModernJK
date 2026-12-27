@@ -11,6 +11,8 @@ print(f"{'session':24} {'windows':>7} {'waits':>8} {'worst us':>9} {'>100 us':>8
 for home in sorted(folder.glob(f"home-{sys.argv[2]}-*")):
     log = home / "base" / "qconsole.log"
     if not log.exists():
+        log = home / "base" / "qconsole_server.log"  # a dedicated server's
+    if not log.exists():
         continue
     rows = [tuple(float(x) for x in m.groups()) for m in map(LINE.search, log.read_text(errors="replace").splitlines()) if m][2:]
     if not rows:

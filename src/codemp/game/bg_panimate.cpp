@@ -1904,7 +1904,7 @@ void ParseAnimationEvtBlock(const char* aeb_filename, animevent_t* animEvents, a
                 }
 #ifndef FINAL_BUILD
                 if (!animEvents[curAnimEvent].eventData[AED_SOUNDINDEX_START] && stringData[0] != '*') { // couldn't register it - file not found
-                    Q_Println(S_COLOR_RED "ParseAnimationSndBlock: sound {} does not exist (animevents.cfg {})!", stringData, aeb_filename);
+                    Q_PrintlnError("ParseAnimationSndBlock: sound {} does not exist (animevents.cfg {})!", stringData, aeb_filename);
                 }
 #endif
                 animEvents[curAnimEvent].eventData[AED_SOUND_NUMRANDOMSNDS] = 0;
@@ -2138,7 +2138,7 @@ int BG_ParseAnimationEvtFile(const char* as_filename, int animFileIndex, int eve
 #ifndef FINAL_BUILD
         Q_Error(errorParm_t::ERR_DROP, "File {} too long", sfilename);
 #else
-        Q_Println("File {} too long", sfilename);
+        Q_PrintlnError("File {} too long", sfilename);
 #endif
         goto fin;
     }

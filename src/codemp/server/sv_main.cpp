@@ -256,7 +256,7 @@ void SV_MasterHeartbeat(void)
             if (!NET_StringToAdr(sv_master[i]->string, &adr[i])) {
                 // if the address failed to resolve, clear it
                 // so we don't take repeated dns hits
-                Q_Println("Couldn't resolve address: {}", sv_master[i]->string);
+                Q_PrintlnWarning("Couldn't resolve address: {}", sv_master[i]->string);
                 Cvar_Set(sv_master[i]->name, "");
                 sv_master[i]->modified = false;
                 continue;
@@ -669,7 +669,7 @@ void SVC_WhitelistAdr(const netadr_t* adr)
 
     f = FS_SV_FOpenFileAppend(WHITELIST_FILE);
     if (!f) {
-        Q_Println("Couldn't open " WHITELIST_FILE ".");
+        Q_PrintlnError("Couldn't open " WHITELIST_FILE ".");
         return;
     }
 

@@ -1710,7 +1710,7 @@ void CL_PlayCinematic_f(void)
                  cinTable[currentHandle].status == e_status::FMV_PLAY); // wait for first frame (load codebook and sound)
     }
     else {
-        Q_Println(S_COLOR_RED "PlayCinematic(): Failed to open \"{}\"", arg);
+        Q_PrintlnError("PlayCinematic(): Failed to open \"{}\"", arg);
     }
 }
 

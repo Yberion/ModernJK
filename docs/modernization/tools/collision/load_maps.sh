@@ -39,5 +39,5 @@ done
 status=$?
 grep -a -o -E "CM_Load[A-Za-z]*: [^[]*" "$HOME_DIR/server.txt"
 
-grep -a -E "LOADING|LOADED ALL|ERROR|WARNING|CM_|refused|Couldn't" "$HOME_DIR/base/qconsole.log"
+grep -a -E "LOADING|LOADED ALL|ERROR|WARNING|CM_|refused|Couldn't" "$HOME_DIR/base/qconsole_server.log"
 echo "exit status $status"

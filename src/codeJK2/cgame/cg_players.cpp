@@ -441,7 +441,7 @@ PLAYER ANIMATION
 bool ValidAnimFileIndex(int index)
 {
     if (index < 0 || index >= level.numKnownAnimFileSets) {
-        Q_Println(S_COLOR_RED "Bad animFileIndex: {}", index);
+        Q_PrintlnError("Bad animFileIndex: {}", index);
         return false;
     }
 
@@ -557,7 +557,7 @@ void ParseAnimationSndBlock(const char* asb_filename, animsounds_t* animSounds,
             animSounds->soundIndex[0] = G_SoundIndex(soundString); // cgi_S_RegisterSound
 #ifndef FINAL_BUILD
             if (!animSounds->soundIndex[0]) { // couldn't register it - file not found
-                Q_Println(S_COLOR_RED "ParseAnimationSndBlock: sound {} does not exist (animsound.cfg {})!", soundString, asb_filename);
+                Q_PrintlnError("ParseAnimationSndBlock: sound {} does not exist (animsound.cfg {})!", soundString, asb_filename);
             }
 #endif
             animSounds->numRandomAnimSounds = 0;
@@ -643,7 +643,7 @@ void CG_ParseAnimationSndFile(const char* as_filename, int animFileIndex)
     }
     if (len >= (int)sizeof(text) - 1) {
         cgi_FS_FCloseFile(f);
-        Q_Println("File {} too long", sfilename);
+        Q_PrintlnError("File {} too long", sfilename);
         return;
     }
 

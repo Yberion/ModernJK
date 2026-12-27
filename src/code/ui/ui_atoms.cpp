@@ -448,7 +448,7 @@ int UI_RegisterFont(const char* fontName)
 
         if (i == registeredFontsCount) { // It's not in the list: add it
             if (registeredFontsCount >= MAX_FONTS)
-                Q_Println("^3UI_RegisterFont: MAX_FONTS ({}) exceeded", MAX_FONTS);
+                Q_PrintlnWarning("UI_RegisterFont: MAX_FONTS ({}) exceeded", MAX_FONTS);
             else
                 registeredFonts[registeredFontsCount++] = iFontIndex;
         }

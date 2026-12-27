@@ -82,8 +82,9 @@ def session(bin_dir, home, game):
     log, pending, last_read = None, b"", time.perf_counter()
     while True:
         ended = process.poll() is not None
-        if log is None and os.path.exists(home + "/base/qconsole.log"):
-            log = open(home + "/base/qconsole.log", "rb", buffering=0)
+        if log is None:  # qconsole_server.log: the dedicated server's, since 27 December 2026
+            path = next((home + name for name in ("/base/qconsole_server.log", "/base/qconsole.log") if os.path.exists(home + name)), None)
+            log = open(path, "rb", buffering=0) if path else None
         data = log.read() if log else b""
         if data:
             last_read = time.perf_counter()

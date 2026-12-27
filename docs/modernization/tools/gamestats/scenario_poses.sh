@@ -16,7 +16,7 @@ builds=("${BUILD_A:-}" "${BUILD_B:-}")
 for i in 0 1; do
 	BUILD="${builds[i]:-${BUILD:-E:/Git/jka/ModernJK/build/windows-clang-release/bin}}" SEED=1 FAST=1 MAP="$2" GAMETYPE="$3" BOTS="$4" PREMAP="$5" SCENARIO="$6" FREEPLAY="${9:-}" \
 		bash "$HERE/gamestats_windows.sh" 1 "poses_${tags[i]}|${dlls[i]}|x 0;posetruth" > /dev/null 2>&1
-	echo "${dlls[i]}: $(grep 'scenario statistics' "$RUNS/gs_poses_${tags[i]}/base/qconsole.log" | tail -1 | sed 's/.*by role: //')"
+	echo "${dlls[i]}: $(grep 'scenario statistics' "$RUNS/gs_poses_${tags[i]}/base/qconsole_server.log" | tail -1 | sed 's/.*by role: //')"
 done
 a="$RUNS/gs_poses_${tags[0]}/base/posetruth.txt"
 b="$RUNS/gs_poses_${tags[1]}/base/posetruth.txt"

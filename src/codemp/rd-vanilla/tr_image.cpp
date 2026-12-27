@@ -68,7 +68,7 @@ void GL_TextureMode(const char* string)
     }
 
     if (i == numTextureModes) {
-        Q_Println("bad filter name");
+        Q_PrintlnWarning("bad filter name");
         for (i = 0; i < numTextureModes; i++) {
             Q_Println("{}", modes[i].name);
         }

@@ -44,7 +44,7 @@ def names(base):
 def stats(tag):
     """[(name, lines)] for every scenario the run played"""
     base = run_dir(tag)
-    lines = (base / "qconsole.log").read_bytes().decode("latin-1").splitlines()
+    lines = (base / "qconsole_server.log").read_bytes().decode("latin-1").splitlines()
     done = [k for k, l in enumerate(lines) if "scenario done" in l]
     expected = names(base)
     if len(done) != len(expected):
@@ -69,7 +69,7 @@ DIGEST = re.compile(r"ghoul2 digest ([0-9a-f]{16}) calls (\d+)")
 def digests(tag, server):
     """[(name, line)]: the free play's digest, then each scenario's; none for a build without the digest"""
     base = run_dir(tag)
-    found = [m.group(0) for l in (base / "qconsole.log").read_bytes().decode("latin-1").splitlines() if (m := DIGEST.search(l))]
+    found = [m.group(0) for l in (base / "qconsole_server.log").read_bytes().decode("latin-1").splitlines() if (m := DIGEST.search(l))]
     expected = names(base)
     if not found:
         return []

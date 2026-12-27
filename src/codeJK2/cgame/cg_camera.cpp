@@ -1252,7 +1252,7 @@ void CGCam_StartRoff(char* roff)
 
     if (!G_LoadRoff(roff)) {
         // The load failed so don't turn on the roff playback...
-        Q_Println(S_COLOR_RED "ROFF camera playback failed");
+        Q_PrintlnError("ROFF camera playback failed");
         return;
     };
 

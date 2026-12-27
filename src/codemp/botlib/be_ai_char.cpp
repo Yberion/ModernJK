@@ -36,7 +36,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
  *****************************************************************************/
 
 #include <qcommon/q_shared.h>
-#include "l_log.h"
 #include "l_memory.h"
 #include "l_utils.h"
 #include "l_script.h"
@@ -100,36 +99,6 @@ bot_character_t* BotCharacterFromHandle(int handle)
     } // end if
     return botcharacters[handle];
 } // end of the function BotCharacterFromHandle
-//===========================================================================
-//
-// Parameter:			-
-// Returns:				-
-// Changes Globals:		-
-//===========================================================================
-void BotDumpCharacter(bot_character_t* ch)
-{
-    int i;
-
-    Log_Write("{}\n", ch->filename);
-    Log_Write("skill {:.1f}\n", ch->skill);
-    Log_Write("{{\n");
-    for (i = 0; i < MAX_CHARACTERISTICS; i++) {
-        switch (ch->c[i].type) {
-        case characteristicType_t::CT_INTEGER:
-            Log_Write(" {:4} {}\n", i, ch->c[i].value.integer);
-            break;
-        case characteristicType_t::CT_FLOAT:
-            Log_Write(" {:4} {:f}\n", i, ch->c[i].value._float);
-            break;
-        case characteristicType_t::CT_STRING:
-            Log_Write(" {:4} {}\n", i, ch->c[i].value.string);
-            break;
-        case characteristicType_t::CT_EMPTY:
-            break;
-        } // end case
-    } // end for
-    Log_Write("}}}}\n");
-} // end of the function BotDumpCharacter
 //========================================================================
 //
 // Parameter:			-
@@ -571,9 +540,6 @@ int BotLoadCharacter(char* charfile, float skill)
     handle = BotInterpolateCharacters(firstskill, secondskill, skill);
     if (!handle)
         return 0;
-    // write the character to the log file
-    BotDumpCharacter(botcharacters[handle]);
-    //
     return handle;
 } // end of the function BotLoadCharacter
 //===========================================================================

@@ -42,7 +42,6 @@ add_library(botlib STATIC
 	be_interface.cpp
 	l_crc.cpp
 	l_libvar.cpp
-	l_log.cpp
 	l_memory.cpp
 	l_precomp.cpp
 	l_script.cpp

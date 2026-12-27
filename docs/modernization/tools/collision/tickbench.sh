@@ -17,7 +17,7 @@ done
 wait
 for w in "$@"; do
 	for x in a b c; do
-		f="${GAMESTATS_DIR:-C:/Users/$USERNAME/AppData/Local/Temp/gamestats}/gs_tb_${tag}_w${w}${x}/base/qconsole.log"
+		f="${GAMESTATS_DIR:-C:/Users/$USERNAME/AppData/Local/Temp/gamestats}/gs_tb_${tag}_w${w}${x}/base/qconsole_server.log"
 		cpu=$(grep -a "server CPU" "$f" | tail -1 | sed 's/.*server frames [0-9]*, \([0-9.]*\) us each.*game frames [0-9]*, \([0-9.]*\) us each.*bot frames [0-9]*, \([0-9.]*\) us each.*/frame \1 game \2 bots \3/')
 		stats=$(grep -a "game statistics" "$f" | tail -1 | sed 's/^[0-9-]* [0-9:]* //' | md5sum | cut -c1-8)
 		echo "walk $w $x: $cpu stats $stats"

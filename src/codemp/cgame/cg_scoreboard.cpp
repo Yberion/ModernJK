@@ -81,7 +81,7 @@ static void CG_DrawClientScore(int y, score_t* score, float* color, float fade, 
     float scale = largeFormat ? 1.0f : 0.75f, iconSize = largeFormat ? SB_NORMAL_HEIGHT : SB_INTER_HEIGHT;
 
     if (score->client < 0 || score->client >= cgs.maxclients) {
-        Q_Println("Bad score->client: {}", score->client);
+        Q_PrintlnWarning("Bad score->client: {}", score->client);
         return;
     }
 

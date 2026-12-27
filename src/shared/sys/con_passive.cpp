@@ -51,6 +51,16 @@ char* CON_Input(void)
 
 /*
 ==================
+CON_StopAsked
+==================
+*/
+bool CON_StopAsked(void)
+{
+    return false;
+}
+
+/*
+==================
 CON_Print
 ==================
 */

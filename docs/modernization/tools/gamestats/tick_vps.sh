@@ -18,7 +18,7 @@ for round in 1 2; do
 		for b in ref new; do
 			t="tkv_${b}_${map}_$round"
 			SEED=5 FAST=1 MAP=mp/$map bash "$HERE/gamestats.sh" "${DED[$b]}" "$BASE" "${MOD[$b]}" 3 "$t" > /dev/null
-			log="$OUT/$t/base/qconsole.log"
+			log="$OUT/$t/base/qconsole_server.log"
 			us=$(grep -a -o 'server frames [0-9]*, [0-9.]* us each' "$log" | tail -1 | awk '{print $4}')
 			h=$(grep -a "game statistics" "$log" | tail -1 | cut -d' ' -f3- | md5sum | cut -c1-8)
 			echo "$map $b round $round $us $h"

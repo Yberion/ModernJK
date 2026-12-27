@@ -12,6 +12,8 @@ print(f"{'session':28} {'fps':>8} {'mean us':>8} {'p99 us':>8} {'max us':>8} {'w
 for home in sorted(folder.glob(f"home-{sys.argv[2]}-*")):
     log = home / "base" / "qconsole.log"
     if not log.exists():
+        log = home / "base" / "qconsole_server.log"  # a dedicated server's
+    if not log.exists():
         continue
     rows = [tuple(float(x) for x in m.groups()) for m in map(LINE.search, log.read_text(errors="replace").splitlines()) if m]
     rows = rows[2:]

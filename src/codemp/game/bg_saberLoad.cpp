@@ -135,12 +135,12 @@ bool BG_ParseLiteral(const char** data, const char* string)
 
     token = COM_ParseExt(data, true);
     if (!token[0]) {
-        Q_Println("unexpected EOF");
+        Q_PrintlnError("unexpected EOF");
         return true;
     }
 
     if (Q_stricmp(token, string)) {
-        Q_Println("required string '{}' missing", string);
+        Q_PrintlnError("required string '{}' missing", string);
         return true;
     }
 
@@ -2445,7 +2445,7 @@ void WP_SaberLoadParms(void)
         len = trap->FS_Open(Q_Format("ext_data/sabers/{}", holdChar).c_str(), &f, fsMode_t::FS_READ);
 
         if (!f) {
-            Q_Println("WP_SaberLoadParms: error reading file: {}", holdChar);
+            Q_PrintlnError("WP_SaberLoadParms: error reading file: {}", holdChar);
             continue;
         }
 

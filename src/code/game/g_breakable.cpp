@@ -451,7 +451,7 @@ void misc_model_breakable_die(gentity_t* self, gentity_t* inflictor, gentity_t* 
     if (self->e_DieFunc == dieFunc_t::dieF_NULL) // i was probably already killed since my die func was removed
     {
 #ifndef FINAL_BUILD
-        Q_Println(S_COLOR_YELLOW "Recursive misc_model_breakable_die.  Use targets probably pointing back at self.");
+        Q_PrintlnWarning("Recursive misc_model_breakable_die.  Use targets probably pointing back at self.");
 #endif
         return; // this happens when you have a cyclic target chain!
     }

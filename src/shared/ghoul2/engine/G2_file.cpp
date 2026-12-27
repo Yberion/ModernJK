@@ -69,7 +69,7 @@ bool G2_CheckFile(const char* name, const void* buffer, long length)
         checked = ghoul2::CheckMd3File(file);
     }
     if (!checked) {
-        Q_Println(S_COLOR_YELLOW "RE_RegisterModel: {}: {}", name, checked.error());
+        Q_PrintlnWarning("RE_RegisterModel: {}: {}", name, checked.error());
     }
     return checked.has_value();
 }
@@ -77,7 +77,7 @@ bool G2_CheckFile(const char* name, const void* buffer, long length)
 bool G2_CheckMeshBones(const char* loader, const char* name, int bonesNamed, int animationBones, const char* animName)
 {
     if (bonesNamed != animationBones) {
-        Q_Println(S_COLOR_YELLOW "{}: {}: its surfaces name {} bones, not the {} of {}.gla", loader, name, bonesNamed, animationBones, animName);
+        Q_PrintlnWarning("{}: {}: its surfaces name {} bones, not the {} of {}.gla", loader, name, bonesNamed, animationBones, animName);
         return false;
     }
     return true;

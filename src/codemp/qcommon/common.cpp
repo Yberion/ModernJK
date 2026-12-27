@@ -39,9 +39,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <windows.h>
 #endif
 
-FILE* debuglogfile;
-fileHandle_t logfile;
-
 cvar_t* com_speeds;
 cvar_t* com_developer;
 cvar_t* com_dedicated;
@@ -52,7 +49,7 @@ cvar_t* com_debugSeed;
 cvar_t* com_timedemo;
 cvar_t* com_sv_running;
 cvar_t* com_cl_running;
-cvar_t* com_logfile; // 1 = buffer log, 2 = flush after each print
+cvar_t* com_logfile; // 1 = written by a thread, 2 = each line at once
 
 cvar_t* com_version;
 cvar_t* com_buildScript; // for automated data building scripts
@@ -125,8 +122,6 @@ formatted here; the line is ended unless the message is a part of one.
 void Q_VPrint(printLevel_t level, lineEnd_t end, fmt::string_view fmt, fmt::format_args args)
 {
     char msg[MAXPRINTMSG];
-    static bool opening_qconsole = false;
-    const char* p;
 
     if (level == printLevel_t::PRINT_DEVELOPER && (!com_developer || !com_developer->integer)) {
         return; // don't confuse non-developers with techie stuff...
@@ -166,70 +161,10 @@ void Q_VPrint(printLevel_t level, lineEnd_t end, fmt::string_view fmt, fmt::form
     CL_ConsolePrint(msg);
 #endif
 
-    p = msg;
-    while (*p) {
-        static bool newLine = true;
-        char line[MAXPRINTMSG];
-        size_t lineLen;
+    Sys_PrintDated(msg);
 
-        if (newLine && com_timestamps && com_timestamps->integer) {
-            time_t t = time(nullptr);
-            struct tm* tms = localtime(&t);
-            Q_FormatTo(line, "{:04}-{:02}-{:02} {:02}:{:02}:{:02} ", 1900 + tms->tm_year, 1 + tms->tm_mon, tms->tm_mday, tms->tm_hour, tms->tm_min,
-                       tms->tm_sec);
-            lineLen = strlen(line);
-            newLine = false;
-        }
-        else {
-            if (const char* s = strchr(p, '\n')) {
-                lineLen = (size_t)(s - p + 1);
-                newLine = true;
-            }
-            else {
-                lineLen = strlen(p);
-            }
-
-            Com_Memcpy(line, p, lineLen);
-            line[lineLen] = '\0';
-            p += lineLen;
-        }
-
-        // echo to dedicated console and early console
-        Sys_Print(line);
-
-        // logfile
-        if (com_logfile && com_logfile->integer) {
-            // TTimo: only open the qconsole.log if the filesystem is in an initialized state
-            //   also, avoid recursing in the qconsole.log opening (i.e. if fs_debug is on)
-            if (!logfile && FS_Initialized() && !opening_qconsole) {
-                struct tm* newtime;
-                time_t aclock;
-
-                opening_qconsole = true;
-
-                time(&aclock);
-                newtime = localtime(&aclock);
-
-                logfile = FS_FOpenFileWrite("qconsole.log");
-
-                if (logfile) {
-                    Q_Println("logfile opened on {}", asctime(newtime));
-                    if (com_logfile->integer > 1) {
-                        // force it to not buffer so we get valid
-                        // data even if we are crashing
-                        FS_ForceFlush(logfile);
-                    }
-                }
-                else {
-                    Q_Println("Opening qconsole.log failed!");
-                    Cvar_SetValue("logfile", 0);
-                }
-            }
-            opening_qconsole = false;
-            if (logfile && FS_Initialized()) {
-                FS_Write(line, strlen(line), logfile);
-            }
-        }
+    if (level == printLevel_t::PRINT_WARNING || level == printLevel_t::PRINT_ERROR) {
+        logs::Flush(); // in the file even if the program is killed
     }
 
 #if defined(_WIN32) && defined(_DEBUG)
@@ -1137,6 +1072,9 @@ void Com_Init(char* commandLine)
         // init commands and vars
         //
         com_logfile = Cvar_Get("logfile", "0", cvarFlags_t::CVAR_TEMP);
+        if (!com_logfile->integer) {
+            logs::Close(logs::Log::CONSOLE); // the lines of the start, which wait for it, dropped
+        }
 
         com_timescale = Cvar_Get("timescale", "1", cvarFlags_t::CVAR_CHEAT | cvarFlags_t::CVAR_SYSTEMINFO);
         com_fixedtime = Cvar_Get("fixedtime", "0", cvarFlags_t::CVAR_CHEAT);
@@ -1227,7 +1165,7 @@ void Com_WriteConfigToFile(const char* filename)
 
     f = FS_FOpenFileWrite(filename);
     if (!f) {
-        Q_Println("Couldn't write {}.", filename);
+        Q_PrintlnError("Couldn't write {}.", filename);
         return;
     }
 
@@ -1325,7 +1263,7 @@ int Com_ModifyMsec(int msec)
         // period, because it would mess up all the client's views
         // of time.
         if (com_sv_running->integer && msec > 500) {
-            Q_Println("Hitch warning: {} msec frame time", msec);
+            Q_PrintlnWarning("Hitch: {} msec frame time", msec);
         }
         clampTime = 5000;
     }
@@ -1553,12 +1491,6 @@ void MSG_shutdownHuffman();
 void Com_Shutdown(void)
 {
     CM_ClearMap();
-
-    if (logfile) {
-        FS_FCloseFile(logfile);
-        logfile = 0;
-        com_logfile->integer = 0; // don't open up the log file again!!
-    }
 
     MSG_shutdownHuffman();
     /*

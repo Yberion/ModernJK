@@ -30,9 +30,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <qcommon/q_shared.h>
 #include <ghoul2/G2.h>
+#include <shared/logs/logs.h>
 #include <shared/rd-common/mdx_format.h>
 
-inline constexpr int GAME_API_VERSION = 14;
+inline constexpr int GAME_API_VERSION = 15;
 
 enum class itemType_t;                     // bg_public.h
 enum class variableType_t;                 // icarus/Q3_Registers.h
@@ -415,6 +416,11 @@ typedef struct gameImport_s {
     int (*FS_Read)(void* buffer, int len, fileHandle_t f);
     int (*FS_Write)(const void* buffer, int len, fileHandle_t f);
 
+    // logs
+    bool (*Log_Open)(logs::Log log, const char* filename); // after what the file holds; false when it cannot be opened
+    void (*Log_Write)(logs::Log log, const char* text);
+    void (*Log_Close)(logs::Log log);
+
     // server
     void (*AdjustAreaPortalState)(sharedEntity_t* ent, bool open);
     bool (*AreasConnected)(int area1, int area2);
@@ -552,8 +558,6 @@ typedef struct gameImport_s {
     void (*BotPushGoal)(int goalstate, void* goal);
     void (*BotPopGoal)(int goalstate);
     void (*BotEmptyGoalStack)(int goalstate);
-    void (*BotDumpAvoidGoals)(int goalstate);
-    void (*BotDumpGoalStack)(int goalstate);
     void (*BotGoalName)(int number, char* name, int size);
     int (*BotGetTopGoal)(int goalstate, void* goal);
     int (*BotGetSecondGoal)(int goalstate, void* goal);

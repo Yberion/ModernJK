@@ -1958,7 +1958,7 @@ static void PlayCinematic(const char* arg, const char* s, bool qbInGame)
     }
 
     if (bFailed) {
-        Q_Println(S_COLOR_RED "PlayCinematic(): Failed to open \"{}\"", arg);
+        Q_PrintlnError("PlayCinematic(): Failed to open \"{}\"", arg);
         // SND_RestartMusic();	//restart the level music
         SCR_StopCinematic(); // I know this seems pointless, but it clears a bunch of vars as well
     }

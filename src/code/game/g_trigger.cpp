@@ -399,7 +399,7 @@ void SP_trigger_multiple(gentity_t* ent)
 
     if ((ent->wait > 0) && (ent->random >= ent->wait)) {
         ent->random = ent->wait - FRAMETIME;
-        Q_Println(S_COLOR_YELLOW "trigger_multiple has random >= wait");
+        Q_PrintlnWarning("trigger_multiple has random >= wait");
     }
 
     ent->delay *= 1000; // 1 = 1 msec, 1000 = 1 sec
@@ -882,7 +882,7 @@ void trigger_teleporter_touch(gentity_t* self, gentity_t* other, trace_t* trace)
 
     dest = G_PickTarget(self->target);
     if (!dest) {
-        Q_Println("Couldn't find teleporter destination");
+        Q_PrintlnWarning("Couldn't find teleporter destination");
         return;
     }
 

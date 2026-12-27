@@ -345,7 +345,7 @@ qhandle_t RE_RegisterSkin(const char* name)
     }
 
     if (strlen(name) >= MAX_QPATH) {
-        Q_Println("Skin name exceeds MAX_QPATH");
+        Q_PrintlnError("Skin name exceeds MAX_QPATH");
         return 0;
     }
 

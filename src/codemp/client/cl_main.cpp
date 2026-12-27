@@ -267,7 +267,7 @@ void CL_Record_f(void)
         Q_FormatTo(name, "demos/{}.dm_{}", demoName, PROTOCOL_VERSION);
 
         if (FS_FileExists(name)) {
-            Q_Println("Record: Couldn't create a file");
+            Q_PrintlnError("Record: Couldn't create a file");
             return;
         }
     }
@@ -813,14 +813,14 @@ void CL_RequestMotd(void)
     motdaddress = Cvar_VariableString(command);
 
     if (!*motdaddress) {
-        Q_Println("CL_RequestMotd: Error: No motd server address given.");
+        Q_PrintlnError("CL_RequestMotd: No motd server address given.");
         return;
     }
 
     i = NET_StringToAdr(motdaddress, &to);
 
     if (!i) {
-        Q_Println("CL_RequestMotd: Error: could not resolve address of motd server {}", motdaddress);
+        Q_PrintlnError("CL_RequestMotd: could not resolve address of motd server {}", motdaddress);
         return;
     }
     to.type = netadrtype_t::NA_IP;
@@ -2337,7 +2337,7 @@ void CL_InitRef(void)
     Q_FormatTo(dllName, "{}_" ARCH_STRING DLL_EXT, cl_renderer->string);
 
     if (!(rendererLib = Sys_LoadDll(dllName, false)) && strcmp(cl_renderer->string, cl_renderer->resetString)) {
-        Q_Println("failed: trying to load fallback renderer");
+        Q_PrintlnWarning("the renderer {} failed to load, trying the default one", dllName);
         Cvar_ForceReset("cl_renderer");
 
         Q_FormatTo(dllName, DEFAULT_RENDER_LIBRARY "_" ARCH_STRING DLL_EXT);
@@ -2538,7 +2538,7 @@ static void CL_GenerateQKey(void)
 
             f = FS_SV_FOpenFileWrite(QKEY_FILE);
             if (!f) {
-                Q_Println("QKEY could not open {} for write", QKEY_FILE);
+                Q_PrintlnError("QKEY could not open {} for write", QKEY_FILE);
                 return;
             }
             FS_Write(buff, sizeof(buff), f);
@@ -3228,7 +3228,7 @@ void CL_GlobalServers_f(void)
         }
 
         if (!numAddress) {
-            Q_Println("CL_GlobalServers_f: Error: No master server addresses.");
+            Q_PrintlnError("CL_GlobalServers_f: No master server addresses.");
         }
         return;
     }
@@ -3237,7 +3237,7 @@ void CL_GlobalServers_f(void)
     masteraddress = Cvar_VariableString(command);
 
     if (!*masteraddress) {
-        Q_Println("CL_GlobalServers_f: Error: No master server address given for {}.", command);
+        Q_PrintlnError("CL_GlobalServers_f: No master server address given for {}.", command);
         return;
     }
 
@@ -3247,7 +3247,7 @@ void CL_GlobalServers_f(void)
     i = NET_StringToAdr(masteraddress, &to);
 
     if (!i) {
-        Q_Println("CL_GlobalServers_f: Error: could not resolve address of master {}", masteraddress);
+        Q_PrintlnError("CL_GlobalServers_f: could not resolve address of master {}", masteraddress);
         return;
     }
     to.type = netadrtype_t::NA_IP;

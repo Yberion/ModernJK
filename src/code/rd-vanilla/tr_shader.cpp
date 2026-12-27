@@ -111,7 +111,7 @@ qhandle_t RE_RegisterShaderLightMap(const char* name, const int* lightmapIndex, 
     shader_t* sh;
 
     if (strlen(name) >= MAX_QPATH) {
-        Q_Println("Shader name exceeds MAX_QPATH");
+        Q_PrintlnError("Shader name exceeds MAX_QPATH");
         return 0;
     }
 
@@ -3119,7 +3119,7 @@ shader_t* R_FindShader(const char* name, const int* lightmapIndex, const byte* s
     shader_t* sh;
 
     if (strlen(name) >= MAX_QPATH) {
-        Q_Println(S_COLOR_RED "Shader name exceeds MAX_QPATH! {}", name);
+        Q_PrintlnError("Shader name exceeds MAX_QPATH! {}", name);
         return tr.defaultShader;
     }
     if (name[0] == 0) {

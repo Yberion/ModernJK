@@ -19,4 +19,4 @@ cp "$BUILD/jampgamex86_64.dll" "$home/base/"
 } > "$home/base/d.cfg"
 ( cd "$BUILD" && lldb -b -o run -- ./modernjkded.x86_64.exe \
 	+set fs_basepath "$GAME" +set fs_homepath "$home" +set net_enabled 0 +set dedicated 1 +set logfile 2 +exec d.cfg ) > "$home/lldb.txt" 2>&1
-grep -a "TMPVIS" "$home/base/qconsole.log" | sed 's/^[0-9-]* [0-9:]* //'
+grep -a "TMPVIS" "$home/base/qconsole_server.log" | sed 's/^[0-9-]* [0-9:]* //'

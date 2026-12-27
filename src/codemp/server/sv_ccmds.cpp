@@ -1799,7 +1799,7 @@ static void SV_Record_f(void)
         Q_FormatTo(name, "demos/{}.dm_{}", demoName, PROTOCOL_VERSION);
 
         if (FS_FileExists(name)) {
-            Q_Println("Record: Couldn't create a file");
+            Q_PrintlnError("Record: Couldn't create a file");
             return;
         }
     }

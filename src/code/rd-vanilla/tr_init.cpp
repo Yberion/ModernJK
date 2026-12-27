@@ -947,7 +947,7 @@ void R_ScreenShotTGA_f(void)
         R_ScreenshotFilename(checkname, sizeof(checkname), ".tga");
 
         if (ri.FS_FileExists(checkname)) {
-            Q_Println("ScreenShot: Couldn't create a file");
+            Q_PrintlnError("ScreenShot: Couldn't create a file");
             return;
         }
     }
@@ -992,7 +992,7 @@ void R_ScreenShotPNG_f(void)
         R_ScreenshotFilename(checkname, sizeof(checkname), ".png");
 
         if (ri.FS_FileExists(checkname)) {
-            Q_Println("ScreenShot: Couldn't create a file");
+            Q_PrintlnError("ScreenShot: Couldn't create a file");
             return;
         }
     }
@@ -1024,7 +1024,7 @@ void R_ScreenShot_f(void)
         R_ScreenshotFilename(checkname, sizeof(checkname), ".jpg");
 
         if (ri.FS_FileExists(checkname)) {
-            Q_Println("ScreenShot: Couldn't create a file");
+            Q_PrintlnError("ScreenShot: Couldn't create a file");
             return;
         }
     }
@@ -1619,7 +1619,7 @@ void R_Init(void)
 
     err = qglGetError();
     if (err != GL_NO_ERROR)
-        Q_Println("glGetError() = 0x{:x}", err);
+        Q_PrintlnError("glGetError() = 0x{:x}", err);
 
     RestoreGhoul2InfoArray();
     // print info
@@ -1862,7 +1862,7 @@ extern "C" Q_EXPORT refexport_t* QDECL GetRefAPI(int apiVersion, refimport_t* re
     memset(&re, 0, sizeof(re));
 
     if (apiVersion != REF_API_VERSION) {
-        Q_Println("Mismatched REF_API_VERSION: expected {}, got {}", REF_API_VERSION, apiVersion);
+        Q_PrintlnError("Mismatched REF_API_VERSION: expected {}, got {}", REF_API_VERSION, apiVersion);
         return nullptr;
     }
 

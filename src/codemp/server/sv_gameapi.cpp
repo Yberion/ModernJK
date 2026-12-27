@@ -1015,16 +1015,6 @@ static void SV_BotEmptyGoalStack(int goalstate)
     botlib_export->ai.BotEmptyGoalStack(goalstate);
 }
 
-static void SV_BotDumpAvoidGoals(int goalstate)
-{
-    botlib_export->ai.BotDumpAvoidGoals(goalstate);
-}
-
-static void SV_BotDumpGoalStack(int goalstate)
-{
-    botlib_export->ai.BotDumpGoalStack(goalstate);
-}
-
 static void SV_BotGoalName(int number, char* name, int size)
 {
     botlib_export->ai.BotGoalName(number, name, size);
@@ -1248,6 +1238,16 @@ static botlibError_t SV_BotLibSetup(void)
 static botlibError_t SV_BotLibShutdown(void)
 {
     return botlib_export->BotLibShutdown();
+}
+
+static bool SV_LogOpen(logs::Log log, const char* filename)
+{
+    return FS_OpenLog(log, filename, logs::Start::APPEND);
+}
+
+static void SV_LogWrite(logs::Log log, const char* text)
+{
+    logs::Write(log, text);
 }
 
 static botlibError_t SV_BotLibVarSet(const char* var_name, const char* value)
@@ -1959,6 +1959,9 @@ void SV_BindGame(void)
         gi.FS_Open = FS_FOpenFileByMode;
         gi.FS_Read = FS_Read;
         gi.FS_Write = FS_Write;
+        gi.Log_Open = SV_LogOpen;
+        gi.Log_Write = SV_LogWrite;
+        gi.Log_Close = logs::Close;
         gi.AdjustAreaPortalState = SV_AdjustAreaPortalState;
         gi.AreasConnected = CM_AreasConnected;
         gi.DebugPolygonCreate = BotImport_DebugPolygonCreate;
@@ -2084,8 +2087,6 @@ void SV_BindGame(void)
         gi.BotPushGoal = SV_BotPushGoal;
         gi.BotPopGoal = SV_BotPopGoal;
         gi.BotEmptyGoalStack = SV_BotEmptyGoalStack;
-        gi.BotDumpAvoidGoals = SV_BotDumpAvoidGoals;
-        gi.BotDumpGoalStack = SV_BotDumpGoalStack;
         gi.BotGoalName = SV_BotGoalName;
         gi.BotGetTopGoal = SV_BotGetTopGoal;
         gi.BotGetSecondGoal = SV_BotGetSecondGoal;

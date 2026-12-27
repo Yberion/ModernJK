@@ -4179,10 +4179,10 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
 #ifndef FINAL_BUILD
         if (g_AnimWarning->integer) {
             if (anim < animNumber_t::FACE_TALK0 || anim >= animNumber_t::MAX_ANIMATIONS) {
-                Q_Println(S_COLOR_RED "PM_SetAnimFinal: Invalid Anim Index ({})!", anim);
+                Q_PrintlnError("PM_SetAnimFinal: Invalid Anim Index ({})!", anim);
             }
             else {
-                Q_Println(S_COLOR_RED "PM_SetAnimFinal: Invalid Anim File Index ({})!", gent->client->clientInfo.animFileIndex);
+                Q_PrintlnError("PM_SetAnimFinal: Invalid Anim File Index ({})!", gent->client->clientInfo.animFileIndex);
             }
         }
 #endif
@@ -4207,7 +4207,7 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
                 (cg_debugAnim.integer == 2 && gent->s.number != 0) ||                       // 2 = only everyone else
                 (cg_debugAnim.integer == 4 && gent->s.number != cg_debugAnimTarget.integer) // 4 = specific entnum
             ) {
-                Q_Println(S_COLOR_RED "PM_SetAnimFinal: Anim {} does not exist in this model ({})!", BG_AnimName(anim), gent->NPC_type);
+                Q_PrintlnError("PM_SetAnimFinal: Anim {} does not exist in this model ({})!", BG_AnimName(anim), gent->NPC_type);
             }
         }
         LastAnimWarningNum = anim;
@@ -4264,7 +4264,7 @@ void PM_SetAnimFinal(animNumber_t* torsoAnim, animNumber_t* legsAnim, setAnimPar
 		{
 			if (animFlags&boneFlags_t::BONE_ANIM_OVERRIDE_LOOP)
 			{
-				Q_Println(S_COLOR_YELLOW"PM_SetAnimFinal: WARNING: Anim ({}) looping backwards!", BG_AnimName( anim ));
+				Q_PrintlnWarning("PM_SetAnimFinal: Anim ({}) looping backwards!", BG_AnimName( anim ));
 			}
 		}
 #endif

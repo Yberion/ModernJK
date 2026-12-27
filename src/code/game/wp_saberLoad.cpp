@@ -2322,7 +2322,7 @@ void WP_SaberLoadParms(void)
         len = gi.FS_ReadFile(Q_Format("ext_data/sabers/{}", holdChar).c_str(), (void**)&buffer);
 
         if (len == -1) {
-            Q_Println("WP_SaberLoadParms: error reading {}", holdChar);
+            Q_PrintlnError("WP_SaberLoadParms: error reading {}", holdChar);
         }
         else {
             if (totallen && *(marker - 1) == '}') { // don't let it end on a } because that should be a stand-alone token

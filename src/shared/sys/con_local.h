@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 void CON_Shutdown(void);
 void CON_Init(void);
 char* CON_Input(void);
+bool CON_StopAsked(void);
 void CON_Print(const char* msg);
 
 /* con_log.cpp */

@@ -71,7 +71,7 @@ bool G_SpawnVector(const char* key, const char* defaultString, float* out)
 
     present = G_SpawnString(key, defaultString, &s);
     if (Q_ScanFloats(s, out, 3) != 3) {
-        Q_Println("G_SpawnVector: Failed sscanf on {} (default: {})", key, defaultString);
+        Q_PrintlnWarning("G_SpawnVector: Failed sscanf on {} (default: {})", key, defaultString);
         VectorClear(out);
         return false;
     }
@@ -824,7 +824,7 @@ void G_ParseField(const char* key, const char* value, gentity_t* ent)
                 ((float*)(b + f->ofs))[2] = vec[2];
             }
             else {
-                Q_Println("G_ParseField: Failed sscanf on F_VECTOR (key/value: {}/{})", key, value);
+                Q_PrintlnWarning("G_ParseField: Failed sscanf on F_VECTOR (key/value: {}/{})", key, value);
                 ((float*)(b + f->ofs))[0] = ((float*)(b + f->ofs))[1] = ((float*)(b + f->ofs))[2] = 0.0f;
             }
             break;
@@ -1011,7 +1011,7 @@ static void HandleEntityAdjustment(void)
     G_SpawnString("origin", NOVALUE, &value);
     if (Q_stricmp(value, NOVALUE) != 0) {
         if (Q_ScanFloats(value, origin, 3) != 3) {
-            Q_Println("HandleEntityAdjustment: failed sscanf on 'origin' ({})", value);
+            Q_PrintlnWarning("HandleEntityAdjustment: failed sscanf on 'origin' ({})", value);
             VectorClear(origin);
         }
     }
@@ -1031,7 +1031,7 @@ static void HandleEntityAdjustment(void)
     G_SpawnString("angles", NOVALUE, &value);
     if (Q_stricmp(value, NOVALUE) != 0) {
         if (Q_ScanFloats(value, angles, 3) != 3) {
-            Q_Println("HandleEntityAdjustment: failed sscanf on 'angles' ({})", value);
+            Q_PrintlnWarning("HandleEntityAdjustment: failed sscanf on 'angles' ({})", value);
             VectorClear(angles);
         }
 
@@ -1058,7 +1058,7 @@ static void HandleEntityAdjustment(void)
     G_SpawnString("direction", NOVALUE, &value);
     if (Q_stricmp(value, NOVALUE) != 0) {
         if (Q_ScanFloats(value, angles, 3) != 3) {
-            Q_Println("HandleEntityAdjustment: failed sscanf on 'direction' ({})", value);
+            Q_PrintlnWarning("HandleEntityAdjustment: failed sscanf on 'direction' ({})", value);
             VectorClear(angles);
         }
     }

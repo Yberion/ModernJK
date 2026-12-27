@@ -146,7 +146,7 @@ bool CG_SpawnVector(const char* key, const char* defaultString, float* out)
 
     present = CG_SpawnString(key, defaultString, &s);
     if (Q_ScanFloats(s, out, 3) != 3) {
-        Q_Println("CG_SpawnVector: Failed sscanf on {} (default: {})", key, defaultString);
+        Q_PrintlnWarning("CG_SpawnVector: Failed sscanf on {} (default: {})", key, defaultString);
         VectorClear(out);
         return false;
     }

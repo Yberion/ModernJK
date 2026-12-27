@@ -194,7 +194,7 @@ sfxHandle_t CG_CustomSound(int clientNum, const char* soundName)
 
     // Q_Error(errorParm_t::ERR_DROP, "Unknown custom sound: {}", lSoundName);
 #ifndef FINAL_BUILD
-    Q_Println("Unknown custom sound: {}", lSoundName);
+    Q_PrintlnWarning("Unknown custom sound: {}", lSoundName);
 #endif
     return 0;
 }
@@ -235,7 +235,7 @@ bool CG_ParseSurfsFile(const char* modelName, const char* skinName, char* surfOf
         return false;
     }
     if (len >= std::ssize(text) - 1) {
-        Q_Println("File {} too long", sfilename);
+        Q_PrintlnError("File {} too long", sfilename);
         trap->FS_Close(f);
         return false;
     }
@@ -405,7 +405,7 @@ retryModel:
             return false;
         }
         else if (BG_ParseAnimationFile("models/players/_humanoid/animation.cfg", &bgHumanoidAnimations, true) == -1) {
-            Q_Println("Failed to load animation file models/players/_humanoid/animation.cfg");
+            Q_PrintlnError("Failed to load animation file models/players/_humanoid/animation.cfg");
             return false;
         }
 

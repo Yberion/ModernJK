@@ -1828,7 +1828,7 @@ void CNavigator::AddFailedEdge(int entID, int startID, int endID)
     // Validate the ent number
     if ((entID < 0) || (entID > ENTITYNUM_NONE)) {
 #ifndef FINAL_BUILD
-        Q_Println(S_COLOR_RED "NAV ERROR: envalid ent {}", entID);
+        Q_PrintlnError("NAV: envalid ent {}", entID);
         assert(0 && "invalid entID");
 #endif
         return;
@@ -1837,7 +1837,7 @@ void CNavigator::AddFailedEdge(int entID, int startID, int endID)
     // Validate the start position
     if ((startID < 0) || (startID >= (int)m_nodes.size())) {
 #ifndef FINAL_BUILD
-        Q_Println(S_COLOR_RED "NAV ERROR: tried to fail invalid waypoint {}", startID);
+        Q_PrintlnError("NAV: tried to fail invalid waypoint {}", startID);
         assert(0 && "invalid failed edge");
 #endif
         return;
@@ -1846,7 +1846,7 @@ void CNavigator::AddFailedEdge(int entID, int startID, int endID)
     // Validate the end position
     if ((endID < 0) || (endID >= (int)m_nodes.size())) {
 #ifndef FINAL_BUILD
-        Q_Println(S_COLOR_RED "NAV ERROR: tried to fail invalid waypoint {}", endID);
+        Q_PrintlnError("NAV: tried to fail invalid waypoint {}", endID);
         assert(0 && "invalid failed edge");
 #endif
         return;
@@ -1930,7 +1930,7 @@ void CNavigator::AddFailedEdge(int entID, int startID, int endID)
     }
 
 #ifndef FINAL_BUILD
-    Q_Println(S_COLOR_RED "NAV ERROR: too many blocked waypoint connections ({})!!!", j);
+    Q_PrintlnError("NAV: too many blocked waypoint connections ({})!!!", j);
 #endif
 }
 

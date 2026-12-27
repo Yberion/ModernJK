@@ -135,7 +135,7 @@ void G_CacheGametype(void)
             level.gametype = gt;
     }
     else if (g_gametype.integer < 0 || g_gametype.integer >= std::to_underlying(gametype_t::GT_MAX_GAME_TYPE)) {
-        Q_Println("g_gametype {} is out of range, defaulting to 0 (FFA/Deathmatch)", g_gametype.integer);
+        Q_PrintlnWarning("g_gametype {} is out of range, defaulting to 0 (FFA/Deathmatch)", g_gametype.integer);
         level.gametype = gametype_t::GT_FFA;
     }
     else
@@ -216,8 +216,8 @@ void G_InitGame(int levelTime, int randomSeed, int restart)
     // trap->SP_RegisterServer("mp_svgame");
 
     if (g_log.string[0]) {
-        trap->FS_Open(g_log.string, &level.logFile, g_logSync.integer ? fsMode_t::FS_APPEND_SYNC : fsMode_t::FS_APPEND);
-        if (level.logFile)
+        level.logOpen = trap->Log_Open(logs::Log::GAMES, g_log.string);
+        if (level.logOpen)
             Q_Println("Logging to {}", g_log.string);
         else
             Q_PrintlnWarning("Couldn't open logfile: {}", g_log.string);
@@ -230,12 +230,8 @@ void G_InitGame(int levelTime, int randomSeed, int restart)
     G_LogPrintln("InitGame: {}", serverinfo);
 
     if (g_securityLog.integer) {
-        if (g_securityLog.integer == 1)
-            trap->FS_Open(SECURITY_LOG, &level.security.log, fsMode_t::FS_APPEND);
-        else if (g_securityLog.integer == 2)
-            trap->FS_Open(SECURITY_LOG, &level.security.log, fsMode_t::FS_APPEND_SYNC);
-
-        if (level.security.log)
+        level.security.logOpen = trap->Log_Open(logs::Log::SECURITY, SECURITY_LOG);
+        if (level.security.logOpen)
             Q_Println("Logging to " SECURITY_LOG);
         else
             Q_PrintlnWarning("Couldn't open logfile: " SECURITY_LOG);
@@ -461,16 +457,16 @@ void G_ShutdownGame(int restart)
 
     G_LogWeaponOutput();
 
-    if (level.logFile) {
+    if (level.logOpen) {
         G_LogPrintln("ShutdownGame:\n------------------------------------------------------------");
-        trap->FS_Close(level.logFile);
-        level.logFile = 0;
+        trap->Log_Close(logs::Log::GAMES);
+        level.logOpen = false;
     }
 
-    if (level.security.log) {
+    if (level.security.logOpen) {
         G_SecurityLogPrintln("ShutdownGame\n");
-        trap->FS_Close(level.security.log);
-        level.security.log = 0;
+        trap->Log_Close(logs::Log::SECURITY);
+        level.security.logOpen = false;
     }
 
     // write all the client session data so we can get it back
@@ -1436,10 +1432,10 @@ void G_VLogPrintln(fmt::string_view fmt, fmt::format_args args)
     if (dedicated.integer)
         Q_Print("{}", string + l);
 
-    if (!level.logFile)
+    if (!level.logOpen)
         return;
 
-    trap->FS_Write(string, strlen(string), level.logFile);
+    trap->Log_Write(logs::Log::GAMES, string);
 }
 /*
 =================
@@ -1465,10 +1461,10 @@ void G_VSecurityLogPrintln(fmt::string_view fmt, fmt::format_args args)
     if (dedicated.integer)
         Q_Print("{}", string + timeLen);
 
-    if (!level.security.log)
+    if (!level.security.logOpen)
         return;
 
-    trap->FS_Write(string, strlen(string), level.security.log);
+    trap->Log_Write(logs::Log::SECURITY, string);
 }
 
 /*
@@ -2683,12 +2679,12 @@ void NAV_CheckCalcPaths(void)
 
 #ifndef FINAL_BUILD
         if (fatalErrors) {
-            Q_Println(S_COLOR_RED "Not saving .nav file due to fatal nav errors");
+            Q_PrintlnError("Not saving .nav file due to fatal nav errors");
         }
         else
 #endif
             if (trap->Nav_Save(mapname.string, ckSum.integer) == false) {
-            Q_Println("Unable to save navigations data for map \"{}\" (checksum:{})", mapname.string, ckSum.integer);
+            Q_PrintlnError("Unable to save navigations data for map \"{}\" (checksum:{})", mapname.string, ckSum.integer);
         }
         navCalcPathTime = 0;
     }
@@ -3469,7 +3465,7 @@ extern "C" Q_EXPORT gameExport_t* QDECL GetModuleAPI(int apiVersion, gameImport_
     memset(&ge, 0, sizeof(ge));
 
     if (apiVersion != GAME_API_VERSION) {
-        Q_Println("Mismatched GAME_API_VERSION: expected {}, got {}", GAME_API_VERSION, apiVersion);
+        Q_PrintlnError("Mismatched GAME_API_VERSION: expected {}, got {}", GAME_API_VERSION, apiVersion);
         return nullptr;
     }
 

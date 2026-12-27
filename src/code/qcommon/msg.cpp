@@ -83,7 +83,7 @@ void* MSG_GetSpace(msg_t* buf, int length)
         if (length > buf->maxsize) {
             Q_Error(errorParm_t::ERR_FATAL, "MSG_GetSpace: {} is > full buffer size", length);
         }
-        Q_Println("MSG_GetSpace: overflow");
+        Q_PrintlnError("MSG_GetSpace: overflow");
         MSG_Clear(buf);
         buf->overflowed = true;
     }
@@ -119,7 +119,7 @@ void MSG_WriteBits(msg_t* msg, int value, int bits)
     if (msg->maxsize - msg->cursize < 4) {
         msg->overflowed = true;
 #ifndef FINAL_BUILD
-        Q_Println(S_COLOR_RED "MSG_WriteBits: buffer Full writing {} in {} bits", value, bits);
+        Q_PrintlnError("MSG_WriteBits: buffer Full writing {} in {} bits", value, bits);
 #endif
         return;
     }
@@ -135,7 +135,7 @@ void MSG_WriteBits(msg_t* msg, int value, int bits)
                 overflows++;
 #ifndef FINAL_BUILD
 #ifdef _DEBUG
-                Q_Println(S_COLOR_RED "MSG_WriteBits: overflow writing {} in {} bits", value, bits);
+                Q_PrintlnError("MSG_WriteBits: overflow writing {} in {} bits", value, bits);
 #endif
 #endif
             }
@@ -149,7 +149,7 @@ void MSG_WriteBits(msg_t* msg, int value, int bits)
                 overflows++;
 #ifndef FINAL_BUILD
 #ifdef _DEBUG
-                Q_Println(S_COLOR_RED "MSG_WriteBits: overflow writing {} in {} bits", value, bits);
+                Q_PrintlnError("MSG_WriteBits: overflow writing {} in {} bits", value, bits);
 #endif
 #endif
             }

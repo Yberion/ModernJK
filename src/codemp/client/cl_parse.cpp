@@ -338,7 +338,7 @@ void CL_ParseDownload(int block, int fileSize, const byte* data, int size)
         clc.download = FS_SV_FOpenFileWrite(clc.downloadTempName);
 
         if (!clc.download) {
-            Q_Println("Could not create {}", clc.downloadTempName);
+            Q_PrintlnError("Could not create {}", clc.downloadTempName);
             CL_AddReliableCommand("stopdl", false);
             CL_NextDownload();
             return;

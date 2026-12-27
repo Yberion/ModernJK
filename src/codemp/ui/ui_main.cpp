@@ -990,11 +990,11 @@ char* GetMenuBuffer(const char* filename)
 
     len = trap->FS_Open(filename, &f, fsMode_t::FS_READ);
     if (!f) {
-        Q_Println(S_COLOR_RED "menu file not found: {}, using default", filename);
+        Q_PrintlnError("menu file not found: {}, using default", filename);
         return defaultMenu;
     }
     if (len >= MAX_MENUFILE) {
-        Q_Println(S_COLOR_RED "menu file too large: {} is {}, max allowed is {}", filename, len, MAX_MENUFILE);
+        Q_PrintlnError("menu file too large: {} is {}, max allowed is {}", filename, len, MAX_MENUFILE);
         trap->FS_Close(f);
         return defaultMenu;
     }
@@ -1072,7 +1072,7 @@ bool Asset_Parse()
 
         if (Q_stricmp(token, "cursor") == 0) {
             if (!PC_ParseStringMem(&uiInfo.uiDC.Assets.cursorStr)) {
-                Q_Println(S_COLOR_YELLOW "Bad 1st parameter for keyword 'cursor'");
+                Q_PrintlnWarning("Bad 1st parameter for keyword 'cursor'");
                 return false;
             }
             uiInfo.uiDC.Assets.cursor = trap->R_RegisterShaderNoMip(uiInfo.uiDC.Assets.cursorStr);
@@ -1258,7 +1258,7 @@ void UI_LoadMenus(const char* menuFile, bool reset)
     //	int start = trap->Milliseconds();
 
     if (!UI_ReadMenuFile(menuFile, text)) {
-        Q_Println(S_COLOR_YELLOW "menu file not found: {}, using default", menuFile);
+        Q_PrintlnWarning("menu file not found: {}, using default", menuFile);
         menuFile = "ui/jampmenus.txt";
         if (!UI_ReadMenuFile(menuFile, text)) {
             Q_Error(errorParm_t::ERR_DROP, S_COLOR_RED "default menu file not found: ui/jampmenus.txt, unable to continue!");
@@ -6777,7 +6777,7 @@ static bool UI_RunMenuScript(const char** args)
             // TODO for MAC_PORT
         }
         else {
-            Q_Println("unknown UI script {}", name);
+            Q_PrintlnWarning("unknown UI script {}", name);
         }
     }
     return true;
@@ -8693,7 +8693,7 @@ static bool GameType_Parse(const char** p, bool join)
                     uiInfo.numJoinGameTypes++;
                 }
                 else {
-                    Q_Println("Too many net game types, last one replace!");
+                    Q_PrintlnWarning("Too many net game types, last one replace!");
                 }
             }
             else {
@@ -8701,7 +8701,7 @@ static bool GameType_Parse(const char** p, bool join)
                     uiInfo.numGameTypes++;
                 }
                 else {
-                    Q_Println("Too many game types, last one replace!");
+                    Q_PrintlnWarning("Too many game types, last one replace!");
                 }
             }
 
@@ -8773,7 +8773,7 @@ static bool MapList_Parse(const char** p)
                 uiInfo.mapCount++;
             }
             else {
-                Q_Println("Too many maps, last one replaced!");
+                Q_PrintlnWarning("Too many maps, last one replaced!");
             }
         }
     }
@@ -9252,7 +9252,7 @@ static void UI_BuildPlayerModel_List(bool inGameLoad)
             Q_strncpyz(species->Name, dirptr, MAX_QPATH);
 
             if (!UI_ParseColorData(buffer, species, fpath)) {
-                Q_Println(S_COLOR_RED "UI_BuildPlayerModel_List: Errors parsing '{}'", fpath);
+                Q_PrintlnError("UI_BuildPlayerModel_List: Errors parsing '{}'", fpath);
             }
 
             species->SkinHeadMax = 8;
@@ -10126,7 +10126,7 @@ extern "C" Q_EXPORT uiExport_t* QDECL GetModuleAPI(int apiVersion, uiImport_t* i
     memset(&uie, 0, sizeof(uie));
 
     if (apiVersion != UI_API_VERSION) {
-        Q_Println("Mismatched UI_API_VERSION: expected {}, got {}", UI_API_VERSION, apiVersion);
+        Q_PrintlnError("Mismatched UI_API_VERSION: expected {}, got {}", UI_API_VERSION, apiVersion);
         return nullptr;
     }
 

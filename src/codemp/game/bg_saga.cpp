@@ -1107,7 +1107,7 @@ void BG_SiegeParseTeamFile(const char* filename)
             bgSiegeTeams[bgNumSiegeTeams].classes[bgSiegeTeams[bgNumSiegeTeams].numClasses] = BG_SiegeFindClassByName(parseBuf);
 
             if (!bgSiegeTeams[bgNumSiegeTeams].classes[bgSiegeTeams[bgNumSiegeTeams].numClasses]) {
-                Q_Println("Invalid class specified: '{}'", parseBuf);
+                Q_PrintlnWarning("Invalid class specified: '{}'", parseBuf);
             }
 
             bgSiegeTeams[bgNumSiegeTeams].numClasses++;

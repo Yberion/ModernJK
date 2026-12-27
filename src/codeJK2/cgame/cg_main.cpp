@@ -665,7 +665,7 @@ qhandle_t CG_RegisterHeadSkin(const char* headModelName, const char* headSkinNam
     }
 
     if (!headSkin) {
-        Q_Println("Failed to load skin file: {} : {}", headModelName, headSkinName);
+        Q_PrintlnError("Failed to load skin file: {} : {}", headModelName, headSkinName);
     }
     return headSkin;
 }
@@ -695,7 +695,7 @@ bool CG_RegisterClientSkin(clientInfo_t* ci, const char* headModelName, const ch
         ci->torsoSkin = cgi_R_RegisterSkin(tfilename);
 
         if (!ci->torsoSkin) {
-            Q_Println("Failed to load skin file: {} : {}", torsoModelName, torsoSkinName);
+            Q_PrintlnError("Failed to load skin file: {} : {}", torsoModelName, torsoSkinName);
             return false;
         }
     }
@@ -712,7 +712,7 @@ bool CG_RegisterClientSkin(clientInfo_t* ci, const char* headModelName, const ch
         }
 
         if (!ci->headSkin) {
-            Q_Println("Failed to load skin file: {} : {}", headModelName, headSkinName);
+            Q_PrintlnError("Failed to load skin file: {} : {}", headModelName, headSkinName);
             return false;
         }
     }
@@ -743,7 +743,7 @@ Ghoul2 Insert Start
         Q_FormatTo(filename, "models/players/{}/lower.md3", legsModelName);
         ci->legsModel = cgi_R_RegisterModel(filename);
         if (!ci->legsModel) {
-            Q_Println(S_COLOR_RED "Failed to load model file {}", filename);
+            Q_PrintlnError("Failed to load model file {}", filename);
             return false;
         }
     }
@@ -755,7 +755,7 @@ Ghoul2 Insert Start
             Q_FormatTo(filename, "models/players/{}/upper.md3", torsoModelName);
             ci->torsoModel = cgi_R_RegisterModel(filename);
             if (!ci->torsoModel) {
-                Q_Println(S_COLOR_RED "Failed to load model file {}", filename);
+                Q_PrintlnError("Failed to load model file {}", filename);
                 return false;
             }
         }
@@ -768,7 +768,7 @@ Ghoul2 Insert Start
         Q_FormatTo(filename, "models/players/{}/head.md3", headModelName);
         ci->headModel = cgi_R_RegisterModel(filename);
         if (!ci->headModel) {
-            Q_Println(S_COLOR_RED "Failed to load model file {}", filename);
+            Q_PrintlnError("Failed to load model file {}", filename);
             return false;
         }
     }
@@ -786,7 +786,7 @@ Ghoul2 Insert Start
     // FIXME: for now, uses the legs model dir for anim cfg, but should we set this in some sort of NPCs.cfg?
     //  load the animation file set
     if (!G_ParseAnimFileSet(legsModelName, legsModelName, &ci->animFileIndex)) {
-        Q_Println(S_COLOR_RED "Failed to load animation file set models/players/{}", legsModelName);
+        Q_PrintlnError("Failed to load animation file set models/players/{}", legsModelName);
         return false;
     }
 #endif
@@ -1949,10 +1949,10 @@ void CG_ParseMenu(const char* menuFile)
     result = cgi_UI_StartParseSession((char*)menuFile, &buf);
 
     if (!result) {
-        Q_Println("Unable to load hud menu file: {}. Using default ui/testhud.menu.", menuFile);
+        Q_PrintlnWarning("Unable to load hud menu file: {}. Using default ui/testhud.menu.", menuFile);
         result = cgi_UI_StartParseSession("ui/testhud.menu", &buf);
         if (!result) {
-            Q_Println("Unable to load default ui/testhud.menu.");
+            Q_PrintlnError("Unable to load default ui/testhud.menu.");
             return;
         }
     }
@@ -2060,7 +2060,7 @@ void CG_LoadMenus(const char* menuFile)
     len = cgi_FS_FOpenFile(menuFile, &f, fsMode_t::FS_READ);
     if (!f) {
         // Q_Error(errorParm_t::ERR_DROP, S_COLOR_YELLOW "menu file not found: {}, using default", menuFile);	// what. this would not run
-        Q_Println(S_COLOR_YELLOW "menu file not found: {}, using default", menuFile); // the rest at all.. --eez
+        Q_PrintlnWarning("menu file not found: {}, using default", menuFile); // the rest at all.. --eez
         len = cgi_FS_FOpenFile("ui/jk2hud.txt", &f, fsMode_t::FS_READ);
         if (!f) {
             Q_Error(errorParm_t::ERR_DROP, S_COLOR_RED "default menu file not found: ui/hud.txt, unable to continue!");

@@ -1037,7 +1037,7 @@ static bool ParseStage(shaderStage_t* stage, const char** text)
                 stage->bundle[0].isLightmap = true;
                 if (shader.lightmapIndex[0] < 0 || shader.lightmapIndex[0] >= tr.numLightmaps) {
 #ifndef FINAL_BUILD
-                    Q_Println(S_COLOR_RED "Lightmap requested but none available for shader {}", shader.name);
+                    Q_PrintlnError("Lightmap requested but none available for shader {}", shader.name);
 #endif
                     stage->bundle[0].image = tr.whiteImage;
                 }
@@ -2667,7 +2667,7 @@ static shader_t* FinishShader(void)
 
         // check for a missing texture
         if (!pStage->bundle[0].image) {
-            Q_Println(S_COLOR_YELLOW "Shader {} has a stage with no image", shader.name);
+            Q_PrintlnWarning("Shader {} has a stage with no image", shader.name);
             pStage->active = false;
             stage++;
             continue;
@@ -3334,7 +3334,7 @@ qhandle_t RE_RegisterShaderLightMap(const char* name, const int* lightmapIndex, 
     shader_t* sh;
 
     if (strlen(name) >= MAX_QPATH) {
-        Q_Println("Shader name exceeds MAX_QPATH");
+        Q_PrintlnError("Shader name exceeds MAX_QPATH");
         return 0;
     }
 
@@ -3368,7 +3368,7 @@ qhandle_t RE_RegisterShader(const char* name)
     shader_t* sh;
 
     if (strlen(name) >= MAX_QPATH) {
-        Q_Println("Shader name exceeds MAX_QPATH");
+        Q_PrintlnError("Shader name exceeds MAX_QPATH");
         return 0;
     }
 
@@ -3398,7 +3398,7 @@ qhandle_t RE_RegisterShaderNoMip(const char* name)
     shader_t* sh;
 
     if (strlen(name) >= MAX_QPATH) {
-        Q_Println("Shader name exceeds MAX_QPATH");
+        Q_PrintlnError("Shader name exceeds MAX_QPATH");
         return 0;
     }
 
@@ -3434,11 +3434,11 @@ it and returns a valid (possibly default) shader_t to be used internally.
 shader_t* R_GetShaderByHandle(qhandle_t hShader)
 {
     if (hShader < 0) {
-        Q_Println(S_COLOR_YELLOW "R_GetShaderByHandle: out of range hShader '{}'", hShader);
+        Q_PrintlnWarning("R_GetShaderByHandle: out of range hShader '{}'", hShader);
         return tr.defaultShader;
     }
     if (hShader >= tr.numShaders) {
-        Q_Println(S_COLOR_YELLOW "R_GetShaderByHandle: out of range hShader '{}'", hShader);
+        Q_PrintlnWarning("R_GetShaderByHandle: out of range hShader '{}'", hShader);
         return tr.defaultShader;
     }
     return tr.shaders[hShader];

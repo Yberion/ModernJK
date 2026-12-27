@@ -482,7 +482,7 @@ void locateCamera(gentity_t* ent)
 
     owner = G_PickTarget(ent->target);
     if (!owner) {
-        Q_Println("Couldn't find target for misc_partal_surface");
+        Q_PrintlnWarning("Couldn't find target for misc_partal_surface");
         G_FreeEntity(ent);
         return;
     }
@@ -2297,7 +2297,7 @@ void fx_runner_link(gentity_t* ent)
 
         if (!target) {
             // Bah, no good, dump a warning, but continue on and use the UP vector
-            Q_Println("fx_runner_link: target specified but not found: {}", ent->target);
+            Q_PrintlnWarning("fx_runner_link: target specified but not found: {}", ent->target);
             Q_Println("  -assuming UP orientation.");
         }
         else {
@@ -2981,7 +2981,7 @@ reference_tag_t* TAG_Add(const char* name, const char* owner, vec3_t origin, vec
 
     // Make sure this tag's name isn't alread in use
     if (TAG_Find(owner, name)) {
-        Q_Println(S_COLOR_RED "Duplicate tag name \"{}\"", name);
+        Q_PrintlnError("Duplicate tag name \"{}\"", name);
         return nullptr;
     }
 

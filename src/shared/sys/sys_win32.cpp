@@ -218,7 +218,7 @@ char* Sys_DefaultHomePath(void)
         TCHAR homeDirectory[MAX_PATH];
 
         if (!SUCCEEDED(SHGetFolderPath(nullptr, CSIDL_PERSONAL, nullptr, 0, homeDirectory))) {
-            Q_Println("Unable to determine your home directory.");
+            Q_PrintlnError("Unable to determine your home directory.");
             return nullptr;
         }
 

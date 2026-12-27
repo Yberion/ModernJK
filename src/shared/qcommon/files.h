@@ -24,6 +24,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #pragma once
 
+#include <shared/logs/logs.h>
+
 // files.h -- the file system's interface, one for the multiplayer and the single-player engines, as its
 // implementation is (files.cpp). Included by each engine's qcommon/qcommon.h, which defines the types it uses.
 // The single-player engine has no pure server and no download: the functions for them are there and unused.
@@ -90,6 +92,14 @@ fileHandle_t FS_FOpenFileWrite(const char* qpath, bool safe = true);
 // will properly create any needed paths and deal with seperater character issues
 
 fileHandle_t FS_FOpenFileAppend(const char* filename);
+// the console's log; the dedicated server's own, since a client may run from the same folder
+#ifdef DEDICATED
+inline constexpr const char* CONSOLE_LOG = "qconsole_server.log";
+#else
+inline constexpr const char* CONSOLE_LOG = "qconsole.log";
+#endif
+// opens a log's file in the game's folder of the home path; false when it cannot be opened
+bool FS_OpenLog(logs::Log log, const char* filename, logs::Start start);
 
 int FS_filelength(fileHandle_t f);
 fileHandle_t FS_SV_FOpenFileWrite(const char* filename);

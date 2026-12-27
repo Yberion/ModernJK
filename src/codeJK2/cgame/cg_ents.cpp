@@ -2210,7 +2210,7 @@ void CG_ROFF_NotetrackCallback(centity_t* cent, const char* notetrack)
     return;
 
 functionend:
-    Q_Println("^3Type-specific notetrack error: {}", errMsg);
+    Q_PrintlnWarning("Type-specific notetrack error: {}", errMsg);
     return;
 }
 

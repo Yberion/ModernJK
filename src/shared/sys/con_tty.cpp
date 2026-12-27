@@ -32,6 +32,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include <fcntl.h>
 #include <sys/time.h>
 
+#include <atomic>
+
 /*
 =============================================================
 tty console routines
@@ -253,6 +255,38 @@ field_t* Hist_Next(void)
 
 /*
 ==================
+CON_SigStop
+
+What asks the program to stop: Ctrl+C, kill, its terminal closed. A handler interrupts the code anywhere, where the
+shutdown could wait for ever for a lock that this code holds: it only leaves the order, which the main loop takes before
+its next frame (CON_StopAsked).
+==================
+*/
+static std::atomic<bool> stopAsked = false;
+
+static void CON_SigStop(int /*signal*/)
+{
+    // a second one: the program ended at once, its shutdown left there
+    if (stopAsked.exchange(true)) {
+        if (ttycon_on) {
+            tcsetattr(STDIN_FILENO, TCSANOW, &TTY_tc);
+        }
+        _exit(2);
+    }
+}
+
+/*
+==================
+CON_StopAsked
+==================
+*/
+bool CON_StopAsked(void)
+{
+    return stopAsked;
+}
+
+/*
+==================
 CON_SigCont
 Reinitialize console input after receiving SIGCONT, as on Linux the terminal seems to lose all
 set attributes if user did CTRL+Z and then does fg again.
@@ -282,6 +316,20 @@ void CON_Init(void)
 
     // If SIGCONT is received, reinitialize console
     signal(SIGCONT, CON_SigCont);
+
+    for (const int number : {
+             SIGHUP,
+             SIGQUIT,
+#ifdef DEDICATED // the clients': SDL's, which quits the game too
+             SIGINT,
+             SIGTERM,
+#endif
+         }) {
+        // ignored before the program: nohup, or a script's program in the background
+        if (signal(number, CON_SigStop) == SIG_IGN) {
+            signal(number, SIG_IGN);
+        }
+    }
 
     // Make stdin reads non-blocking
     fcntl(STDIN_FILENO, F_SETFL, fcntl(STDIN_FILENO, F_GETFL, 0) | O_NONBLOCK);

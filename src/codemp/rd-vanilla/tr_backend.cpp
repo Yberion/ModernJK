@@ -60,7 +60,7 @@ void GL_Bind(image_t* image)
     int texnum;
 
     if (!image) {
-        Q_Println(S_COLOR_YELLOW "GL_Bind: NULL image");
+        Q_PrintlnWarning("GL_Bind: NULL image");
         texnum = tr.defaultImage->texnum;
     }
     else {

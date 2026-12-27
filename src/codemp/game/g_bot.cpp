@@ -66,12 +66,12 @@ int G_ParseInfos(char* buf, int max, char* infos[])
             break;
         }
         if (strcmp(token, "{")) {
-            Q_Println("Missing {{ in info file");
+            Q_PrintlnError("Missing {{ in info file");
             break;
         }
 
         if (count == max) {
-            Q_Println("Max infos exceeded");
+            Q_PrintlnError("Max infos exceeded");
             break;
         }
 
@@ -79,7 +79,7 @@ int G_ParseInfos(char* buf, int max, char* infos[])
         while (1) {
             token = COM_ParseExt((const char**)(&buf), true);
             if (!token[0]) {
-                Q_Println("Unexpected end of info file");
+                Q_PrintlnError("Unexpected end of info file");
                 break;
             }
             if (!strcmp(token, "}")) {
@@ -116,11 +116,11 @@ void G_LoadArenasFromFile(char* filename)
 
     len = trap->FS_Open(filename, &f, fsMode_t::FS_READ);
     if (!f) {
-        Q_Println(S_COLOR_RED "file not found: {}", filename);
+        Q_PrintlnError("file not found: {}", filename);
         return;
     }
     if (len >= MAX_ARENAS_TEXT) {
-        Q_Println(S_COLOR_RED "file too large: {} is {}, max allowed is {}", filename, len, MAX_ARENAS_TEXT);
+        Q_PrintlnError("file too large: {} is {}, max allowed is {}", filename, len, MAX_ARENAS_TEXT);
         trap->FS_Close(f);
         return;
     }
@@ -763,7 +763,7 @@ static void AddBotToSpawnQueue(int clientNum, int delay)
         }
     }
 
-    Q_Println(S_COLOR_YELLOW "Unable to delay spawn");
+    Q_PrintlnWarning("Unable to delay spawn");
     ClientBegin(clientNum, false);
 }
 
@@ -1200,11 +1200,11 @@ static void G_LoadBotsFromFile(const char* filename)
 
     len = trap->FS_Open(filename, &f, fsMode_t::FS_READ);
     if (!f) {
-        Q_Println(S_COLOR_RED "file not found: {}", filename);
+        Q_PrintlnError("file not found: {}", filename);
         return;
     }
     if (len >= MAX_BOTS_TEXT) {
-        Q_Println(S_COLOR_RED "file too large: {} is {}, max allowed is {}", filename, len, MAX_BOTS_TEXT);
+        Q_PrintlnError("file too large: {} is {}, max allowed is {}", filename, len, MAX_BOTS_TEXT);
         trap->FS_Close(f);
         return;
     }
@@ -1266,7 +1266,7 @@ G_GetBotInfoByNumber
 char* G_GetBotInfoByNumber(int num)
 {
     if (num < 0 || num >= level.bots.num) {
-        Q_Println(S_COLOR_RED "Invalid bot number: {}", num);
+        Q_PrintlnError("Invalid bot number: {}", num);
         return nullptr;
     }
     return level.bots.infos[num];

@@ -369,7 +369,7 @@ static sfxHandle_t CG_CustomSound(int entityNum, const char* soundName, customSo
     }
 
 #ifdef FINAL_BUILD
-    Q_Print("Unknown custom sound: {}", soundName);
+    Q_PrintlnWarning("Unknown custom sound: {}", soundName);
 #else
     Q_Error(errorParm_t::ERR_DROP, "Unknown custom sound: {}", soundName);
 #endif
@@ -549,7 +549,7 @@ PLAYER ANIMATION
 bool ValidAnimFileIndex(int index)
 {
     if (index < 0 || index >= level.numKnownAnimFileSets) {
-        Q_Println(S_COLOR_RED "Bad animFileIndex: {}", index);
+        Q_PrintlnError("Bad animFileIndex: {}", index);
         return false;
     }
 

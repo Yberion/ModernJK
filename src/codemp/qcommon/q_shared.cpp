@@ -927,7 +927,7 @@ void Info_SetValueForKey(char* s, const char* key, const char* value)
 
     for (; *blacklist; ++blacklist) {
         if (strchr(key, *blacklist) || strchr(value, *blacklist)) {
-            Q_Println(S_COLOR_YELLOW "Can't use keys or values with a '{}': {} = {}", *blacklist, key, value);
+            Q_PrintlnWarning("Can't use keys or values with a '{}': {} = {}", *blacklist, key, value);
             return;
         }
     }
@@ -939,7 +939,7 @@ void Info_SetValueForKey(char* s, const char* key, const char* value)
     Q_FormatTo(newi, "\\{}\\{}", key, value);
 
     if (strlen(newi) + strlen(s) >= MAX_INFO_STRING) {
-        Q_Println("Info string length exceeded: {}", s);
+        Q_PrintlnError("Info string length exceeded: {}", s);
         return;
     }
 
@@ -966,7 +966,7 @@ void Info_SetValueForKey_Big(char* s, const char* key, const char* value)
 
     for (; *blacklist; ++blacklist) {
         if (strchr(key, *blacklist) || strchr(value, *blacklist)) {
-            Q_Println(S_COLOR_YELLOW "Can't use keys or values with a '{}': {} = {}", *blacklist, key, value);
+            Q_PrintlnWarning("Can't use keys or values with a '{}': {} = {}", *blacklist, key, value);
             return;
         }
     }
@@ -978,7 +978,7 @@ void Info_SetValueForKey_Big(char* s, const char* key, const char* value)
     Q_FormatTo(newi, "\\{}\\{}", key, value);
 
     if (strlen(newi) + strlen(s) >= BIG_INFO_STRING) {
-        Q_Println("BIG Info string length exceeded");
+        Q_PrintlnError("BIG Info string length exceeded");
         return;
     }
 

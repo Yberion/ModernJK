@@ -611,6 +611,8 @@ void Com_StartupVariable(const char* match);
 // only a set with the exact name.  Only used during startup.
 
 extern cvar_t* com_developer;
+extern cvar_t* com_logfile;
+extern cvar_t* com_timestamps;
 extern cvar_t* com_dedicated;
 extern cvar_t* com_speeds;
 extern cvar_t* com_timescale;
@@ -641,8 +643,6 @@ extern int time_backend; // renderer backend time
 extern int com_frameTime;
 
 extern bool com_errorEntered;
-
-extern fileHandle_t logfile;
 
 // the engine's memory: the blocks, the arenas, the commands (src/shared/memory/engine/mem_public.h)
 #include <shared/memory/engine/mem_public.h>

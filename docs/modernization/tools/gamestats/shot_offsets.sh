@@ -25,7 +25,7 @@ run() { # <batch> <case>...: a case is <name>|<map>|<g_gametype>|<bots>|<cvars b
 	wait
 	for c in "$@"; do
 		IFS='|' read -r name _ <<< "$c"
-		cp "$D/gs_${tag}_$name/base/qconsole.log" "$D/shot_${tag}_$name.log"
+		cp "$D/gs_${tag}_$name/base/qconsole_server.log" "$D/shot_${tag}_$name.log"
 		echo "=== $name"
 		grep -a "^.\{20\}\(scenario \|damage statistics\|shot statistics\|hit location statistics\|DBG eweb\)" "$D/shot_${tag}_$name.log" \
 			| cut -c21- | sed -E 's/damage statistics [^:]*: /dmg: /; s/shot statistics[^:]*: /shot: /; s/hit location statistics[^:]*: /hits: /' \

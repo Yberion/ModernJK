@@ -210,7 +210,7 @@ void SP_misc_model_ghoul(gentity_t* ent)
     // we found the model ok - load it's animation config
     temp_animFileIndex = G_ParseAnimFileSet("_humanoid", "kyle");
     if (temp_animFileIndex < 0) {
-        Q_Println(S_COLOR_RED "Failed to load animation file set models/players/jedi/animation.cfg");
+        Q_PrintlnError("Failed to load animation file set models/players/jedi/animation.cfg");
     }
 
     ent->s.angles[0] = 0;

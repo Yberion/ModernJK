@@ -340,7 +340,7 @@ void target_laser_start(gentity_t* self)
     if (self->target) {
         ent = G_Find(nullptr, FOFS(targetname), self->target);
         if (!ent) {
-            Q_Println("{} at {}: {} is a bad target", self->classname, vtos(self->s.origin), self->target);
+            Q_PrintlnWarning("{} at {}: {} is a bad target", self->classname, vtos(self->s.origin), self->target);
         }
         G_SetEnemy(self, ent);
     }
@@ -381,7 +381,7 @@ void target_teleporter_use(gentity_t* self, gentity_t* other, gentity_t* activat
 
     dest = G_PickTarget(self->target);
     if (!dest) {
-        Q_Println("Couldn't find teleporter destination");
+        Q_PrintlnWarning("Couldn't find teleporter destination");
         return;
     }
 

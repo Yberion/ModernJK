@@ -20,7 +20,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-#include <csignal>
 #include <cstdlib>
 #include <cstdio>
 #include <ctime>
@@ -28,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define __STDC_FORMAT_MACROS
 #include <inttypes.h>
 #include <qcommon/qcommon.h>
+#include <shared/logs/logs.h>
 #include "sys_local.h"
 #include "sys_loadlib.h"
 #include "sys_public.h"
@@ -253,6 +253,58 @@ void Sys_Print(const char* msg)
 }
 
 /*
+=================
+Sys_PrintDated
+
+A message to the terminal and the console's log, each line after its date. A message may be a part of a line, which the
+next one continues. The log follows its setting, logfile, which may change at any time; the lines of the program's start,
+printed before the setting is known, wait for it.
+=================
+*/
+void Sys_PrintDated(const char* msg)
+{
+    static bool newLine = true;
+    static bool logOpened = false;
+
+    if (!logOpened && com_logfile && com_logfile->integer && FS_Initialized()) {
+        logOpened = true; // first: the opening may print
+        if (!FS_OpenLog(logs::Log::CONSOLE, CONSOLE_LOG, logs::Start::NEW_FILE)) {
+            logOpened = false;
+            Cvar_Set("logfile", "0");
+            Q_PrintlnWarning("{} cannot be opened", CONSOLE_LOG);
+        }
+    }
+
+    while (*msg) {
+        char line[MAXPRINTMSG];
+        size_t lineLen;
+
+        if (newLine && com_timestamps && com_timestamps->integer) {
+            const time_t now = time(nullptr);
+            lineLen = strftime(line, sizeof(line), "%Y-%m-%d %H:%M:%S ", localtime(&now));
+            newLine = false;
+        }
+        else {
+            const char* end = strchr(msg, '\n');
+            newLine = end != nullptr;
+            lineLen = Q_min(end ? (size_t)(end - msg + 1) : strlen(msg), sizeof(line) - 1);
+            Com_Memcpy(line, msg, lineLen);
+            line[lineLen] = '\0';
+            msg += lineLen;
+        }
+
+        Sys_Print(line);
+        if (!com_logfile || com_logfile->integer) {
+            logs::Write(logs::Log::CONSOLE, {line, lineLen});
+        }
+    }
+
+    if (com_logfile && com_logfile->integer > 1) {
+        logs::Flush();
+    }
+}
+
+/*
 ================
 Sys_Init
 
@@ -391,7 +443,8 @@ void NORETURN Sys_VError(fmt::string_view error, fmt::format_args args)
 
     Q_VFormatToCut(string, error, args);
 
-    Sys_Print(string);
+    Sys_PrintDated(Q_Format(S_COLOR_RED "ERROR: {}\n", string).c_str());
+    logs::Flush(); // the last line, whatever comes of the message box and of the exit
 
     // Only print Sys_ErrorDialog for client binary. The dedicated
     // server binary is meant to be a command line program so you would
@@ -755,10 +808,7 @@ void Sys_SigHandler(int signal)
         // VM_Forced_Unload_Done();
     }
 
-    if (signal == SIGTERM || signal == SIGINT)
-        Sys_Exit(1);
-    else
-        Sys_Exit(2);
+    Sys_Exit(2);
 }
 
 #ifdef MACOS_X
@@ -802,6 +852,7 @@ int main(int argc, char* argv[])
     int i;
     char commandLine[MAX_STRING_CHARS] = {0};
 
+    logs::RescueOnCrash();
     Sys_PlatformInit(argc, argv);
     CON_Init();
 
@@ -835,6 +886,11 @@ int main(int argc, char* argv[])
 
     // main game loop
     while (1) {
+        // between two frames only: the shutdown reads the console, and so does a map's load
+        if (CON_StopAsked()) {
+            Com_Quit_f();
+        }
+
         // run the game
         Com_Frame();
     }

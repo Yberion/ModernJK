@@ -89,18 +89,14 @@ CON_CtrlHandler
 
 The Windows Console doesn't use signals for terminating the application
 with Ctrl-C, logging off, window closing, etc.  Instead it uses a special
-handler routine.  Fortunately, the values for Ctrl signals don't seem to
-overlap with true signal codes that Windows provides, so calling
-Sys_SigHandler() with those numbers should be safe for generating unique
-shutdown messages.
+handler routine.
 
 Windows calls it on a thread of its own, while the main thread runs the
-server: it only leaves the signal, which the main thread takes at its next
-read of the console (CON_Input).
+server: it only leaves the order, which the main loop takes before its next
+frame (CON_StopAsked).
 ==================
 */
-static std::atomic<DWORD> ctrlSignal = 0;
-static std::atomic<bool> ctrlReceived = false; // set once ctrlSignal is
+static std::atomic<bool> ctrlReceived = false;
 
 static BOOL WINAPI CON_CtrlHandler(DWORD sig)
 {
@@ -109,7 +105,6 @@ static BOOL WINAPI CON_CtrlHandler(DWORD sig)
         std::_Exit(2);
     }
 
-    ctrlSignal = sig;
     ctrlReceived = true;
 
     // the window closed, the end of the session or of the system: Windows ends the program when this returns, or after
@@ -119,6 +114,16 @@ static BOOL WINAPI CON_CtrlHandler(DWORD sig)
     }
 
     return TRUE;
+}
+
+/*
+==================
+CON_StopAsked
+==================
+*/
+bool CON_StopAsked(void)
+{
+    return ctrlReceived;
 }
 
 /*
@@ -340,10 +345,6 @@ char* CON_Input(void)
     WORD key = 0;
     DWORD i;
     int newlinepos = -1;
-
-    if (ctrlReceived) {
-        Sys_SigHandler(static_cast<int>(ctrlSignal.load()));
-    }
 
     if (!GetNumberOfConsoleInputEvents(qconsole_hin, &events))
         return nullptr;

@@ -145,7 +145,7 @@ void* UI_Alloc(int size)
 
     if (allocPoint + size > MEM_POOL_SIZE) {
         outOfMemory = true;
-        Q_Println("UI_Alloc: Failure. Out of memory!");
+        Q_PrintlnError("UI_Alloc: Failure. Out of memory!");
         return nullptr;
     }
 
@@ -258,7 +258,7 @@ const char* String_Alloc(const char* p)
     }
 
     // Increase STRING_POOL_SIZE.
-    Q_Println(S_COLOR_RED "String pool has been exhausted.");
+    Q_PrintlnError("String pool has been exhausted.");
     return nullptr;
 }
 
@@ -4349,7 +4349,7 @@ void Menu_HandleKey(menuDef_t* menu, int event, bool down)
                 DC->executeText(cbufExec_t::EXEC_APPEND, "screenshot_png\n");
                 break;
             default:
-                Q_Println(S_COLOR_YELLOW "Menu_HandleKey[F12]: Unknown screenshot format assigned! This should not happen.");
+                Q_PrintlnWarning("Menu_HandleKey[F12]: Unknown screenshot format assigned! This should not happen.");
                 break;
             }
         }
@@ -7299,7 +7299,7 @@ bool ItemParse_model_g2anim_go(itemDef_t* item, const char* animName)
         return true;
     }
 
-    Q_Println("Could not find '{}' in the anim table", animName);
+    Q_PrintlnWarning("Could not find '{}' in the anim table", animName);
     return true;
 }
 
@@ -7387,7 +7387,7 @@ ItemParse_style
 bool ItemParse_style(itemDef_t* item)
 {
     if (!PC_ParseInt(&item->window.style)) {
-        Q_Println(S_COLOR_YELLOW "Unknown item style value");
+        Q_PrintlnWarning("Unknown item style value");
         return false;
     }
 
@@ -7616,7 +7616,7 @@ ItemParse_textalign
 bool ItemParse_textalign(itemDef_t* item)
 {
     if (!PC_ParseInt(&item->textalignment)) {
-        Q_Println(S_COLOR_YELLOW "Unknown text alignment value");
+        Q_PrintlnWarning("Unknown text alignment value");
 
         return false;
     }
@@ -8705,7 +8705,7 @@ bool MenuParse_style(itemDef_t* item)
     menuDef_t* menu = (menuDef_t*)item;
 
     if (!PC_ParseInt(&menu->window.style)) {
-        Q_Println(S_COLOR_YELLOW "Unknown menu style value");
+        Q_PrintlnWarning("Unknown menu style value");
         return false;
     }
 
@@ -8812,7 +8812,7 @@ bool MenuParse_descAlignment(itemDef_t* item)
     menuDef_t* menu = (menuDef_t*)item;
 
     if (!PC_ParseInt(&menu->descAlignment)) {
-        Q_Println(S_COLOR_YELLOW "Unknown desc alignment value");
+        Q_PrintlnWarning("Unknown desc alignment value");
         return false;
     }
 

@@ -38,7 +38,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/q_shared.h>
 #include "l_utils.h"
 #include "l_memory.h"
-#include "l_log.h"
 #include "l_script.h"
 #include "l_precomp.h"
 #include "l_struct.h"
@@ -111,7 +110,7 @@ int AAS_AlternativeRouteGoals(vec3_t start, int startareanum, vec3_t goal, int g
     return 0;
 #else
     int i, j, bestareanum;
-    int numaltroutegoals, nummidrangeareas;
+    int numaltroutegoals;
     int starttime, goaltime, goaltraveltime;
     float dist, bestdist;
     vec3_t mid, dir;
@@ -129,7 +128,6 @@ int AAS_AlternativeRouteGoals(vec3_t start, int startareanum, vec3_t goal, int g
     Com_Memset(midrangeareas, 0, aasworld.numareas * sizeof(midrangearea_t));
     numaltroutegoals = 0;
     //
-    nummidrangeareas = 0;
     //
     for (i = 1; i < aasworld.numareas; i++) {
         //
@@ -163,8 +161,6 @@ int AAS_AlternativeRouteGoals(vec3_t start, int startareanum, vec3_t goal, int g
         midrangeareas[i].valid = true;
         midrangeareas[i].starttime = starttime;
         midrangeareas[i].goaltime = goaltime;
-        Log_Write("{} midrange area {}", nummidrangeareas, i);
-        nummidrangeareas++;
     } // end for
     //
     for (i = 1; i < aasworld.numareas; i++) {

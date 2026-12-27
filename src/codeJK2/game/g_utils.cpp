@@ -365,7 +365,7 @@ gentity_t* G_PickTarget(char* targetname)
     }
 
     if (!num_choices) {
-        Q_Println("G_PickTarget: target {} not found", targetname);
+        Q_PrintlnWarning("G_PickTarget: target {} not found", targetname);
         return nullptr;
     }
 

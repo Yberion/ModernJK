@@ -100,7 +100,7 @@ void Cbuf_AddText(const char* text)
     l = strlen(text);
 
     if (cmd_text.cursize + l >= cmd_text.maxsize) {
-        Q_Println("Cbuf_AddText: overflow");
+        Q_PrintlnError("Cbuf_AddText: overflow");
         return;
     }
     Com_Memcpy(&cmd_text.data[cmd_text.cursize], text, l);
@@ -122,7 +122,7 @@ void Cbuf_InsertText(const char* text)
 
     len = strlen(text) + 1;
     if (len + cmd_text.cursize > cmd_text.maxsize) {
-        Q_Println("Cbuf_InsertText overflowed");
+        Q_PrintlnError("Cbuf_InsertText overflowed");
         return;
     }
 

@@ -43,7 +43,7 @@ def run(name, program, text, settings, bin_dir, out, game, results):
         process.kill()
         process.wait()
         end = "stopped after 90 s"
-    log = read(f"{out}/{name}/base/qconsole.log")
+    log = read(f"{out}/{name}/base/qconsole_server.log") or read(f"{out}/{name}/base/qconsole.log")
     lines = log.splitlines()
     if name.startswith(("crash", "fatal")):
         screen = read(f"{out}/{name}/out.txt") + read(f"{out}/{name}/err.txt")
