@@ -37,7 +37,7 @@ The multiplayer's world collision is Quake 3's (primary: `src/codemp/qcommon/cm_
 
 ### 2.4 The potentially visible sets and the areas
 
-`CM_ClusterPVS`, `CM_AreasConnected`, `SV_inPVS` (the game and the bots) and `SV_AddEntitiesVisibleFromPoint` (the entities a snapshot carries) read the map's visibility rows and the areas the doors split ([05-inventory.md](collision-traces/05-inventory.md) section 5). The culling against wallhacks that would replace them is plan step 16 ([visibility-culling.md](visibility-culling.md)).
+`CM_ClusterPVS`, `CM_AreasConnected`, `SV_inPVS` (the game and the bots) and `SV_AddEntitiesVisibleFromPoint` (the entities a snapshot carries) read the map's visibility rows and the areas the doors split ([05-inventory.md](collision-traces/05-inventory.md) section 5). The culling against wallhacks that would replace them is plan step 40 ([visibility-culling.md](visibility-culling.md)).
 
 ### 2.5 The calls, counted
 
