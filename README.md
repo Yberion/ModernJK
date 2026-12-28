@@ -39,7 +39,7 @@ The messages are rewritten from scratch, the server's tick largely.
 - The server runs and sends **100 times a second**. The rules of the game (saber, force powers, weapons, damage) still run 20 times, so that the fights keep their balance.
 - The messages are **about 2.5 times smaller** for the same values, which pays for most of the higher rate.
 - **Every player is equal**: the same movement and the same delay from a key to the server at 100, 125 or 333 frames a second.
-- **No network setting is left** (`rate`, `snaps`, `cl_maxpackets`...): the game fixes or computes them.
+- **No network setting is left** (`rate`, `snaps`, `cl_maxpackets`, `cl_timeNudge`...): the game fixes or computes them.
 - A packet is dated when it arrives, by a thread of its own, not when the game gets to it.
 - The positions reach the client exactly as the server holds them, and **Windows and Linux compute the same game, to the bit**: the same mathematical functions, random numbers and roundings.
 - A demo is complete even after lost packets, about 12 MB an hour with ten bots, and `nextdemo` plays one after another.
@@ -74,11 +74,21 @@ A strong attack, seen by the server. Each red line follows one point of the blad
 Rewritten from scratch, on OpenAL Soft.
 
 - **64 sounds at once** instead of 32, the loudest where you stand. The others go on silently and come back when they become loud enough; a new sound no longer cuts the oldest.
+- **A clearer sound, closer to the recordings.** The old mixer added everything in 16 bits, cut what was too loud and changed a sound's rate by taking the nearest sample. The "High" quality of the menus even mixed at 22 kHz, which loses everything above 11 kHz. The sounds are now mixed in floating point, at the sound card's own rate and with a proper filter.
 - **The reverb of each map**, as its designers made it for the sound cards of the time (EAX), unheard since those cards are gone: the hall you stand in, the next room through its door, the walls and pillars that muffle what is behind them.
 - **It is heard sooner**: about 50 ms from the game to the system's mix, against 110 to 116.
 - A real Doppler effect, a muffled sound under water, and a loudness measured against the standard of the games played at home (ASWG-R001).
 - The output is **chosen in the menus**, and followed when a headset is unplugged and plugged back in. The game can be muted while it is not in front.
 - FLAC, WAV, Ogg Vorbis and MP3 files.
+
+The code that asks for the sounds was gone through as well, and many sounds that were wrong are corrected. Among them:
+
+- **A shot was louder at a high frame rate**: 3 copies of its sound at 125 frames a second, 7 at 333. It is now played once at every frame rate.
+- **Sounds played twice**: every multiplayer shot (by the weapon and by its muzzle flash), a rocket's explosion, a saber turning on. Fifteen bots joining a game were heard turning their sabers on 60 times; now 25.
+- **Sounds that cut one another**: a saber hitting a wall cut the sound of every other one in the level, and each piece of a breaking object cut the piece before. Each now has its own.
+- Your own rocket started 18 semitones too high, from a wrong Doppler formula.
+- The whole game was mixed too loud, and a crowd was clipped by the sound card. The mix has been lowered to the standard and a limiter holds the peaks.
+- The old MP3 decoder cut the end of 3,054 sounds.
 
 ### The window, the mouse and the keyboard
 
@@ -103,14 +113,40 @@ Rewritten from scratch, on SDL 3.
 - It works as soon as it is plugged in, during a game too, and can be turned off in the menus.
 - A bind names a button by its place (`bind PAD_SOUTH +moveup`), the same on an Xbox, a PlayStation or a Nintendo gamepad; the menus show what is printed on yours.
 - The left stick moves at the speed of its push and the right one looks, with a dead zone, a response curve, two speeds and inverted axes to set.
-- It drives the menus, and it vibrates with the game: an explosion, a hit taken, a shot, a clash of sabers.
+- **It drives all the menus**: the cross or the left stick to move, the bottom button to accept, the right one to go back.
+- It vibrates with the game: an explosion, a hit taken, a shot, a clash of sabers.
+
+### The menus
+
+The way through the menus is rewritten, once for the three games. The mouse, the keyboard alone and the gamepad each reach every row.
+
+- **An arrow goes to the closest item in its direction.** Before, up and down stepped through every item in the order of the menu's file, the buttons and the rows mixed.
+- Enter on a category (Video, Sound, Gamepad...) goes to its first row, and Escape comes back to it.
+- **Left and right change every value**: the sliders, the choices, the yes and no rows. Before, most rows took a key only while the mouse's pointer was over them.
+- A list is browsed with the arrows, and a saved game can be chosen and loaded without the mouse.
+- The pointer is read to the pixel, no longer by steps of 2 to 4 pixels, and two buttons that touch no longer fight for it.
+- A text field is edited as the console's line (Ctrl+A, Ctrl+E, Ctrl+V), and a long name stays inside its frame.
+- New rows: the display, the screen, the refresh rate, the anti-aliasing, the sound device, the reverb and the gamepad's page (the pictures above).
 
 ### The picture
 
 - **The brightness changes the game alone**, at once, in a window as in fullscreen; the desktop keeps its colours, and a screenshot shows what the screen shows. Dark gradients no longer show bands.
 - **Anti-aliasing in the menus** (2x, 4x, 8x), applied without a restart.
-- The textures are loaded as they are, no longer compressed by the graphics driver: the single player's maps load **about three times as fast**, for more video memory.
 - A room behind a closed door is no longer drawn.
+
+### The loads
+
+**The maps load about three times as fast.** The graphics driver used to compress every texture while it was loaded, and the game waited for it: a choice of 2003, for the small video memory of the time. The textures are now given as they are in the files, which also keeps their detail, for more video memory:
+
+| | six map loads, before | now | video memory at most, before | now |
+|---|---|---|---|---|
+| Jedi Academy, multiplayer | 7.1 s | 2.7 s | 218 MB | 555 MB |
+| Jedi Academy, single player | 14.5 s | 4.4 s | 356 MB | 993 MB |
+| Jedi Outcast, single player | 12.8 s | 4.9 s | 223 MB | 677 MB |
+
+- The new libraries help too: the images are decoded at least twice as fast, and the archives read 1.8 times as fast.
+- In the multiplayer, a new player's model is loaded in 20 ms instead of 71: the freeze when the scoreboard first shows the players is that much shorter.
+- For a graphics card short of memory, `r_ext_compress_textures 1` brings the compression back.
 
 ### The maps and the files
 
@@ -134,11 +170,27 @@ Two graphs at the right of the screen, one above the other:
 
 Also `cg_drawFPS 1`, exact, `netstats` and `svnetstats` for the network and the server's time, `soundinfo` for the sound, and `r_debugSurface 1`, which draws the collision around you (with the cheats on).
 
+### The libraries
+
+The old ones are replaced. Each new one is in `libs/` at a fixed version and built with the game, the same on every system.
+
+| before | now | what it gives |
+|---|---|---|
+| SDL 2.0.12 (2020) | [SDL 3](https://github.com/libsdl-org/SDL) | the window, the input and the gamepads |
+| the original sound mixer | [OpenAL Soft](https://github.com/kcat/openal-soft) | the mixing, the 3D, the reverb, the sound devices |
+| an MP3 decoder of 1995 | [dr_libs](https://github.com/mackron/dr_libs), [libFLAC](https://github.com/xiph/flac), [stb_vorbis](https://github.com/nothings/stb) | the sounds decoded correctly, in four formats |
+| libjpeg and libpng | [Wuffs](https://github.com/google/wuffs) | the images decoded 2 to 2.4 times as fast, with the same pixels on every system |
+| zlib 1.2.8 (2013) and minizip (2010) | [zlib-ng](https://github.com/zlib-ng/zlib-ng) | the game's archives read 1.8 times as fast |
+| the mathematical functions of each system | [LLVM libc](https://github.com/llvm/llvm-project/tree/main/libc)'s | the same result on Windows and Linux |
+| `printf` and its family | [{fmt}](https://github.com/fmtlib/fmt) | a text whose format is wrong does not compile |
+
+Their authors and licences are in the [credits](#credits).
+
 ### And the rest
 
 - Dozens of defects of the original games found on the way are fixed: a crash, a rule that read the wrong number, a script that stopped. They are listed with the others.
 - The log keeps its last lines when the game crashes, and the log of the game before is kept.
-- The code is in C++23, 64-bit, in one CMake project where every library is built with the game; a printed text whose format is wrong does not compile ({fmt}).
+- The code is in C++23, 64-bit, in one CMake project.
 
 Every change, with its measures before and now, is in **[what ModernJK changes compared with OpenJK](docs/modernization/CHANGES.md)**.
 
