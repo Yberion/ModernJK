@@ -331,7 +331,7 @@ void CL_NetcodecParseServerMessage(msg_t* msg)
         CL_ParseSnapshot(&newSnap); // copies it to cl.snapshots[slot]
 
         eng::Frame& f = s_frames[slot];
-        s_arrival[slot] = cls.realtime;
+        s_arrival[slot] = NET_PacketMilliseconds();
         f.seq = seq;
         f.ps = &cl.snapshots[slot].ps;
         f.vps = cm.vehicle ? &cl.snapshots[slot].vps : nullptr;
@@ -367,7 +367,9 @@ void CL_NetcodecParseServerMessage(msg_t* msg)
 // the acknowledge travels as its low 8 bits. So the messages the server has sent since must be fewer than kAckWindow
 // when the packet arrives. Their number is estimated from the time since the message arrived plus the round-trip time,
 // over the time between the server's messages (the snapshot times of the message and of its own base), with a margin
-// of 2; when one of them is unknown, the packet is coded without a base.
+// of 2; when one of them is unknown, the packet is coded without a base. The times are the real clock's, as the arrivals':
+// cls.realtime is the last frame's, and a message that came before the next one would seem to arrive before the packet
+// it answers was sent, on a link shorter than a frame.
 
 // per packet sent, for the round-trip time: its netchan sequence, its real time, the server time of its last user
 // command (moved: it had user commands)
@@ -413,7 +415,7 @@ static const eng::Frame* CL_NetcodecPacketBase(void)
     if (older.seq != f.record.olderSeq || between <= 0 || !CL_NetcodecRoundTrip(f, rtt)) {
         return nullptr;
     }
-    const int64_t elapsed = (int64_t)(cls.realtime - s_arrival[seq & PACKET_MASK]) + rtt;
+    const int64_t elapsed = (int64_t)(Sys_Milliseconds() - s_arrival[seq & PACKET_MASK]) + rtt;
     if (elapsed * (seq - f.record.olderSeq) >= (int64_t)(eng::kAckWindow / 2) * between) {
         return nullptr;
     }
@@ -463,7 +465,7 @@ bool CL_NetcodecWritePacket(msg_t* buf, int count, bool delta)
     const int seq = clc.netchan.outgoingSequence;
     auto& s = s_sent[seq % eng::kAckWindow];
     s.seq = seq;
-    s.sent = cls.realtime;
+    s.sent = Sys_Milliseconds();
     s.moved = count >= 1;
     s.serverTime = count >= 1 ? cmds[count - 1].serverTime : 0;
 

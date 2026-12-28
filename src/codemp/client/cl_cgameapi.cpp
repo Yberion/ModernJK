@@ -300,7 +300,7 @@ static int CL_CM_RegisterTerrain(const char* config)
 
 static int CL_GetCurrentCmdNumber(void)
 {
-    return cl.cmdNumber;
+    return CL_CurrentCmdNumber();
 }
 
 static void _CL_SetUserCmdValue(weapon_t stateValue, float sensitivityScale, float mPitchOverride, float mYawOverride, float mSensitivityOverride,

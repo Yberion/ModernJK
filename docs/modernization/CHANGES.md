@@ -387,7 +387,7 @@ Measured in game (13 November 2026, `svnetstats` and `netstats`):
 <summary>Technical details</summary>
 
 - `Com_Frame` (`qcommon/common.cpp`): the wait for the next frame also ends when the command clock enters a tick (`CL_NextCommandMsec`). The input alone then runs, `CL_InputTick` (`client/cl_input.cpp`): the system's events, the key binds (skipped while a `wait` command counts frames), the view's turn, the tick's command and its packet.
-- The frames still make the commands that are due when they run (a tick that begins while a frame is drawn, a frame rate with no wait).
+- The frames still make the commands that are due when they run (a frame rate with no wait). Since 28 December 2026 a tick that begins while a frame is drawn has its command made just before that frame (section 89).
 - Not with a scaled or a fixed time (`timescale`, `fixedtime`), in a demo or in a pause.
 - The input code measures on a clock of its own (`s_inputTime`) instead of the frame's time: the keys' held time, the time since the input was last read, the time since the last command.
 - The dedicated server has the two functions as stubs (`null/null_client.cpp`).
@@ -3644,5 +3644,50 @@ A flare on the screen costs a fourth of the frame rate there: the renderer reads
 - The graphics card's time: `GL_TIMESTAMP` queries (OpenGL 3.3; "GPU none" without them) at the image's first command and after its last one, and around each wait of the processor's, during which the card has nothing to do. They are read once the card has answered. Between two waits, a moment when the card is short of commands still counts. A card slows its clock when it has little to do: two renderers are compared at the same frame rate, or with the clock locked; PresentMon's measures stay step 25's.
 - The means and the height leave out one slice of twenty, the longest: a load or a screenshot does not hide the rest. The mean of a slice hides a hitch shorter than it at a high frame rate: at 333 images a second, an image of 10 ms raises its column by half a millisecond.
 - `src/shared/client/frame_times.h` (the times by slices), `src/shared/client/engine/frame_graph.cpp` (the parts and the graph, compiled by each client), `src/shared/rd-common/output/gpu_timer.h` (the queries), `RendererPart` and `CardWait` in `src/shared/rd-common/output/engine/engine.h`; the renderers tell the engine through two imports, `GraphicsTime` and `FramePart` (`REF_API_VERSION` 26 in the multiplayer, 30 in the single player).
+
+</details>
+
+### 89. The commands that fell during a frame, and the client's packets without a base
+
+**Before.** The command of a tick is made when the tick begins (section 3), but not while a frame is being drawn: one that fell there waited for the frame's end. The client then sent all its commands earlier to make up for the latest ones. At 100 images a second the frames and the ticks have the same length, so the commands fall in the drawing for a while, then out of it: the input margin (the lagometer's cyan bar) and the ping rose and fell, about every two seconds. At the other rates some commands fell in it all the time.
+
+**Now.** At a rate whose frames divide the tick (100 and 200 images a second), the frames are moved once so that a tick begins with a frame: no command falls in the drawing any more. At the other rates a command that would fall during the frame about to start is made just before that frame, which is taken to last as long as the last one.
+
+**Why.** The least delay from a key to the server, the same at every frame rate, and a steady one.
+
+**Gain.** Measured on 28 December 2026 on servers of the same machine, before and now at the same time, the frames given work to last as on slower machines; at 100 images a second over ten places of the frames against the ticks:
+
+| images a second | a frame's work | margin before | now | seconds in which it moved by 3 ms or more, before | now |
+|---|---|---|---|---|---|
+| 100 | 3.1 ms | 3.9 ms | 3.0 ms | 4 of 23 | 0 of 25 |
+| 100 | 5.6 ms | 5.5 ms | 3.0 ms | 7 of 25 | 0 of 25 |
+| 100 | 8.2 ms | 8.0 ms | 3.7 ms | 15 of 34 | 2 of 28 |
+| 200 | 2.7 ms | 3.9 ms | 3.4 ms | 16 of 52 | 1 of 52 |
+| 125 | 3.0 ms | 5.1 ms | 3.8 ms | 37 of 52 | 39 of 52 |
+| 125 | 5.6 ms | 6.2 ms | 5.8 ms | 52 of 52 | 52 of 52 |
+| 144 | 2.8 ms | 5.4 ms | 4.5 ms | 49 of 49 | 41 of 49 |
+| 144 | 5.6 ms | 6.4 ms | 6.0 ms | 52 of 52 | 52 of 52 |
+| 333 | 0.9 ms | 3.9 ms | 4.1 ms | 0 of 52 | 0 of 52 |
+| 359, the vertical sync | 1.1 ms | 5.2 ms | 4.7 ms | 39 of 49 | 41 of 49 |
+| 60 | 13.6 ms | 13.1 ms | 10.6 ms | 53 of 53 | 53 of 53 |
+
+| fix | before | now |
+|---|---|---|
+| the client's packets on a link shorter than a frame (the same machine, a local network) | up to 29 in 100 of a session's, up to all of them in the sessions of step 15, coded without the message they answer: 26 bytes instead of 10 | none, but a few after a hitch |
+
+- A key reaches the server sooner, by 0.4 to 1.3 ms at 125 and 144 images a second, by up to 4 ms at 100 where the drawing is long; nothing at 333, where a frame is too short to matter.
+- At 100 images a second the margin and the ping are steady. At 125 and 144 the margin still differs from one command to the next, some being made ahead and the others not; its mean is lower.
+- The player is drawn as smoothly as before (his place compared with his speed at every frame, 4,000 to 14,000 frames a session), and the frames keep their rate: 10.000 ms between two at 100, one of them longer, by a frame's work at most, when the frames are moved.
+- Tried by hand on the VPS's server, over the Internet, at 100 images a second: the margin steady. The ping it shows goes by steps of 10 ms, before as now (plan step 13).
+
+<details>
+<summary>Technical details</summary>
+
+- `Com_Frame` (`qcommon/common.cpp`): a frame is due and a command is due within the last frame's work (from the end of its wait to the end of `Com_Frame`). At 100 and 200, and while the machine keeps that rate, the frame's deadline becomes the command's, and the next deadlines follow it. Otherwise the command is made first, by `CL_InputTick( ahead )`; one at most, so that a hitch does not send several.
+- Made ahead at 100 images a second too, as first written, the margin stayed at 3 ms plus the lead, up to 9 ms, for as long as the frames fell there; the move leaves 3 ms.
+- `cl.cmdDeltaAt` holds the command clock's offset plus the lead: the sample of `CL_AdjustCmdDelta` is then the margin the command would have had on time. Without it the clock lost a millisecond at a time, until the command fell after the frame and came late: the margin still moved, over some five seconds.
+- `CL_CurrentCmdNumber` (`client/cl_input.cpp`): cgame is given a command made ahead only when the command clock enters its tick, so that the prediction and the drawing between two ticks do not change. The engine's ring of commands may then hold one more than cgame knows of: cgame asks for `CMD_GIVEN` (255) at most.
+- The packets without a base: `CL_NetcodecRoundTrip` took the message's arrival on the last frame's clock and the packet's sending on the present one, so on a link shorter than a frame the round trip was negative and refused. Both are on the real clock now (`NET_PacketMilliseconds`, `Sys_Milliseconds`). On a link longer than a frame it did not happen.
+- The measure: `docs/modernization/tools/pacing/margin_trace.py`, `margin_sessions.py` and `margin_read.py`. The rows of 144 images a second at 2.8 ms and of the vertical sync were measured before the frames' move was added, which does not touch these rates.
 
 </details>

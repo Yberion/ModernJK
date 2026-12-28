@@ -675,9 +675,9 @@ void CL_Disconnect(bool showMainMenu);
 void CL_Shutdown(void);
 void CL_Frame(int msec);
 
-// the client's command of a tick, made between two frames (Com_Frame, cl_input.cpp)
+// the client's command of a tick, made between two frames (Com_Frame, cl_input.cpp), ahead: ms before the tick
 int CL_NextCommandMsec(int time);
-bool CL_InputTick(void);
+bool CL_InputTick(int ahead);
 bool CL_GameCommand(void);
 enum class fakeAscii_t;
 // time: when the key moved, in nanoseconds on the client's clock

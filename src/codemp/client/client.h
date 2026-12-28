@@ -147,7 +147,8 @@ typedef struct clientActive_s {
     int cmdTime;
     int oldCmdTime; // to prevent the command clock from flowing backwards
     int cmdTimeDelta;
-    int cmdDeltaAt[CMD_BACKUP]; // cmdTimeDelta when each command of cl.cmds was made
+    int cmdDeltaAt[CMD_BACKUP]; // cmdTimeDelta when each command of cl.cmds was made, plus how far ahead of its tick it
+                                // was made (CL_InputTick): that lead is not the clock's, which would slow down for it
     clockWindow_t cmdWindow;    // per snapshot, its input margin minus the cmdTimeDelta of the command it measured:
                                 // the margin a cmdTimeDelta of 0 would have had
     int cmdCredit;              // real time not yet turned into a step of cmdTimeDelta
@@ -539,6 +540,7 @@ void CL_ClearState(void);
 
 void CL_WritePacket(void);
 
+int CL_CurrentCmdNumber(void);
 bool CL_PendingCmd(usercmd_t* cmd);
 const char* Key_KeynumToString(fakeAscii_t keynum /*, bool bTranslate */); // note: translate is only called for menu display not configs
 

@@ -1308,6 +1308,7 @@ void Com_Frame(void)
         int timeAfter = 0;
 
         FrameGraph_BeginFrame();
+        const int64_t lastWork = Sys_Nanoseconds() - started; // how long the last frame worked, in ns
 
         // write config file if anything changed
         Com_WriteConfiguration();
@@ -1320,6 +1321,7 @@ void Com_Frame(void)
         }
 
         // Figure out how much time we have
+        int64_t period = 0; // a client's frame at the rate asked, in ns
         if (com_timedemo->integer)
             deadline = started; // the frames back to back: what a frame does is fixedtime's, not the real time's
         else if (com_dedicated->integer)
@@ -1333,6 +1335,7 @@ void Com_Frame(void)
             else
                 fps = com_maxfps->integer;
 
+            period = Com_FramePeriod(fps).count();
             deadline =
                 Com_NextFrameDeadline({.deadline = std::chrono::nanoseconds{deadline}, .started = std::chrono::nanoseconds{started}}, Com_FramePeriod(fps))
                     .count();
@@ -1343,18 +1346,26 @@ void Com_Frame(void)
             // drawn frame: made at the frames, the commands would reach the server spread over a
             // frame's length (8 ms at 125 frames per second), and the command clock would have to run that much earlier for the
             // latest of them, so a key would wait longer the lower the frame rate. The wait for the next frame ends at that
-            // instant too, and the input alone runs (CL_InputTick). Not with a scaled or fixed time: the client's clock
+            // instant too, and the input alone runs (CL_InputTick). A command that comes due while the frame works would wait for
+            // its end, and the command clock run that much earlier for all of them; it is made just before the frame instead,
+            // the frame taken as long as the last one, and one command at most (the one after is more than a tick away). At a
+            // rate whose frames divide the tick (100, 200), every tick begins at the same place of a frame: the frames are moved
+            // to begin with it instead, once, and no command is made ahead. Not with a scaled or fixed time: the client's clock
             // is then not the real time's.
             bool inputTick = (com_timescale->value == 1 && !com_fixedtime->integer) ? true : false;
             for (;;) {
                 const int64_t now = Sys_Nanoseconds();
-                if (now >= deadline) {
-                    break;
-                }
-
                 const int nowMsec = static_cast<int>(now / 1'000'000);           // Sys_Milliseconds() at now
                 const int cmdDue = inputTick ? CL_NextCommandMsec(nowMsec) : -1; // -1: none to make between the frames
-                if (cmdDue == 0) {
+                // the command clock enters its next tick when Sys_Milliseconds() reaches nowMsec + cmdDue
+                const int64_t due = static_cast<int64_t>(nowMsec + cmdDue) * 1'000'000;
+                const bool frameDue = now >= deadline;
+                const bool duringFrame = frameDue && cmdDue > 0 && cmdDue <= TICK_MSEC && due - now <= lastWork;
+                if (duringFrame && lastWork < period && int64_t{TICK_MSEC} * 1'000'000 % period == 0) {
+                    deadline = due;
+                    continue;
+                }
+                if (duringFrame || (!frameDue && cmdDue == 0)) {
                     // the datagrams that came during the wait first, so that the command acknowledges the newest
                     // snapshot: left to the frame, it acknowledged one up to a frame old, and the server's ping of the
                     // client was that much too high
@@ -1363,15 +1374,19 @@ void Com_Frame(void)
 #ifndef DEDICATED
                     Platform_Frame();
 #endif
-                    if (!CL_InputTick()) {
+                    if (!CL_InputTick(cmdDue)) {
                         inputTick = false; // it made none (the state changed): left to the frame
                     }
                     FrameGraph_Part(framePart_t::IDLE);
-                    continue;
+                    if (!frameDue) {
+                        continue;
+                    }
+                }
+                if (frameDue) {
+                    break;
                 }
 
-                // the command clock enters its next tick when Sys_Milliseconds() reaches nowMsec + cmdDue
-                const int64_t until = cmdDue > 0 ? Q_min(deadline, static_cast<int64_t>(nowMsec + cmdDue) * 1'000'000) : deadline;
+                const int64_t until = cmdDue > 0 ? Q_min(deadline, due) : deadline;
                 if (com_timedemo->integer) {
                     Sys_SleepUntil(until); // no rate asked: a spin would only take the processor
                 }

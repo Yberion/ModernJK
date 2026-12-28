@@ -53,16 +53,16 @@ CL_GetUserCmd
 */
 bool CL_GetUserCmd(int cmdNumber, usercmd_t* ucmd)
 {
-    // cmds[cmdNumber] is the last properly generated command
+    const int current = CL_CurrentCmdNumber(); // the last command cgame is given
 
     // the view angles of now, for cgame's drawing of the local player (the commands are made per tick)
-    if (cmdNumber == cl.cmdNumber + 1) {
+    if (cmdNumber == current + 1) {
         return CL_PendingCmd(ucmd);
     }
 
     // can't return anything that we haven't created yet
-    if (cmdNumber > cl.cmdNumber) {
-        Q_Error(errorParm_t::ERR_DROP, "CL_GetUserCmd: {} >= {}", cmdNumber, cl.cmdNumber);
+    if (cmdNumber > current) {
+        Q_Error(errorParm_t::ERR_DROP, "CL_GetUserCmd: {} >= {}", cmdNumber, current);
     }
 
     // the usercmd has been overwritten in the wrapping

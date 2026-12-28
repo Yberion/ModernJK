@@ -45,7 +45,7 @@ int CL_NextCommandMsec(int time)
     return -1;
 }
 
-bool CL_InputTick(void)
+bool CL_InputTick(int ahead)
 {
     return false;
 }

@@ -745,9 +745,25 @@ void CL_CreateNewCommands(void)
         cmd.serverTime = t;
         cl.cmdNumber++;
         cl.cmds[cl.cmdNumber & CMD_MASK] = cmd;
-        cl.cmdDeltaAt[cl.cmdNumber & CMD_MASK] = cl.cmdTimeDelta;
+        // cmdTimeDelta, and how far ahead of its tick the command is made
+        cl.cmdDeltaAt[cl.cmdNumber & CMD_MASK] = cl.cmdTime - cls.realtime;
         cmd.generic_cmd = 0; // a one-off command (a style change, a force power): in the first tick only
     }
+}
+
+/*
+=================
+CL_CurrentCmdNumber
+
+The command of the tick the command clock is in, the last one cgame is given: the newest, or the one before it while the
+newest was made ahead of its tick (CL_InputTick). Given it before its tick, cgame would predict a tick too far and draw the
+local player there.
+=================
+*/
+int CL_CurrentCmdNumber(void)
+{
+    const int left = cl.cmds[cl.cmdNumber & CMD_MASK].serverTime - cl.cmdTime; // to the end of the newest command's tick
+    return left > TICK_MSEC && left <= 2 * TICK_MSEC ? cl.cmdNumber - 1 : cl.cmdNumber;
 }
 
 /*
@@ -765,7 +781,7 @@ bool CL_PendingCmd(usercmd_t* cmd)
     if (cl.cmdNumber == 0) {
         return false;
     }
-    *cmd = cl.cmds[cl.cmdNumber & CMD_MASK];
+    *cmd = cl.cmds[CL_CurrentCmdNumber() & CMD_MASK];
     cmd->serverTime = cl.cmdTime;
     for (int i = 0; i < 3; i++) {
         cmd->angles[i] = ANGLE2SHORT(cl.viewangles[i]);
@@ -976,10 +992,12 @@ CL_InputTick
 Between two frames, when the command clock enters a tick (Com_Frame): reads the input (the system's events, the key
 binds), turns the view, makes the tick's command and sends its packet, as a frame does, without drawing. The client's
 clock is set to the present for it (the packet's send time, the command clock) and put back: the frame that follows
-moves it by its whole length. Returns false when no command was made (the events changed the client's state).
+moves it by its whole length. Just before a frame during which the clock would enter the tick, the command is made ahead of
+it, by `ahead` ms (0: the clock is in the tick). Returns false when no command was made (the events changed the client's
+state).
 =================
 */
-bool CL_InputTick(void)
+bool CL_InputTick(int ahead)
 {
     const int cmdNumber = cl.cmdNumber;
     const int realtime = cls.realtime;
@@ -990,14 +1008,16 @@ bool CL_InputTick(void)
     if (!Cbuf_Waiting()) {
         Cbuf_Execute();
     }
-    if (cls.state < connstate_t::CA_CONNECTED || CL_NextCommandMsec(Sys_Milliseconds()) != 0) {
+    const int due = CL_NextCommandMsec(Sys_Milliseconds());
+    if (cls.state < connstate_t::CA_CONNECTED || due < 0 || due > ahead) {
         return false;
     }
 
     cls.realtime += s_inputTime - com_frameTime;
-    cl.cmdTime = Q_max(cls.realtime + cl.cmdTimeDelta, cl.oldCmdTime);
-    cl.oldCmdTime = cl.cmdTime;
+    cl.oldCmdTime = Q_max(cls.realtime + cl.cmdTimeDelta, cl.oldCmdTime);
+    cl.cmdTime = cl.oldCmdTime + ahead;
     CL_MakeAndSend();
+    cl.cmdTime = cl.oldCmdTime;
     cls.realtime = realtime;
 
     return cl.cmdNumber != cmdNumber ? true : false;

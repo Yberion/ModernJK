@@ -37,6 +37,7 @@ enum class fakeAscii_t;     // shared/qcommon/q_keycodes.h
 
 inline constexpr int CMD_BACKUP = 256; // 2.56 s of commands at one per tick
 inline constexpr int CMD_MASK = CMD_BACKUP - 1;
+inline constexpr int CMD_GIVEN = CMD_BACKUP - 1; // of them, those cgame can ask for: the engine may hold a newer one, made ahead of its tick
 // allow a lot of command backups for very fast systems
 // multiple commands may be combined into a single packet, so this
 // needs to be larger than PACKET_BACKUP
