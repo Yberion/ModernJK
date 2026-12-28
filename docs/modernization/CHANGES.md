@@ -3320,7 +3320,7 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 8, de
 | an NPC's stump's cap after a limb is cut (the multiplayer's server) | its surface not found by its name (`torso_cap_head_off` in the file): the cap off on the server, the client drawing it | turned on, the server's traces hitting it as drawn |
 | a mesh registered first by a listen server's game | its surfaces' names, as the file wrote them, given to the client through the shared cache (read) | the same names for both |
 | a damaged single player's saved game naming more than 8 models in an instance | loaded whatever its count; past 32, the models listed beyond the skeleton's list on the stack | refused as damaged |
-| an MD3 file malformed, missing a level of detail or holding a surface of 1,000 vertices or 2,000 triangles | read past its end, or the game ended (`ERR_DROP`), or a null drawn (a crash) | refused with why; none of the games' 871 files |
+| an MD3 file malformed, missing a level of detail or holding a surface of 1,000 vertices or 2,000 triangles | read past its end, or the game ended (`ERR_DROP`), or a null drawn (a crash) | refused with why; none of the games' 871 files, and one of the mods' tried (28 December 2026: 1,012 distinct models of 96 pk3 files, the games' among them): a surface of 1,084 vertices |
 
 <details>
 <summary>Technical details</summary>
@@ -3409,7 +3409,7 @@ The work: [progress/step-34-ghoul2.md](progress/step-34-ghoul2.md) section 10, d
 | the gore sets' tags | kept by `DeserializeGhoul2Info` and the single player's `G2_LoadGhoul2Model` | dropped; `G2API_CopyGhoul2Instance` clears the destination's marks, `G2API_CopySpecificG2Model` and `G2_CopyPose` give the destination's set back; an instance or a model onto itself left |
 | the instances' ids | rolled over when `(id >> 10) > 1 << 21`, never | when `id > INT_MAX - MAX_G2_MODELS` |
 | `G2API_SetGhoul2ModelIndexes` | `skinList[mCustomSkin]` | within `G2_GAME_SKINS` (each tree's Ghoul2 header) |
-| the files' checks | | `G2_CheckFile` (an `.md3` name an MD3), `ghoul2::CheckMd3File` (offsets aligned, floats finite), `CheckMeshFile` (fewer than 1,000 vertices and 2,000 triangles a surface, `MAX_LEVELS_OF_DETAIL` 8), `CheckAnimationFile` (named bones, fewer than `FRAMES_LIMIT` frames), `RE_RegisterModel` (an MD3's levels of one frame count); `test/ghoul2` |
+| the files' checks | | `G2_CheckFile` (an `.md3` name an MD3), `ghoul2::CheckMd3File` (offsets aligned, floats finite), `CheckMeshFile` (fewer than 1,000 vertices and 2,000 triangles a surface, `MAX_LEVELS_OF_DETAIL` 8), `CheckAnimationFile` (named bones, fewer than `FRAMES_LIMIT` frames, the compressed bones anywhere after the frames), `RE_RegisterModel` (an MD3's levels of one frame count); `test/ghoul2` |
 | a surface bolt, a tag | three vertices read from any surface; a tag's frame bounded above | the identity on a surface of fewer; bounded below too (`R_GetTag`) |
 | `RB_SurfaceGhoul` | `RB_CheckOverflow(numVerts, numTriangles)` | `numTriangles * 3` |
 | the registration's flag | put back after the call returns | put back as the call ends, an exception included |
@@ -3618,7 +3618,7 @@ The work: [progress/step-27-logs.md](progress/step-27-logs.md).
 
 **Before.** Nothing in the game told how long the graphics card worked; `com_speeds` prints the processor's times in whole milliseconds, where an image takes one or two.
 
-**Now.** `cl_frameGraph 1` draws a graph at the right of the screen, above the multiplayer's lagometer, in the three games. For each image: the game's time in dark blue, the renderer's above it in light blue (the graphics driver it calls included), the time the processor waits for the graphics card in grey, and the graphics card's own time as an orange mark. Their means are written above, with the swap's (the image given to the window, which with the vertical sync waits for the screen). A column is 50 ms of real time, the graph 4.8 seconds. Its height follows the game (from 1 to 100 ms, written beside it); a hitch of a whole column is cut at the top.
+**Now.** `cl_frameGraph 1` draws a graph at the right of the screen, above the multiplayer's lagometer, in the three games. For each image: the game's time in dark blue, the renderer's above it in light blue (the graphics driver it calls included), the time the processor waits for the graphics card in grey, and the graphics card's own time as an orange mark. Their means are written above, with the swap's (the image given to the window, which with the vertical sync waits for the screen). The texts and the graph have a dark ground of their own, to be read on a bright picture. A column is 50 ms of real time, the graph 4.8 seconds. Its height follows the game (from 1 to 100 ms, written beside it); a hitch of a whole column is cut at the top.
 
 **Why.** The processor and the graphics card work at the same time, each on its own image, unless the processor waits for the card in the middle of one: the longer of the two holds the frame rate. A work moved from the processor to the graphics card, as plan step 25's renderer will do, is a gain only if the longer one gets shorter, the data's way to the card included. The game's part is what no renderer changes.
 

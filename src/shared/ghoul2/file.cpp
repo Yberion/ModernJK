@@ -53,7 +53,7 @@ namespace {
 static_assert(std::endian::native == std::endian::little, "the files' numbers are little-endian, read as they lie");
 
 // the bytes of a file's records, as the format lays them out
-constexpr std::int64_t INT_BYTES = 4; // a number, and the alignment of the records after the frames
+constexpr std::int64_t INT_BYTES = 4; // a number
 constexpr auto INDEX_BYTES = static_cast<std::int64_t>(BONE_INDEX_BYTES);
 constexpr auto COMPRESSED_BYTES = static_cast<std::int64_t>(COMPRESSED_BONE_BYTES);
 constexpr std::int64_t CORNERS = 3;              // a triangle's
@@ -233,8 +233,9 @@ template <std::invocable<std::int64_t, std::int64_t> ReadLinks>
     return hierarchy;
 }
 
-// an animation's frames from framesAt: each frame's index of each bone into the compressed bones, which follow from the
-// next multiple of INT_BYTES to the file's end
+// an animation's frames from framesAt: each frame's index of each bone into the compressed bones, which go from the byte
+// the header gives, after the frames, to the file's end. Raven's files pad the frames to a multiple of 4 bytes, some
+// mods' do not: the bones are read byte by byte, whatever their place
 [[nodiscard]] std::expected<void, std::string> CheckFrames(std::span<const std::byte> file, const mdxaHeader_t& header, std::int64_t framesAt)
 {
     const auto size = static_cast<std::int64_t>(file.size());
@@ -247,11 +248,11 @@ template <std::invocable<std::int64_t, std::int64_t> ReadLinks>
     if (framesEnd > size) {
         return Refused("its {} frames end at byte {}, past the file's {}", header.numFrames, framesEnd, size);
     }
-    const std::int64_t pool = (framesEnd + INT_BYTES - 1) / INT_BYTES * INT_BYTES;
-    if (header.ofsCompBonePool != pool) {
-        return Refused("its compressed bones start at byte {}, not at {} after the frames", header.ofsCompBonePool, pool);
+    const std::int64_t pool = header.ofsCompBonePool;
+    if (pool < framesEnd || pool > size) {
+        return Refused("its compressed bones start at byte {}, out of the frames' end {} to its size {}", pool, framesEnd, size);
     }
-    if (pool > size || (size - pool) % COMPRESSED_BYTES != 0) {
+    if ((size - pool) % COMPRESSED_BYTES != 0) {
         return Refused("its compressed bones from byte {} to its end, byte {}, are not a whole number of {} bytes", pool, size, COMPRESSED_BYTES);
     }
     const std::int64_t compressed = (size - pool) / COMPRESSED_BYTES;
@@ -717,9 +718,6 @@ std::expected<void, std::string> CheckMd3File(std::span<const std::byte> file)
     }
     if (header.version != MD3_VERSION) {
         return Refused("its version {} is not {}", header.version, MD3_VERSION);
-    }
-    if (!Terminated(header.name)) {
-        return Refused("its name has no end within its {} bytes", MD3_NAME_BYTES);
     }
     if (header.ofsEnd != size) {
         return Refused("it ends at byte {} by its header, not at its size {}", header.ofsEnd, size);

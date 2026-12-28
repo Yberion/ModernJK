@@ -52,9 +52,9 @@ constexpr float GRAPH_X = 640 - FrameTimes::kSlices;
 constexpr float GRAPH_Y = 288;
 constexpr float GRAPH_HEIGHT = 44;
 
-static const vec4_t s_backColor = {0.0f, 0.0f, 0.0f, 0.5f};
+static const vec4_t s_backColor = {0.0f, 0.0f, 0.0f, 0.7f};
 static vec4_t s_whiteColor = {1.0f, 1.0f, 1.0f, 1.0f};
-static vec4_t s_gameColor = {0.25f, 0.45f, 1.0f, 1.0f};
+static vec4_t s_gameColor = {0.30f, 0.50f, 1.0f, 1.0f};
 static vec4_t s_rendererColor = {0.50f, 0.85f, 1.0f, 1.0f};
 static vec4_t s_waitColor = {0.65f, 0.65f, 0.65f, 1.0f};
 static vec4_t s_graphicsColor = {1.0f, 0.60f, 0.10f, 1.0f};
@@ -103,11 +103,12 @@ void FrameGraph_GraphicsTime(int64_t nanoseconds)
     s_times.Add(FrameShare::Graphics, {.at = Sys_Nanoseconds(), .length = nanoseconds});
 }
 
-// a line of text in the console's letters, whose places are in pixels, ending at right
+// a line of text in the console's letters, whose places are in pixels, ending at right, on a dark ground of its own
 static void FrameGraph_Text(float right, float y, const char* text, float* color)
 {
-    const int width = static_cast<int>(strlen(text)) * con.charWidth;
-    SCR_DrawSmallStringExt(static_cast<int>(right) - width - con.charWidth / 2, static_cast<int>(y), text, color, true, true);
+    const int left = static_cast<int>(right) - static_cast<int>(strlen(text)) * con.charWidth - con.charWidth;
+    SCR_FillRect(left * con.xadjust, y * con.yadjust, (right - left) * con.xadjust, con.charHeight * con.yadjust, s_backColor);
+    SCR_DrawSmallStringExt(left + con.charWidth / 2, static_cast<int>(y), text, color, true, true);
 }
 
 // a part of a column's bar, on top of those below it; the height in milliseconds it reaches
@@ -160,8 +161,9 @@ void FrameGraph_Draw(void)
     for (const line_t& line : lines) {
         // none for the graphics card when the driver cannot measure it
         const std::optional<float> time = summary.average.Of(line.share);
-        FrameGraph_Text(cls.glconfig.vidWidth, y, time ? Q_Format("{} {:.2f} ms", line.name, *time).c_str() : Q_Format("{} none", line.name).c_str(),
-                        line.color);
+        // lines of one length, so that their grounds make one block
+        FrameGraph_Text(cls.glconfig.vidWidth, y,
+                        time ? Q_Format("{:9} {:6.2f} ms", line.name, *time).c_str() : Q_Format("{:9} {:>9}", line.name, "none").c_str(), line.color);
         y += con.charHeight;
     }
 }

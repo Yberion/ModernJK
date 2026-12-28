@@ -52,8 +52,8 @@ inline constexpr int MAX_SURFACE_DEPTH = 256;
 // an animation's file whole (mdxaHeader_t): nothing, or why it is refused. Its bones (at most MAX_BONES) one after
 // the other after their offsets, each named, each bone's parent another bone (or none) and its children those whose
 // parent it is, each listed once, no loop; then numFrames frames (fewer than FRAMES_LIMIT, the overrides' bound) of a
-// 3-byte index per bone, each within the compressed bones that follow from the next multiple of 4 bytes to the file's
-// end
+// 3-byte index per bone, each within the compressed bones, which go from the header's place for them, after the frames,
+// to the file's end
 [[nodiscard]] std::expected<void, std::string> CheckAnimationFile(std::span<const std::byte> file);
 
 // a mesh's file whole (mdxmHeader_t): nothing, or why it is refused. Its surfaces' hierarchy one after the other after
@@ -70,7 +70,9 @@ inline constexpr int MAX_SURFACE_DEPTH = 256;
 // the others (the loader writes into the surfaces); each surface's shaders, triangles, texture coordinates and vertices
 // (each frame's) after its header, within it and apart, the file's frames, fewer than SHADER_MAX_VERTEXES vertices and
 // SHADER_MAX_INDEXES / 3 triangles (the drawing stops the game at either), each triangle's corners within its vertices;
-// every name ending within its bytes, every offset a multiple of 4 bytes, the frames' and the tags' floats finite
+// every name of a tag, a surface and a shader ending within its bytes, every offset a multiple of 4 bytes, the frames'
+// and the tags' floats finite. The file's own name is not read, nor checked: exporters write the whole path there, cut
+// at its 64 bytes
 [[nodiscard]] std::expected<void, std::string> CheckMd3File(std::span<const std::byte> file);
 
 } // namespace ghoul2

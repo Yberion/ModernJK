@@ -1818,7 +1818,19 @@ void TestTheAnimationFilesAreChecked()
                 fmt::format("its frames start at byte {}, not at {} after the bones", good.frames + 4, good.frames));
     CHECK_EQUAL(changed(offsetof(mdxaHeader_t, numFrames), 1000), fmt::format("its 1000 frames end at byte {}, past the file's {}", good.frames + 9000, size));
     CHECK_EQUAL(changed(offsetof(mdxaHeader_t, ofsCompBonePool), static_cast<std::int64_t>(good.pool + 4)),
-                fmt::format("its compressed bones start at byte {}, not at {} after the frames", good.pool + 4, good.pool));
+                fmt::format("its compressed bones from byte {} to its end, byte {}, are not a whole number of 14 bytes", good.pool + 4, size));
+    const std::size_t framesEnd = good.frames + std::size_t{2 * 3 * 3};
+    CHECK_EQUAL(changed(offsetof(mdxaHeader_t, ofsCompBonePool), static_cast<std::int64_t>(framesEnd - 1)),
+                fmt::format("its compressed bones start at byte {}, out of the frames' end {} to its size {}", framesEnd - 1, framesEnd, size));
+    CHECK_EQUAL(changed(offsetof(mdxaHeader_t, ofsCompBonePool), static_cast<std::int64_t>(size + 14)),
+                fmt::format("its compressed bones start at byte {}, out of the frames' end {} to its size {}", size + 14, framesEnd, size));
+    // the compressed bones right after the frames, as in some mods' files: no padding to 4 bytes
+    CHECK(good.pool > framesEnd);
+    FileBuilder unpadded = good.f;
+    unpadded.bytes.erase(unpadded.bytes.begin() + static_cast<std::ptrdiff_t>(framesEnd), unpadded.bytes.begin() + static_cast<std::ptrdiff_t>(good.pool));
+    unpadded.SetInt(offsetof(mdxaHeader_t, ofsCompBonePool), static_cast<std::int64_t>(framesEnd));
+    unpadded.SetInt(offsetof(mdxaHeader_t, ofsEnd), static_cast<std::int64_t>(unpadded.bytes.size()));
+    CHECK_EQUAL(check(unpadded), "");
     FileBuilder longer = good.f;
     longer.bytes.push_back(std::byte{0});
     longer.SetInt(offsetof(mdxaHeader_t, ofsEnd), static_cast<std::int64_t>(size + 1));
@@ -1970,6 +1982,10 @@ void TestTheMd3FilesAreChecked()
     shorter.bytes.pop_back();
     CHECK_EQUAL(check(shorter), fmt::format("it ends at byte {} by its header, not at its size {}", size, size - 1));
     CHECK_EQUAL(check(FileBuilder{.bytes = {good.f.bytes.begin(), good.f.bytes.begin() + 107}}), "its 107 bytes are fewer than its header's 108");
+    // the file's own name, which nothing reads: an exporter's path longer than its 64 bytes
+    FileBuilder longNamed = good.f;
+    longNamed.Unterminate(8);
+    CHECK_EQUAL(check(longNamed), "");
     CHECK_EQUAL(changed(0, MDXM_IDENT), fmt::format("its identifier {:#x} is not an MD3's", MDXM_IDENT));
     CHECK_EQUAL(changed(4, 14), "its version 14 is not 15");
     CHECK_EQUAL(changed(76, 0), "its 0 frames are fewer than 1");
