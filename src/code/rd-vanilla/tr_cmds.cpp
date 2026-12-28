@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <server/exe_headers.h>
 
 #include "tr_local.h"
+#include <shared/rd-common/output/engine/engine.h>
 
 /*
 =====================
@@ -107,6 +108,8 @@ void R_IssueRenderCommands(bool runPerformanceCounters)
 
     // actually start the commands going
     if (!r_skipBackEnd->integer) {
+        // until the end of the block, the time is the renderer's (cl_frameGraph)
+        const RendererPart part;
         // let it start on the new batch
         RB_ExecuteRenderCommands(cmdList->cmds);
     }

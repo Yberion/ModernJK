@@ -96,8 +96,8 @@ LANG_ENGLISH        "Use the gamepad:"
 LANG_SPANISH        "Usar el mando:"
 
 REFERENCE           GAMEPAD_USE_DESC
-LANG_ENGLISH        "If No, a gamepad left plugged in does nothing and does not vibrate."
-LANG_SPANISH        "Si No, un mando conectado no hace nada ni vibra."
+LANG_ENGLISH        "If No, a gamepad left plugged in does nothing and does not vibrate; the mouse or the keyboard turns it on again."
+LANG_SPANISH        "Si No, un mando conectado no hace nada ni vibra; el ratón o el teclado lo activan de nuevo."
 
 REFERENCE           GAMEPAD_DEADZONE
 LANG_ENGLISH        "Stick dead zone:"

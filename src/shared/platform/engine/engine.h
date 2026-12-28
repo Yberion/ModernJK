@@ -51,10 +51,11 @@ void Platform_Shutdown();
 // focus), turns the text input on while something takes characters, then hands every event since the call before to
 // the client (CL_KeyEvent, CL_CharEvent, CL_MouseEvent, CL_PointerEvent), each key with the time it moved at and the
 // mouse's motion with its fractions, and the window's own (the focus, minimized, quit). A gamepad is read as soon as
-// it is plugged, the one used last when several are: its buttons are keys a bind names (PAD_SOUTH, PAD_L2; the
-// triggers from half their course) in game, and in the menus the arrows (the cross, the left stick), Enter (the
-// bottom face button), Escape (the right one, and Start everywhere), Tab and Shift+Tab (the shoulders); its sticks
-// go to the client as they are read (CL_GamepadSticks), at rest in the menus and without the focus; the menus'
+// it is plugged, unless the player turned them off (in_gamepad 0), the one used last when several are: its buttons are
+// keys a bind names (PAD_SOUTH, PAD_L2; the triggers from half their course) in game, and in the menus the arrows (the
+// cross, the left stick), Enter (the bottom face button), Escape (the right one, and Start everywhere), Tab and
+// Shift+Tab (the shoulders); its sticks go to the client as they are read (CL_GamepadSticks), at rest in the menus and
+// without the focus; the menus'
 // pointer is hidden from the gamepad's first button until the mouse moves. On Windows the gamepads that speak
 // DirectInput only are read when the player asks (in_gamepadDirectInput, 0 by default: its driver slows every
 // start by some 50 ms), at the frame the setting changes. Then applies the display's

@@ -333,8 +333,11 @@ void CL_DemoCompleted(void)
     // rww - The above code seems to just stick you in a no-menu state and you can't do anything there.
     // I'm not sure why it ever worked in TA, but whatever. This code will bring us back to the main menu
     // after a demo is finished playing instead.
-    // before the disconnection, which leaves this function (Q_Error): the command runs at the next frame
-    CL_NextDemo();
+    // before the disconnection, which leaves this function (Q_Error): the command runs at the next frame. Not after a
+    // demo that ended before its first image, a broken file: one that names itself would run again without end
+    if (cls.state == connstate_t::CA_ACTIVE) {
+        CL_NextDemo();
+    }
     CL_Disconnect_f();
     SND_StopAll();
     UIVM_SetActiveMenu(uiMenuCommand_t::UIMENU_MAIN);
@@ -889,6 +892,7 @@ void CL_Disconnect_f(void)
 {
     SCR_StopCinematic();
     Cvar_Set("ui_singlePlayerActive", "0");
+    Cvar_Set("nextdemo", ""); // the player leaves the demo: what was to follow it does not wait for another's end
     if (cls.state != connstate_t::CA_DISCONNECTED && cls.state != connstate_t::CA_CINEMATIC) {
         Q_Error(errorParm_t::ERR_DISCONNECT, "Disconnected from server");
     }
@@ -2411,6 +2415,7 @@ void CL_InitRef(void)
     ri.Platform_Display = Platform_Display;
     ri.Platform_Present = Platform_Present;
     ri.GraphicsTime = FrameGraph_GraphicsTime;
+    ri.FramePart = FrameGraph_Part;
     ri.GL_GetProcAddress = Platform_GlProcAddress;
     ri.GL_ExtensionSupported = Platform_GlExtensionSupported;
 

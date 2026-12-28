@@ -73,7 +73,7 @@ REFERENCE           GAMEPAD_USE
 LANG_ENGLISH        "Use the gamepad:"
 
 REFERENCE           GAMEPAD_USE_DESC
-LANG_ENGLISH        "If No, a gamepad left plugged in does nothing and does not vibrate."
+LANG_ENGLISH        "If No, a gamepad left plugged in does nothing and does not vibrate; the mouse or the keyboard turns it on again."
 
 REFERENCE           GAMEPAD_DEADZONE
 LANG_ENGLISH        "Stick dead zone:"

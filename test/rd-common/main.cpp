@@ -21,7 +21,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // The tests of src/shared/rd-common, its output stage (output/) without OpenGL: the version read at the start of the driver's string,
 // the samples allowed against the driver's maximum, and the loading of the functions through a loader that knows
 // some of them (a version below 3.0 refused, a missing function named, a complete table); the graphics card's time on an
-// image, on a fake card whose answers come when the test says so.
+// image, the processor's waits left out, on a fake card whose answers come when the test says so.
 // Usage: modernjk_test_rd_common; prints each failed check, exits with their count. With the argument "real", by hand,
 // it runs instead the stage on the system's own OpenGL driver, in a window (real.cpp).
 #include <check.h>
@@ -37,6 +37,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <cstdint>
 #include <cstring>
 #include <string_view>
+#include <utility>
 
 int RunRealTests();
 
@@ -150,41 +151,76 @@ void CheckLoading()
     CHECK(!render_output::LoadGl(&EmptyLoader).has_value());
 }
 
-// the fake card: its clock, the time each query was asked at, how many of them it has answered
+// the fake card: its clock, the time each query was asked at, the last query it has answered, and whether a call named
+// something else than what the timer is to ask
 struct FakeCard {
     std::uint64_t clock = 0;
-    std::array<std::uint64_t, 64> times{};
+    std::array<std::uint64_t, 1024> times{};
+    // the queries in the order they were asked, and how many of them are answered
+    std::array<render_output::GLuint, 4096> order{};
+    std::size_t asked = 0;
+    std::size_t answered = 0;
     render_output::GLuint made = 0;
     render_output::GLuint deleted = 0;
-    int asked = 0;
-    bool answers = true;
+    render_output::GLint bits = 64;
+    bool misused = false;
 };
 
 FakeCard card;
 
-void FakeGenQueries(render_output::GLsizei /*count*/, render_output::GLuint* queries)
+constexpr render_output::GLenum kFakeTimestamp = 0x8E28;
+constexpr render_output::GLenum kFakeCounterBits = 0x8864;
+constexpr render_output::GLenum kFakeResult = 0x8866;
+constexpr render_output::GLenum kFakeResultAvailable = 0x8867;
+
+// whether the card has answered a query's last ask
+bool Answered(render_output::GLuint query)
 {
+    for (std::size_t i = card.asked; i > 0; --i) {
+        if (card.order[i - 1] == query) {
+            return i <= card.answered;
+        }
+    }
+
+    return false;
+}
+
+void FakeGetQueryiv(render_output::GLenum target, render_output::GLenum name, render_output::GLint* value)
+{
+    card.misused |= target != kFakeTimestamp || name != kFakeCounterBits;
+    *value = card.bits;
+}
+
+void FakeGenQueries(render_output::GLsizei count, render_output::GLuint* queries)
+{
+    card.misused |= count != 1;
     *queries = ++card.made;
 }
 
-void FakeDeleteQueries(render_output::GLsizei /*count*/, const render_output::GLuint* /*queries*/)
+void FakeDeleteQueries(render_output::GLsizei count, const render_output::GLuint* queries)
 {
+    card.misused |= count != 1 || *queries == 0;
     ++card.deleted;
 }
 
-void FakeQueryCounter(render_output::GLuint query, render_output::GLenum /*target*/)
+void FakeQueryCounter(render_output::GLuint query, render_output::GLenum target)
 {
+    card.misused |= target != kFakeTimestamp;
     card.times[query] = card.clock;
+    card.order[card.asked] = query;
     ++card.asked;
 }
 
-void FakeGetQueryObjectiv(render_output::GLuint /*query*/, render_output::GLenum /*name*/, render_output::GLint* value)
+void FakeGetQueryObjectiv(render_output::GLuint query, render_output::GLenum name, render_output::GLint* value)
 {
-    *value = card.answers ? 1 : 0;
+    card.misused |= name != kFakeResultAvailable;
+    *value = Answered(query) ? 1 : 0;
 }
 
-void FakeGetQueryObjectui64v(render_output::GLuint query, render_output::GLenum /*name*/, std::uint64_t* value)
+// a result read before the card has answered would make the processor wait
+void FakeGetQueryObjectui64v(render_output::GLuint query, render_output::GLenum name, std::uint64_t* value)
 {
+    card.misused |= name != kFakeResult || !Answered(query);
     *value = card.times[query];
 }
 
@@ -192,44 +228,50 @@ void FakeGetQueryObjectui64v(render_output::GLuint query, render_output::GLenum 
 render_output::GlFunction TimerLoader(const char* name)
 {
     // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast): a function of the library comes untyped
-    if (std::strcmp(name, fakeMissing) == 0) {
-        return nullptr;
-    }
-
-    if (std::strcmp(name, "glGenQueries") == 0) {
-        return reinterpret_cast<render_output::GlFunction>(&FakeGenQueries);
-    }
-
-    if (std::strcmp(name, "glDeleteQueries") == 0) {
-        return reinterpret_cast<render_output::GlFunction>(&FakeDeleteQueries);
-    }
-
-    if (std::strcmp(name, "glQueryCounter") == 0) {
-        return reinterpret_cast<render_output::GlFunction>(&FakeQueryCounter);
-    }
-
-    if (std::strcmp(name, "glGetQueryObjectiv") == 0) {
-        return reinterpret_cast<render_output::GlFunction>(&FakeGetQueryObjectiv);
-    }
-
-    if (std::strcmp(name, "glGetQueryObjectui64v") == 0) {
-        return reinterpret_cast<render_output::GlFunction>(&FakeGetQueryObjectui64v);
-    }
+    static const std::array<std::pair<std::string_view, render_output::GlFunction>, 6> functions{{
+        {"glGetQueryiv", reinterpret_cast<render_output::GlFunction>(&FakeGetQueryiv)},
+        {"glGenQueries", reinterpret_cast<render_output::GlFunction>(&FakeGenQueries)},
+        {"glDeleteQueries", reinterpret_cast<render_output::GlFunction>(&FakeDeleteQueries)},
+        {"glQueryCounter", reinterpret_cast<render_output::GlFunction>(&FakeQueryCounter)},
+        {"glGetQueryObjectiv", reinterpret_cast<render_output::GlFunction>(&FakeGetQueryObjectiv)},
+        {"glGetQueryObjectui64v", reinterpret_cast<render_output::GlFunction>(&FakeGetQueryObjectui64v)},
+    }};
     // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
+
+    if (std::strcmp(name, fakeMissing) != 0) {
+        for (const auto& [known, function] : functions) {
+            if (known == name) {
+                return function;
+            }
+        }
+    }
 
     return FakeLoader(name);
 }
 
-// an image the card works on for a time
+// the card works for a time
+void Work(std::uint64_t time)
+{
+    card.clock += time;
+}
+
+// an image the card works on for a time, a thousand after the one before
 void DrawImage(render_output::GpuTimer& timer, std::uint64_t time)
 {
-    card.clock += 1000; // between two images
+    Work(1000);
     timer.Begin();
-    card.clock += time;
+    Work(time);
     timer.End();
 }
 
-void CheckGpuTimer()
+// the card has done all it was asked
+void Finish()
+{
+    card.answered = card.asked;
+}
+
+// no timer without the version, a function, or a clock
+void CheckNoTimer()
 {
     fakeMissing = "";
     fakeVersion = "3.2 Mesa 9.0";
@@ -237,50 +279,143 @@ void CheckGpuTimer()
     fakeVersion = "4.6.0 NVIDIA 590.00";
     fakeMissing = "glQueryCounter";
     CHECK(render_output::GpuTimer::Create(&TimerLoader) == nullptr);
-    CHECK_EQUAL(card.made, 0U);
     fakeMissing = "";
+    card.bits = 0;
+    CHECK(render_output::GpuTimer::Create(&TimerLoader) == nullptr);
+    card.bits = 64;
+    CHECK_EQUAL(card.made, 0U);
+}
 
-    {
-        const auto timer = render_output::GpuTimer::Create(&TimerLoader);
-        CHECK(timer != nullptr);
+// the images' times, once the card has done them; an image without a beginning or without an end
+void CheckImages(render_output::GpuTimer& timer)
+{
+    CHECK(!timer.Take());
+    timer.End();
+    timer.Pause();
+    timer.Resume();
+    CHECK_EQUAL(card.asked, 0U);
 
-        if (!timer) {
-            return;
-        }
+    DrawImage(timer, 300);
+    CHECK(!timer.Take());
+    Finish();
+    DrawImage(timer, 500);
+    CHECK_EQUAL(timer.Take(), 300);
+    CHECK(!timer.Take());
+    // its beginning alone is answered
+    card.answered = card.asked - 1;
+    CHECK(!timer.Take());
+    Finish();
+    CHECK_EQUAL(timer.Take(), 500);
+    CHECK(!timer.Take());
 
-        CHECK(!timer->Take());
-        // an end without a beginning asks nothing
-        timer->End();
-        CHECK_EQUAL(card.asked, 0);
+    // an image left by an error, in a stretch or in a wait: the next one's time is its own
+    timer.Begin();
+    Work(77);
+    DrawImage(timer, 20);
+    timer.Begin();
+    Work(77);
+    timer.Pause();
+    DrawImage(timer, 30);
+    Finish();
+    CHECK_EQUAL(timer.Take(), 20);
+    CHECK_EQUAL(timer.Take(), 30);
+    CHECK(!timer.Take());
+}
 
-        DrawImage(*timer, 300);
-        DrawImage(*timer, 500);
-        CHECK_EQUAL(timer->Take(), 300);
-        CHECK_EQUAL(timer->Take(), 500);
-        CHECK(!timer->Take());
+// the processor's waits: the card's rest is not in the time
+void CheckWaits(render_output::GpuTimer& timer)
+{
+    timer.Begin();
+    Work(100);
+    timer.Pause();
+    Work(5000);
+    timer.Resume();
+    Work(20);
+    timer.Pause();
+    Work(5000);
+    timer.Resume();
+    Work(3);
+    timer.End();
+    CHECK(!timer.Take());
+    // the first stretches answered, not the last
+    card.answered = card.asked - 1;
+    CHECK(!timer.Take());
+    Finish();
+    CHECK_EQUAL(timer.Take(), 123);
+    CHECK(!timer.Take());
 
-        // a card far behind: the images past the eighth are not timed, and the others' times are not lost
-        card.answers = false;
-        card.asked = 0;
+    // an end during a wait: what is before it
+    timer.Begin();
+    Work(8);
+    timer.Pause();
+    Work(5000);
+    timer.End();
+    DrawImage(timer, 9);
+    Finish();
+    CHECK_EQUAL(timer.Take(), 8);
+    CHECK_EQUAL(timer.Take(), 9);
+}
 
-        for (std::uint64_t image = 1; image <= 12; ++image) {
-            DrawImage(*timer, image);
-            CHECK(!timer->Take());
-        }
+// a card far behind, then an image of too many waits: the images that find no query free are not timed, and the others'
+// times are right
+void CheckFull(render_output::GpuTimer& timer)
+{
+    constexpr std::size_t kStretches = 256;
+    card.asked = 0;
+    card.answered = 0;
 
-        CHECK_EQUAL(card.asked, 16);
-        card.answers = true;
-
-        for (std::int64_t image = 1; image <= 8; ++image) {
-            CHECK_EQUAL(timer->Take(), image);
-        }
-
-        CHECK(!timer->Take());
-        DrawImage(*timer, 70);
-        CHECK_EQUAL(timer->Take(), 70);
+    for (std::uint64_t image = 1; image <= kStretches + 5; ++image) {
+        DrawImage(timer, image);
+        CHECK(!timer.Take());
     }
 
+    CHECK_EQUAL(card.asked, 2 * kStretches);
+    Finish();
+
+    for (std::int64_t image = 1; image <= std::int64_t{kStretches}; ++image) {
+        CHECK_EQUAL(timer.Take(), image);
+    }
+
+    CHECK(!timer.Take());
+    timer.Begin();
+
+    for (std::size_t wait = 0; wait < kStretches + 5; ++wait) {
+        Work(1);
+        timer.Pause();
+        timer.Resume();
+    }
+
+    timer.End();
+    DrawImage(timer, 70);
+    Finish();
+    CHECK_EQUAL(timer.Take(), 70);
+    CHECK(!timer.Take());
+
+    // the card's clock back to 0 inside a stretch: nothing negative
+    card.clock = 90;
+    timer.Begin();
+    card.clock = 10;
+    timer.End();
+    Finish();
+    CHECK_EQUAL(timer.Take(), 0);
+}
+
+void CheckGpuTimer()
+{
+    CheckNoTimer();
+
+    if (const auto timer = render_output::GpuTimer::Create(&TimerLoader)) {
+        CheckImages(*timer);
+        CheckWaits(*timer);
+        CheckFull(*timer);
+    }
+    else {
+        CHECK(timer != nullptr);
+    }
+
+    CHECK(card.made != 0);
     CHECK_EQUAL(card.deleted, card.made);
+    CHECK(!card.misused);
 }
 
 } // namespace

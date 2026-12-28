@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 #include <qcommon/qcommon.h>
+#include <shared/client/engine/frame_graph.h>
 
 cvar_t* cl_shownet;
 
@@ -47,6 +48,13 @@ int CL_NextCommandMsec(int time)
 bool CL_InputTick(void)
 {
     return false;
+}
+
+void FrameGraph_BeginFrame(void) {}
+void FrameGraph_EndFrame(void) {}
+framePart_t FrameGraph_Part(framePart_t part)
+{
+    return part;
 }
 
 void CL_PacketEvent(const netadr_t* from, msg_t* msg) {}

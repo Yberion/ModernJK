@@ -1212,9 +1212,9 @@ void Platform_Present()
         }
     }
 
-    const platform::Time asked = platform::Now();
+    const framePart_t before = FrameGraph_Part(framePart_t::SWAP);
     Report(layer.window.Present(), layer.presentRefused, "the image could not be shown");
-    FrameGraph_Waited((platform::Now() - asked).count());
+    FrameGraph_Part(before);
 }
 
 void Platform_Rumble(float low, float high, int milliseconds)

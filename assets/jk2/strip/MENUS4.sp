@@ -201,7 +201,7 @@ INDEX 24
    REFERENCE GAMEPAD_LOOK_H
    TEXT_LANGUAGE1 "Look speed, horizontal:"
    TEXT_LANGUAGE2 "Vitesse du regard, horizontale:"
-   TEXT_LANGUAGE3 "Blickgeschwindigkeit, horizontal:"
+   TEXT_LANGUAGE3 "Blicktempo, horizontal:"
    TEXT_LANGUAGE8 "Velocidad de la vista, horizontal:"
 }
 INDEX 25
@@ -217,7 +217,7 @@ INDEX 26
    REFERENCE GAMEPAD_LOOK_V
    TEXT_LANGUAGE1 "Look speed, vertical:"
    TEXT_LANGUAGE2 "Vitesse du regard, verticale:"
-   TEXT_LANGUAGE3 "Blickgeschwindigkeit, vertikal:"
+   TEXT_LANGUAGE3 "Blicktempo, vertikal:"
    TEXT_LANGUAGE8 "Velocidad de la vista, vertical:"
 }
 INDEX 27
@@ -391,8 +391,8 @@ INDEX 47
 INDEX 48
 {
    REFERENCE GAMEPAD_USE_DESC
-   TEXT_LANGUAGE1 "If No, a gamepad left plugged in does nothing and does not vibrate."
-   TEXT_LANGUAGE2 "Si Non, une manette laissée branchée ne fait rien et ne vibre pas."
-   TEXT_LANGUAGE3 "Bei Nein tut ein angeschlossenes Gamepad nichts und vibriert nicht."
-   TEXT_LANGUAGE8 "Si No, un mando conectado no hace nada ni vibra."
+   TEXT_LANGUAGE1 "If No, a gamepad left plugged in does nothing and does not vibrate; the mouse or the keyboard turns it on again."
+   TEXT_LANGUAGE2 "Si Non, une manette branchée ne fait rien et ne vibre pas; la souris ou le clavier permet de la rallumer."
+   TEXT_LANGUAGE3 "Bei Nein tut ein angeschlossenes Gamepad nichts und vibriert nicht; Maus oder Tastatur schalten es wieder ein."
+   TEXT_LANGUAGE8 "Si No, un mando conectado no hace nada ni vibra; el ratón o el teclado lo activan de nuevo."
 }

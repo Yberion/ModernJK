@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 #include "tr_local.h"
+#include <shared/rd-common/output/engine/engine.h>
 
 #include <ghoul2/G2.h>
 #include <ghoul2/g2_local.h>
@@ -352,6 +353,8 @@ void RE_RenderScene(const refdef_t* fd)
     if (!tr.registered) {
         return;
     }
+    // until the end of the block, the time is the renderer's (cl_frameGraph)
+    const RendererPart part;
     GLimp_LogComment("====== RE_RenderScene =====\n");
 
     if (r_norefresh->integer) {

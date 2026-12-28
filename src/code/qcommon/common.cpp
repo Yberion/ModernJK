@@ -1264,6 +1264,8 @@ void Com_Frame(void)
         static int lastTime = 0;
         static int64_t deadline = 0, started = 0; // the last frame's deadline and start, in ns
 
+        FrameGraph_BeginFrame();
+
         // write config file if anything changed
         Com_WriteConfiguration();
 
@@ -1292,6 +1294,7 @@ void Com_Frame(void)
         }
         Sys_WaitUntil(deadline);
         started = Sys_Nanoseconds();
+        FrameGraph_Part(framePart_t::GAME);
         Platform_Frame();
 
         lastTime = com_frameTime;
@@ -1338,7 +1341,7 @@ void Com_Frame(void)
             }
 
             CL_Frame(msec, fractionMsec);
-            FrameGraph_EndFrame(started);
+            FrameGraph_EndFrame();
 
             if (com_speeds->integer) {
                 timeAfter = Sys_Milliseconds();

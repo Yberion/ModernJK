@@ -1188,7 +1188,7 @@
 
 		itemDef
 		{
-			name				padhighlight0
+			name				padhighlight1
 			group				highlights
 			style				WINDOW_STYLE_SHADER
 			rect				305 171 300 20
@@ -1200,7 +1200,7 @@
 
 		itemDef
 		{
-			name				padhighlight1
+			name				padhighlight2
 			group				highlights
 			style				WINDOW_STYLE_SHADER
 			rect				305 195 300 20
@@ -1212,7 +1212,7 @@
 
 		itemDef
 		{
-			name				padhighlight2
+			name				padhighlight3
 			group				highlights
 			style				WINDOW_STYLE_SHADER
 			rect				305 219 300 20
@@ -1224,7 +1224,7 @@
 
 		itemDef
 		{
-			name				padhighlight3
+			name				padhighlight4
 			group				highlights
 			style				WINDOW_STYLE_SHADER
 			rect				305 243 300 20
@@ -1236,7 +1236,7 @@
 
 		itemDef
 		{
-			name				padhighlight4
+			name				padhighlight5
 			group				highlights
 			style				WINDOW_STYLE_SHADER
 			rect				305 267 300 20
@@ -1248,7 +1248,7 @@
 
 		itemDef
 		{
-			name				padhighlight5
+			name				padhighlight6
 			group				highlights
 			style				WINDOW_STYLE_SHADER
 			rect				305 291 300 20
@@ -1260,7 +1260,7 @@
 
 		itemDef
 		{
-			name				padhighlight6
+			name				padhighlight7
 			group				highlights
 			style				WINDOW_STYLE_SHADER
 			rect				305 315 300 20
@@ -1272,7 +1272,7 @@
 
 		itemDef
 		{
-			name				padhighlight7
+			name				padhighlight8
 			group				highlights
 			style				WINDOW_STYLE_SHADER
 			rect				305 339 300 20
@@ -1284,7 +1284,7 @@
 
 		itemDef
 		{
-			name				padhighlight8
+			name				padhighlight9
 			group				highlights
 			style				WINDOW_STYLE_SHADER
 			rect				305 363 300 20
@@ -1296,7 +1296,7 @@
 
 		itemDef
 		{
-			name				padhighlight9
+			name				padhighlight10
 			group				highlights
 			style				WINDOW_STYLE_SHADER
 			rect				305 387 300 20
@@ -1305,7 +1305,7 @@
 			visible			0
 			decoration
 		}
-		
+
 
 
 		//----------------------------------------------------------------------------------------------
@@ -3398,43 +3398,10 @@
 		{
 			name				gamepad
 			group				gamepadcontrols
-			type				ITEM_TYPE_YESNO
-			text				@MENUS4_GAMEPAD_USE
-			cvar				"in_gamepad"
-			rect				305 171 300 20
-			textalign			ITEM_ALIGN_RIGHT
-			textalignx			151
-			textaligny			-2
-			font				2
-			textscale			0.65
-			forecolor			1 1 1 1
-			visible			0 
-			// appearance_slot		4
-			descText			@MENUS4_GAMEPAD_USE_DESC
-			action 
-			{ 
-				play			sound/interface/button1
-			}
-
-			mouseenter 
-			{ 
-				show			padhighlight0
-			}
-
-			mouseexit 
-			{ 
-				hide			padhighlight0
-			}			
-		}
-
-		itemDef 
-		{
-			name				gamepad
-			group				gamepadcontrols
 			type				ITEM_TYPE_SLIDER
 			text				@MENUS4_GAMEPAD_DEADZONE
 			cvarfloat			"in_gamepadDeadZone" 0.15 0 0.5
-			rect				305 195 300 20
+			rect				305 171 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3466,7 +3433,7 @@
 			type				ITEM_TYPE_SLIDER
 			text				@MENUS4_GAMEPAD_LOOK_H
 			cvarfloat			"in_gamepadYawSpeed" 240 60 480
-			rect				305 219 300 20
+			rect				305 195 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3498,7 +3465,7 @@
 			type				ITEM_TYPE_SLIDER
 			text				@MENUS4_GAMEPAD_LOOK_V
 			cvarfloat			"in_gamepadPitchSpeed" 180 45 360
-			rect				305 243 300 20
+			rect				305 219 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3536,7 +3503,7 @@
 				@MENUS4_GAMEPAD_QUADRATIC	1
 				@MENUS4_GAMEPAD_CUBIC	2
 			}
-			rect				305 267 300 20
+			rect				305 243 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3569,7 +3536,7 @@
 			type				ITEM_TYPE_YESNO
 			text				@MENUS4_GAMEPAD_INVERT_X
 			cvar				"in_gamepadInvertX"
-			rect				305 291 300 20
+			rect				305 267 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3602,7 +3569,7 @@
 			type				ITEM_TYPE_YESNO
 			text				@MENUS4_GAMEPAD_INVERT_Y
 			cvar				"in_gamepadInvertY"
-			rect				305 315 300 20
+			rect				305 291 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3635,7 +3602,7 @@
 			type				ITEM_TYPE_YESNO
 			text				@MENUS4_GAMEPAD_SWAP
 			cvar				"in_gamepadSwapSticks"
-			rect				305 339 300 20
+			rect				305 315 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3668,7 +3635,7 @@
 			type				ITEM_TYPE_SLIDER
 			text				@MENUS4_GAMEPAD_RUMBLE
 			cvarfloat			"in_gamepadRumble" 1 0 1
-			rect				305 363 300 20
+			rect				305 339 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3698,6 +3665,39 @@
 			name				gamepad
 			group				gamepadcontrols
 			type				ITEM_TYPE_YESNO
+			text				@MENUS4_GAMEPAD_USE
+			cvar				"in_gamepad"
+			rect				305 363 300 20
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			151
+			textaligny			-2
+			font				2
+			textscale			0.65
+			forecolor			1 1 1 1
+			visible			0 
+			// appearance_slot		4
+			descText			@MENUS4_GAMEPAD_USE_DESC
+			action 
+			{ 
+				play			sound/interface/button1
+			}
+
+			mouseenter 
+			{ 
+				show			padhighlight9
+			}
+
+			mouseexit 
+			{ 
+				hide			padhighlight9
+			}			
+		}
+
+		itemDef 
+		{
+			name				gamepad
+			group				gamepadcontrols
+			type				ITEM_TYPE_YESNO
 			text				@MENUS4_GAMEPAD_OLD
 			cvar				"in_gamepadDirectInput"
 			cvarTest			"in_gamepadDirectInputAvailable"
@@ -3719,12 +3719,12 @@
 
 			mouseenter 
 			{ 
-				show			padhighlight9
+				show			padhighlight10
 			}
 
 			mouseexit 
 			{ 
-				hide			padhighlight9
+				hide			padhighlight10
 			}			
 		}
 

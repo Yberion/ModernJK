@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #pragma once
 
 #include <shared/rd-common/output/stage.h>
+#include <shared/rd-common/tr_frame_part.h>
 
 // Loads OpenGL's functions, checks its version and makes the stage at glConfig's size, then sets glConfig's bits of
 // colour, depth and stencil to the scene's. A fatal error, with what failed, when the driver cannot.
@@ -50,9 +51,36 @@ void Output_MakeReadable(render_output::Buffers buffers, int x, int y, int width
 void Output_Present();
 
 // The image's first command and its last one, before the swap: the graphics card's time on each image is measured
-// between the two and told to the engine, some images later, while cl_frameGraph is on.
+// between the two, the processor's waits left out (CardWait), and told to the engine, some images later, while
+// cl_frameGraph is on.
 void Output_BeginImage();
 void Output_EndImage();
+
+// While it lives, the processor's time is the renderer's (cl_frameGraph): a scene prepared, the commands of an image
+// given to the driver.
+class RendererPart {
+public:
+    RendererPart();
+    ~RendererPart();
+    RendererPart(const RendererPart&) = delete;
+    RendererPart& operator=(const RendererPart&) = delete;
+
+private:
+    framePart_t before_;
+};
+
+// While it lives, the processor waits for the graphics card (cl_frameGraph): around a glFinish or a glReadPixels in the
+// middle of an image. The card then has nothing to do: its time on the image stops too.
+class CardWait {
+public:
+    CardWait();
+    ~CardWait();
+    CardWait(const CardWait&) = delete;
+    CardWait& operator=(const CardWait&) = delete;
+
+private:
+    framePart_t before_;
+};
 
 // Prints the stage's line of gfxinfo: the scene's precision, its samples, the dither.
 void Output_PrintInfo();

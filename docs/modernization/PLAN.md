@@ -249,7 +249,7 @@ Added on 15 November 2026: the points set aside on the way, out of the order of 
 - The input margin and the ping at 100 frames a second (from step 15 part 6, 29 November 2026, seen while trying it and older than it; [progress/step-15-platform.md](progress/step-15-platform.md) section 18.7): the lagometer's cyan bar (the input margin) and the ping move at times at 100 frames a second; to find whether it is the client's packets without a base noted in step 14 (the same frame rate) or another cause.
 - ✅ (28 December 2026, [CHANGES.md](CHANGES.md) section 87: the frames counted over the last eight tenths of a second, in whole milliseconds, which is enough) `cg_drawFPS` (from step 15 part 6, 29 November 2026): the counter averages 16 frame times in whole milliseconds, so that at 144 frames a second, which the main loop now keeps exactly, it shows 142 to 145; a counter from the frames' times in nanoseconds would show 144.
 - ✅ (28 December 2026, [CHANGES.md](CHANGES.md) section 46: `in_gamepad`) A setting turning the gamepad off (asked on 13 December 2026): a gamepad left plugged in while one plays with the keyboard and the mouse is read as soon as it is plugged (step 15 part 5, no setting), so that it vibrates and its sticks and buttons act; `in_gamepadRumble 0` stops only the vibrations. A setting and its button in the "Gamepad" category of the controls menus: the gamepad neither read nor vibrating until it is turned on again.
-- ✅ A graph of the processor's and the graphics card's time for each image (asked and done on 28 December 2026, [CHANGES.md](CHANGES.md) section 88: `cl_frameGraph`), for step 25: whether a work moved from the processor to the graphics card is a gain. The new renderer gives its images' times through the same import (`GraphicsTime`).
+- ✅ A graph of the processor's and the graphics card's time for each image (asked and done on 28 December 2026, [CHANGES.md](CHANGES.md) section 88: `cl_frameGraph`), for step 25: whether a work moved from the processor to the graphics card is a gain. Audited the same day, its defects fixed: the processor's waits for the card are told apart. The new renderer gives its times through the same imports (`GraphicsTime`, `FramePart`).
 - Check: none until a point is taken back; it then gets its own check.
 
 ### ✅ Step 17: C++20, and only Windows, Linux and macOS in 64-bit (S to M)
@@ -695,7 +695,7 @@ Order of work (10 November 2026): step 14 comes right after step 11, before step
 | 13 | live measurement | 7 to 12 | M | ⏳ |
 | 14 | beyond the codec (after step 11) | 11 | L | ✅ |
 | 15 | a new platform layer on SDL 3, from zero, in every tree | 14, 21 | L | ✅ |
-| 16 | points set aside: small defects, a gamepad setting, dead code | none; when decided | M | ⏳ |
+| 16 | points set aside: small defects, dead code | none; when decided | M | ⏳ |
 | 17 | C++20; only Windows, Linux and macOS in 64-bit (before step 15) | none | S to M | ✅ |
 | 18 | the C code in C++ | 17 | M | ✅ |
 | 19 | a modern CMake project | 18 | M | ✅ |

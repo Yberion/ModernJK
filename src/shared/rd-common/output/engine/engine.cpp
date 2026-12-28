@@ -174,6 +174,29 @@ void Output_EndImage()
     }
 }
 
+RendererPart::RendererPart() : before_(ri.FramePart(framePart_t::DRAWING)) {}
+
+RendererPart::~RendererPart()
+{
+    ri.FramePart(before_);
+}
+
+CardWait::CardWait() : before_(ri.FramePart(framePart_t::CARD_WAIT))
+{
+    if (std::optional<Output>& running = Running(); running && running->timer) {
+        running->timer->Pause();
+    }
+}
+
+CardWait::~CardWait()
+{
+    if (std::optional<Output>& running = Running(); running && running->timer) {
+        running->timer->Resume();
+    }
+
+    ri.FramePart(before_);
+}
+
 void Output_PrintInfo()
 {
     const std::optional<Output>& running = Running();

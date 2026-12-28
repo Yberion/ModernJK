@@ -383,6 +383,8 @@ static void RB_BeginDrawingView(void)
 
     // sync with gl if needed
     if (r_finish->integer == 1 && !glState.finishCalled) {
+        // until the end of the block, the time is a wait for the graphics card (cl_frameGraph)
+        const CardWait wait;
         qglFinish();
         glState.finishCalled = true;
     }
@@ -1235,7 +1237,11 @@ const void* RB_DrawSurfs(const void* data)
         g_bRenderGlowingObjects = true;
         RB_RenderDrawSurfList(cmd->drawSurfs, cmd->numDrawSurfs);
         g_bRenderGlowingObjects = false;
-        qglFinish();
+        {
+            // until the end of the block, the time is a wait for the graphics card (cl_frameGraph)
+            const CardWait wait;
+            qglFinish();
+        }
 
         // Copy the glow scene to texture.
         qglDisable(GL_TEXTURE_2D);
@@ -1459,6 +1465,8 @@ const void* RB_SwapBuffers(const void* data)
     Output_EndImage();
 
     if (!glState.finishCalled) {
+        // until the end of the block, the time is a wait for the graphics card (cl_frameGraph)
+        const CardWait wait;
         qglFinish();
     }
 

@@ -22,15 +22,20 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // in the three games: frame_graph.cpp beside it, compiled by each client against its own headers.
 #pragma once
 
+#include <shared/rd-common/tr_frame_part.h>
+
 #include <cstdint>
 
 // registers the setting
 void FrameGraph_Init(void);
-// the time the processor waited for the window's swap (Platform_Present), which is not work
-void FrameGraph_Waited(int64_t nanoseconds);
-// the time the graphics card took on an image drawn some images ago, told by the renderer
+// a frame of the main loop begins, waiting (framePart_t::IDLE), and ends: its times are kept. A frame left by an error
+// is not: the next one begins anew
+void FrameGraph_BeginFrame(void);
+void FrameGraph_EndFrame(void);
+// the main thread goes to another part of the frame: the time since the last change is the part's it leaves, which it
+// gives back, to go back to
+framePart_t FrameGraph_Part(framePart_t part);
+// the time the graphics card worked on an image drawn some images ago, told by the renderer
 void FrameGraph_GraphicsTime(int64_t nanoseconds);
-// a frame of the main loop ended, whose work started at a time of Sys_Nanoseconds, after the wait between two frames
-void FrameGraph_EndFrame(int64_t started);
 // the graph, over everything else
 void FrameGraph_Draw(void);

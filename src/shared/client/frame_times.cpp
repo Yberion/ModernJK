@@ -26,7 +26,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
 
 namespace client_frame {
@@ -41,28 +40,16 @@ constexpr std::array kHeights{1.0F, 2.0F, 5.0F, 10.0F, 20.0F, 50.0F, 100.0F};
 constexpr std::size_t kHeldSlices = 19;
 constexpr std::size_t kOutOfSlices = 20;
 
-// The mean of some images' times in milliseconds, or none without an image.
-std::optional<float> Mean(std::int64_t time, int images) noexcept
-{
-    if (images == 0) {
-        return std::nullopt;
-    }
-
-    return static_cast<float>(time) / static_cast<float>(images) / kMillisecond;
-}
-
 } // namespace
 
-FrameTimes::Record& FrameTimes::Current(std::int64_t now) noexcept
+float Times::Processor() const noexcept
 {
-    const std::int64_t number = now / kSliceLength;
-    Record& record = records_[static_cast<std::size_t>(number % kSlices)];
+    return Of(FrameShare::Game).value_or(0.0F) + Of(FrameShare::Renderer).value_or(0.0F) + Of(FrameShare::CardWait).value_or(0.0F);
+}
 
-    if (record.number != number) {
-        record = {.number = number, .processor = {}, .graphics = {}};
-    }
-
-    return record;
+float Times::Longest() const noexcept
+{
+    return std::max(Processor(), Of(FrameShare::Graphics).value_or(0.0F));
 }
 
 const FrameTimes::Record* FrameTimes::Find(std::int64_t now, int age) const noexcept
@@ -77,78 +64,81 @@ const FrameTimes::Record* FrameTimes::Find(std::int64_t now, int age) const noex
     return record.number == number ? &record : nullptr;
 }
 
-void FrameTimes::AddProcessor(Measure image) noexcept
+void FrameTimes::Add(FrameShare share, Measure image) noexcept
 {
-    Sum& sum = Current(image.at).processor;
+    const std::int64_t number = image.at / kSliceLength;
+    Record& record = records_[static_cast<std::size_t>(number % kSlices)];
+
+    if (record.number != number) {
+        record = {.number = number, .sums = {}};
+    }
+
+    Sum& sum = record.sums[PlaceOf(share)];
     sum.time += image.length;
     ++sum.images;
 }
 
-void FrameTimes::AddGraphics(Measure image) noexcept
+Times FrameTimes::Mean(const Sums& sums) noexcept
 {
-    Sum& sum = Current(image.at).graphics;
-    sum.time += image.length;
-    ++sum.images;
+    Times times;
+
+    for (std::size_t share = 0; share < sums.size(); ++share) {
+        if (sums[share].images != 0) {
+            times.means[share] = static_cast<float>(sums[share].time) / static_cast<float>(sums[share].images) / kMillisecond;
+        }
+    }
+
+    return times;
 }
 
 Times FrameTimes::Slice(std::int64_t now, int age) const noexcept
 {
     const Record* const record = Find(now, age);
-
-    if (record == nullptr) {
-        return {};
-    }
-
-    return {.processor = Mean(record->processor.time, record->processor.images), .graphics = Mean(record->graphics.time, record->graphics.images)};
+    return record != nullptr ? Mean(record->sums) : Times{};
 }
 
-Times FrameTimes::Average(std::int64_t now) const noexcept
+Summary FrameTimes::Summarize(std::int64_t now) const noexcept
 {
-    Sum processor;
-    Sum graphics;
+    struct Held {
+        const Record* record = nullptr;
+        float longest = 0.0F;
+    };
 
-    for (int age = 0; age < kSlices; ++age) {
-        if (const Record* const record = Find(now, age)) {
-            processor.time += record->processor.time;
-            processor.images += record->processor.images;
-            graphics.time += record->graphics.time;
-            graphics.images += record->graphics.images;
-        }
-    }
-
-    return {.processor = Mean(processor.time, processor.images), .graphics = Mean(graphics.time, graphics.images)};
-}
-
-float FrameTimes::Height(std::int64_t now) const noexcept
-{
-    // the longer of the two times of each slice that has one
-    std::array<float, static_cast<std::size_t>(kSlices)> longest{};
+    std::array<Held, static_cast<std::size_t>(kSlices)> slices{};
     std::size_t count = 0;
 
     for (int age = 0; age < kSlices; ++age) {
-        const Times slice = Slice(now, age);
-
-        if (slice.processor || slice.graphics) {
-            longest[count] = std::max(slice.processor.value_or(0.0F), slice.graphics.value_or(0.0F));
+        if (const Record* const record = Find(now, age)) {
+            slices[count] = {.record = record, .longest = Mean(record->sums).Longest()};
             ++count;
         }
     }
 
     if (count == 0) {
-        return kHeights.front();
+        return {.average = {}, .height = kHeights.front()};
     }
 
-    const std::span held = std::span(longest).first(count);
-    std::ranges::sort(held);
-    const float needed = held[(count - 1) * kHeldSlices / kOutOfSlices];
+    std::ranges::sort(std::span(slices).first(count), {}, &Held::longest);
+    const std::span held = std::span(slices).first(((count - 1) * kHeldSlices / kOutOfSlices) + 1);
+    Sums sums{};
 
-    for (const float height : kHeights) {
-        if (height >= needed) {
-            return height;
+    for (const Held& slice : held) {
+        for (std::size_t share = 0; share < sums.size(); ++share) {
+            sums[share].time += slice.record->sums[share].time;
+            sums[share].images += slice.record->sums[share].images;
         }
     }
 
-    return kHeights.back();
+    float height = kHeights.back();
+
+    for (const float candidate : kHeights) {
+        if (candidate >= held.back().longest) {
+            height = candidate;
+            break;
+        }
+    }
+
+    return {.average = Mean(sums), .height = height};
 }
 
 } // namespace client_frame

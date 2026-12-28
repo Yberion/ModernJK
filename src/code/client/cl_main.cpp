@@ -1228,6 +1228,7 @@ void CL_InitRef(void)
     rit.Platform_Display = Platform_Display;
     rit.Platform_Present = Platform_Present;
     rit.GraphicsTime = FrameGraph_GraphicsTime;
+    rit.FramePart = FrameGraph_Part;
     rit.GL_GetProcAddress = Platform_GlProcAddress;
     rit.GL_ExtensionSupported = Platform_GlExtensionSupported;
 

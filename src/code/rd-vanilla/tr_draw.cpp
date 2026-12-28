@@ -53,7 +53,11 @@ void RE_StretchRaw(int x, int y, int w, int h, int cols, int rows, const byte* d
     }
 
     // we definately want to sync every frame for the cinematics
-    qglFinish();
+    {
+        // until the end of the block, the time is a wait for the graphics card (cl_frameGraph)
+        const CardWait wait;
+        qglFinish();
+    }
 
 #ifdef TIMEBIND
     int start, end;

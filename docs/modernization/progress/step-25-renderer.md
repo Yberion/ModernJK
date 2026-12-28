@@ -85,3 +85,20 @@ What the trials gave, one run each, the clock locked at 2,295 MHz, indicative on
 | `bench_ffa3` | the most | 596 | 1.56 ms | 2.80 ms | 0.91 ms |
 
 The processor is the limit, the most feature set included. With the vertical sync at 144 Hz in exclusive fullscreen, 27 ms from a present to the screen (`mp.dm_26`); two runs at 144 Hz gave a 99th percentile of 7.11 and 7.13 ms.
+
+### 3.4 The processor's time split: the game, the renderer, the driver
+
+Taken on 28 December 2026 with samply (4,000 samples a second, [../tools/prof/client_profile.py](../tools/prof/client_profile.py) and [../tools/prof/client_split.py](../tools/prof/client_split.py)), clang's Release build with symbols, 1920 by 1080, uncapped, one profile a scene: orders of magnitude, not a benchmark (the profiler slows the game by up to two fifths, so only its shares are kept, applied to the time of an image without it; the swap, about 0.1 ms an image, is left out).
+
+| scene | images a second | the game | the renderer | the driver | the waits for the card |
+|---|---|---|---|---|---|
+| `bench_ffa3`, the defaults | 836 | 0.18 ms | 0.39 ms | 0.49 ms | 0 |
+| `bench_ffa3`, the most | about 490 | 0.18 ms | 0.48 ms | 0.96 ms | 0.28 ms |
+| `bench_ctf2`, the defaults | 1,046 | 0.09 ms | 0.31 ms | 0.32 ms | 0.12 ms |
+| Jedi Academy, `t2_rancor` | | 20 % | 23 % | 18 % | 40 % |
+| Jedi Outcast, `yavin_swamp` | | 16 % | 52 % | 32 % | 0 |
+
+- The game's column holds what it asks of Ghoul2 (2 to 5 %), which today's renderers compute.
+- The driver's time is mostly the draw calls' (`glDrawElements` from the processor's memory: four fifths of it on `bench_ffa3`), which copy the vertices.
+- The waits: the flares (`r_flares`, on by default: a pixel of depth read back for each flare on the screen, then a `glFinish` before the swap) and the dynamic glow (`r_DynamicGlow`, off by default: a `glFinish` in the middle of the image). A renderer that never reads back what it has just drawn has neither.
+- In game, the graph `cl_frameGraph` shows the game, the renderer with the driver, the waits and the graphics card at each moment ([../CHANGES.md](../CHANGES.md) section 88).

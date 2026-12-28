@@ -31,8 +31,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <server/NPCNav/navigator.h>
 #include <shared/qcommon/q_pacing.h>
 #include <shared/sys/sys_local.h>
-#ifndef DEDICATED
 #include <shared/client/engine/frame_graph.h>
+#ifndef DEDICATED
 #include <shared/platform/engine/engine.h>
 #endif
 #if defined(_WIN32)
@@ -960,6 +960,7 @@ static void Com_CatchError(errorParm_t code)
     }
     else if (code == errorParm_t::ERR_DROP) {
         Q_Println("********************\nERROR: {}\n********************", com_errorMessage);
+        Cvar_Set("nextdemo", ""); // an error in a demo ends what was to follow it
         SV_Shutdown(Q_Format("Server crashed: {}\n", com_errorMessage).c_str());
         CL_Disconnect(true);
         CL_FlushMemory();
@@ -1306,6 +1307,8 @@ void Com_Frame(void)
         int timeBeforeClient = 0;
         int timeAfter = 0;
 
+        FrameGraph_BeginFrame();
+
         // write config file if anything changed
         Com_WriteConfiguration();
 
@@ -1355,6 +1358,7 @@ void Com_Frame(void)
                     // the datagrams that came during the wait first, so that the command acknowledges the newest
                     // snapshot: left to the frame, it acknowledged one up to a frame old, and the server's ping of the
                     // client was that much too high
+                    FrameGraph_Part(framePart_t::GAME);
                     NET_Receive();
 #ifndef DEDICATED
                     Platform_Frame();
@@ -1362,6 +1366,7 @@ void Com_Frame(void)
                     if (!CL_InputTick()) {
                         inputTick = false; // it made none (the state changed): left to the frame
                     }
+                    FrameGraph_Part(framePart_t::IDLE);
                     continue;
                 }
 
@@ -1376,6 +1381,7 @@ void Com_Frame(void)
             }
         }
         started = Sys_Nanoseconds();
+        FrameGraph_Part(framePart_t::GAME);
 
         // the datagrams that came since the last frame, with the times they came at
         NET_Receive();
@@ -1441,9 +1447,7 @@ void Com_Frame(void)
             }
 
             CL_Frame(msec);
-#ifndef DEDICATED
-            FrameGraph_EndFrame(started);
-#endif
+            FrameGraph_EndFrame();
 
             if (com_speeds->integer) {
                 timeAfter = Sys_Milliseconds();

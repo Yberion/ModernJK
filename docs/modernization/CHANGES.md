@@ -1,6 +1,6 @@
 # What this branch changes compared with OpenJK
 
-Last update: 28 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 67), the blends from the pose they leave (section 70), your player and the bodies drawn and posed (sections 73 and 74), the animated models' code written once (sections 75 to 82), the engines' memory (section 83).
+Last update: 28 December 2026. ModernJK compared with OpenJK `master` at `260c59c29`. The multiplayer (`src/codemp/` and the shared code it uses), and the single-player games of Jedi Academy and Jedi Outcast where a section says so: the sound (sections 33 to 36 and 38), the seed of the random numbers (section 37), the platform layer, the video rows and the picture's output stage (sections 40 to 42), the keys, the input and the menus (sections 43, 44 and 47), the main loop's wait (section 45), the gamepad (section 46), the collision and the models (sections 61 to 67), the blends from the pose they leave (section 70), your player and the bodies drawn and posed (sections 73 and 74), the animated models' code written once (sections 75 to 82), the engines' memory (section 83), the games under the sanitizers (section 84), the logs (section 86), the frame counter (section 87), the graph of the processor's and the graphics card's time (section 88).
 
 This page lists every change of the branch, with its reason and what it gives. The work follows the goals stated in the [README](README.md): no loss of precision, no compatibility constraint, as few network settings as possible, a netcode other JKA forks can reuse, Windows and Linux. The measurements in full, and the history of each change, are in the step documents of [progress/](progress/README.md).
 
@@ -69,7 +69,7 @@ This page lists every change of the branch, with its reason and what it gives. T
 52. **The games under the sanitizers**: every game type, every map of the three games and the network played on Windows and Linux under the tools that find memory read or written out of its place and what C++ leaves undefined, without a report; the defects they led to are fixed: a game of Jedi Academy saved during a scripted line no longer leaves its script stopped after the load, the Windows dedicated server starts with its output in a file, the bots no longer read a waypoint before the first (section [84](#84-the-games-under-the-sanitizers)).
 53. **A map's bot routes checked**: a map from anyone can no longer crash the server, or write in its memory, by its file of the bots' waypoints (section [85](#85-the-bots-waypoint-files)).
 54. **Logs that keep the last lines**: a crash or a fatal error leaves everything printed before it in the log, the log of the game before is kept, and writing one no longer makes the game wait for the disk (section [86](#86-the-logs)).
-55. **The processor's and the graphics card's time on the screen**: `cl_frameGraph 1` draws how long each of the two works on an image, in the three games, to see which one holds the frame rate (section [88](#88-the-graph-of-the-processors-and-the-graphics-cards-time)); `cg_drawFPS` shows the exact rate, and demos can follow one another (section [87](#87-the-frame-counter-and-the-demos-one-after-another)).
+55. **The processor's and the graphics card's time on the screen**: `cl_frameGraph 1` draws how long the game, the renderer and the graphics card work on each image, in the three games, to see which one holds the frame rate (section [88](#88-the-graph-of-the-processors-and-the-graphics-cards-time)); `cg_drawFPS` shows the exact rate, and demos can follow one another (section [87](#87-the-frame-counter-and-the-demos-one-after-another)).
 56. **The price**: a branch client and an OpenJK server (or the reverse) do not understand each other, and demos of one do not play on the other.
 
 ### Delays before and now
@@ -2038,7 +2038,7 @@ The work: [progress/step-15-platform.md](progress/step-15-platform.md) section 1
 |---|---|---|
 | a gamepad plugged | nothing read | read at once, found within a second when plugged while playing |
 | the settings | `in_joystick` to turn on, `in_joystickNo`, `in_joystickUseAnalog`, `joy_threshold` | none needed; `in_gamepadDeadZone`, `in_gamepadYawSpeed`, `in_gamepadPitchSpeed`, `in_gamepadCurve`, `in_gamepadSwapSticks`, `in_gamepadInvertX`, `in_gamepadInvertY`, `in_gamepadRumble`, `in_gamepadDirectInput` to tune |
-| a gamepad left plugged in (28 December 2026) | | `in_gamepad 0`, or "Use the gamepad: No", the first row of the "Gamepad" category: SDL's gamepads stopped, nothing read, no vibration |
+| a gamepad left plugged in (28 December 2026) | read only once `in_joystick` was turned on | `in_gamepad 0`, or "Use the gamepad: No" in the "Gamepad" category: SDL's gamepads stopped, nothing read, no vibration |
 | a button in a bind | `JOY3`, whatever the device called button 3 | `PAD_SOUTH`, `PAD_L1`, `PAD_L2`...: the same button on every gamepad |
 | the menus with a gamepad | not driven | driven, the pointer hidden meanwhile |
 | vibrations | none (`use_ff` was read by nothing) | four sources, one setting from off to full |
@@ -3601,13 +3601,15 @@ The work: [progress/step-27-logs.md](progress/step-27-logs.md).
 | fix | before | now |
 |---|---|---|
 | `cg_drawFPS` at 144 images a second | 141 to 145 | 144 |
-| the same, just after one image that took some 20 ms | about 105, that image counted as if it were eight | 141, the true rate |
+| the same, just after one image of 20 ms (computed) | 128, that image counted as if it were eight | 142, the true rate |
 | `set nextdemo "demo b"`, then `demo a` | the main menu after `a` | `b` plays after `a`; `set nextdemo quit` leaves the game |
+| `a` left before its end, an error in it, or a broken file | the main menu | the main menu, and `nextdemo` is forgotten |
 
 <details>
 <summary>Technical details</summary>
 
 - The counter: `src/shared/cgame/cg_frame_rate.h`, one for the three games, in place of the code each `cg_draw.cpp` had; its test, `test/cgame/cg_frame_rate.cpp`, plays rates from 30 to 333 on a clock of whole milliseconds.
+- After a stop of the drawing (the counter turned off and on, a cinematic), the counter takes up to a second to be right again: the stop is in the time it counts, as before.
 - `CL_DemoCompleted` puts the command of `nextdemo` in the command buffer before the disconnection, whose `Q_Error(ERR_DISCONNECT)` leaves the function. In a script, the commands left in the buffer run first.
 
 </details>
@@ -3616,28 +3618,31 @@ The work: [progress/step-27-logs.md](progress/step-27-logs.md).
 
 **Before.** Nothing in the game told how long the graphics card worked; `com_speeds` prints the processor's times in whole milliseconds, where an image takes one or two.
 
-**Now.** `cl_frameGraph 1` draws a graph at the right of the screen, above the multiplayer's lagometer, in the three games: the processor's time for an image in blue, the graphics card's in orange, their means above it in hundredths of a millisecond. A column is 50 ms of real time, the graph 4.8 seconds. Its height follows the game (from 1 to 100 ms, written in it); a hitch is cut at the top.
+**Now.** `cl_frameGraph 1` draws a graph at the right of the screen, above the multiplayer's lagometer, in the three games. For each image: the game's time in dark blue, the renderer's above it in light blue (the graphics driver it calls included), the time the processor waits for the graphics card in grey, and the graphics card's own time as an orange mark. Their means are written above, with the swap's (the image given to the window, which with the vertical sync waits for the screen). A column is 50 ms of real time, the graph 4.8 seconds. Its height follows the game (from 1 to 100 ms, written beside it); a hitch of a whole column is cut at the top.
 
-**Why.** The two work at the same time, each on its own image: the longer one holds the frame rate. A work moved from the processor to the graphics card, as plan step 25's renderer will do, is a gain only if the longer of the two gets shorter, the data's way to the card included.
+**Why.** The processor and the graphics card work at the same time, each on its own image, unless the processor waits for the card in the middle of one: the longer of the two holds the frame rate. A work moved from the processor to the graphics card, as plan step 25's renderer will do, is a gain only if the longer one gets shorter, the data's way to the card included. The game's part is what no renderer changes.
 
-**Gain.** Today, on the development machine (RTX 5070 Ti, Ryzen 9 9950X3D, 1920 by 1080, 28 December 2026, a look and not a benchmark), the processor holds the rate everywhere:
+**Gain.** The parts add up to the images a second the counter shows: checked on 28 December 2026 on still scenes, uncapped, on the development machine (RTX 5070 Ti, Ryzen 9 9950X3D, 1920 by 1080):
 
-| scene | processor | graphics card |
-|---|---|---|
-| the multiplayer, `bench_ffa3` of step 25, the defaults | 1.4 ms | 0.15 ms |
-| the same, multisampling 8, dynamic glow, trilinear filtering | 2.0 ms | 0.85 ms |
-| Jedi Academy, `t2_rancor` | 1.05 ms | 0.11 ms |
-| Jedi Outcast, `yavin_swamp` | 0.95 ms | 0.18 ms |
+| still scene | game | renderer | wait | swap | the sum gives | the counter | graphics card |
+|---|---|---|---|---|---|---|---|
+| `mp/ctf2`, the defaults | 0.05 ms | 0.60 ms | 0.24 ms | 0.11 ms | 1,000 | 1,009 | 0.14 ms |
+| the same, `r_flares 0` | 0.05 ms | 0.60 ms | 0 | 0.09 ms | 1,351 | 1,373 | 0.12 ms |
+| `mp/ffa3`, the defaults | 0.06 ms | 0.78 ms | 0 | 0.08 ms | 1,087 | 1,095 | 0.14 ms |
+| the same, `r_finish 1` | 0.06 ms | 0.78 ms | 0.05 ms | 0.09 ms | 1,020 | 1,019 | 0.14 ms |
+| the same, `r_DynamicGlow 1` | 0.06 ms | 0.79 ms | 0.21 ms | 0.09 ms | 870 | 867 | 0.26 ms |
+| the same, with the vertical sync (359 Hz) | 0.09 ms | 0.75 ms | 0.24 ms | 1.71 ms | 358 | 359 | 0.23 ms |
 
-The two multiplayer lines hold the demo's load and a screenshot in the processor's mean. The graphics card's times agree with PresentMon's on the same demo (0.20 and 0.91 ms on 14 December 2026, the card's clock then held at its base).
+A flare on the screen costs a fourth of the frame rate there: the renderer reads a pixel back to know whether something hides it, and waits. The driver's own share is not in the graph; a profile gives it ([progress/step-25-renderer.md](progress/step-25-renderer.md) section 3.4).
 
-**Cost.** Nothing while it is off. On, the graph is itself drawn, some two hundred rectangles, and is in the times it shows (not measured).
+**Cost.** Next to nothing while it is off (a test at each change of part, a setting looked up at each image). On, the graph is itself drawn and is in the times it shows; no difference seen in the frame rate, within the runs' own spread.
 
 <details>
 <summary>Technical details</summary>
 
-- The processor's time is the main thread's, from the end of the wait between two frames to the end of the frame, without the wait for the window's swap: the game, the server when it is hosted, the sound's calls and the renderer's; not the driver's own threads. On a screen without anything in 3D the renderer's `glFinish` before the swap counts in it.
-- The graphics card's time: two `GL_TIMESTAMP` queries an image (OpenGL 3.3; "GPU none" without them), at the image's first command and after its last one, read once the card has answered, up to eight images later.
-- `src/shared/client/frame_times.h` (the times by slices), `src/shared/client/engine/frame_graph.cpp` (the graph, compiled by each client), `src/shared/rd-common/output/gpu_timer.h` (the queries); the renderers tell the engine through a new import, `GraphicsTime` (`REF_API_VERSION` 25 in the multiplayer, 29 in the single player).
+- The processor's time is the main thread's, cut in parts that follow one another (`framePart_t`): the wait between two frames, not shown; the game, that is the engine, the modules, the sound, the server when it is hosted and the commands made between two frames; the renderer, that is a scene prepared and the commands of an image executed (what the game adds to a scene, a few hundredths of a millisecond, is in the game's); the waits for the card (`glFinish`, `glReadPixels`); the swap. The driver's own threads are not in it.
+- The graphics card's time: `GL_TIMESTAMP` queries (OpenGL 3.3; "GPU none" without them) at the image's first command and after its last one, and around each wait of the processor's, during which the card has nothing to do. They are read once the card has answered. Between two waits, a moment when the card is short of commands still counts. A card slows its clock when it has little to do: two renderers are compared at the same frame rate, or with the clock locked; PresentMon's measures stay step 25's.
+- The means and the height leave out one slice of twenty, the longest: a load or a screenshot does not hide the rest. The mean of a slice hides a hitch shorter than it at a high frame rate: at 333 images a second, an image of 10 ms raises its column by half a millisecond.
+- `src/shared/client/frame_times.h` (the times by slices), `src/shared/client/engine/frame_graph.cpp` (the parts and the graph, compiled by each client), `src/shared/rd-common/output/gpu_timer.h` (the queries), `RendererPart` and `CardWait` in `src/shared/rd-common/output/engine/engine.h`; the renderers tell the engine through two imports, `GraphicsTime` and `FramePart` (`REF_API_VERSION` 26 in the multiplayer, 30 in the single player).
 
 </details>

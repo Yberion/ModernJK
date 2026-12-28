@@ -96,8 +96,8 @@ LANG_ENGLISH        "Use the gamepad:"
 LANG_FRENCH         "Utiliser la manette :"
 
 REFERENCE           GAMEPAD_USE_DESC
-LANG_ENGLISH        "If No, a gamepad left plugged in does nothing and does not vibrate."
-LANG_FRENCH         "Si Non, une manette laissée branchée ne fait rien et ne vibre pas."
+LANG_ENGLISH        "If No, a gamepad left plugged in does nothing and does not vibrate; the mouse or the keyboard turns it on again."
+LANG_FRENCH         "Si Non, une manette branchée ne fait rien et ne vibre pas; la souris ou le clavier permet de la rallumer."
 
 REFERENCE           GAMEPAD_DEADZONE
 LANG_ENGLISH        "Stick dead zone:"

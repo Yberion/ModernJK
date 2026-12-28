@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <server/exe_headers.h>
 
 #include "tr_local.h"
+#include <shared/rd-common/output/engine/engine.h>
 
 int r_firstSceneDrawSurf;
 
@@ -272,6 +273,8 @@ void RE_RenderScene(const refdef_t* fd)
     if (!tr.registered) {
         return;
     }
+    // until the end of the block, the time is the renderer's (cl_frameGraph)
+    const RendererPart part;
     GLimp_LogComment("====== RE_RenderScene =====\n");
 
     if (r_norefresh->integer) {

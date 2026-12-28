@@ -96,8 +96,8 @@ LANG_ENGLISH        "Use the gamepad:"
 LANG_GERMAN         "Gamepad benutzen:"
 
 REFERENCE           GAMEPAD_USE_DESC
-LANG_ENGLISH        "If No, a gamepad left plugged in does nothing and does not vibrate."
-LANG_GERMAN         "Bei Nein tut ein angeschlossenes Gamepad nichts und vibriert nicht."
+LANG_ENGLISH        "If No, a gamepad left plugged in does nothing and does not vibrate; the mouse or the keyboard turns it on again."
+LANG_GERMAN         "Bei Nein tut ein angeschlossenes Gamepad nichts und vibriert nicht; Maus oder Tastatur schalten es wieder ein."
 
 REFERENCE           GAMEPAD_DEADZONE
 LANG_ENGLISH        "Stick dead zone:"
@@ -109,7 +109,7 @@ LANG_GERMAN         "Wie weit ein Stick aus der Mitte bewegt werden muss, bevor 
 
 REFERENCE           GAMEPAD_LOOK_H
 LANG_ENGLISH        "Look speed, horizontal:"
-LANG_GERMAN         "Blickgeschwindigkeit, horizontal:"
+LANG_GERMAN         "Blicktempo, horizontal:"
 
 REFERENCE           GAMEPAD_LOOK_H_DESC
 LANG_ENGLISH        "How fast the view turns left and right with the stick pushed fully."
@@ -117,7 +117,7 @@ LANG_GERMAN         "Wie schnell sich die Sicht bei voll gedrücktem Stick nach l
 
 REFERENCE           GAMEPAD_LOOK_V
 LANG_ENGLISH        "Look speed, vertical:"
-LANG_GERMAN         "Blickgeschwindigkeit, vertikal:"
+LANG_GERMAN         "Blicktempo, vertikal:"
 
 REFERENCE           GAMEPAD_LOOK_V_DESC
 LANG_ENGLISH        "How fast the view turns up and down with the stick pushed fully."
