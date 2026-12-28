@@ -2,40 +2,153 @@
 
 ModernJK is a fork of [OpenJK](https://github.com/JACoders/OpenJK) that modernizes three games: the multiplayer of Jedi Academy, its single player, and the single player of Jedi Outcast. The work is in progress.
 
-### What it brings
+## What it brings
 
-The multiplayer:
+### Rewritten from scratch
 
-- **The network**: a new codec in both directions, its messages about 2.5 times smaller. No network setting is left to the player: the game fixes or computes them.
-- **The tick**: the server runs 100 times a second, the game's rules still 20 times. The other players are drawn 7 to 11 ms behind the server's news (about 30 with OpenJK's default), and every frame rate plays the same.
-- **The prediction**: your player, your vehicle, the other players, the doors, the lifts and the missiles are drawn where the server has them. Shots land where you aim.
-- **The same game on Windows and Linux**: the same functions, random numbers and roundings, to the bit.
+The old code of these parts is gone. The new one is shared by the three games (the network's messages are the multiplayer's alone).
 
-The three games:
+| part | in OpenJK | rewritten as | where |
+|---|---|---|---|
+| **The sound** | the original mixer: 32 channels, no reverb | a sound module on OpenAL Soft, with the reverb of each map | `src/shared/sound` |
+| **The window, the keyboard and the mouse** | SDL 2 and a layer inherited from ioquake3 | a new layer on SDL 3 | `src/shared/platform` |
+| **The gamepad** | one joystick chosen by its number, without a layout | every gamepad SDL 3 knows, as soon as it is plugged in | `src/shared/platform/gamepad` |
+| **The brightness and the anti-aliasing** | the brightness changed the colours of the whole screen | both applied by the game to its own picture | `src/shared/rd-common/output` |
+| **The network's messages** | a bit stream and one fixed Huffman table | a codec of its own, trained on recorded games | `src/codemp/netcodec` |
+| **The memory** | two memory managers, one in each engine | one, with a third of the blocks | `src/shared/memory` |
+| **The logs** | the last lines lost in a crash | written by a thread, nothing lost in a crash | `src/shared/logs` |
+| **The build** | OpenJK's CMake files | one CMake project with presets, every library built with it | `CMakeLists.txt`, `cmake` |
 
-- **The maps and the collision**: the code of the BSP maps and of the traces written once, computed in double. The curved surfaces stop what is drawn, a room behind a closed door is no longer drawn, a damaged map is refused instead of read.
-- **The models and the animations**: a blow or a shot hits the drawn body, and the saber is followed along its real path. The limbs keep their length and the animations blend without a jump.
-- **The sound**: played by OpenAL Soft, 64 sounds at once, with each map's reverb by rooms and the walls that muffle. It is heard sooner, reads FLAC, WAV, Ogg Vorbis and MP3, and its output is chosen in the menus.
-- **The window, the mouse and the gamepad**: a new layer on SDL 3, with borderless and exclusive fullscreen, Wayland on Linux, and gamepads with their rumble.
-- **The settings**: the brightness no longer changes the whole desktop, the anti-aliasing is applied without a restart, and the frame rate is the one you ask.
-- **The loads**: the textures are no longer compressed while they load. The single player's maps load about three times as fast, for more video memory.
-- **The memory**: one memory system, which no longer grows at each change of a video setting.
+### Largely rewritten
 
-The two single players:
+These parts keep a piece of the original on purpose, so that the games still answer as they did.
 
-- **Your player answers at once**: it moves on the screen 0 ms after its command, where it took 59 to 66. The blows and the shots are judged on the bodies as the server poses them.
+| part | what is new | what is kept | where |
+|---|---|---|---|
+| **The server's tick** (multiplayer) | the movement and the sending, 100 times a second; the clocks, the prediction | the rules of the game, 20 times a second | `src/codemp/server`, `src/codemp/game` |
+| **The collision with the maps** | the search through a hierarchy of boxes, the reading of the map's file, the curved surfaces, the double precision | how a box or a shot is stopped by a wall | `src/shared/collision` |
+| **The animated models** (Ghoul2) | the skeletons' computation, the blends between animations, the hits on the models, the reading of their files; one code instead of up to three copies | the ragdoll, the cut limbs, the gore | `src/shared/ghoul2` |
+| **The menus, the binds and the console** | the way through the menus by the keyboard or a gamepad, the text fields, the reading of the menus' files; one code instead of two copies | the menus themselves and their scripts | `src/shared/ui`, `src/shared/client` |
 
-The code:
+**Not rewritten yet**: the renderer. The games still draw with the original OpenGL renderers, which a new one is planned to replace.
 
-- C++23, 64-bit, one CMake project with presets, every library built with it, every printed text checked at compile time ({fmt}).
+### The network and the server (multiplayer)
 
-### What it is not
+The messages are rewritten from scratch, the server's tick largely.
+
+- The server runs and sends **100 times a second**. The rules of the game (saber, force powers, weapons, damage) still run 20 times, so that the fights keep their balance.
+- The messages are **about 2.5 times smaller** for the same values, which pays for most of the higher rate.
+- **Every player is equal**: the same movement and the same delay from a key to the server at 100, 125 or 333 frames a second.
+- **No network setting is left** (`rate`, `snaps`, `cl_maxpackets`...): the game fixes or computes them.
+- A packet is dated when it arrives, by a thread of its own, not when the game gets to it.
+- The positions reach the client exactly as the server holds them, and **Windows and Linux compute the same game, to the bit**: the same mathematical functions, random numbers and roundings.
+- A demo is complete even after lost packets, about 12 MB an hour with ten bots, and `nextdemo` plays one after another.
+
+### The fights (multiplayer)
+
+- **The other players are drawn 7 to 11 ms behind the server's news**, where OpenJK's default gives about 30 ms, and never at a guessed place.
+- **The saber cuts where it is drawn**: the server follows the blade's real path at each of its 100 ticks, 50 to 90 ms nearer the player's command than before. The clashes are resolved once every blade has been followed, so that a player's number in the list decides nothing.
+- **A hit is a hit on the drawn body**: the blade, the shot or the missile is tested on the model's own triangles.
+- **Shots land where you aim**, at the centre of the screen.
+- Your player, your vehicle, the doors, the lifts and the missiles are predicted and drawn where the server has them: a fast lift is drawn 4 units from its place where it was 24, a walking AT-ST under your control less than 1 where it was 16.
+
+### The animations
+
+The computation of the poses and the blends between two animations are rewritten, once for the three games.
+
+A strong attack, seen by the server. Each red line follows one point of the blade during the swing:
+
+| with the original blends | now |
+|---|---|
+| ![The lines fold and cross at the start of the swing: the blade jumps](docs/images/blade-before.jpg) | ![The lines are side by side arcs: the blade follows its swing](docs/images/blade-after.jpg) |
+
+- **An animation blends into the next without folding the arm.** Half way between two poses far apart, the arm was squashed and flipped, and the blade jumped with it, on the screen and in the hits.
+- **A blend starts from the pose you see.** At a change of animation, a swing that bounces for example, the blade could jump by 95 units; it now moves by 10 at most.
+- **An arm or a leg keeps its length** between two frames of its animation. In a strong attack the hand was pulled in to 59 % of its length half way.
+- An animation played backwards no longer starts with a frame of another one.
+- **The other players' blades are drawn where the server has them**: 1.8 units apart on average, where it was 4.3 (at 125 frames a second and 25 ms each way).
+- In the single players, the torso no longer jerks when an attack begins or ends in motion: 11.5 degrees in one image at most in the same scene, where it was 62.
+
+### The sound
+
+Rewritten from scratch, on OpenAL Soft.
+
+- **64 sounds at once** instead of 32, the loudest where you stand. The others go on silently and come back when they become loud enough; a new sound no longer cuts the oldest.
+- **The reverb of each map**, as its designers made it for the sound cards of the time (EAX), unheard since those cards are gone: the hall you stand in, the next room through its door, the walls and pillars that muffle what is behind them.
+- **It is heard sooner**: about 50 ms from the game to the system's mix, against 110 to 116.
+- A real Doppler effect, a muffled sound under water, and a loudness measured against the standard of the games played at home (ASWG-R001).
+- The output is **chosen in the menus**, and followed when a headset is unplugged and plugged back in. The game can be muted while it is not in front.
+- FLAC, WAV, Ogg Vorbis and MP3 files.
+
+### The window, the mouse and the keyboard
+
+Rewritten from scratch, on SDL 3.
+
+- **Window, borderless and exclusive fullscreen.** Alt+Enter, another resolution or another screen is applied in 5 to 18 ms, without a restart of the video (about half a second to three quarters before).
+- The menus list **the screen's own resolutions and refresh rates**, and every screen by its name.
+- Wayland and X11 on Linux. SDL 3 and OpenAL Soft are built with the game: no library to put beside it.
+- A key is dated when it moves, to the nanosecond, and the mouse's movement is never rounded: the same precision at every frame rate.
+- In the menus the pointer is the system's own: it moves at the desktop's speed and leaves the window freely.
+- **The frame rate is the one you ask**: `com_maxfps 144` gives 144 frames a second, where it gave 166.
+
+| | |
+|---|---|
+| ![The video page of the menus: display, screen, resolution, refresh rate](docs/images/menu-video.jpg) | ![The second video page: brightness, anti-aliasing](docs/images/menu-more-video.jpg) |
+| ![The sound page: device, volumes, reverb, mute when unfocused](docs/images/menu-sound.jpg) | ![The gamepad page](docs/images/menu-gamepad.jpg) |
+
+### The gamepad
+
+Rewritten from scratch, on SDL 3.
+
+- It works as soon as it is plugged in, during a game too, and can be turned off in the menus.
+- A bind names a button by its place (`bind PAD_SOUTH +moveup`), the same on an Xbox, a PlayStation or a Nintendo gamepad; the menus show what is printed on yours.
+- The left stick moves at the speed of its push and the right one looks, with a dead zone, a response curve, two speeds and inverted axes to set.
+- It drives the menus, and it vibrates with the game: an explosion, a hit taken, a shot, a clash of sabers.
+
+### The picture
+
+- **The brightness changes the game alone**, at once, in a window as in fullscreen; the desktop keeps its colours, and a screenshot shows what the screen shows. Dark gradients no longer show bands.
+- **Anti-aliasing in the menus** (2x, 4x, 8x), applied without a restart.
+- The textures are loaded as they are, no longer compressed by the graphics driver: the single player's maps load **about three times as fast**, for more video memory.
+- A room behind a closed door is no longer drawn.
+
+### The maps and the files
+
+- **The curved surfaces stop what is drawn**: no shot passes between two curved walls or through a lamp any more.
+- **A damaged or malicious file is refused with a message** (a map, a model, a menu, a bot's routes) instead of crashing the game or writing in its memory. The checks were run on a thousand models and 144 maps, mods included.
+
+### The single players
+
+- **Your player moves with your key**: on the screen 0 ms after its command, where it took 59 to 66 ms. The shots leave the muzzle with their sound.
+- The blows and the shots are judged on the bodies as they are, no longer on what the last image had drawn.
+- Jedi Outcast's single player has everything above that is not the multiplayer's own.
+
+### What the game shows of itself
+
+Two graphs at the right of the screen, one above the other:
+
+| | |
+|---|---|
+| <img src="docs/images/frame-graph.png" alt="The frame graph" width="351"> | **`cl_frameGraph 1`**, in the three games: where the time of an image goes. The game in dark blue, the renderer in light blue, the time lost waiting for the graphics card in grey, and the graphics card's own time as an orange line. The processor and the graphics card work at the same time: the longer of the two holds the frame rate. (The tall column is this screenshot being written.) |
+| <img src="docs/images/lagometer.png" alt="The lagometer" width="291"> | **`cg_lagometer 1`**, in a game on a server, rewritten to count in time (2.4 seconds at every frame rate). From the top: how long your commands wait at the server (cyan; magenta for one that came too late), how far behind the server's news the others are drawn (blue; yellow when the news is late), the ping (green), a lost snapshot (red). |
+
+Also `cg_drawFPS 1`, exact, `netstats` and `svnetstats` for the network and the server's time, `soundinfo` for the sound, and `r_debugSurface 1`, which draws the collision around you (with the cheats on).
+
+### And the rest
+
+- Dozens of defects of the original games found on the way are fixed: a crash, a rule that read the wrong number, a script that stopped. They are listed with the others.
+- The log keeps its last lines when the game crashes, and the log of the game before is kept.
+- The code is in C++23, 64-bit, in one CMake project where every library is built with the game; a printed text whose format is wrong does not compile ({fmt}).
+
+Every change, with its measures before and now, is in **[what ModernJK changes compared with OpenJK](docs/modernization/CHANGES.md)**.
+
+## What it is not
 
 ModernJK is not compatible with OpenJK or the base game: a ModernJK client does not play on their servers, and their demos do not play on ModernJK. **Backward compatibility is not a goal**: the protocol, the file formats, the settings and the game's own code change wherever that gives a better result, and the bugs found on the way are fixed even when the fix changes how the game plays. Every change is listed in [CHANGES.md](docs/modernization/CHANGES.md).
 
-### How it is checked
+## How it is checked
 
-- **Tests**: 25 test programs, run with MSVC and clang (llvm-mingw) on Windows, with GCC and Clang on Linux.
+- **Tests**: 27 test programs, run with MSVC and clang (llvm-mingw) on Windows, with GCC and Clang on Linux.
 - **Scripted scenarios** (multiplayer): 297 small scenes played by bots on a server (sabers, weapons, force powers, flags, vehicles), their results compared with the recorded ones. A difference is either a regression, which is fixed, or a change that is wanted: it is then explained and recorded as the new reference ([GOLDEN.md](docs/modernization/tools/gamestats/GOLDEN.md)).
 - **The sanitizers**, which find memory read or written out of its place or never freed, what C++ leaves undefined and two threads on the same data: every multiplayer game type, hosted by the dedicated server and by a client, and every map of the three games, and the scenarios above, played without a report ([step-28-sanitizers.md](docs/modernization/progress/step-28-sanitizers.md)):
 
@@ -46,7 +159,7 @@ ModernJK is not compatible with OpenJK or the base game: a ModernJK client does 
   | Linux, GCC | ✅ | ✅ | ✅ | not run |
   | Linux, Clang | ✅ | ✅ | ✅ | ✅ (a server, a client that joins it, a hosted game) |
 
-- **Fuzzing**: the network's messages, the sounds, the maps and the models read from random data.
+- **Fuzzing**: the network's messages, the sounds, the maps, the models and the calls the games make to them, the menus' files and the memory, given random data.
 - **By hand**, for what changes in the game.
 
 ## Documentation
@@ -128,7 +241,7 @@ sudo apt install libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-d
 | `linux-gcc-server` | the dedicated server and the multiplayer game module (the servers' build) |
 | `linux-gcc-debug-lto` | everything, in Debug with link-time optimization: a check of the types and declarations across files, which `validate.sh` builds |
 | `windows-msvc-asan`, `windows-clang-asan`, `linux-gcc-asan`, `linux-clang-asan` | everything, with AddressSanitizer (and UndefinedBehaviorSanitizer but with MSVC) |
-| `windows-clang-fuzz` | the fuzzers: the network codec's and the sound decoders' |
+| `windows-clang-fuzz` | the fuzzers: the network codec's, the sound's, the collision's, the models', the menus' and the memory's |
 | `windows-clang-tidy`, `windows-clang-cppcheck` | everything, with the report of clang-tidy or cppcheck |
 
 The Release presets build with link-time optimization, the Debug and sanitizer presets without. Everything: the multiplayer client and dedicated server with their renderer and modules, the single-player games of Jedi Academy and Jedi Outcast, a `z_ModernJK.pk3` for each game (from `assets/jka`, installed in `JediAcademy/base`, and `assets/jk2`, in `JediOutcast/base`), the tests, the network codec's benchmarks and tools. The full checks (`validate.sh`, `validate.bat`) are in "How to resume" of [the progress page](docs/modernization/progress/README.md).
