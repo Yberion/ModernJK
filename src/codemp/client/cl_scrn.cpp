@@ -395,6 +395,7 @@ void SCR_Init(void)
     cl_graphheight = Cvar_Get("graphheight", "32", cvarFlags_t::CVAR_CHEAT);
     cl_graphscale = Cvar_Get("graphscale", "1", cvarFlags_t::CVAR_CHEAT);
     cl_graphshift = Cvar_Get("graphshift", "0", cvarFlags_t::CVAR_CHEAT);
+    FrameGraph_Init();
 
     scr_initialized = true;
 }
@@ -477,6 +478,8 @@ void SCR_DrawScreenField(stereoFrame_t stereoFrame)
     if (cl_debuggraph->integer || cl_timegraph->integer || cl_debugMove->integer) {
         SCR_DrawDebugGraph();
     }
+
+    FrameGraph_Draw();
 }
 
 /*

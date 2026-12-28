@@ -2817,10 +2817,43 @@
 		{
 			name				gamepad
 			group				gamepadcontrols
+			type				ITEM_TYPE_YESNO
+			text				@MODERNJK_GAMEPAD_USE
+			cvar				"in_gamepad"
+			rect				260 188 340 14
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			174
+			textaligny			0
+			font				4
+			textscale			1
+			forecolor			.615 .615 .956 0.0
+			visible			0 
+			descText			@MODERNJK_GAMEPAD_USE_DESC
+			action 
+			{ 
+				play			sound/interface/button1
+			}
+
+			mouseenter 
+			{ 
+				show			button_glow
+				setitemrect		button_glow	260 186 340 20
+			}
+
+			mouseexit 
+			{ 
+				hide			button_glow
+			}			
+		}
+
+		itemDef 
+		{
+			name				gamepad
+			group				gamepadcontrols
 			type				ITEM_TYPE_SLIDER
 			text				@MODERNJK_GAMEPAD_DEADZONE
 			cvarfloat			"in_gamepadDeadZone" 0.15 0 0.5
-			rect				260 188 340 14
+			rect				260 209 340 14
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			174
 			textaligny			0
@@ -2837,7 +2870,7 @@
 			mouseenter 
 			{ 
 				show			button_glow
-				setitemrect		button_glow	260 186 340 20
+				setitemrect		button_glow	260 207 340 20
 			}
 			mouseexit 
 			{ 
@@ -2852,7 +2885,7 @@
 			type				ITEM_TYPE_SLIDER
 			text				@MODERNJK_GAMEPAD_LOOK_H
 			cvarfloat			"in_gamepadYawSpeed" 240 60 480
-			rect				260 212 340 14
+			rect				260 230 340 14
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			174
 			textaligny			0
@@ -2869,7 +2902,7 @@
 			mouseenter 
 			{ 
 				show			button_glow
-				setitemrect		button_glow	260 210 340 20
+				setitemrect		button_glow	260 228 340 20
 			}
 			mouseexit 
 			{ 
@@ -2884,7 +2917,7 @@
 			type				ITEM_TYPE_SLIDER
 			text				@MODERNJK_GAMEPAD_LOOK_V
 			cvarfloat			"in_gamepadPitchSpeed" 180 45 360
-			rect				260 236 340 14
+			rect				260 251 340 14
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			174
 			textaligny			0
@@ -2901,7 +2934,7 @@
 			mouseenter 
 			{ 
 				show			button_glow
-				setitemrect		button_glow	260 234 340 20
+				setitemrect		button_glow	260 249 340 20
 			}
 			mouseexit 
 			{ 
@@ -2922,7 +2955,7 @@
 				@MODERNJK_GAMEPAD_QUADRATIC	1
 				@MODERNJK_GAMEPAD_CUBIC	2
 			}
-			rect				260 260 340 14
+			rect				260 272 340 14
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			174
 			textaligny			0
@@ -2939,7 +2972,7 @@
 			mouseenter 
 			{ 
 				show			button_glow
-				setitemrect		button_glow	260 258 340 20
+				setitemrect		button_glow	260 270 340 20
 			}
 
 			mouseexit 
@@ -2955,7 +2988,7 @@
 			type				ITEM_TYPE_YESNO
 			text				@MODERNJK_GAMEPAD_INVERT_X
 			cvar				"in_gamepadInvertX"
-			rect				260 284 340 14
+			rect				260 293 340 14
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			174
 			textaligny			0
@@ -2972,7 +3005,7 @@
 			mouseenter 
 			{ 
 				show			button_glow
-				setitemrect		button_glow	260 282 340 20
+				setitemrect		button_glow	260 291 340 20
 			}
 
 			mouseexit 
@@ -2988,7 +3021,7 @@
 			type				ITEM_TYPE_YESNO
 			text				@MODERNJK_GAMEPAD_INVERT_Y
 			cvar				"in_gamepadInvertY"
-			rect				260 308 340 14
+			rect				260 314 340 14
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			174
 			textaligny			0
@@ -3005,7 +3038,7 @@
 			mouseenter 
 			{ 
 				show			button_glow
-				setitemrect		button_glow	260 306 340 20
+				setitemrect		button_glow	260 312 340 20
 			}
 
 			mouseexit 
@@ -3021,7 +3054,7 @@
 			type				ITEM_TYPE_YESNO
 			text				@MODERNJK_GAMEPAD_SWAP
 			cvar				"in_gamepadSwapSticks"
-			rect				260 332 340 14
+			rect				260 335 340 14
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			174
 			textaligny			0
@@ -3038,7 +3071,7 @@
 			mouseenter 
 			{ 
 				show			button_glow
-				setitemrect		button_glow	260 330 340 20
+				setitemrect		button_glow	260 333 340 20
 			}
 
 			mouseexit 
@@ -3088,7 +3121,7 @@
 			cvar				"in_gamepadDirectInput"
 			cvarTest			"in_gamepadDirectInputAvailable"
 			showCvar			{ 1 }
-			rect				260 380 340 14
+			rect				260 377 340 14
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			174
 			textaligny			0
@@ -3105,7 +3138,7 @@
 			mouseenter 
 			{ 
 				show			button_glow
-				setitemrect		button_glow	260 378 340 20
+				setitemrect		button_glow	260 375 340 20
 			}
 
 			mouseexit 

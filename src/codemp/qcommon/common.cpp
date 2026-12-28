@@ -32,6 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <shared/qcommon/q_pacing.h>
 #include <shared/sys/sys_local.h>
 #ifndef DEDICATED
+#include <shared/client/engine/frame_graph.h>
 #include <shared/platform/engine/engine.h>
 #endif
 #if defined(_WIN32)
@@ -1440,6 +1441,9 @@ void Com_Frame(void)
             }
 
             CL_Frame(msec);
+#ifndef DEDICATED
+            FrameGraph_EndFrame(started);
+#endif
 
             if (com_speeds->integer) {
                 timeAfter = Sys_Milliseconds();

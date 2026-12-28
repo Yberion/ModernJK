@@ -16,6 +16,7 @@ What happens to every image of the three games between the renderer's last drawi
 | `Output_Resize` | when the window's size changed, between two images (the renderer's export `DisplayChanged`, once `glConfig` has the new size) | makes the scene's images again at `glConfig`'s size, the pass kept; a warning when the driver refuses them, the images then as they were |
 | `Output_MakeReadable` | before the renderer reads its picture: the dynamic glow's copies, the distortion's capture, the post-render entities' copy, a flare's pixel of depth, the overdraw's stencil, the single player's dissolve | makes the region readable (resolved when multisampled) |
 | `Output_Present` | before the swap (`RB_SwapBuffers`), the splash, and before a capture reads the window (`RB_ReadPixels`) | draws the scene into the window's back buffer with `r_gamma` and the dither |
+| `Output_BeginImage`, `Output_EndImage` | at an image's first command (`RB_DrawBuffer`) and after its last one (`RB_SwapBuffers`, after `Output_Present`) | while `cl_frameGraph` is on, the graphics card's time between the two, told to the engine some images later (`GraphicsTime`); nothing without OpenGL 3.3's timestamps |
 | `Output_PrintInfo` | in `gfxinfo` | the line `OUTPUT: RGBA16, 4 samples` |
 
 ## Rules

@@ -26,6 +26,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 void RunButtonTests();
 // a text field's editing and what it shows (field.cpp)
 void RunFieldTests();
+// the times of the last images, by slices of real time (frame_times.cpp)
+void RunFrameTimesTests();
 // the keys' names and the free codes (keynames.cpp)
 void RunKeyNamesTests();
 // a gamepad's shakes, of which the motors run the strongest (rumble.cpp)

@@ -47,6 +47,7 @@ Last update: 27 December 2026: plan step 27 (the logs) done, the VM validations 
 
 ## Next actions
 
+1. **28 December 2026: four points of plan step 16 done ([../CHANGES.md](../CHANGES.md) sections 46, 87 and 88): the gamepad turned off (`in_gamepad`), `cg_drawFPS` exact, a demo's `nextdemo` run, the graph of the processor's and the graphics card's time (`cl_frameGraph`); checked with clang on Windows, the VM validations to make. The gamepad to try by hand. Next: to be decided; step 25 waits for ArcadiaRenderer.**
 1. **27 December 2026: plan step 27 done ([step-27-logs.md](step-27-logs.md)): one library for the logs, nothing lost in a crash, the dedicated server's own log, its stop in order on Linux. Next: to be decided; step 25 waits for ArcadiaRenderer.**
 1. **24 December 2026: plan steps 28 and 31 done ([step-28-sanitizers.md](step-28-sanitizers.md)): every game type, every map of the three games, the network and the scenarios without a report on the four toolchains. Next: to be decided; step 25 waits for ArcadiaRenderer.**
 1. **24 December 2026: plan step 39 done ([step-39-sp-loads.md](step-39-sp-loads.md)): `r_ext_compress_textures` 0 in the single player too, for 450 to 640 MB more of video memory. Next: steps 28 (the game under the sanitizers) and 31 (the Windows programs started without a debugger), together, while step 25 waits for ArcadiaRenderer.**
@@ -262,7 +263,6 @@ Last update: 27 December 2026: plan step 27 (the logs) done, the VM validations 
 
 - The menus driven by the keyboard alone (27 November 2026, found by hand in the setup menus of the three games): Enter on a category's button gives the focus to none of its rows (the single player's Display button alone does, by its script), the arrows step through every item of the menu in its file's order, and Enter on a row of choices reached by the arrows changes nothing unless the mouse's pointer is over it (it shows "Apply" then). To fix in plan step 15's end, sub-step 3, part 4 (decisions 10 and 11; [step-15-platform.md](step-15-platform.md) sections 17.5 and 17.8).
 - The multiplayer's automap (27 November 2026, found by hand, the original game's): `automap_button`, in no menu, takes the movement keys and the mouse as soon as it is switched on, while the cgame draws the map only with `r_autoMap` 1 and in the team modes, without the level's lines; in a free-for-all the view froze until the command was given again. Its removal weighed, then left aside the same day ([step-15-platform.md](step-15-platform.md) section 17.7).
-- A multiplayer demo's `nextdemo` (24 November 2026, read in the code and seen in game): never run; `CL_DemoCompleted` calls `CL_Disconnect_f`, whose `Q_Error(ERR_DISCONNECT)` leaves it before `CL_NextDemo`. In game: `set nextdemo "demo other"` does nothing, a demo always ends at the main menu. As in the original game; set aside in plan step 16 (24 November 2026).
 
 - Jedi Outcast's single player (23 November 2026): started for the first time from the MSVC build of plan step 21 part 2's module commit, its story begun; a few defects seen, which have nothing to do with the sound, left for later (to be listed when they are taken up).
 

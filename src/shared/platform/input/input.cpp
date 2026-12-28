@@ -411,7 +411,7 @@ bool Input::SetPointerShown(bool shown)
 }
 
 // The gamepads closed are told at the next Poll, before those SDL finds again.
-bool Input::SetOldGamepadsRead(bool read)
+bool Input::SetGamepadsRead(GamepadsRead read)
 {
     for (const GamepadId gamepad : gamepads_.CloseAll()) {
         pending_.emplace_back(GamepadChangeEvent{.time = Now(), .gamepad = gamepad, .plugged = false});

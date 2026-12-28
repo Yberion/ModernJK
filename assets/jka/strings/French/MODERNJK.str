@@ -1,4 +1,4 @@
-// ModernJK's texts of the menus, beside the game's (strings/<Language>/MENUS.str): the reverb's setting (s_reverb) the mute without the focus (s_muteWhenUnfocused), the sound device (s_device), the display's rows (r_displayState, r_screen, the resolution and the refresh rate), the adaptive vertical sync (r_swapInterval -1) the multisampling (r_ext_multisample) and the gamepad's rows (in_gamepadDeadZone, in_gamepadYawSpeed, in_gamepadPitchSpeed, in_gamepadCurve, in_gamepadInvertX, in_gamepadInvertY, in_gamepadSwapSticks, in_gamepadRumble, and in_gamepadDirectInput, shown on Windows only) with the two categories' buttons, the mouse's and the gamepad's.
+// ModernJK's texts of the menus, beside the game's (strings/<Language>/MENUS.str): the reverb's setting (s_reverb) the mute without the focus (s_muteWhenUnfocused), the sound device (s_device), the display's rows (r_displayState, r_screen, the resolution and the refresh rate), the adaptive vertical sync (r_swapInterval -1) the multisampling (r_ext_multisample) and the gamepad's rows (in_gamepad, in_gamepadDeadZone, in_gamepadYawSpeed, in_gamepadPitchSpeed, in_gamepadCurve, in_gamepadInvertX, in_gamepadInvertY, in_gamepadSwapSticks, in_gamepadRumble, and in_gamepadDirectInput, shown on Windows only) with the two categories' buttons, the mouse's and the gamepad's.
 VERSION             "1"
 CONFIG              "W:\bin\stringed.cfg"
 FILENOTES           ""
@@ -90,6 +90,14 @@ LANG_FRENCH         "Anticrénelage :"
 REFERENCE           MULTISAMPLE_DESC
 LANG_ENGLISH        "Smooths the edges by drawing each pixel with several samples; more is smoother and costs the graphics card more."
 LANG_FRENCH         "Lisse les bords en calculant chaque pixel avec plusieurs échantillons ; plus il y en a, plus la carte graphique travaille"
+
+REFERENCE           GAMEPAD_USE
+LANG_ENGLISH        "Use the gamepad:"
+LANG_FRENCH         "Utiliser la manette :"
+
+REFERENCE           GAMEPAD_USE_DESC
+LANG_ENGLISH        "If No, a gamepad left plugged in does nothing and does not vibrate."
+LANG_FRENCH         "Si Non, une manette laissée branchée ne fait rien et ne vibre pas."
 
 REFERENCE           GAMEPAD_DEADZONE
 LANG_ENGLISH        "Stick dead zone:"

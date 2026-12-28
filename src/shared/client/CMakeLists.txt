@@ -19,7 +19,7 @@
 # The clients' code that needs no engine (a button's share of a span, a text field's editing, the keys' names): one
 # static library, built with the strict warnings netcodec has, its headers included from src/ (<shared/client/field.h>);
 # position independent, since the multiplayer's UI and cgame modules, shared libraries, edit their menus' fields with it
-add_library(modernjk_client STATIC button.cpp field.cpp keynames.cpp rumble.cpp stick.cpp)
+add_library(modernjk_client STATIC button.cpp field.cpp frame_times.cpp keynames.cpp rumble.cpp stick.cpp)
 target_include_directories(modernjk_client PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(modernjk_client PRIVATE modernjk_options netcodec_warnings vendored::llvm_libc)
 set_target_properties(modernjk_client PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -29,5 +29,6 @@ modernjk_clang_tidy_as_errors(modernjk_client)
 # The clients' own code made one for the three games (engine/), which each client compiles against its own headers
 # (<client/client.h>), each tree's part in its own client/ files
 add_library(modernjk_client_engine INTERFACE)
-target_sources(modernjk_client_engine INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/engine/cl_input.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/engine/cl_keys.cpp")
+target_sources(modernjk_client_engine INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/engine/cl_input.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/engine/cl_keys.cpp"
+	"${CMAKE_CURRENT_SOURCE_DIR}/engine/frame_graph.cpp")
 target_link_libraries(modernjk_client_engine INTERFACE modernjk_client)

@@ -1625,6 +1625,7 @@ const void* RB_DrawBuffer(const void* data)
 
     cmd = (const drawBufferCommand_t*)data;
 
+    Output_BeginImage();
     Output_DrawScene();
 
     // clear screen for debugging
@@ -1779,6 +1780,7 @@ const void* RB_SwapBuffers(const void* data)
 
     // the scene into the window, with the player's brightness
     Output_Present();
+    Output_EndImage();
 
     if (!glState.finishCalled) {
         qglFinish();

@@ -3,7 +3,7 @@ CONFIG W:\bin\striped.cfg
 ID 254
 REFERENCE MENUS4
 DESCRIPTION "ModernJK's menu text: the reverb's setting, the mute without the focus, the sound device, the display's rows, the adaptive vertical sync, the multisampling and the gamepad's rows"
-COUNT 47
+COUNT 49
 INDEX 0
 {
    REFERENCE REVERB
@@ -379,4 +379,20 @@ INDEX 46
    TEXT_LANGUAGE2 "Configurer la manette."
    TEXT_LANGUAGE3 "Gamepad einrichten."
    TEXT_LANGUAGE8 "Configurar el mando."
+}
+INDEX 47
+{
+   REFERENCE GAMEPAD_USE
+   TEXT_LANGUAGE1 "Use the gamepad:"
+   TEXT_LANGUAGE2 "Utiliser la manette:"
+   TEXT_LANGUAGE3 "Gamepad benutzen:"
+   TEXT_LANGUAGE8 "Usar el mando:"
+}
+INDEX 48
+{
+   REFERENCE GAMEPAD_USE_DESC
+   TEXT_LANGUAGE1 "If No, a gamepad left plugged in does nothing and does not vibrate."
+   TEXT_LANGUAGE2 "Si Non, une manette laissée branchée ne fait rien et ne vibre pas."
+   TEXT_LANGUAGE3 "Bei Nein tut ein angeschlossenes Gamepad nichts und vibriert nicht."
+   TEXT_LANGUAGE8 "Si No, un mando conectado no hace nada ni vibra."
 }

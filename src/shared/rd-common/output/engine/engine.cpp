@@ -30,9 +30,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <rd-common/tr_common.h>
 #include <shared/qcommon/q_fmt.h>
 #include <shared/rd-common/output/gl.h>
+#include <shared/rd-common/output/gpu_timer.h>
 #include <shared/rd-common/output/samples.h>
 #include <shared/rd-common/output/stage.h>
 
+#include <cstdint>
 #include <expected>
 #include <memory>
 #include <optional>
@@ -46,6 +48,9 @@ namespace {
 struct Output {
     std::unique_ptr<render_output::Gl> gl;
     render_output::Stage stage;
+    // made when cl_frameGraph is first on; null when the driver has no timer
+    std::unique_ptr<render_output::GpuTimer> timer;
+    bool timerAsked = false;
 };
 
 // The one output of the renderer, empty outside Output_Init and Output_Shutdown.
@@ -82,7 +87,7 @@ void Output_Init()
         Q_Error(errorParm_t::ERR_FATAL, "{}", stage.error());
     }
 
-    Output& output = Running().emplace(Output{.gl = std::move(gl), .stage = std::move(*stage)});
+    Output& output = Running().emplace(Output{.gl = std::move(gl), .stage = std::move(*stage), .timer = nullptr});
     output.stage.DrawScene();
     r_ext_multisample->modified = false;
     // what the renderer draws with: 8 bits a channel, as its textures and the window (the scene keeps 16 for the pass,
@@ -138,6 +143,34 @@ void Output_Present()
 {
     if (std::optional<Output>& running = Running()) {
         running->stage.Present(r_gamma->value);
+    }
+}
+
+void Output_BeginImage()
+{
+    std::optional<Output>& running = Running();
+
+    if (!running || ri.Cvar_VariableIntegerValue("cl_frameGraph") == 0) {
+        return;
+    }
+
+    if (!std::exchange(running->timerAsked, true)) {
+        running->timer = render_output::GpuTimer::Create(ri.GL_GetProcAddress);
+    }
+
+    if (running->timer) {
+        while (const std::optional<std::int64_t> time = running->timer->Take()) {
+            ri.GraphicsTime(*time);
+        }
+
+        running->timer->Begin();
+    }
+}
+
+void Output_EndImage()
+{
+    if (std::optional<Output>& running = Running(); running && running->timer) {
+        running->timer->End();
     }
 }
 

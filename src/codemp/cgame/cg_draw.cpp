@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "cg_local.h"
 
 #include <game/bg_saga.h>
+#include <shared/cgame/cg_frame_rate.h>
 
 #include <ui/ui_shared.h>
 #include <ui/ui_public.h>
@@ -2689,41 +2690,17 @@ static float CG_DrawSnapshot(float y)
 CG_DrawFPS
 ==================
 */
-constexpr int FPS_FRAMES = 16;
 static float CG_DrawFPS(float y)
 {
     const char* s;
     formatText_t sText; // holds the text s points into
     int w;
-    static unsigned short previousTimes[FPS_FRAMES];
-    static unsigned short index;
-    static int previous, lastupdate;
-    int t, i, fps, total;
-    unsigned short frameTime;
+    static cg_frame_rate::Counter counter;
     const int xOffset = 0;
 
     // don't use serverTime, because that will be drifting to
     // correct for internet lag changes, timescales, timedemos, etc
-    t = trap->Milliseconds();
-    frameTime = t - previous;
-    previous = t;
-    if (t - lastupdate > 50) // don't sample faster than this
-    {
-        lastupdate = t;
-        previousTimes[index % FPS_FRAMES] = frameTime;
-        index++;
-    }
-    // average multiple frames together to smooth changes out a bit
-    total = 0;
-    for (i = 0; i < FPS_FRAMES; i++) {
-        total += previousTimes[i];
-    }
-    if (!total) {
-        total = 1;
-    }
-    fps = 1000 * FPS_FRAMES / total;
-
-    s = (sText = Q_Format("{}fps", fps)).c_str();
+    s = (sText = Q_Format("{}fps", counter.OnFrame(trap->Milliseconds()))).c_str();
     w = CG_DrawStrlen(s) * BIGCHAR_WIDTH;
 
     CG_DrawBigString(635 - w + xOffset, y + 2, s, 1.0F);

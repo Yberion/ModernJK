@@ -35,7 +35,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 class CMiniHeap;
 
-inline constexpr int REF_API_VERSION = 28;
+inline constexpr int REF_API_VERSION = 29;
 
 typedef struct {
     // the renderer's messages and errors, formatted by the engine (q_fmt.h)
@@ -98,6 +98,8 @@ typedef struct {
     // size in pixels, the bits, whether it fills the screen), and the image shown
     void (*Platform_Display)(glconfig_t* glConfig);
     void (*Platform_Present)(void);
+    // the graphics card's time on an image, in nanoseconds, some images after it; asked while cl_frameGraph is on
+    void (*GraphicsTime)(int64_t nanoseconds);
 
     // OpenGL-specific
     // a function of the OpenGL library, to cast to its own type

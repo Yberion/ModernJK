@@ -19,7 +19,7 @@
 # The renderers' output stage: one static library independent of the renderers, built with the strict warnings
 # netcodec has, its headers included from src/ (<shared/rd-common/output/stage.h>); position independent, since the
 # renderers are shared libraries
-add_library(modernjk_render_output STATIC gl.cpp stage.cpp)
+add_library(modernjk_render_output STATIC gl.cpp gpu_timer.cpp stage.cpp)
 target_include_directories(modernjk_render_output PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(modernjk_render_output PRIVATE vendored::fmt modernjk_options netcodec_warnings)
 set_target_properties(modernjk_render_output PROPERTIES POSITION_INDEPENDENT_CODE ON)

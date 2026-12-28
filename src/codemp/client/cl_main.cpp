@@ -333,11 +333,11 @@ void CL_DemoCompleted(void)
     // rww - The above code seems to just stick you in a no-menu state and you can't do anything there.
     // I'm not sure why it ever worked in TA, but whatever. This code will bring us back to the main menu
     // after a demo is finished playing instead.
+    // before the disconnection, which leaves this function (Q_Error): the command runs at the next frame
+    CL_NextDemo();
     CL_Disconnect_f();
     SND_StopAll();
     UIVM_SetActiveMenu(uiMenuCommand_t::UIMENU_MAIN);
-
-    CL_NextDemo();
 }
 
 /*
@@ -490,8 +490,8 @@ void CL_StartDemoLoop(void)
 ==================
 CL_NextDemo
 
-Called when a demo or cinematic finishes
-If the "nextdemo" cvar is set, that command will be issued
+Called when a demo finishes
+If the "nextdemo" cvar is set, that command will be issued at the next frame
 ==================
 */
 void CL_NextDemo(void)
@@ -508,7 +508,6 @@ void CL_NextDemo(void)
     Cvar_Set("nextdemo", "");
     Cbuf_AddText(v);
     Cbuf_AddText("\n");
-    Cbuf_Execute();
 }
 
 //======================================================================
@@ -2411,6 +2410,7 @@ void CL_InitRef(void)
 
     ri.Platform_Display = Platform_Display;
     ri.Platform_Present = Platform_Present;
+    ri.GraphicsTime = FrameGraph_GraphicsTime;
     ri.GL_GetProcAddress = Platform_GlProcAddress;
     ri.GL_ExtensionSupported = Platform_GlExtensionSupported;
 

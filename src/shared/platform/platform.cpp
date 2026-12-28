@@ -63,7 +63,7 @@ std::expected<void, std::string> Start(const std::string& name, const std::strin
     // On Windows the gamepads are read through XInput and SDL's own HID drivers (the Xbox, PlayStation and Nintendo
     // gamepads and those made after them); DirectInput, for the gamepads older than XInput, is left out: listing its
     // devices takes 54 ms of every start, measured, against 2 ms without it. A program turns it on for the player
-    // who has such a gamepad (Input::SetOldGamepadsRead).
+    // who has such a gamepad (Input::SetGamepadsRead).
     SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, "0");
     // SDL reads the gamepads and looks for new ones at every poll of its events unless told not to: the layer does
     // it itself, once a second while no gamepad is plugged (gamepad/gamepad.cpp)

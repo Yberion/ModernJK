@@ -20,16 +20,21 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // The tests of src/shared/rd-common, its output stage (output/) without OpenGL: the version read at the start of the driver's string,
 // the samples allowed against the driver's maximum, and the loading of the functions through a loader that knows
-// some of them (a version below 3.0 refused, a missing function named, a complete table).
+// some of them (a version below 3.0 refused, a missing function named, a complete table); the graphics card's time on an
+// image, on a fake card whose answers come when the test says so.
 // Usage: modernjk_test_rd_common; prints each failed check, exits with their count. With the argument "real", by hand,
 // it runs instead the stage on the system's own OpenGL driver, in a window (real.cpp).
 #include <check.h>
 
 #include <shared/rd-common/output/gl.h>
+#include <shared/rd-common/output/gpu_timer.h>
 #include <shared/rd-common/output/stage.h>
 
 #include <fmt/base.h>
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <string_view>
 
@@ -145,6 +150,139 @@ void CheckLoading()
     CHECK(!render_output::LoadGl(&EmptyLoader).has_value());
 }
 
+// the fake card: its clock, the time each query was asked at, how many of them it has answered
+struct FakeCard {
+    std::uint64_t clock = 0;
+    std::array<std::uint64_t, 64> times{};
+    render_output::GLuint made = 0;
+    render_output::GLuint deleted = 0;
+    int asked = 0;
+    bool answers = true;
+};
+
+FakeCard card;
+
+void FakeGenQueries(render_output::GLsizei /*count*/, render_output::GLuint* queries)
+{
+    *queries = ++card.made;
+}
+
+void FakeDeleteQueries(render_output::GLsizei /*count*/, const render_output::GLuint* /*queries*/)
+{
+    ++card.deleted;
+}
+
+void FakeQueryCounter(render_output::GLuint query, render_output::GLenum /*target*/)
+{
+    card.times[query] = card.clock;
+    ++card.asked;
+}
+
+void FakeGetQueryObjectiv(render_output::GLuint /*query*/, render_output::GLenum /*name*/, render_output::GLint* value)
+{
+    *value = card.answers ? 1 : 0;
+}
+
+void FakeGetQueryObjectui64v(render_output::GLuint query, render_output::GLenum /*name*/, std::uint64_t* value)
+{
+    *value = card.times[query];
+}
+
+// the fake driver's loader with the timer's functions
+render_output::GlFunction TimerLoader(const char* name)
+{
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast): a function of the library comes untyped
+    if (std::strcmp(name, fakeMissing) == 0) {
+        return nullptr;
+    }
+
+    if (std::strcmp(name, "glGenQueries") == 0) {
+        return reinterpret_cast<render_output::GlFunction>(&FakeGenQueries);
+    }
+
+    if (std::strcmp(name, "glDeleteQueries") == 0) {
+        return reinterpret_cast<render_output::GlFunction>(&FakeDeleteQueries);
+    }
+
+    if (std::strcmp(name, "glQueryCounter") == 0) {
+        return reinterpret_cast<render_output::GlFunction>(&FakeQueryCounter);
+    }
+
+    if (std::strcmp(name, "glGetQueryObjectiv") == 0) {
+        return reinterpret_cast<render_output::GlFunction>(&FakeGetQueryObjectiv);
+    }
+
+    if (std::strcmp(name, "glGetQueryObjectui64v") == 0) {
+        return reinterpret_cast<render_output::GlFunction>(&FakeGetQueryObjectui64v);
+    }
+    // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
+
+    return FakeLoader(name);
+}
+
+// an image the card works on for a time
+void DrawImage(render_output::GpuTimer& timer, std::uint64_t time)
+{
+    card.clock += 1000; // between two images
+    timer.Begin();
+    card.clock += time;
+    timer.End();
+}
+
+void CheckGpuTimer()
+{
+    fakeMissing = "";
+    fakeVersion = "3.2 Mesa 9.0";
+    CHECK(render_output::GpuTimer::Create(&TimerLoader) == nullptr);
+    fakeVersion = "4.6.0 NVIDIA 590.00";
+    fakeMissing = "glQueryCounter";
+    CHECK(render_output::GpuTimer::Create(&TimerLoader) == nullptr);
+    CHECK_EQUAL(card.made, 0U);
+    fakeMissing = "";
+
+    {
+        const auto timer = render_output::GpuTimer::Create(&TimerLoader);
+        CHECK(timer != nullptr);
+
+        if (!timer) {
+            return;
+        }
+
+        CHECK(!timer->Take());
+        // an end without a beginning asks nothing
+        timer->End();
+        CHECK_EQUAL(card.asked, 0);
+
+        DrawImage(*timer, 300);
+        DrawImage(*timer, 500);
+        CHECK_EQUAL(timer->Take(), 300);
+        CHECK_EQUAL(timer->Take(), 500);
+        CHECK(!timer->Take());
+
+        // a card far behind: the images past the eighth are not timed, and the others' times are not lost
+        card.answers = false;
+        card.asked = 0;
+
+        for (std::uint64_t image = 1; image <= 12; ++image) {
+            DrawImage(*timer, image);
+            CHECK(!timer->Take());
+        }
+
+        CHECK_EQUAL(card.asked, 16);
+        card.answers = true;
+
+        for (std::int64_t image = 1; image <= 8; ++image) {
+            CHECK_EQUAL(timer->Take(), image);
+        }
+
+        CHECK(!timer->Take());
+        DrawImage(*timer, 70);
+        CHECK_EQUAL(timer->Take(), 70);
+    }
+
+    CHECK_EQUAL(card.deleted, card.made);
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -156,6 +294,7 @@ int main(int argc, char** argv)
     CheckVersion();
     CheckSamples();
     CheckLoading();
+    CheckGpuTimer();
 
     if (test::failures != 0) {
         fmt::println("{} check(s) failed", test::failures);

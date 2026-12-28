@@ -136,6 +136,8 @@ struct Settings {
     cvar_t* windowHeight;
     cvar_t* exclusiveMode;
     cvar_t* swapInterval;
+    // whether the gamepads are read at all
+    cvar_t* gamepad;
     // how strongly the gamepad shakes, from 0, never, to 1
     cvar_t* rumble;
     // whether the gamepads older than today's are read too, where the system has a driver of its own for them
@@ -163,7 +165,8 @@ struct Layer {
     fakeAscii_t lastKeyDown = fakeAscii_t::A_NULL;
     // when the input was last read
     platform::Time inputTime{};
-    // the gamepad read
+    // which gamepads are read, and the one read
+    platform::GamepadsRead gamepadsRead = platform::GamepadsRead::Current;
     Pad pad;
     // the place the system's pointer was last told at; none before the first
     std::optional<std::pair<float, float>> pointer;
@@ -210,6 +213,7 @@ Settings RegisterSettings()
             .windowHeight = Cvar_Get("r_windowHeight", "720", cvarFlags_t::CVAR_ARCHIVE),
             .exclusiveMode = Cvar_Get("r_exclusiveMode", "", cvarFlags_t::CVAR_ARCHIVE),
             .swapInterval = Cvar_Get("r_swapInterval", "0", cvarFlags_t::CVAR_ARCHIVE_ND),
+            .gamepad = Cvar_Get("in_gamepad", "1", cvarFlags_t::CVAR_ARCHIVE),
             .rumble = Cvar_Get("in_gamepadRumble", "1", cvarFlags_t::CVAR_ARCHIVE),
             .oldGamepads = Cvar_Get("in_gamepadDirectInput", "0", cvarFlags_t::CVAR_ARCHIVE)};
 }
@@ -247,6 +251,17 @@ platform::WindowSettings ReadSettings(const Settings& cvars)
             .width = cvars.windowWidth->integer,
             .height = cvars.windowHeight->integer,
             .exclusive = platform::ParseMode(cvars.exclusiveMode->string)};
+}
+
+// The gamepads the settings ask for: in_gamepad 0 for none, in_gamepadDirectInput for the old ones too, where the
+// system has a driver of its own for them.
+platform::GamepadsRead WantedGamepads(const Settings& cvars)
+{
+    if (cvars.gamepad->integer == 0) {
+        return platform::GamepadsRead::None;
+    }
+
+    return cvars.oldGamepads->integer != 0 && platform::HasOldGamepadDriver() ? platform::GamepadsRead::WithOld : platform::GamepadsRead::Current;
 }
 
 // Applies the display's settings to the window when they differ from what it has: true when they did, the window
@@ -1021,8 +1036,6 @@ void Platform_OpenWindow()
 
     // applied at the first image shown
     cvars.swapInterval->modified = true;
-    // the old gamepads' driver is started at the first frame when the player asked for it, and never otherwise
-    cvars.oldGamepads->modified = cvars.oldGamepads->integer != 0;
     // for the menus, which show the setting's row only where the system has that driver
     Cvar_Get("in_gamepadDirectInputAvailable", platform::HasOldGamepadDriver() ? "1" : "0", cvarFlags_t::CVAR_ROM);
     Cmd_AddCommand("modelist", ModeList_f);
@@ -1059,13 +1072,12 @@ void Platform_Frame()
     const bool text = Any(Key_GetCatcher()) || cls.state == connstate_t::CA_DISCONNECTED;
     Report(layer.input.SetTextInput(text), layer.textRefused, "the text input could not be turned on or off");
 
-    // the old gamepads' driver started or stopped when its setting changes, where the system has one
-    if (layer.cvars.oldGamepads->modified) {
-        layer.cvars.oldGamepads->modified = false;
-
-        if (platform::HasOldGamepadDriver()) {
-            Report(layer.input.SetOldGamepadsRead(layer.cvars.oldGamepads->integer != 0), layer.gamepadsRefused, "the gamepads could not be started again");
-        }
+    // the gamepads stopped or started again when their settings change, and at the first frame when they are not the
+    // defaults; the player turned them off himself, so the game's menu does not open as when one is unplugged
+    if (const platform::GamepadsRead wanted = WantedGamepads(layer.cvars); wanted != layer.gamepadsRead) {
+        layer.gamepadsRead = wanted;
+        layer.pad.usedLast = false;
+        Report(layer.input.SetGamepadsRead(wanted), layer.gamepadsRefused, "the gamepads could not be started again");
     }
 
     const Dispatcher dispatch(layer);
@@ -1200,7 +1212,9 @@ void Platform_Present()
         }
     }
 
+    const platform::Time asked = platform::Now();
     Report(layer.window.Present(), layer.presentRefused, "the image could not be shown");
+    FrameGraph_Waited((platform::Now() - asked).count());
 }
 
 void Platform_Rumble(float low, float high, int milliseconds)

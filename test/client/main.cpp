@@ -31,6 +31,7 @@ int main()
 {
     RunButtonTests();
     RunFieldTests();
+    RunFrameTimesTests();
     RunKeyNamesTests();
     RunRumbleTests();
     RunStickTests();

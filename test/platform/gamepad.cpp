@@ -23,7 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // virtual gamepad is asked; unplugged, it is told and no longer answers. Its buttons and axes are events pushed into
 // SDL's queue at chosen times: a button by its place with its own time, a stick's ends as -1 and 1, a trigger's half, a
 // button and an axis the layer does not know left out; the gamepad's own state read at a poll; the system's
-// gamepads started again, the gamepad plugged told unplugged and one plugged after found. The pointer hidden and shown.
+// gamepads stopped, the gamepad plugged told unplugged, then started again, and one plugged after found. The pointer hidden and shown.
 #include "platform.h"
 
 #include <check.h>
@@ -241,7 +241,8 @@ void CheckGamepad(platform::Input& input)
     CHECK(!input.Pads().Rumble(gamepad, {.low = 1.0F, .high = 1.0F}, 100ms));
 }
 
-// the system's gamepads started again: the gamepad plugged is told unplugged, and one plugged after is found
+// the system's gamepads stopped, the gamepad plugged told unplugged and nothing read, then started again, and one
+// plugged after found
 void CheckRestart(platform::Input& input)
 {
 #ifdef SDL_PLATFORM_WINDOWS
@@ -257,8 +258,7 @@ void CheckRestart(platform::Input& input)
         CHECK(change->plugged);
     }
 
-    // SDL's gamepad made in memory goes with SDL's gamepads: it is not found again
-    CHECK(input.SetOldGamepadsRead(false));
+    CHECK(input.SetGamepadsRead(platform::GamepadsRead::None));
 
     if (const auto* const change = Only<platform::GamepadChangeEvent>(input.Poll())) {
         CHECK_EQUAL(change->gamepad, before);
@@ -266,6 +266,12 @@ void CheckRestart(platform::Input& input)
     }
 
     CHECK(input.Pads().Name(before).empty());
+    CHECK(SDL_WasInit(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD) == 0);
+    CHECK(input.Poll().empty());
+
+    // SDL's gamepad made in memory goes with SDL's gamepads: it is not found again
+    CHECK(input.SetGamepadsRead(platform::GamepadsRead::Current));
+    CHECK(input.Poll().empty());
     const SDL_JoystickID after = Plug(motors);
 
     if (const auto* const change = Only<platform::GamepadChangeEvent>(input.Poll())) {
@@ -275,6 +281,13 @@ void CheckRestart(platform::Input& input)
 
     CHECK_EQUAL(input.Pads().Name(after), "Test Pad");
     CHECK(SDL_DetachVirtualJoystick(after));
+    static_cast<void>(input.Poll());
+
+    // stopped before the gamepad plugged was told, as at a start with the gamepads off: it never is
+    static_cast<void>(Plug(motors));
+    CHECK(input.SetGamepadsRead(platform::GamepadsRead::None));
+    CHECK(input.Poll().empty());
+    CHECK(input.SetGamepadsRead(platform::GamepadsRead::Current));
     static_cast<void>(input.Poll());
 }
 

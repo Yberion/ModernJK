@@ -132,6 +132,9 @@ using GamepadEvent = std::variant<GamepadButtonEvent, GamepadAxisEvent, GamepadC
 // every start of the program.
 [[nodiscard]] bool HasOldGamepadDriver() noexcept;
 
+// Which gamepads are read: none, the system's gamepads then stopped; today's; today's and those the old driver reads.
+enum class GamepadsRead { None, Current, WithOld };
+
 // The gamepads plugged, each open while it is.
 class Gamepads {
 public:
@@ -142,10 +145,10 @@ public:
     // Closes every gamepad: those it closed, which the program is to take as unplugged.
     [[nodiscard]] std::vector<GamepadId> CloseAll();
 
-    // Starts the system's gamepads again, with or without the driver for the old ones, once every gamepad is closed:
-    // the gamepads plugged are then told again as they are found. False when the system's gamepads did not start
-    // again: none is read then.
-    [[nodiscard]] bool Restart(bool oldDriver);
+    // Stops the system's gamepads, once every gamepad is closed, and starts them again when some are to be read: the
+    // gamepads plugged are then told again as they are found. False when the system's gamepads did not start again:
+    // none is read then.
+    [[nodiscard]] bool Restart(GamepadsRead read);
 
     // What an event of SDL's says of a gamepad, opening the one plugged and closing the one unplugged; nothing for
     // any other event.

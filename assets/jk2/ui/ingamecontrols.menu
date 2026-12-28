@@ -1209,7 +1209,7 @@
 
 		itemDef
 		{
-			name				padhighlight1
+			name				padhighlight0
 			group				highlights
 			style				WINDOW_STYLE_SHADER
 			rect				305 171 300 20
@@ -1221,10 +1221,22 @@
 
 		itemDef
 		{
+			name				padhighlight1
+			group				highlights
+			style				WINDOW_STYLE_SHADER
+			rect				305 195 300 20
+			background			"gfx/menus/menu_blendbox"
+			forecolor			1 1 1 1
+			visible			0
+			decoration
+		}
+
+		itemDef
+		{
 			name				padhighlight2
 			group				highlights
 			style				WINDOW_STYLE_SHADER
-			rect				305 198 300 20
+			rect				305 219 300 20
 			background			"gfx/menus/menu_blendbox"
 			forecolor			1 1 1 1
 			visible			0
@@ -1236,7 +1248,7 @@
 			name				padhighlight3
 			group				highlights
 			style				WINDOW_STYLE_SHADER
-			rect				305 225 300 20
+			rect				305 243 300 20
 			background			"gfx/menus/menu_blendbox"
 			forecolor			1 1 1 1
 			visible			0
@@ -1248,7 +1260,7 @@
 			name				padhighlight4
 			group				highlights
 			style				WINDOW_STYLE_SHADER
-			rect				305 252 300 20
+			rect				305 267 300 20
 			background			"gfx/menus/menu_blendbox"
 			forecolor			1 1 1 1
 			visible			0
@@ -1260,7 +1272,7 @@
 			name				padhighlight5
 			group				highlights
 			style				WINDOW_STYLE_SHADER
-			rect				305 279 300 20
+			rect				305 291 300 20
 			background			"gfx/menus/menu_blendbox"
 			forecolor			1 1 1 1
 			visible			0
@@ -1272,7 +1284,7 @@
 			name				padhighlight6
 			group				highlights
 			style				WINDOW_STYLE_SHADER
-			rect				305 306 300 20
+			rect				305 315 300 20
 			background			"gfx/menus/menu_blendbox"
 			forecolor			1 1 1 1
 			visible			0
@@ -1284,7 +1296,7 @@
 			name				padhighlight7
 			group				highlights
 			style				WINDOW_STYLE_SHADER
-			rect				305 333 300 20
+			rect				305 339 300 20
 			background			"gfx/menus/menu_blendbox"
 			forecolor			1 1 1 1
 			visible			0
@@ -1296,7 +1308,7 @@
 			name				padhighlight8
 			group				highlights
 			style				WINDOW_STYLE_SHADER
-			rect				305 360 300 20
+			rect				305 363 300 20
 			background			"gfx/menus/menu_blendbox"
 			forecolor			1 1 1 1
 			visible			0
@@ -3379,10 +3391,43 @@
 		{
 			name				gamepad
 			group				gamepadcontrols
+			type				ITEM_TYPE_YESNO
+			text				@MENUS4_GAMEPAD_USE
+			cvar				"in_gamepad"
+			rect				305 171 300 20
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			151
+			textaligny			-2
+			font				2
+			textscale			0.65
+			forecolor			1 1 1 1
+			visible			0 
+			// appearance_slot		4
+			descText			@MENUS4_GAMEPAD_USE_DESC
+			action 
+			{ 
+				play			sound/interface/button1
+			}
+
+			mouseenter 
+			{ 
+				show			padhighlight0
+			}
+
+			mouseexit 
+			{ 
+				hide			padhighlight0
+			}			
+		}
+
+		itemDef 
+		{
+			name				gamepad
+			group				gamepadcontrols
 			type				ITEM_TYPE_SLIDER
 			text				@MENUS4_GAMEPAD_DEADZONE
 			cvarfloat			"in_gamepadDeadZone" 0.15 0 0.5
-			rect				305 171 300 20
+			rect				305 195 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3414,7 +3459,7 @@
 			type				ITEM_TYPE_SLIDER
 			text				@MENUS4_GAMEPAD_LOOK_H
 			cvarfloat			"in_gamepadYawSpeed" 240 60 480
-			rect				305 198 300 20
+			rect				305 219 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3446,7 +3491,7 @@
 			type				ITEM_TYPE_SLIDER
 			text				@MENUS4_GAMEPAD_LOOK_V
 			cvarfloat			"in_gamepadPitchSpeed" 180 45 360
-			rect				305 225 300 20
+			rect				305 243 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3484,7 +3529,7 @@
 				@MENUS4_GAMEPAD_QUADRATIC	1
 				@MENUS4_GAMEPAD_CUBIC	2
 			}
-			rect				305 252 300 20
+			rect				305 267 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3517,7 +3562,7 @@
 			type				ITEM_TYPE_YESNO
 			text				@MENUS4_GAMEPAD_INVERT_X
 			cvar				"in_gamepadInvertX"
-			rect				305 279 300 20
+			rect				305 291 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3550,7 +3595,7 @@
 			type				ITEM_TYPE_YESNO
 			text				@MENUS4_GAMEPAD_INVERT_Y
 			cvar				"in_gamepadInvertY"
-			rect				305 306 300 20
+			rect				305 315 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3583,7 +3628,7 @@
 			type				ITEM_TYPE_YESNO
 			text				@MENUS4_GAMEPAD_SWAP
 			cvar				"in_gamepadSwapSticks"
-			rect				305 333 300 20
+			rect				305 339 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2
@@ -3616,7 +3661,7 @@
 			type				ITEM_TYPE_SLIDER
 			text				@MENUS4_GAMEPAD_RUMBLE
 			cvarfloat			"in_gamepadRumble" 1 0 1
-			rect				305 360 300 20
+			rect				305 363 300 20
 			textalign			ITEM_ALIGN_RIGHT
 			textalignx			151
 			textaligny			-2

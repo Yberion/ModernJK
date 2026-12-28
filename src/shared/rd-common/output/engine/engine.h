@@ -49,5 +49,10 @@ void Output_MakeReadable(render_output::Buffers buffers, int x, int y, int width
 // reads the window's back buffer (then Output_DrawScene).
 void Output_Present();
 
+// The image's first command and its last one, before the swap: the graphics card's time on each image is measured
+// between the two and told to the engine, some images later, while cl_frameGraph is on.
+void Output_BeginImage();
+void Output_EndImage();
+
 // Prints the stage's line of gfxinfo: the scene's precision, its samples, the dither.
 void Output_PrintInfo();

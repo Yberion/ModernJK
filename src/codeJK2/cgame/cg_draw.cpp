@@ -30,6 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "cg_media.h"
 #include <game/objectives.h>
 #include <code/game/g_pose.h>
+#include <shared/cgame/cg_frame_rate.h>
 
 void CG_DrawIconBackground(void);
 void CG_DrawMissionInformation(void);
@@ -1907,39 +1908,15 @@ static float CG_DrawSnapshot(float y)
 CG_DrawFPS
 ==================
 */
-constexpr int FPS_FRAMES = 16;
 static float CG_DrawFPS(float y)
 {
     const char* s;
     formatText_t sText; // holds the text s points into
-    static unsigned short previousTimes[FPS_FRAMES];
-    static unsigned short index;
-    static int previous, lastupdate;
-    int t, i, fps, total;
-    unsigned short frameTime;
+    static cg_frame_rate::Counter counter;
 
     // don't use serverTime, because that will be drifting to
     // correct for internet lag changes, timescales, timedemos, etc
-    t = cgi_Milliseconds();
-    frameTime = t - previous;
-    previous = t;
-    if (t - lastupdate > 50) // don't sample faster than this
-    {
-        lastupdate = t;
-        previousTimes[index % FPS_FRAMES] = frameTime;
-        index++;
-    }
-    // average multiple frames together to smooth changes out a bit
-    total = 0;
-    for (i = 0; i < FPS_FRAMES; i++) {
-        total += previousTimes[i];
-    }
-    if (!total) {
-        total = 1;
-    }
-    fps = 1000 * FPS_FRAMES / total;
-
-    s = (sText = Q_Format("{}fps", fps)).c_str();
+    s = (sText = Q_Format("{}fps", counter.OnFrame(cgi_Milliseconds()))).c_str();
     const int w = cgi_R_Font_StrLenPixels(s, cgs.media.qhFontMedium, 1.0f);
     cgi_R_Font_DrawString(635 - w, y + 2, s, colorTable[ct_table_t::CT_LTGOLD1], cgs.media.qhFontMedium, -1, 1.0f);
 

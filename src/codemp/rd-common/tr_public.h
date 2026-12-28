@@ -34,7 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <qcommon/qcommon.h>
 #include <ghoul2/ghoul2_shared.h>
 
-inline constexpr int REF_API_VERSION = 24;
+inline constexpr int REF_API_VERSION = 25;
 
 //
 // these are the functions exported by the refresh module
@@ -292,6 +292,8 @@ typedef struct refimport_s {
     // size in pixels, the bits, whether it fills the screen), and the image shown
     void (*Platform_Display)(glconfig_t* glConfig);
     void (*Platform_Present)(void);
+    // the graphics card's time on an image, in nanoseconds, some images after it; asked while cl_frameGraph is on
+    void (*GraphicsTime)(int64_t nanoseconds);
 
     // OpenGL-specific
     // a function of the OpenGL library, to cast to its own type

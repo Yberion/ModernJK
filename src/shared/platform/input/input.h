@@ -238,11 +238,11 @@ public:
     // the mouse; asked again for the state it has, it does nothing. False when the system refused.
     [[nodiscard]] bool SetPointerShown(bool shown);
 
-    // Reads the gamepads older than today's too, or no longer, where the system has a driver of its own for them
-    // (HasOldGamepadDriver): the system's gamepads start again, which takes some 50 ms with that driver, every
-    // gamepad plugged is told unplugged at the next Poll and found again after it. False when the system's gamepads
-    // did not start again: none is read then.
-    [[nodiscard]] bool SetOldGamepadsRead(bool read);
+    // Changes which gamepads are read; today's are when the layer starts. The old ones are only where the system has a
+    // driver of its own for them (HasOldGamepadDriver). The system's gamepads stop, and start again unless none is to be
+    // read, which takes some 50 ms with the old driver: every gamepad plugged is told unplugged at the next Poll and
+    // found again after it. False when the system's gamepads did not start again: none is read then.
+    [[nodiscard]] bool SetGamepadsRead(GamepadsRead read);
 
     // The gamepads plugged: their names, their buttons' labels, their motors.
     [[nodiscard]] Gamepads& Pads() noexcept { return gamepads_; }

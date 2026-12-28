@@ -138,16 +138,22 @@ std::vector<GamepadId> Gamepads::CloseAll()
 
 // SDL reads which drivers it uses when its gamepads start, so they are stopped and started again; it then tells
 // of every gamepad plugged, as at the program's start.
-bool Gamepads::Restart(bool oldDriver)
+bool Gamepads::Restart(GamepadsRead read)
 {
     assert(open_.empty());
     SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
-    SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, oldDriver ? "1" : "0");
+
+    if (read == GamepadsRead::None) {
+        return true;
+    }
+
+    SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, read == GamepadsRead::WithOld ? "1" : "0");
     searchAt_ = {};
     return SDL_InitSubSystem(SDL_INIT_GAMEPAD);
 }
 
-// SDL_UpdateGamepads reads the open gamepads and tells of those plugged since its last call.
+// SDL_UpdateGamepads reads the open gamepads and tells of those plugged since its last call; it does nothing while
+// SDL's gamepads are stopped.
 void Gamepads::Update(Time now)
 {
     if (open_.empty()) {
