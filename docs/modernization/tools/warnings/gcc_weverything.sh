@@ -5,12 +5,12 @@
 # that take a level are added at their highest useful one. Release build (some warnings need the optimizer), C++23.
 #
 # Usage: gcc_weverything.sh <source tree> <build folder>; the log is <build folder>.log. CC and CXX choose the
-# compilers (gcc-15 and g++-15 by default).
+# compilers (gcc-16 and g++-16 by default).
 set -u
 src=$1
 build=$2
-cc=${CC:-gcc-15}
-cxx=${CXX:-g++-15}
+cc=${CC:-gcc-16}
+cxx=${CXX:-g++-16}
 
 accepted() { [ -z "$("$cxx" "$1" -x c++ -std=c++23 -fsyntax-only - </dev/null 2>&1)" ]; }
 

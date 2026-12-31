@@ -59,7 +59,9 @@ function(modernjk_set_project_warnings target warnings_as_errors)
 			if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 				# GCC's link-time optimization reports at the link what it finds across files (-Wodr,
 				# -Wlto-type-mismatch, the warnings of the code inlined from another file): errors too
-				target_link_options(${target} INTERFACE -Werror)
+				target_link_options(${target} INTERFACE -Werror
+					# GCC 16 sees there, in {fmt}'s write2digits, a write before a buffer; its sizes rule it out
+					-Wno-stringop-overflow)
 			endif()
 		endif()
 	endif()
@@ -115,7 +117,8 @@ function(modernjk_set_netcodec_warnings target)
 		target_compile_options(${target} INTERFACE ${clang_warnings})
 	elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 		target_compile_options(${target} INTERFACE ${gcc_warnings})
-		target_link_options(${target} INTERFACE -Werror) # the warnings of the link-time optimization
+		# the warnings of the link-time optimization, but for the one on {fmt} (above)
+		target_link_options(${target} INTERFACE -Werror -Wno-stringop-overflow)
 	else()
 		message(AUTHOR_WARNING "No warning set for the compiler '${CMAKE_CXX_COMPILER_ID}'")
 	endif()

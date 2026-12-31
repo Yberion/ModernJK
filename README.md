@@ -259,7 +259,7 @@ Linux:
 
 | what | version |
 |---|---|
-| GCC or Clang | GCC 15, Clang 23 tested |
+| GCC or Clang | GCC 16, Clang 23 tested |
 | OpenGL, development files (the client only) | the system's |
 | PipeWire, PulseAudio, ALSA and D-Bus, development files, and pkg-config (the client only: OpenAL Soft's backends, required) | the system's (PipeWire 0.3.23 or later) |
 | X11 (with Xext, Xcursor, Xfixes, Xi, Xrandr), Wayland, libdecor, xkbcommon, EGL and udev, development files (the client only: SDL 3's video drivers and gamepads, required) | the system's (Wayland 1.18 or later) |
@@ -288,9 +288,9 @@ sudo apt install libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-d
 |---|---|
 | `windows-msvc-release`, `windows-msvc-debug` | everything, with MSVC |
 | `windows-clang-release`, `windows-clang-debug` | everything, with clang (llvm-mingw) |
-| `linux-gcc-release`, `linux-gcc-debug` | everything, with GCC 15 |
+| `linux-gcc-release`, `linux-gcc-debug` | everything, with GCC 16 |
 | `linux-clang-release` | everything, with Clang 23 |
-| `linux-gcc-server` | the dedicated server and the multiplayer game module (the servers' build) |
+| `linux-gcc-server` | the dedicated server and the multiplayer game module (the servers' build), with the C++ library inside: built on Ubuntu 22.04, they run on any system with glibc 2.35 or later (Ubuntu 22.04, Debian 12) and nothing to install |
 | `linux-gcc-debug-lto` | everything, in Debug with link-time optimization: a check of the types and declarations across files, which `validate.sh` builds |
 | `windows-msvc-asan`, `windows-clang-asan`, `linux-gcc-asan`, `linux-clang-asan` | everything, with AddressSanitizer (and UndefinedBehaviorSanitizer but with MSVC) |
 | `windows-clang-fuzz` | the fuzzers: the network codec's, the sound's, the collision's, the models', the menus' and the memory's |

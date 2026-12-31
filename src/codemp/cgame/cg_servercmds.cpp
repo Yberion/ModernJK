@@ -157,11 +157,10 @@ void CG_ParseServerinfo(void)
     value = atoi(Info_ValueForKey(info, "g_weaponDisable"));
     if (cgs.wDisable != value) {
         gitem_t* item = nullptr;
-        itemInfo_t* itemInfo = nullptr;
 
         cgs.wDisable = value;
 
-        for (i = 1, item = bg_itemlist, itemInfo = cg_items; i < bg_numItems; i++, item++, itemInfo++) { // register all weapons that aren't disabled
+        for (i = 1, item = bg_itemlist; i < bg_numItems; i++, item++) { // register all weapons that aren't disabled
             if (item->giType == itemType_t::IT_WEAPON)
                 CG_RegisterWeapon(GI_Weapon(*item));
         }

@@ -3,7 +3,7 @@
 # build/fmtbench-<compiler>, checks that snprintf and {fmt} write the same text, times every case, compares the
 # stripped sizes, and times the compilation of 300 calls written each way.
 #
-# usage: run.sh <C++ compiler: clang++, g++-15...> [core]
+# usage: run.sh <C++ compiler: clang++, g++-16...> [core]
 #   core   the core the timed thread is pinned to (core 20 on the development machine; nothing else running)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)

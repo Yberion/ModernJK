@@ -38,7 +38,7 @@ bench() { # folder prefix asan tag
 }
 
 for cc in gcc clang; do
-	if [ $cc = gcc ]; then CC=gcc-15 CXX=g++-15; else CC=clang-23 CXX=clang++-23; fi
+	if [ $cc = gcc ]; then CC=gcc-16 CXX=g++-16; else CC=clang-23 CXX=clang++-23; fi
 	B=$D/linux-$cc
 	SAN="-fsanitize=address -fno-omit-frame-pointer"
 	echo "== $cc ($CC)"

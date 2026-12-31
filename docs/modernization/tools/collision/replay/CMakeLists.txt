@@ -65,3 +65,8 @@ foreach(game sp jo)
 		modernjk_defines vendored::fmt)
 endforeach()
 target_compile_definitions(collision_replay_jo PRIVATE JK2_MODE)
+
+# the files kept as they were count a facet's planes without reading the count, which GCC sees from its version 16
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+	set_source_files_properties(reference/cm_patch.cpp reference_sp/cm_patch.cpp PROPERTIES COMPILE_OPTIONS -Wno-unused-but-set-variable)
+endif()

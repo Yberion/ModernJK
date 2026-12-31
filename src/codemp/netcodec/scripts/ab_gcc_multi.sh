@@ -6,7 +6,7 @@
 # The first copy is the reference; the summary (ab_summary.awk) compares every build with it, and the lines "step"
 # compare each build with the one before it.
 # Usage, from anywhere: [CXX=clang++ CC=clang] bash src/codemp/netcodec/scripts/ab_gcc_multi.sh <rounds> <copy> ...
-# CXX / CC: another compiler (default g++-15 / gcc-15); with clang, functions and loops only (clang has no -falign-jumps).
+# CXX / CC: another compiler (default g++-16 / gcc-16); with clang, functions and loops only (clang has no -falign-jumps).
 set -e
 export LC_ALL=C   # numbers with a decimal point in awk (a French locale reads 1404.9 as 1404)
 R="$(cd "$(dirname "$0")/../../../.." && pwd)"
@@ -15,8 +15,8 @@ ROUNDS=$1
 shift
 W=/tmp/netcodec-ab-multi
 rm -rf "$W" && mkdir -p "$W"
-CXX=${CXX:-g++-15}
-CC=${CC:-gcc-15}
+CXX=${CXX:-g++-16}
+CC=${CC:-gcc-16}
 ALIGN="-falign-functions=64 -falign-loops=64 -falign-jumps=64"
 case "$CXX" in *clang*) ALIGN="-falign-functions=64 -falign-loops=64" ;; esac
 NAMES=()

@@ -5,7 +5,7 @@
     "One preset per system, compiler and build type, named <system>-<compiler>-<type>; each builds every target but",
     "those named otherwise: fuzz the fuzzers only (netcodec's, the sound decoders'), server the dedicated server and the game module.",
     "cmake --workflow --preset <name> configures, builds and tests. MSVC from the x64 environment of Visual Studio,",
-    "clang on Windows from llvm-mingw in the PATH, GCC 15 and Clang 23 on Linux."
+    "clang on Windows from llvm-mingw in the PATH, GCC 16 and Clang 23 on Linux."
   ],
   "configurePresets": [
     {
@@ -46,7 +46,7 @@
       "name": "gcc",
       "hidden": true,
       "inherits": "linux",
-      "cacheVariables": { "CMAKE_C_COMPILER": "gcc-15", "CMAKE_CXX_COMPILER": "g++-15" }
+      "cacheVariables": { "CMAKE_C_COMPILER": "gcc-16", "CMAKE_CXX_COMPILER": "g++-16" }
     },
     {
       "name": "clang",
@@ -115,26 +115,27 @@
       "inherits": [ "mingw-clang", "release" ],
       "cacheVariables": { "modernjk_ENABLE_CPPCHECK": "ON" }
     },
-    { "name": "linux-gcc-release", "displayName": "GCC 15 x64 Release", "inherits": [ "gcc", "release", "lto" ] },
-    { "name": "linux-gcc-debug", "displayName": "GCC 15 x64 Debug", "inherits": [ "gcc", "debug" ] },
+    { "name": "linux-gcc-release", "displayName": "GCC 16 x64 Release", "inherits": [ "gcc", "release", "lto" ] },
+    { "name": "linux-gcc-debug", "displayName": "GCC 16 x64 Debug", "inherits": [ "gcc", "debug" ] },
     {
       "name": "linux-gcc-asan",
-      "displayName": "GCC 15 x64 with AddressSanitizer and UndefinedBehaviorSanitizer",
+      "displayName": "GCC 16 x64 with AddressSanitizer and UndefinedBehaviorSanitizer",
       "inherits": [ "gcc", "asan" ]
     },
     {
       "name": "linux-gcc-server",
-      "displayName": "GCC 15 x64 Release, the dedicated server and the game module (the servers' build)",
+      "displayName": "GCC 16 x64 Release, the dedicated server and the game module (the servers' build)",
       "inherits": [ "gcc", "release", "lto" ],
       "cacheVariables": {
         "modernjk_BUILD_MP_CLIENT": "OFF", "modernjk_BUILD_SP": "OFF", "modernjk_BUILD_JK2": "OFF",
         "modernjk_BUILD_ASSETS_PK3": "OFF", "BUILD_TESTING": "OFF", "modernjk_BUILD_BENCHMARKS": "OFF",
-        "modernjk_BUILD_TOOLS": "OFF"
+        "modernjk_BUILD_TOOLS": "OFF",
+        "CMAKE_EXE_LINKER_FLAGS": "-static-libstdc++ -static-libgcc", "CMAKE_MODULE_LINKER_FLAGS": "-static-libstdc++ -static-libgcc"
       }
     },
     {
       "name": "linux-gcc-debug-lto",
-      "displayName": "GCC 15 x64 Debug with link-time optimization, a check: the types and declarations across files of the code only Debug compiles",
+      "displayName": "GCC 16 x64 Debug with link-time optimization, a check: the types and declarations across files of the code only Debug compiles",
       "inherits": [ "gcc", "debug" ],
       "cacheVariables": { "CMAKE_INTERPROCEDURAL_OPTIMIZATION_DEBUG": "ON" }
     },

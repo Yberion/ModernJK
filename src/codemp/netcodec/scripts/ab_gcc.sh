@@ -45,8 +45,8 @@ fi
 ALIGN="-falign-functions=64 -falign-loops=64 -falign-jumps=64"
 [ "${NOALIGN:-0}" = 1 ] && ALIGN="" && echo "no alignment forced: each build has its own CMakeLists.txt flags"
 build() {   # $1 = name (ref, cur), $2 = its ModernJK sources, then more CMake arguments
-	ab_configure "$W/$1" "$W/build-$1" "$2" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-15 \
-		-DCMAKE_CXX_COMPILER=g++-15 -DCMAKE_CXX_FLAGS="$ALIGN ${CXXFLAGS:-}" "${@:3}" > "$W/build-$1.log" 2>&1 &&
+	ab_configure "$W/$1" "$W/build-$1" "$2" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-16 \
+		-DCMAKE_CXX_COMPILER=g++-16 -DCMAKE_CXX_FLAGS="$ALIGN ${CXXFLAGS:-}" "${@:3}" > "$W/build-$1.log" 2>&1 &&
 	cmake --build "$W/build-$1" --target "netcodec_bench_$BENCH" -j 4 >> "$W/build-$1.log" 2>&1 ||
 	{ echo "build of $1 failed:"; tail -30 "$W/build-$1.log"; exit 1; }
 }
