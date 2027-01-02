@@ -1,13 +1,14 @@
 # Step 25: one renderer for the single player and the multiplayer, ArcadiaRenderer
 
-Plan step 25 ([../PLAN.md](../PLAN.md)), changed on 14 December 2026: the multiplayer and both single-player games drawn by ArcadiaRenderer, a new Vulkan renderer written apart in its own repository (`E:\Git\ArcadiaRenderer`, MIT licence; its design in `docs/design/README.md`, what ModernJK needs of it in `docs/needs/modernjk.md`), in place of today's two OpenGL renderers (`src/codemp/rd-vanilla`, and `src/code/rd-vanilla`, which also builds Jedi Outcast's). JKSunny's Vulkan renderer, the base named when the step was added, is no longer taken. The step waits for ArcadiaRenderer; its part 0 readied the measures of the comparison, taken the day of the change with both renderers (decision 13).
+Plan step 25 ([../PLAN.md](../PLAN.md)), changed on 14 December 2026: the multiplayer and both single-player games drawn by ArcadiaRenderer, a new Vulkan renderer written apart in its own repository (`E:\Git\ArcadiaRenderer`, MIT licence; its design in `docs/design/README.md`, what ModernJK needs of it in `docs/needs/modernjk/`), in place of today's two OpenGL renderers (`src/codemp/rd-vanilla`, and `src/code/rd-vanilla`, which also builds Jedi Outcast's). JKSunny's Vulkan renderer, the base named when the step was added, is no longer taken. The step waits for ArcadiaRenderer; its part 0 readied the measures of the comparison, taken the day of the change with both renderers (decision 13).
 
 ## 1. Parts
 
 | part | what | state |
 |---|---|---|
 | 0 | the measures of the comparison readied: the harness, the scenes, the trials | ✅ done (14 December 2026): decisions 1 to 13, the harness ([../tools/renderbench/](../tools/renderbench/README.md)), the demos recorded, the single player's `timedemo`, five trials (section 3.3); no reference series before the comparison (decision 13) |
-| 1 and later | the change to ArcadiaRenderer, once it is written, measured against today's renderer the same day (decisions 2, 11 to 13) | ⏳ waiting for ArcadiaRenderer |
+| 1 | what stays in ModernJK written once for the three games, out of the OpenGL renderers (section 4) | ⏳ not started; can start before ArcadiaRenderer exists |
+| 2 and later | the change to ArcadiaRenderer, once it is written, measured against today's renderer the same day (decisions 2, 11 to 13) | ⏳ waiting for ArcadiaRenderer |
 
 ## 2. Decisions
 
@@ -24,6 +25,8 @@ Plan step 25 ([../PLAN.md](../PLAN.md)), changed on 14 December 2026: the multip
 11. **The series** (14 December 2026), each renderer's at the comparison, the renderers alternated: 9 rounds without a cap with every frame (the noise known before the comparison, whose test needs 9 runs a side: with 3, Mann–Whitney's smallest two-sided p is 0.1), 3 rounds of the capped modes with 2,000 frames a demo at most (their frames come at the cap's pace), one round of every mode with the graphics clock not locked; about 1 h 45 a renderer from the trials' times.
 12. **MSVC's build measured** (14 December 2026): the Release build of the Windows virtual machine (`windows-msvc-release`), not clang's, for part 0 and for the comparison.
 13. **No reference series before the comparison** (14 December 2026): the measures taken the day of the change only, both renderers alternated; part 0's trials checked the harness with clang's build, MSVC's not yet run through it.
+14. **One way of drawing for the three games** (2 January 2027): where the multiplayer and the single player differ, the better way is kept, whichever game it comes from; a game that must keep its own look keeps it by a setting, never by a second copy of the code (section 4.3).
+15. **The OpenGL renderers neither repaired nor merged** (2 January 2027): they are removed at the change. What stays in ModernJK leaves them before (section 4.1), and their defects are not carried over (section 4.4).
 
 ## 3. Part 0: the measures readied
 
@@ -102,3 +105,59 @@ Taken on 28 December 2026 with samply (4,000 samples a second, [../tools/prof/cl
 - The driver's time is mostly the draw calls' (`glDrawElements` from the processor's memory: four fifths of it on `bench_ffa3`), which copy the vertices.
 - The waits: the flares (`r_flares`, on by default: a pixel of depth read back for each flare on the screen, then a `glFinish` before the swap) and the dynamic glow (`r_DynamicGlow`, off by default: a `glFinish` in the middle of the image). A renderer that never reads back what it has just drawn has neither.
 - In game, the graph `cl_frameGraph` shows the game, the renderer with the driver, the waits and the graphics card at each moment ([../CHANGES.md](../CHANGES.md) section 88).
+
+## 4. What stays in ModernJK, and one way of drawing (2 January 2027)
+
+The two OpenGL renderers were compared file by file on 2 January 2027 for ArcadiaRenderer (its `docs/needs/modernjk/`; the differences are in its `three-games.md`): no difference needs two renderers. What follows was checked in ModernJK's code the same day, except the counts marked "its page's". It is provisional and follows the renderer as it is written; nothing of it is started.
+
+### 4.1 What leaves the OpenGL renderers before they are removed
+
+| what | where it is today | copies |
+|---|---|---|
+| the material scripts | `tr_shader.cpp` | three: both `rd-vanilla` and `src/codemp/rd-dedicated` (the dedicated server reads them too), 3,100 to 3,800 lines each |
+| the skins | `tr_skin.cpp` | three, the same |
+| the map: its surfaces, lightmaps, fog volumes, grid of light and entities | `tr_bsp.cpp` | two |
+| the weather, the wind and the grid that tells the outside from the inside | `tr_WorldEffects.cpp` | two |
+| the marks of the shots cut against the map | `tr_marks.cpp`; `tr_decals.cpp` in the multiplayer only | two |
+| the grass and the sprites on the ground | `tr_surfacesprites.cpp` | two |
+| the shapes built from an entity: electricity, cylinders, lines, beams | `tr_surface.cpp` | two |
+| the text: its sheets and its widths | `tr_font.cpp` of each `rd-common` | two; its rewriting is step 26's |
+| the skeletons | `src/shared/ghoul2` | one code since step 34, but compiled into each renderer and called through its interface (46 functions in the multiplayer, 52 in the single player) |
+| the models, the pictures' decoders, the curved surfaces | `src/shared/rd-common` | one code already, compiled into each renderer |
+| what is visible from a place | `tr_world.cpp` | two; the table itself is already the collision library's |
+
+The effects' system is outside the renderers but in three copies of about 8,000 lines: `Fx*` in `src/codemp/client`, `src/code/cgame` and `src/codeJK2/cgame`.
+
+Since today's renderers are measured against ArcadiaRenderer the day of the change (decision 2), what leaves them goes on serving them until then.
+
+### 4.2 What the game asks its renderer, and will answer itself
+
+- **The light at a point.** In both single-player games an enemy notices the player less well in the dark, and a stormtrooper not at all under a threshold (`G_GetLightLevel`, `lightLevel`), from the renderer's grid of light. `G_GetLightLevel` reads the ambient light already multiplied by `r_ambientScale`: the game keeps today's 0.5 for it, whatever look section 4.3 chooses. The multiplayer's server has no such light (255 everywhere); its client asks for it to light a few surfaces (`CG_LightVerts`).
+- **The weather at a point**, in Jedi Academy's single player only: outside or not, the rain that hurts, the wind and its gusts (how the characters stand), the shaking, the sparks on a blade.
+- **The rest**: the models' sizes and points of attachment, the corners of a door or a pane (`GetBModelVerts`), the map's entities, its far distance, the widths of the texts, a picture's pixels.
+
+### 4.3 The looks to choose
+
+Proposals of 2 January 2027, to confirm. The numbers of maps are its page's.
+
+| look | multiplayer | single player | proposal |
+|---|---|---|---|
+| a shot's mark on the models built into the map | none (`r_marksOnTriangleMeshes` 0) | yes | the single player's, its code too: the multiplayer's has no test of the triangle's side |
+| the distance where a character becomes coarser | `r_lodscale` 5, nearer still from 8 players on (`cl_autolodscale`) | 10: twice as far | the single player's |
+| the grass in the wind (1 map, `yavin_swamp`) | 0.3 of the wind's speed, against it | 0.02, with it | the single player's |
+| the spot of a shot's light on a wall | a picture of the game, soft at its edge | the same in Jedi Academy; in Jedi Outcast a bright point that fades in a straight line | Jedi Academy's |
+| the reflections on metal | the mirrored ray's y and z | its x and y | on pictures side by side |
+| the characters in the shade (`r_ambientScale`) | 0.6 | 0.5 | on pictures side by side |
+| the dome of the clouds (1 map, `mp/siege_hoth`) | 4,096 units | 65,536: flatter | on pictures side by side |
+| the map's fog (2 maps of Jedi Outcast, `yavin_canyon` and `yavin_swamp`) | slow at first, then thick | the same in Jedi Academy; in Jedi Outcast thick from the first metres | on pictures side by side |
+
+### 4.4 The defects not to carry over
+
+| defect | today | in the new code |
+|---|---|---|
+| the wind counted in images | a step of the wind is an image (`CWindZone::Update`): it changes five times as fast at 300 images a second as at 60; the drops and flakes take their speed in steps of an image too | counted in time |
+| the electricity counted in images | its shape is drawn again at random at each image | a pace of its own |
+| weather asked and not known | the single player of Jedi Academy can ask for a light snow, a heavy snow and a swirling wind: its renderer prints the list of its commands in the console and draws nothing. Jedi Outcast's number of drops is ignored without a message, as are the numbers written in `vjun1` (2,000) and `mp/ctf2` (1,000). No map of the three games asks for these snows or this wind | to choose with the weather |
+| a texture whose size is not a power of two | the single player stops on a fatal error; the multiplayer refuses the file and shows its default picture | taken as it is |
+
+Offered by the interface and asked by nobody, so not in the new one: the additive light, the single player's clip rectangle, the picture for two eyes, the chains of small entities (the function that adds one small entity serves the multiplayer's effects).
