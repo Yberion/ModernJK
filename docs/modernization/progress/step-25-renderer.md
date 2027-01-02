@@ -114,7 +114,7 @@ The two OpenGL renderers were compared file by file on 2 January 2027 for Arcadi
 
 | what | where it is today | copies |
 |---|---|---|
-| the material scripts | `tr_shader.cpp` | three: both `rd-vanilla` and `src/codemp/rd-dedicated` (the dedicated server reads them too), 3,100 to 3,800 lines each |
+| the material scripts | `tr_shader.cpp` | three: both `rd-vanilla` and `src/codemp/rd-dedicated` (the dedicated server reads them too, so the new reader works without a renderer), 3,100 to 3,800 lines each |
 | the skins | `tr_skin.cpp` | three, the same |
 | the map: its surfaces, lightmaps, fog volumes, grid of light and entities | `tr_bsp.cpp` | two |
 | the weather, the wind and the grid that tells the outside from the inside | `tr_WorldEffects.cpp` | two |
